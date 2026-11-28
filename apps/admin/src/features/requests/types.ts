@@ -22,6 +22,14 @@ export type MedicineRequestDetail = MedicineRequestSummary & {
   phone: string;
   note: string | null;
   rejectionReason: string | null;
+  productId: string | null;
+  productName: string | null;
 };
 
-export type RequestDecision = { decision: "complete" } | { decision: "reject"; reason: string };
+export type StockedMedicine = {
+  productId: string;
+  name: string;
+};
+
+export type RequestDecision =
+  { decision: "complete"; productId: string } | { decision: "reject"; reason: string };

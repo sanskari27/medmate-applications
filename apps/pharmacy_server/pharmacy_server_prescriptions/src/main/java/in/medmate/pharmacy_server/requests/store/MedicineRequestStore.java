@@ -38,6 +38,8 @@ public class MedicineRequestStore {
             String note,
             String status,
             String rejectionReason,
+            String productId,
+            String productName,
             Instant reviewedAt,
             Instant createdAt) {}
 
@@ -100,14 +102,20 @@ public class MedicineRequestStore {
         return query.query(MedicineRequestStore::row).list();
     }
 
-    public int complete(UUID id, UUID reviewerId, Instant reviewedAt) {
+    public int complete(UUID id, UUID reviewerId, String productId, String productName, Instant reviewedAt) {
         return jdbc.sql(
                         """
                         UPDATE medicine_request
-                        SET status = 'completed', reviewer_account_id = :reviewer, reviewed_at = :reviewed
+                        SET status = 'completed',
+                            product_id = :product,
+                            product_name = :productName,
+                            reviewer_account_id = :reviewer,
+                            reviewed_at = :reviewed
                         WHERE id = :id AND status = 'pending'
                         """)
                 .param("id", id)
+                .param("product", productId)
+                .param("productName", productName)
                 .param("reviewer", reviewerId)
                 .param("reviewed", Timestamp.from(reviewedAt))
                 .update();
@@ -145,7 +153,8 @@ public class MedicineRequestStore {
         return """
                 SELECT r.id, r.account_id, a.phone AS customer_phone, r.name, r.details, r.qty, r.prescription,
                        r.prescription_upload_id, r.timing, r.needed_at, r.address_id, r.address_line,
-                       r.phone AS contact_phone, r.note, r.status, r.rejection_reason, r.reviewed_at, r.created_at
+                       r.phone AS contact_phone, r.note, r.status, r.rejection_reason, r.product_id, r.product_name,
+                       r.reviewed_at, r.created_at
                 FROM medicine_request r
                 JOIN account a ON a.id = r.account_id
                 """
@@ -170,6 +179,8 @@ public class MedicineRequestStore {
                 result.getString("note"),
                 result.getString("status"),
                 result.getString("rejection_reason"),
+                result.getString("product_id"),
+                result.getString("product_name"),
                 instant(result, "reviewed_at"),
                 result.getTimestamp("created_at").toInstant());
     }

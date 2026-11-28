@@ -16,6 +16,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
@@ -48,17 +49,37 @@ class MedicineRequestIT {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    @Qualifier("catalogDataSource")
+    private DataSource catalogDataSource;
+
     @BeforeEach
     void reset() throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute("TRUNCATE account, otp_challenge CASCADE");
         }
+        try (Connection connection = catalogDataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("TRUNCATE drugs, otc_fmcg CASCADE");
+            statement.execute(
+                    """
+                    INSERT INTO drugs (product_id, product_name, display_name, mrp, prescription_required)
+                    VALUES ('IN1', 'Crocin Advance', 'Crocin', 25.50, true)
+                    """);
+            statement.execute(
+                    """
+                    INSERT INTO drugs (product_id, product_name, display_name, mrp, prescription_required)
+                    VALUES ('OUT1', 'Missing Stock', 'Missing', 10.00, false)
+                    """);
+        }
         sms.clear();
     }
 
     @Test
     void aPharmacistCompletesOrRejectsACustomerRequest() throws Exception {
+        JsonNode pharmacy = verify("9822001910", "pharmacy", "signup", false);
+        stock(pharmacy.get("account").get("pharmacyId").asText());
         JsonNode customerSession = verify("9822001911", "customer", "login", false);
         String customer = token(customerSession);
         String customerId = customerSession.get("account").get("id").asText();
@@ -129,13 +150,53 @@ class MedicineRequestIT {
                         "+919845012345"),
                 HttpStatus.CREATED);
         String openId = again.get("id").asText();
+        ResponseEntity<JsonNode> missingMedicine = rest.exchange(
+                "/api/v1/medicine-requests/" + openId + "/decision",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("decision", "complete"), bearer(pharmacist)),
+                JsonNode.class);
+        assertThat(missingMedicine.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(missingMedicine.getBody().get("detail").asText()).isEqualTo("Choose a medicine");
+
+        JsonNode medicines = exchange(
+                pharmacist, HttpMethod.GET, "/api/v1/medicine-requests/medicines?q=crocin", null, HttpStatus.OK);
+        assertThat(medicines.get("medicines")).hasSize(1);
+        assertThat(medicines.get("medicines").get(0).get("productId").asText()).isEqualTo("IN1");
+
+        ResponseEntity<JsonNode> unstocked = rest.exchange(
+                "/api/v1/medicine-requests/" + openId + "/decision",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("decision", "complete", "productId", "OUT1"), bearer(pharmacist)),
+                JsonNode.class);
+        assertThat(unstocked.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(unstocked.getBody().get("detail").asText()).isEqualTo("Medicine is not stocked at a pharmacy");
+
         JsonNode completed = exchange(
                 pharmacist,
                 HttpMethod.POST,
                 "/api/v1/medicine-requests/" + openId + "/decision",
-                Map.of("decision", "complete"),
+                Map.of("decision", "complete", "productId", "IN1"),
                 HttpStatus.OK);
         assertThat(completed.get("status").asText()).isEqualTo("completed");
+        assertThat(completed.get("productId").asText()).isEqualTo("IN1");
+        assertThat(completed.get("productName").asText()).isEqualTo("Crocin");
+
+        JsonNode cart = exchange(
+                customer,
+                HttpMethod.POST,
+                "/api/v1/customer/medicine-requests/" + openId + "/cart",
+                null,
+                HttpStatus.OK);
+        assertThat(cart.get("lines").get(0).get("productId").asText()).isEqualTo("IN1");
+        assertThat(cart.get("lines").get(0).get("qty").asInt()).isEqualTo(2);
+
+        JsonNode addedAgain = exchange(
+                customer,
+                HttpMethod.POST,
+                "/api/v1/customer/medicine-requests/" + openId + "/cart",
+                null,
+                HttpStatus.OK);
+        assertThat(addedAgain.get("lines").get(0).get("qty").asInt()).isEqualTo(4);
 
         JsonNode mine = exchange(customer, HttpMethod.GET, "/api/v1/customer/medicine-requests", null, HttpStatus.OK);
         assertThat(mine.get("requests")).hasSize(2);
@@ -165,6 +226,25 @@ class MedicineRequestIT {
                 null,
                 HttpStatus.OK);
         assertThat(cancelled.get("status").asText()).isEqualTo("cancelled");
+
+        ResponseEntity<JsonNode> notReady = rest.exchange(
+                "/api/v1/customer/medicine-requests/" + third.get("id").asText() + "/cart",
+                HttpMethod.POST,
+                new HttpEntity<>(bearer(customer)),
+                JsonNode.class);
+        assertThat(notReady.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(notReady.getBody().get("detail").asText()).isEqualTo("This request is not completed");
+    }
+
+    private void stock(String pharmacyId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO inventory_product (pharmacy_id, product_id, name, reorder_level) VALUES ('"
+                    + pharmacyId + "', 'IN1', 'Crocin Advance', 1)");
+            statement.execute(
+                    "INSERT INTO inventory_batch (pharmacy_id, product_id, batch_no, expiry, qty, rate, mrp) VALUES ('"
+                            + pharmacyId + "', 'IN1', 'B1', '2099-01', 4, 10.00, 30.00)");
+        }
     }
 
     private String address(String accountId) throws SQLException {

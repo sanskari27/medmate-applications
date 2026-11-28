@@ -55,9 +55,14 @@ class MedicineRequestRulesTest {
 
     @Test
     void parsesCompleteAndReject() throws Exception {
+        MedicineRequestRules.Decision completed =
+                MedicineRequestRules.decision(json.readTree("{\"decision\":\"complete\",\"productId\":\" IN1 \"}"));
+        assertThat(completed.kind()).isEqualTo("complete");
+        assertThat(completed.productId()).isEqualTo("IN1");
         assertThat(MedicineRequestRules.decision(json.readTree("{\"decision\":\"complete\"}"))
-                        .kind())
-                .isEqualTo("complete");
+                        .problem())
+                .isEqualTo("Choose a medicine");
+        assertThat(MedicineRequestRules.mergedQty(98, 4)).isEqualTo(99);
         MedicineRequestRules.Decision rejected =
                 MedicineRequestRules.decision(json.readTree("{\"decision\":\"reject\",\"reason\":\"Out of stock\"}"));
         assertThat(rejected.reason()).isEqualTo("Out of stock");

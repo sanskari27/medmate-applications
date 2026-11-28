@@ -1,6 +1,13 @@
 package in.medmate.pharmacy_server.requests.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.cart.CartRules;
+import in.medmate.pharmacy_server.cart.store.CartStore;
+import in.medmate.pharmacy_server.cart.web.CartService;
+import in.medmate.pharmacy_server.cart.web.CartViews;
+import in.medmate.pharmacy_server.catalog.CatalogDocuments;
+import in.medmate.pharmacy_server.catalog.CatalogRules;
+import in.medmate.pharmacy_server.catalog.CatalogStore;
 import in.medmate.pharmacy_server.customer.CustomerAccess;
 import in.medmate.pharmacy_server.customer.store.AddressStore;
 import in.medmate.pharmacy_server.identity.access.Access;
@@ -9,9 +16,17 @@ import in.medmate.pharmacy_server.prescriptions.store.PrescriptionStore;
 import in.medmate.pharmacy_server.requests.MedicineRequestRules;
 import in.medmate.pharmacy_server.requests.store.MedicineRequestStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.stock.store.StockStore;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -24,16 +39,33 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(prefix = "medmate.catalog", name = "url")
 public class MedicineRequestService {
 
+    static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
+
     private final MedicineRequestStore requests;
     private final AddressStore addresses;
     private final PrescriptionStore prescriptions;
+    private final CatalogStore catalog;
+    private final StockStore stock;
+    private final CartStore carts;
+    private final CartService cart;
     private final Clock clock;
 
     public MedicineRequestService(
-            MedicineRequestStore requests, AddressStore addresses, PrescriptionStore prescriptions, Clock clock) {
+            MedicineRequestStore requests,
+            AddressStore addresses,
+            PrescriptionStore prescriptions,
+            CatalogStore catalog,
+            StockStore stock,
+            CartStore carts,
+            CartService cart,
+            Clock clock) {
         this.requests = requests;
         this.addresses = addresses;
         this.prescriptions = prescriptions;
+        this.catalog = catalog;
+        this.stock = stock;
+        this.carts = carts;
+        this.cart = cart;
         this.clock = clock;
     }
 
@@ -72,6 +104,8 @@ public class MedicineRequestService {
                 "pending",
                 null,
                 null,
+                null,
+                null,
                 clock.instant()));
         return detail(requests.find(id).orElseThrow(MedicineRequestService::missing));
     }
@@ -102,6 +136,30 @@ public class MedicineRequestService {
         return detail(requests.find(id).orElseThrow(MedicineRequestService::missing));
     }
 
+    @Transactional
+    public CartViews.Cart addToCart(AccountPrincipal actor, UUID id) {
+        requireCustomer(actor);
+        MedicineRequestStore.RequestRow row = owned(actor, id);
+        if (!"completed".equals(row.status()) || row.productId() == null) {
+            throw bad("This request is not completed");
+        }
+        Instant now = clock.instant();
+        carts.ensure(actor.id(), now);
+        Map<String, Integer> current = new HashMap<>();
+        for (CartStore.LineRow line : carts.lines(actor.id())) {
+            current.put(line.productId(), line.qty());
+        }
+        if (!current.containsKey(row.productId()) && current.size() >= CartRules.MAX_LINES) {
+            throw bad("Cart is full");
+        }
+        carts.saveLine(
+                actor.id(),
+                row.productId(),
+                MedicineRequestRules.mergedQty(current.getOrDefault(row.productId(), 0), row.qty()),
+                now);
+        return cart.get(actor);
+    }
+
     public MedicineRequestViews.RequestList list(AccountPrincipal actor, String status) {
         requirePharmacist(actor);
         String filter = MedicineRequestRules.statusFilter(status);
@@ -116,6 +174,25 @@ public class MedicineRequestService {
         return detail(requests.find(id).orElseThrow(MedicineRequestService::missing));
     }
 
+    public MedicineRequestViews.MedicineList medicines(AccountPrincipal actor, String query) {
+        requirePharmacist(actor);
+        CatalogRules.Query parsed = CatalogRules.search(query, "50");
+        if (parsed.problem() != null) {
+            throw bad(parsed.problem());
+        }
+        Set<String> available = new HashSet<>(
+                stock.availableProductIds(YearMonth.now(clock.withZone(ZONE)).toString()));
+        CatalogDocuments.SearchResponse found = catalog.search(parsed.text(), parsed.limit());
+        List<MedicineRequestViews.Medicine> medicines = new ArrayList<>();
+        for (CatalogDocuments.DrugSummary drug : found.drug()) {
+            addMedicine(medicines, available, drug.productId(), drug.displayName(), drug.productName());
+        }
+        for (CatalogDocuments.FmcgSummary fmcg : found.fmcg()) {
+            addMedicine(medicines, available, fmcg.productId(), fmcg.displayName(), fmcg.productName());
+        }
+        return new MedicineRequestViews.MedicineList(medicines);
+    }
+
     @Transactional
     public MedicineRequestViews.Detail decide(AccountPrincipal actor, UUID id, JsonNode body) {
         requirePharmacist(actor);
@@ -127,9 +204,21 @@ public class MedicineRequestService {
         if (!"pending".equals(row.status())) {
             throw bad("This request is already reviewed");
         }
-        int updated = "complete".equals(decision.kind())
-                ? requests.complete(id, actor.id(), clock.instant())
-                : requests.reject(id, actor.id(), decision.reason(), clock.instant());
+        int updated;
+        if ("complete".equals(decision.kind())) {
+            CatalogStore.Found found = catalog.findMany(List.of(decision.productId()));
+            if (!found.missing().isEmpty()) {
+                throw bad("Medicine was not found in the catalogue");
+            }
+            Set<String> available = new HashSet<>(stock.availableProductIds(
+                    YearMonth.now(clock.withZone(ZONE)).toString()));
+            if (!available.contains(decision.productId())) {
+                throw bad("Medicine is not stocked at a pharmacy");
+            }
+            updated = requests.complete(id, actor.id(), decision.productId(), label(found), clock.instant());
+        } else {
+            updated = requests.reject(id, actor.id(), decision.reason(), clock.instant());
+        }
         if (updated != 1) {
             throw conflict("This request is already reviewed");
         }
@@ -180,8 +269,46 @@ public class MedicineRequestService {
                 row.note(),
                 row.status(),
                 row.rejectionReason(),
+                row.productId(),
+                row.productName(),
                 row.createdAt(),
                 row.reviewedAt());
+    }
+
+    private static void addMedicine(
+            List<MedicineRequestViews.Medicine> medicines,
+            Set<String> available,
+            String productId,
+            String displayName,
+            String productName) {
+        if (productId == null || !available.contains(productId) || medicines.size() >= 20) {
+            return;
+        }
+        medicines.add(new MedicineRequestViews.Medicine(productId, label(displayName, productName, productId)));
+    }
+
+    private static String label(CatalogStore.Found found) {
+        if (!found.drug().isEmpty()) {
+            CatalogDocuments.DrugDetail drug = found.drug().get(0);
+            return label(drug.displayName(), drug.productName(), drug.productId());
+        }
+        if (!found.fmcg().isEmpty()) {
+            CatalogDocuments.FmcgDetail fmcg = found.fmcg().get(0);
+            return label(fmcg.displayName(), fmcg.productName(), fmcg.productId());
+        }
+        return "Medicine";
+    }
+
+    private static String label(String displayName, String productName, String productId) {
+        String name = displayName != null && !displayName.isBlank() ? displayName : productName;
+        if (name == null || name.isBlank()) {
+            name = productId;
+        }
+        name = name.trim();
+        if (name.length() > 120) {
+            return name.substring(0, 120);
+        }
+        return name;
     }
 
     private static String addressLine(AddressStore.AddressRow address) {

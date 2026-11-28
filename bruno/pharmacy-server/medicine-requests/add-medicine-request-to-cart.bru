@@ -1,0 +1,20 @@
+meta {
+  name: Add medicine request to cart
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicine-requests/{{medicineRequestId}}/cart
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only, and only after the request is completed with a stocked medicine. Adds that medicine at the requested quantity. Existing quantities increase, up to 99.
+}

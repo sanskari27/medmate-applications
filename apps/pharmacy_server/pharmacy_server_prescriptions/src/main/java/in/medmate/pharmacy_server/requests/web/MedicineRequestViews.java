@@ -39,6 +39,12 @@ public final class MedicineRequestViews {
             String note,
             String status,
             String rejectionReason,
+            String productId,
+            String productName,
             Instant createdAt,
             Instant reviewedAt) {}
+
+    public record Medicine(String productId, String name) {}
+
+    public record MedicineList(List<Medicine> medicines) {}
 }

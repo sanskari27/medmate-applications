@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.requests.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.cart.web.CartViews;
 import in.medmate.pharmacy_server.identity.web.Current;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -47,10 +48,20 @@ public class MedicineRequestController {
         return requests.cancel(Current.require(authentication), id);
     }
 
+    @PostMapping("/api/v1/customer/medicine-requests/{id}/cart")
+    public CartViews.Cart addToCart(Authentication authentication, @PathVariable UUID id) {
+        return requests.addToCart(Current.require(authentication), id);
+    }
+
     @GetMapping("/api/v1/medicine-requests")
     public MedicineRequestViews.RequestList list(
             Authentication authentication, @RequestParam(required = false) String status) {
         return requests.list(Current.require(authentication), status);
+    }
+
+    @GetMapping("/api/v1/medicine-requests/medicines")
+    public MedicineRequestViews.MedicineList medicines(Authentication authentication, @RequestParam String q) {
+        return requests.medicines(Current.require(authentication), q);
     }
 
     @GetMapping("/api/v1/medicine-requests/{id}")

@@ -30,18 +30,18 @@ public final class MedicineRequestRules {
         }
     }
 
-    public record Decision(String kind, String reason, String problem) {
+    public record Decision(String kind, String reason, String productId, String problem) {
 
         public static Decision problem(String problem) {
-            return new Decision(null, null, problem);
+            return new Decision(null, null, null, problem);
         }
 
-        public static Decision complete() {
-            return new Decision("complete", null, null);
+        public static Decision complete(String productId) {
+            return new Decision("complete", null, productId, null);
         }
 
         public static Decision reject(String reason) {
-            return new Decision("reject", reason, null);
+            return new Decision("reject", reason, null, null);
         }
     }
 
@@ -123,7 +123,11 @@ public final class MedicineRequestRules {
         }
         String kind = body.get("decision").asText().trim();
         if ("complete".equals(kind)) {
-            return Decision.complete();
+            String productId = text(body, "productId");
+            if (productId.isEmpty() || productId.length() > 80) {
+                return Decision.problem("Choose a medicine");
+            }
+            return Decision.complete(productId);
         }
         if (!"reject".equals(kind)) {
             return Decision.problem("Decision is not recognised");
@@ -133,6 +137,14 @@ public final class MedicineRequestRules {
             return Decision.problem("A rejection reason is required");
         }
         return Decision.reject(reason);
+    }
+
+    public static int mergedQty(int current, int add) {
+        long sum = (long) current + add;
+        if (sum > MAX_QTY) {
+            return MAX_QTY;
+        }
+        return (int) sum;
     }
 
     private static String choice(JsonNode body, String field, String... allowed) {

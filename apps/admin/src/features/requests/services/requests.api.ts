@@ -5,6 +5,7 @@ import type {
   MedicineRequestSummary,
   RequestDecision,
   RequestStatus,
+  StockedMedicine,
 } from "../types";
 
 export type RequestPage = {
@@ -27,6 +28,9 @@ export const medicineRequestsApi = createApi({
       query: (id) => ({ url: `/api/v1/medicine-requests/${id}` }),
       providesTags: ["MedicineRequest"],
     }),
+    searchRequestMedicines: build.query<{ medicines: StockedMedicine[] }, string>({
+      query: (q) => ({ url: "/api/v1/medicine-requests/medicines", params: { q } }),
+    }),
     decideMedicineRequest: build.mutation<
       MedicineRequestDetail,
       { id: string; body: RequestDecision }
@@ -44,5 +48,6 @@ export const medicineRequestsApi = createApi({
 export const {
   useListMedicineRequestsQuery,
   useMedicineRequestDetailQuery,
+  useLazySearchRequestMedicinesQuery,
   useDecideMedicineRequestMutation,
 } = medicineRequestsApi;

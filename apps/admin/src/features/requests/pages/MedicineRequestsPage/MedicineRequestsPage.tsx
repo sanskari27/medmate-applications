@@ -79,7 +79,7 @@ export function MedicineRequestsPage() {
           title={
             status === "pending" ? "No requests are waiting." : "No requests match this filter."
           }
-          body="Customers ask MedMate to source a medicine. A pharmacist marks the request completed or rejected."
+          body="Customers ask MedMate to source a medicine. A pharmacist attaches a stocked medicine or rejects the request."
         />
       ) : null}
       {!list.isLoading && !list.isError && (list.data?.requests.length ?? 0) > 0 ? (
