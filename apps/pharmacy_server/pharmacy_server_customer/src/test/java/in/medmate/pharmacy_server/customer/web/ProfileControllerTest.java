@@ -139,6 +139,63 @@ class ProfileControllerTest {
                 .andExpect(jsonPath("$.detail").value("Pharmacy name is required"));
     }
 
+    @Test
+    void aCustomerReadsBlankPrivacyThenSavesConsents() throws Exception {
+        when(accounts.findAccount(CUSTOMER)).thenReturn(Optional.of(accountRow("Priya")));
+        when(store.findPrivacy(CUSTOMER)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/v1/customer/privacy")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/customer/privacy").principal(account(AccountType.PHARMACY, false)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/customer/privacy").principal(customer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions.location").value(false))
+                .andExpect(jsonPath("$.consents.offers").value(false));
+
+        when(store.findPrivacy(CUSTOMER))
+                .thenReturn(Optional.of(new ProfileStore.PrivacyRow(true, false, true, true, false, true, false)));
+        mvc.perform(put("/api/v1/customer/privacy")
+                        .principal(customer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(privacy()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.permissions.location").value(true))
+                .andExpect(jsonPath("$.permissions.camera").value(true))
+                .andExpect(jsonPath("$.consents.health").value(true))
+                .andExpect(jsonPath("$.consents.offers").value(true))
+                .andExpect(jsonPath("$.consents.payments").value(false));
+        verify(store).savePrivacy(eq(CUSTOMER), any(), eq(NOW));
+
+        mvc.perform(put("/api/v1/customer/privacy")
+                        .principal(customer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"permissions\":{},\"consents\":{}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Privacy settings are required"));
+
+        when(accounts.findAccount(CUSTOMER)).thenReturn(Optional.empty());
+        mvc.perform(get("/api/v1/customer/privacy").principal(customer())).andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/customer/privacy")
+                        .principal(customer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(privacy()))
+                .andExpect(status().isNotFound());
+
+        when(accounts.findAccount(CUSTOMER)).thenReturn(Optional.of(accountRow("Priya")));
+        when(store.findPrivacy(CUSTOMER)).thenReturn(Optional.empty());
+        mvc.perform(put("/api/v1/customer/privacy")
+                        .principal(customer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(privacy()))
+                .andExpect(status().isNotFound());
+    }
+
+    private static String privacy() {
+        return """
+                {"permissions":{"location":true,"notifications":false,"camera":true},
+                "consents":{"health":true,"usage":false,"offers":true,"payments":false}}
+                """;
+    }
+
     private static String sheet() {
         return """
                 {"displayName":"Priya Sharma","email":"priya@example.com","birthday":"1992-03-12",

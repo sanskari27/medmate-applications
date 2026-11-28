@@ -18,4 +18,10 @@ public final class ProfileViews {
             String emergencyPhone) {}
 
     public record InterestResponse(String id) {}
+
+    public record PermissionFlags(boolean location, boolean notifications, boolean camera) {}
+
+    public record ConsentFlags(boolean health, boolean usage, boolean offers, boolean payments) {}
+
+    public record PrivacyResponse(PermissionFlags permissions, ConsentFlags consents) {}
 }

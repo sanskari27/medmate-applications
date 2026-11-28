@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.customer.store;
 
+import in.medmate.pharmacy_server.customer.PrivacyRules;
 import in.medmate.pharmacy_server.customer.ProfileRules;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -73,7 +74,53 @@ public class ProfileStore {
                 .update();
     }
 
+    public record PrivacyRow(
+            boolean location,
+            boolean notifications,
+            boolean camera,
+            boolean health,
+            boolean usage,
+            boolean offers,
+            boolean payments) {}
+
+    public Optional<PrivacyRow> findPrivacy(UUID accountId) {
+        return jdbc.sql(
+                        """
+                        SELECT location, notifications, camera, health, usage, offers, payments
+                        FROM customer_privacy WHERE account_id = :account
+                        """)
+                .param("account", accountId)
+                .query(ProfileStore::privacy)
+                .optional();
+    }
+
+    public void savePrivacy(UUID accountId, PrivacyRules.Values values, Instant now) {
+        jdbc.sql(
+                        """
+                        INSERT INTO customer_privacy (
+                          account_id, location, notifications, camera, health, usage, offers, payments, updated_at)
+                        VALUES (
+                          :account, :location, :notifications, :camera, :health, :usage, :offers, :payments, :now)
+                        ON CONFLICT (account_id) DO UPDATE SET
+                          location = :location, notifications = :notifications, camera = :camera,
+                          health = :health, usage = :usage, offers = :offers, payments = :payments, updated_at = :now
+                        """)
+                .param("account", accountId)
+                .param("location", values.location())
+                .param("notifications", values.notifications())
+                .param("camera", values.camera())
+                .param("health", values.health())
+                .param("usage", values.usage())
+                .param("offers", values.offers())
+                .param("payments", values.payments())
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
     public void delete(UUID accountId) {
+        jdbc.sql("DELETE FROM customer_privacy WHERE account_id = :account")
+                .param("account", accountId)
+                .update();
         jdbc.sql("DELETE FROM customer_profile WHERE account_id = :account")
                 .param("account", accountId)
                 .update();
@@ -105,5 +152,16 @@ public class ProfileStore {
                 rs.getString("allergy_note"),
                 rs.getString("emergency_name"),
                 rs.getString("emergency_phone"));
+    }
+
+    private static PrivacyRow privacy(ResultSet rs, int ignored) throws SQLException {
+        return new PrivacyRow(
+                rs.getBoolean("location"),
+                rs.getBoolean("notifications"),
+                rs.getBoolean("camera"),
+                rs.getBoolean("health"),
+                rs.getBoolean("usage"),
+                rs.getBoolean("offers"),
+                rs.getBoolean("payments"));
     }
 }

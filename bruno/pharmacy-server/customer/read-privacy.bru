@@ -1,0 +1,42 @@
+meta {
+  name: Read privacy
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/privacy
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+tests {
+  test("a customer reads device permissions and consents", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.permissions.location).to.be.a("boolean");
+    expect(res.body.permissions.notifications).to.be.a("boolean");
+    expect(res.body.permissions.camera).to.be.a("boolean");
+    expect(res.body.consents.health).to.be.a("boolean");
+    expect(res.body.consents.usage).to.be.a("boolean");
+    expect(res.body.consents.offers).to.be.a("boolean");
+    expect(res.body.consents.payments).to.be.a("boolean");
+  });
+}
+
+docs {
+  Customer accounts only. A customer with no saved row reads every permission and consent as false.
+}

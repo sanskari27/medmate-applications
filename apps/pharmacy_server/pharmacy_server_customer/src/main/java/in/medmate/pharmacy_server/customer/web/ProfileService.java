@@ -3,6 +3,7 @@ package in.medmate.pharmacy_server.customer.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.customer.CustomerAccess;
 import in.medmate.pharmacy_server.customer.PartnerRules;
+import in.medmate.pharmacy_server.customer.PrivacyRules;
 import in.medmate.pharmacy_server.customer.ProfileRules;
 import in.medmate.pharmacy_server.customer.store.ProfileStore;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
@@ -79,6 +80,24 @@ public class ProfileService {
         return new ProfileViews.InterestResponse(id.toString());
     }
 
+    public ProfileViews.PrivacyResponse readPrivacy(AccountPrincipal actor) {
+        requireCustomer(actor);
+        accounts.findAccount(actor.id()).orElseThrow(ProfileService::missing);
+        return privacy(profiles.findPrivacy(actor.id()).orElse(null));
+    }
+
+    @Transactional
+    public ProfileViews.PrivacyResponse savePrivacy(AccountPrincipal actor, JsonNode body) {
+        requireCustomer(actor);
+        accounts.findAccount(actor.id()).orElseThrow(ProfileService::missing);
+        PrivacyRules.Prepared prepared = PrivacyRules.prepare(body);
+        if (prepared.problem() != null) {
+            throw bad(prepared.problem());
+        }
+        profiles.savePrivacy(actor.id(), prepared.values(), clock.instant());
+        return privacy(profiles.findPrivacy(actor.id()).orElseThrow(ProfileService::missing));
+    }
+
     private LocalDate today() {
         return LocalDate.ofInstant(clock.instant(), INDIA);
     }
@@ -97,6 +116,17 @@ public class ProfileService {
                 row.allergyNote(),
                 row.emergencyName(),
                 row.emergencyPhone());
+    }
+
+    private static ProfileViews.PrivacyResponse privacy(ProfileStore.PrivacyRow row) {
+        if (row == null) {
+            return new ProfileViews.PrivacyResponse(
+                    new ProfileViews.PermissionFlags(false, false, false),
+                    new ProfileViews.ConsentFlags(false, false, false, false));
+        }
+        return new ProfileViews.PrivacyResponse(
+                new ProfileViews.PermissionFlags(row.location(), row.notifications(), row.camera()),
+                new ProfileViews.ConsentFlags(row.health(), row.usage(), row.offers(), row.payments()));
     }
 
     private void requireCustomer(AccountPrincipal actor) {

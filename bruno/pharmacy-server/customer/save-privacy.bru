@@ -1,0 +1,56 @@
+meta {
+  name: Save privacy
+  type: http
+  seq: 18
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/privacy
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "permissions": {
+      "location": true,
+      "notifications": false,
+      "camera": false
+    },
+    "consents": {
+      "health": true,
+      "usage": false,
+      "offers": true,
+      "payments": false
+    }
+  }
+}
+
+tests {
+  test("a customer saves device permissions and consents", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.permissions.location).to.equal(true);
+    expect(res.body.consents.health).to.equal(true);
+    expect(res.body.consents.offers).to.equal(true);
+    expect(res.body.consents.payments).to.equal(false);
+  });
+}
+
+docs {
+  Customer accounts only. Each permission and consent is a boolean. The same body is returned after it is stored.
+}

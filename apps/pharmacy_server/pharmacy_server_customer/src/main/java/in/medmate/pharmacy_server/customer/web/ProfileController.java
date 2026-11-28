@@ -39,4 +39,14 @@ public class ProfileController {
     public ProfileViews.InterestResponse interest(Authentication authentication, @RequestBody JsonNode body) {
         return profiles.interest(Current.require(authentication), body);
     }
+
+    @GetMapping("/api/v1/customer/privacy")
+    public ProfileViews.PrivacyResponse readPrivacy(Authentication authentication) {
+        return profiles.readPrivacy(Current.require(authentication));
+    }
+
+    @PutMapping("/api/v1/customer/privacy")
+    public ProfileViews.PrivacyResponse savePrivacy(Authentication authentication, @RequestBody JsonNode body) {
+        return profiles.savePrivacy(Current.require(authentication), body);
+    }
 }
