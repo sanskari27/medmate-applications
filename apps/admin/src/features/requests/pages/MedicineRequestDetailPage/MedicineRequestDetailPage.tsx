@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
+import { useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
 import { formatWhen, statusLabel } from "../../model";
 import { problemMessage } from "../../problemMessage";
 import {
@@ -100,11 +100,7 @@ export function MedicineRequestDetailPage() {
             className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
             onSubmit={(event) => void findMedicines(event)}
           >
-            <Field
-              label="Medicine"
-              htmlFor="request-medicine"
-              hint="Search medicines stocked at a pharmacy. The customer adds the one you attach."
-            >
+            <Field label="Medicine" htmlFor="request-medicine">
               <Input
                 id="request-medicine"
                 value={query}
