@@ -1,10 +1,11 @@
 import type { Account } from "@/types";
 
-const STAFF_ROLES = ["compliance", "finance", "sales", "support"] as const;
+const STAFF_ROLES = ["compliance", "finance", "pharmacist", "sales", "support"] as const;
 
 const ROLE_LABELS: Record<(typeof STAFF_ROLES)[number], string> = {
   compliance: "Compliance",
   finance: "Finance",
+  pharmacist: "Pharmacist",
   sales: "Sales",
   support: "Support",
 };
@@ -45,6 +46,11 @@ export function canPrepareInventory(account: Account | null | undefined): boolea
 
 export function canManageUsers(account: Account | null | undefined): boolean {
   return account?.accountType === "admin";
+}
+
+export function canReviewPrescriptions(account: Account | null | undefined): boolean {
+  if (!account) return false;
+  return account.accountType === "admin" || account.subtypes.includes("pharmacist");
 }
 
 export function canUseAdminPortal(account: Account): boolean {

@@ -27,7 +27,7 @@ const SLIDES: { icon: Glyph; title: string; body: string }[] = [
   {
     icon: IconReports,
     title: "A number for each teammate",
-    body: "Platform admin, compliance, finance, sales, and support each sign in with their own mobile number.",
+    body: "Platform admin, compliance, finance, pharmacist, sales, and support each sign in with their own mobile number.",
   },
 ];
 

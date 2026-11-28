@@ -1,0 +1,20 @@
+meta {
+  name: Search stocked medicines
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/prescription-uploads/medicines?q=crocin
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Platform admin or pharmacist staff. Returns catalog medicines that have unexpired stock at at least one pharmacy.
+}

@@ -6,7 +6,8 @@ public enum StaffSubtype {
     FINANCE,
     SUPPORT,
     SALES,
-    COMPLIANCE;
+    COMPLIANCE,
+    PHARMACIST;
 
     public String wire() {
         return name().toLowerCase(Locale.ROOT);

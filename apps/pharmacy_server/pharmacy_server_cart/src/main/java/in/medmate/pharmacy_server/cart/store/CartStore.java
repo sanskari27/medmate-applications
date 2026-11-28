@@ -22,12 +22,16 @@ public class CartStore {
         this.jdbc = jdbc;
     }
 
-    public record CartRow(UUID accountId, String couponCode) {}
+    public record CartRow(UUID accountId, String couponCode, UUID prescriptionUploadId) {}
 
     public record LineRow(String productId, int qty) {}
 
     public Optional<CartRow> find(UUID accountId) {
-        return jdbc.sql("SELECT account_id, coupon_code FROM customer_cart WHERE account_id = :account")
+        return jdbc.sql(
+                        """
+                        SELECT account_id, coupon_code, prescription_upload_id
+                        FROM customer_cart WHERE account_id = :account
+                        """)
                 .param("account", accountId)
                 .query(CartStore::cart)
                 .optional();
@@ -141,6 +145,19 @@ public class CartStore {
         coupon(accountId, null, now);
     }
 
+    public void attachPrescription(UUID accountId, UUID prescriptionUploadId, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_cart
+                        SET prescription_upload_id = :prescription, updated_at = :now
+                        WHERE account_id = :account
+                        """)
+                .param("account", accountId)
+                .param("prescription", prescriptionUploadId)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
     private void touch(UUID accountId, Instant now) {
         jdbc.sql("UPDATE customer_cart SET updated_at = :now WHERE account_id = :account")
                 .param("account", accountId)
@@ -149,6 +166,9 @@ public class CartStore {
     }
 
     private static CartRow cart(ResultSet row, int number) throws SQLException {
-        return new CartRow(row.getObject("account_id", UUID.class), row.getString("coupon_code"));
+        return new CartRow(
+                row.getObject("account_id", UUID.class),
+                row.getString("coupon_code"),
+                row.getObject("prescription_upload_id", UUID.class));
     }
 }

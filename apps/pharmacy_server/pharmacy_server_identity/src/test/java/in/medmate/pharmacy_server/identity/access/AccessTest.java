@@ -29,6 +29,10 @@ class AccessTest {
                 .isTrue();
         assertThat(Access.platform(AccountType.STAFF, false, Set.of(StaffSubtype.SUPPORT), "support"))
                 .isTrue();
+        assertThat(Access.platform(AccountType.STAFF, false, Set.of(StaffSubtype.PHARMACIST), "pharmacist"))
+                .isTrue();
+        assertThat(Access.platform(AccountType.STAFF, false, Set.of(StaffSubtype.SUPPORT), "pharmacist"))
+                .isFalse();
     }
 
     @Test

@@ -1,0 +1,24 @@
+meta {
+  name: Upload prescription
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:multipart-form {
+  file: @file(../coupons/banner.png) @contentType(image/png)
+}
+
+docs {
+  Customer accounts only. PDF, JPEG, PNG, or WebP, up to 6MB. The upload stays pending until a pharmacist reviews it.
+}

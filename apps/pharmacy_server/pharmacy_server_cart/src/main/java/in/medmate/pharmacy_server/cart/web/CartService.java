@@ -135,6 +135,7 @@ public class CartService {
         List<CartStore.LineRow> stored = cart == null ? List.of() : carts.lines(actor.id());
         List<UUID> chosen = cart == null ? List.of() : carts.pharmacies(actor.id());
         String couponCode = cart == null ? null : cart.couponCode();
+        UUID prescriptionUploadId = cart == null ? null : cart.prescriptionUploadId();
         AddressStore.AddressRow address = addresses.selected(actor.id()).orElse(null);
         List<CartRules.Line> lines = new ArrayList<>();
         for (CartStore.LineRow row : stored) {
@@ -154,7 +155,8 @@ public class CartService {
                 couponCode == null ? null : new CartViews.CouponAttachment(couponCode, priced.couponProblem()),
                 priced.totals(),
                 arrangement.selectionSource(),
-                address == null ? SELECT_ADDRESS : null);
+                address == null ? SELECT_ADDRESS : null,
+                prescriptionUploadId);
     }
 
     private List<CartRules.Offer> offers(AddressStore.AddressRow address, List<CartRules.Line> lines) {

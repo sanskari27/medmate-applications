@@ -22,6 +22,7 @@ public final class Access {
             case "compliance" -> subtypes.contains(StaffSubtype.COMPLIANCE);
             case "sales" -> subtypes.contains(StaffSubtype.SALES);
             case "support" -> subtypes.contains(StaffSubtype.SUPPORT);
+            case "pharmacist" -> subtypes.contains(StaffSubtype.PHARMACIST);
             default -> false;
         };
     }

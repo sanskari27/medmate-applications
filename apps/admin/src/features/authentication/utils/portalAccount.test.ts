@@ -8,6 +8,7 @@ import {
   canManageUsers,
   canPrepareInventory,
   canReview,
+  canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
 } from "./portalAccount";
@@ -47,6 +48,7 @@ describe("portal access", () => {
     expect(canUseAdminPortal(account("staff", ["finance"]))).toBe(true);
     expect(canUseAdminPortal(account("staff", ["sales"]))).toBe(true);
     expect(canUseAdminPortal(account("staff", ["support"]))).toBe(true);
+    expect(canUseAdminPortal(account("staff", ["pharmacist"]))).toBe(true);
     expect(canUseAdminPortal(account("staff", []))).toBe(false);
     expect(canUseAdminPortal(account("pharmacy"))).toBe(false);
     expect(canReview(account("admin"))).toBe(true);
@@ -78,5 +80,10 @@ describe("portal access", () => {
     expect(canManageUsers(account("staff", ["compliance"]))).toBe(false);
     expect(canManageUsers(account("staff", ["finance", "sales", "support"]))).toBe(false);
     expect(canManageUsers(account("pharmacy"))).toBe(false);
+    expect(canReviewPrescriptions(account("admin"))).toBe(true);
+    expect(canReviewPrescriptions(account("staff", ["pharmacist"]))).toBe(true);
+    expect(canReviewPrescriptions(account("staff", ["finance", "pharmacist"]))).toBe(true);
+    expect(canReviewPrescriptions(account("staff", ["compliance"]))).toBe(false);
+    expect(canReviewPrescriptions(account("pharmacy"))).toBe(false);
   });
 });

@@ -56,5 +56,6 @@ public final class CartViews {
             CouponAttachment coupon,
             Totals totals,
             String selectionSource,
-            String notice) {}
+            String notice,
+            UUID prescriptionUploadId) {}
 }

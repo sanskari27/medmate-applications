@@ -11,6 +11,7 @@ export {
   canManageUsers,
   canPrepareInventory,
   canReview,
+  canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
 } from "./utils/portalAccount";

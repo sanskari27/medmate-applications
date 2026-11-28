@@ -1,10 +1,11 @@
-export const STAFF_ROLES = ["compliance", "finance", "sales", "support"] as const;
+export const STAFF_ROLES = ["compliance", "finance", "pharmacist", "sales", "support"] as const;
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 const ROLE_LABELS: Record<StaffRole, string> = {
   compliance: "Compliance",
   finance: "Finance",
+  pharmacist: "Pharmacist",
   sales: "Sales",
   support: "Support",
 };

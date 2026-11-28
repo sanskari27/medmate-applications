@@ -1,0 +1,20 @@
+meta {
+  name: Add prescription to cart
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads/{{prescriptionUploadId}}/cart
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only, and only after approval. Adds every approved medicine to the cart and stores this upload as the cart's prescription reference. Existing quantities increase, up to 99.
+}

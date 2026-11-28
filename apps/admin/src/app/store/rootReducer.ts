@@ -6,6 +6,7 @@ import { couponsApi } from "@/features/coupons";
 import { leadsApi } from "@/features/leads";
 import { pharmaciesApi } from "@/features/pharmacies";
 import { prepApi } from "@/features/prep";
+import { prescriptionsApi } from "@/features/prescriptions";
 import { reviewsApi } from "@/features/reviews";
 import { supportApi } from "@/features/support";
 import { usersApi } from "@/features/users";
@@ -21,5 +22,6 @@ export const rootReducer = combineReducers({
   [appSectionsApi.reducerPath]: appSectionsApi.reducer,
   [couponsApi.reducerPath]: couponsApi.reducer,
   [prepApi.reducerPath]: prepApi.reducer,
+  [prescriptionsApi.reducerPath]: prescriptionsApi.reducer,
   [usersApi.reducerPath]: usersApi.reducer,
 });

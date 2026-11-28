@@ -1,0 +1,20 @@
+meta {
+  name: List my prescriptions
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only. Each row includes status, and approved rows include the medicines a pharmacist selected.
+}

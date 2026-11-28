@@ -178,6 +178,7 @@ describe("AppRouter", () => {
       "Home",
       "Pharmacies",
       "Reviews",
+      "Prescriptions",
       "Support",
       "Leads",
       "Manage Catalog",
@@ -191,6 +192,7 @@ describe("AppRouter", () => {
     ].map((label) => label.textContent);
     expect(sections).toEqual([
       "Pharmacies",
+      "Prescriptions",
       "Support",
       "Leads",
       "Catalog",
@@ -461,7 +463,13 @@ describe("AppRouter", () => {
     );
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ coupons: [], page: 1, size: 25, total: 0 })),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/api/v1/coupons") || url.includes("/pharmacy-owners")) {
+          return json({ coupons: [], owners: [], page: 1, size: 25, total: 0 });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
     );
     renderAt("/coupons");
     expect(await screen.findByRole("button", { name: "Coupons" })).toBeTruthy();

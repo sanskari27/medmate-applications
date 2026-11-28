@@ -10,6 +10,7 @@ import {
   canManageUsers,
   canPrepareInventory,
   canReview,
+  canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
   useAuthActions,
@@ -21,6 +22,7 @@ import { CouponsPage } from "@/features/coupons";
 import { LeadDetailPage, LeadsPage } from "@/features/leads";
 import { PharmacyDetailPage } from "@/features/pharmacies";
 import { PrepListPage, PrepSheetPage } from "@/features/prep";
+import { PrescriptionDetailPage, PrescriptionsPage } from "@/features/prescriptions";
 import { ReviewDetailPage, ReviewsPage } from "@/features/reviews";
 import { SupportCasePage, SupportPage } from "@/features/support";
 import { UsersPage } from "@/features/users";
@@ -35,6 +37,7 @@ export function AppRouter() {
   const blockedToken = session && !canUseAdminPortal(session.account) ? session.refreshToken : null;
   const items = navRoutes(session?.account);
   const review = canReview(session?.account);
+  const prescriptions = canReviewPrescriptions(session?.account);
   const support = canSupport(session?.account);
   const catalog = canManageCatalog(session?.account);
   const coupons = canManageCoupons(session?.account);
@@ -70,6 +73,7 @@ export function AppRouter() {
             .filter(
               (route) =>
                 route.path !== "/reviews" &&
+                route.path !== "/prescriptions" &&
                 route.path !== "/support" &&
                 route.path !== "/leads" &&
                 route.path !== "/catalog" &&
@@ -88,6 +92,16 @@ export function AppRouter() {
           <Route
             path="/reviews/:pharmacyId"
             element={review ? <ReviewDetailPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/prescriptions"
+            element={prescriptions ? <PrescriptionsPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/prescriptions/:prescriptionId"
+            element={
+              prescriptions ? <PrescriptionDetailPage /> : <Navigate to="/dashboard" replace />
+            }
           />
           <Route
             path="/support"

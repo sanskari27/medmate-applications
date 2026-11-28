@@ -1,0 +1,20 @@
+meta {
+  name: List prescription uploads
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/prescription-uploads?status=pending
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Platform admin or pharmacist staff. Lists uploads waiting for review. Omit status to include approved and rejected uploads.
+}

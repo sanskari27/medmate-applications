@@ -1,0 +1,20 @@
+meta {
+  name: Read my prescription
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads/{{prescriptionUploadId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only. The owner sees the rejection reason or the approved medicines.
+}
