@@ -100,7 +100,9 @@ public final class ProfileRules {
     }
 
     private static String requiredProblem(JsonNode body, String field, String label, int max) {
-        if (!body.hasNonNull(field) || text(body.get(field)) == null || text(body.get(field)).isBlank()) {
+        if (!body.hasNonNull(field)
+                || text(body.get(field)) == null
+                || text(body.get(field)).isBlank()) {
             return label + " is required";
         }
         return label + " is too long";

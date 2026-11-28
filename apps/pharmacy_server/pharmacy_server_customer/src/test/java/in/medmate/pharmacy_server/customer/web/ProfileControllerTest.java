@@ -41,8 +41,7 @@ class ProfileControllerTest {
 
     private final ProfileStore store = Mockito.mock(ProfileStore.class);
     private final IdentityStore accounts = Mockito.mock(IdentityStore.class);
-    private final ProfileService service =
-            new ProfileService(store, accounts, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ProfileService service = new ProfileService(store, accounts, Clock.fixed(NOW, ZoneOffset.UTC));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ProfileController(service))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();
@@ -118,7 +117,8 @@ class ProfileControllerTest {
     @Test
     void deleteDisablesTheAccountAndPartnerInterestIsStored() throws Exception {
         when(accounts.findAccount(CUSTOMER)).thenReturn(Optional.of(accountRow("Priya")));
-        mvc.perform(post("/api/v1/customer/profile/delete").principal(customer())).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/customer/profile/delete").principal(customer()))
+                .andExpect(status().isOk());
         verify(store).delete(CUSTOMER);
         verify(accounts).setDisabled(CUSTOMER, true);
 
@@ -128,7 +128,8 @@ class ProfileControllerTest {
                         .content("{\"pharmacyName\":\"HealthFirst\",\"area\":\"Jayanagar\",\"phone\":\"9845012345\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").isNotEmpty());
-        verify(store).insertInterest(any(), eq(CUSTOMER), eq("HealthFirst"), eq("Jayanagar"), eq("+919845012345"), eq(NOW));
+        verify(store)
+                .insertInterest(any(), eq(CUSTOMER), eq("HealthFirst"), eq("Jayanagar"), eq("+919845012345"), eq(NOW));
 
         mvc.perform(post("/api/v1/customer/partner-interest")
                         .principal(customer())
