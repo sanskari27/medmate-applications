@@ -42,8 +42,7 @@ public final class PrivacyRules {
                 || payments == null) {
             return fail("Privacy settings are required");
         }
-        return new Prepared(
-                new Values(location, notifications, camera, health, usage, offers, payments), null);
+        return new Prepared(new Values(location, notifications, camera, health, usage, offers, payments), null);
     }
 
     private static Boolean flag(JsonNode body, String field) {
