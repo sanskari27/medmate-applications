@@ -1,0 +1,35 @@
+meta {
+  name: Delete profile
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/profile/delete
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+tests {
+  test("a customer deletes their profile and disables the account", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Customer accounts only. Removes saved profile details and disables the account. Run this last; later customer calls for this session will fail.
+}

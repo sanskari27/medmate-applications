@@ -1,0 +1,57 @@
+meta {
+  name: Save profile
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/profile
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "displayName": "Priya Sharma",
+    "email": "priya@example.com",
+    "birthday": "1992-03-12",
+    "gender": "female",
+    "bloodGroup": "B+",
+    "allergies": ["penicillin"],
+    "allergyNote": "Seasonal pollen",
+    "emergencyName": "Arun Sharma",
+    "emergencyPhone": "{{examplePhone}}"
+  }
+}
+
+tests {
+  test("a customer saves profile and health details", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.displayName).to.equal("Priya Sharma");
+    expect(res.body.email).to.equal("priya@example.com");
+    expect(res.body.birthday).to.equal("1992-03-12");
+    expect(res.body.gender).to.equal("female");
+    expect(res.body.bloodGroup).to.equal("B+");
+    expect(res.body.allergies).to.eql(["penicillin"]);
+    expect(res.body.emergencyName).to.equal("Arun Sharma");
+  });
+}
+
+docs {
+  Customer accounts only. displayName is required. Gender is female, male, or other. Blood group is A+, A-, B+, B-, AB+, AB-, O+, or O-. Allergies are penicillin, sulfa, aspirin, painkillers, or none, and none cannot be combined with another. Emergency name and mobile are saved together or left blank.
+}

@@ -1,0 +1,45 @@
+meta {
+  name: Register partner interest
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/partner-interest
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "pharmacyName": "Sharma Medicals",
+    "area": "Jayanagar 4th Block",
+    "phone": "{{examplePhone}}"
+  }
+}
+
+tests {
+  test("a customer registers a pharmacy that wants to partner", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.id).to.be.a("string");
+  });
+}
+
+docs {
+  Customer accounts only. Stores the pharmacy name, Bengaluru area, and mobile. Each call inserts a new interest.
+}
