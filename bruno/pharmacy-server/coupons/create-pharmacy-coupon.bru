@@ -1,0 +1,43 @@
+meta {
+  name: Create pharmacy coupon
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/coupons
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:multipart-form {
+  coupon: {"code":"STORE10","title":"Store welcome","discountType":"pct","discountValue":10,"maxDiscount":"50.00","minOrder":"200.00","maxRedemptions":100,"maxPerCustomer":1,"active":true}
+  banner: @file(banner.png)
+}
+
+tests {
+  test("an approved owner or staff with offers:create adds a coupon for this pharmacy", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("Coupons cannot be created");
+      return;
+    }
+    expect(res.getStatus()).to.equal(201);
+    expect(res.body.coupon.code).to.equal("STORE10");
+    expect(res.body.coupon.banner.contentType).to.equal("image/png");
+  });
+}
+
+docs {
+  Multipart request. The coupon applies only at the signed-in pharmacy, even if the JSON names another scope.
+  The banner part is a JPEG, PNG, or WebP up to 2 MB.
+}

@@ -63,6 +63,29 @@ public class CouponController {
         return coupons.update(Current.require(authentication), id, coupon, read(banner));
     }
 
+    @GetMapping("/pharmacy/coupons")
+    public CouponViews.PharmacyList pharmacyList(Authentication authentication) {
+        return coupons.listForPharmacy(Current.require(authentication));
+    }
+
+    @PostMapping(path = "/pharmacy/coupons", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CouponViews.PharmacyOne> pharmacyCreate(
+            Authentication authentication,
+            @RequestPart("coupon") JsonNode coupon,
+            @RequestPart(value = "banner", required = false) MultipartFile banner) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(coupons.createForPharmacy(Current.require(authentication), coupon, read(banner)));
+    }
+
+    @PutMapping(path = "/pharmacy/coupons/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CouponViews.PharmacyOne pharmacyUpdate(
+            Authentication authentication,
+            @PathVariable UUID id,
+            @RequestPart("coupon") JsonNode coupon,
+            @RequestPart(value = "banner", required = false) MultipartFile banner) {
+        return coupons.updateForPharmacy(Current.require(authentication), id, coupon, read(banner));
+    }
+
     @GetMapping("/api/v1/customer/pharmacies/{pharmacyId}/coupons")
     public CouponViews.StoreOffers pharmacy(Authentication authentication, @PathVariable String pharmacyId) {
         return coupons.forPharmacy(Current.require(authentication), pharmacyId);

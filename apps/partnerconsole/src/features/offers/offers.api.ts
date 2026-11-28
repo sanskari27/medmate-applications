@@ -1,11 +1,12 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { apiClient } from "@/services/api";
 import type { Offer, OfferPayload } from "./model";
+import type { OnlineOffer } from "./online";
 
 export const offersApi = createApi({
   reducerPath: "offersApi",
   baseQuery: apiClient,
-  tagTypes: ["Offers"],
+  tagTypes: ["Offers", "OnlineOffers"],
   endpoints: (build) => ({
     listOffers: build.query<{ offers: Offer[] }, void>({
       query: () => ({ url: "/pharmacy/offers" }),
@@ -33,6 +34,22 @@ export const offersApi = createApi({
       }),
       invalidatesTags: ["Offers"],
     }),
+    listOnlineOffers: build.query<{ coupons: OnlineOffer[] }, void>({
+      query: () => ({ url: "/pharmacy/coupons" }),
+      providesTags: ["OnlineOffers"],
+    }),
+    createOnlineOffer: build.mutation<{ coupon: OnlineOffer }, FormData>({
+      query: (body) => ({ url: "/pharmacy/coupons", method: "POST", body }),
+      invalidatesTags: ["OnlineOffers"],
+    }),
+    updateOnlineOffer: build.mutation<{ coupon: OnlineOffer }, { id: string; body: FormData }>({
+      query: ({ id, body }) => ({
+        url: `/pharmacy/coupons/${encodeURIComponent(id)}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["OnlineOffers"],
+    }),
   }),
 });
 
@@ -41,4 +58,7 @@ export const {
   useCreateOfferMutation,
   useUpdateOfferMutation,
   useDeleteOfferMutation,
+  useListOnlineOffersQuery,
+  useCreateOnlineOfferMutation,
+  useUpdateOnlineOfferMutation,
 } = offersApi;

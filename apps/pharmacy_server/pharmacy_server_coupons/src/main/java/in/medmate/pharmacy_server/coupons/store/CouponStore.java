@@ -23,7 +23,7 @@ public class CouponStore {
             """
             c.id, c.code, c.title, c.discount_type, c.discount_value, c.max_discount, c.min_order,
             c.starts_at, c.ends_at, c.max_redemptions, c.max_per_customer, c.pharmacy_scope, c.active,
-            c.banner_key, c.banner_content_type, c.created_at, c.updated_at,
+            c.banner_key, c.banner_content_type, c.created_at, c.updated_at, c.owner_pharmacy_id,
             (SELECT COUNT(*) FROM coupon_redemption r WHERE r.coupon_id = c.id) AS redemption_count,
             (SELECT COUNT(*) FROM coupon_pharmacy p WHERE p.coupon_id = c.id) AS pharmacy_count
             """;
@@ -53,19 +53,26 @@ public class CouponStore {
             Instant createdAt,
             Instant updatedAt,
             int redemptionCount,
-            int pharmacyCount) {}
+            int pharmacyCount,
+            UUID ownerPharmacyId) {}
 
-    public CouponRow insert(UUID id, CouponRules.Draft draft, String bannerKey, String bannerContentType, Instant now) {
+    public CouponRow insert(
+            UUID id,
+            CouponRules.Draft draft,
+            String bannerKey,
+            String bannerContentType,
+            Instant now,
+            UUID ownerPharmacyId) {
         jdbc.sql(
                         """
                         INSERT INTO coupon (
                             id, code, title, discount_type, discount_value, max_discount, min_order,
                             starts_at, ends_at, max_redemptions, max_per_customer, pharmacy_scope, active,
-                            banner_key, banner_content_type, created_at, updated_at
+                            banner_key, banner_content_type, created_at, updated_at, owner_pharmacy_id
                         ) VALUES (
                             :id, :code, :title, :discountType, :discountValue, :maxDiscount, :minOrder,
                             :startsAt, :endsAt, :maxRedemptions, :maxPerCustomer, :pharmacyScope, :active,
-                            :bannerKey, :bannerContentType, :now, :now
+                            :bannerKey, :bannerContentType, :now, :now, :ownerPharmacyId
                         )
                         """)
                 .param("id", id)
@@ -84,6 +91,7 @@ public class CouponStore {
                 .param("bannerKey", bannerKey, Types.VARCHAR)
                 .param("bannerContentType", bannerContentType, Types.VARCHAR)
                 .param("now", Timestamp.from(now))
+                .param("ownerPharmacyId", ownerPharmacyId, Types.OTHER)
                 .update();
         replacePharmacies(id, draft.pharmacyIds());
         return row(
@@ -94,7 +102,8 @@ public class CouponStore {
                 now,
                 now,
                 0,
-                draft.pharmacyIds().size());
+                draft.pharmacyIds().size(),
+                ownerPharmacyId);
     }
 
     public Optional<CouponRow> update(
@@ -157,7 +166,8 @@ public class CouponStore {
 
     public List<CouponRow> page(int limit, int offset) {
         return jdbc.sql("SELECT " + COLUMNS
-                        + " FROM coupon c ORDER BY c.created_at DESC, c.id DESC LIMIT :limit OFFSET :offset")
+                        + " FROM coupon c WHERE c.owner_pharmacy_id IS NULL"
+                        + " ORDER BY c.created_at DESC, c.id DESC LIMIT :limit OFFSET :offset")
                 .param("limit", limit)
                 .param("offset", offset)
                 .query(CouponStore::map)
@@ -165,7 +175,26 @@ public class CouponStore {
     }
 
     public int count() {
-        return jdbc.sql("SELECT COUNT(*) FROM coupon").query(Integer.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM coupon WHERE owner_pharmacy_id IS NULL")
+                .query(Integer.class)
+                .single();
+    }
+
+    public List<CouponRow> ownedBy(UUID pharmacyId) {
+        return jdbc.sql("SELECT " + COLUMNS
+                        + " FROM coupon c WHERE c.owner_pharmacy_id = :pharmacy"
+                        + " ORDER BY c.created_at DESC, c.id DESC")
+                .param("pharmacy", pharmacyId)
+                .query(CouponStore::map)
+                .list();
+    }
+
+    public Optional<CouponRow> findOwned(UUID pharmacyId, UUID id) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM coupon c WHERE c.id = :id AND c.owner_pharmacy_id = :pharmacy")
+                .param("id", id)
+                .param("pharmacy", pharmacyId)
+                .query(CouponStore::map)
+                .optional();
     }
 
     public List<UUID> pharmacyIds(UUID couponId) {
@@ -252,7 +281,8 @@ public class CouponStore {
             Instant createdAt,
             Instant updatedAt,
             int redemptionCount,
-            int pharmacyCount) {
+            int pharmacyCount,
+            UUID ownerPharmacyId) {
         return new CouponRow(
                 id,
                 draft.code(),
@@ -272,7 +302,8 @@ public class CouponStore {
                 createdAt,
                 updatedAt,
                 redemptionCount,
-                pharmacyCount);
+                pharmacyCount,
+                ownerPharmacyId);
     }
 
     private static Timestamp timestamp(Instant instant) {
@@ -299,7 +330,8 @@ public class CouponStore {
                 instant(row, "created_at"),
                 instant(row, "updated_at"),
                 row.getInt("redemption_count"),
-                row.getInt("pharmacy_count"));
+                row.getInt("pharmacy_count"),
+                row.getObject("owner_pharmacy_id", UUID.class));
     }
 
     private static Instant instant(ResultSet row, String column) throws SQLException {

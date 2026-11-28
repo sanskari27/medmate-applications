@@ -83,7 +83,7 @@ describe("OffersPage", () => {
   it("shows an empty list", async () => {
     renderPage({ offers: [], products: [] }, ["offers:read", "offers:create"]);
     expect(await screen.findByText("No offers yet")).toBeTruthy();
-    expect(screen.getByText("Create a discount to attract online customers.")).toBeTruthy();
+    expect(screen.getByText("Create a discount for products sold in this pharmacy.")).toBeTruthy();
   });
 
   it("shows a percent offer and a single-medicine offer", async () => {
@@ -127,10 +127,61 @@ describe("OffersPage", () => {
     });
   });
 
+  it("lists a pharmacy coupon in Online offers", async () => {
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        permissions: ["offers:read", "offers:create", "offers:update"],
+      },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/coupons")) {
+          return json({
+            coupons: [
+              {
+                id: "coupon-1",
+                code: "STORE10",
+                title: "Store welcome",
+                discountType: "pct",
+                discountValue: "10.00",
+                maxDiscount: null,
+                minOrder: null,
+                startsAt: null,
+                endsAt: null,
+                maxRedemptions: null,
+                maxPerCustomer: 1,
+                active: true,
+                redemptions: 0,
+                banner: { contentType: "image/png", url: "https://files.example/banner.png" },
+              },
+            ],
+          });
+        }
+        return json({ offers: [], products: [] });
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <OffersPage />
+      </Provider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Online offers" })).toBeTruthy();
+    expect(await screen.findByText("STORE10")).toBeTruthy();
+    expect(screen.getByText("10% OFF")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create coupon" }));
+    expect(screen.getByRole("dialog", { name: "Create coupon" })).toBeTruthy();
+    expect(screen.getByLabelText("Coupon code")).toBeTruthy();
+  });
+
   it("hides create, pause, edit, and delete without those keys", async () => {
     renderPage(offers, ["offers:read"]);
     expect(await screen.findByText("NAMMA25")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create offer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create coupon" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Toggle offer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();

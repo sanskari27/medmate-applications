@@ -65,4 +65,24 @@ public final class CouponViews {
             String discount,
             String payable,
             Banner banner) {}
+
+    public record PharmacyCoupon(
+            UUID id,
+            String code,
+            String title,
+            String discountType,
+            String discountValue,
+            String maxDiscount,
+            String minOrder,
+            Instant startsAt,
+            Instant endsAt,
+            Integer maxRedemptions,
+            Integer maxPerCustomer,
+            boolean active,
+            int redemptions,
+            Banner banner) {}
+
+    public record PharmacyList(List<PharmacyCoupon> coupons) {}
+
+    public record PharmacyOne(PharmacyCoupon coupon) {}
 }

@@ -1,0 +1,45 @@
+meta {
+  name: Update pharmacy coupon
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/pharmacy/coupons/{{examplePharmacyId}}
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:multipart-form {
+  coupon: {"code":"STORE10","title":"Store welcome","discountType":"pct","discountValue":10,"active":false}
+}
+
+tests {
+  test("an approved owner or staff with offers:update edits this pharmacy's coupon", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("Coupons cannot be updated");
+      return;
+    }
+    if (res.getStatus() === 404) {
+      expect(res.body.detail).to.equal("Coupon was not found");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.coupon.active).to.equal(false);
+  });
+}
+
+docs {
+  Replace examplePharmacyId with the coupon id. The code cannot change, and the coupon stays limited to this pharmacy.
+  Omit the banner part to keep the current image.
+}

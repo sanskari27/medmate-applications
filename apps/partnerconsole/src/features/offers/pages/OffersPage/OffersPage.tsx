@@ -11,6 +11,7 @@ import { Text } from "@/components/ui/Text";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { cn } from "@/utils/className";
 import { OfferDialog } from "../../components/OfferDialog";
+import { OnlineOffersSection } from "./OnlineOffersSection";
 import {
   useCreateOfferMutation,
   useDeleteOfferMutation,
@@ -122,7 +123,7 @@ export function OffersPage() {
             <Heading level={3} className="mb-[5px] text-[15px]">
               No offers yet
             </Heading>
-            <Text>Create a discount to attract online customers.</Text>
+            <Text>Create a discount for products sold in this pharmacy.</Text>
           </Box>
         </Box>
       ) : null}
@@ -144,6 +145,7 @@ export function OffersPage() {
           ))}
         </Box>
       ) : null}
+      <OnlineOffersSection access={access} />
       {dialog ? (
         <OfferDialog
           offer={dialog === "create" ? null : dialog}

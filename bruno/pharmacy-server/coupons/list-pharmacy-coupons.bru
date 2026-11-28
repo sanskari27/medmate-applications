@@ -1,0 +1,36 @@
+meta {
+  name: List pharmacy coupons
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/coupons
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+tests {
+  test("an approved owner or staff with offers:read lists this pharmacy's coupons", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("Coupons cannot be read");
+      return;
+    }
+    expect(res.getStatus()).to.equal(200);
+    expect(res.body.coupons).to.be.an("array");
+  });
+}
+
+docs {
+  Coupons this pharmacy created for online checkout. Platform coupons are not included.
+}

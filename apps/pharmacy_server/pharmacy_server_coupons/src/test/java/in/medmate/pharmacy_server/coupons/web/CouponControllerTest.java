@@ -3,6 +3,7 @@ package in.medmate.pharmacy_server.coupons.web;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -95,14 +96,15 @@ class CouponControllerTest {
                         .principal(staff(StaffSubtype.SALES)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Banner is too large"));
-        verify(store, never()).insert(any(), any(), any(), any(), any());
+        verify(store, never()).insert(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void salesCanCreateACouponAndReplaceItsBanner() throws Exception {
         when(store.pharmaciesExist(any())).thenReturn(true);
         when(documents.url(any())).thenReturn("https://files.example/banner.png");
-        when(store.insert(any(), any(), any(), eq("image/png"), eq(NOW))).thenReturn(row(true, "all", null, null, 0));
+        when(store.insert(any(), any(), any(), eq("image/png"), eq(NOW), isNull()))
+                .thenReturn(row(true, "all", null, null, 0));
 
         mvc.perform(multipart("/api/v1/coupons")
                         .file(couponPart())
@@ -134,7 +136,7 @@ class CouponControllerTest {
     @Test
     void aDuplicateCodeRemovesTheUploadedBanner() throws Exception {
         when(store.pharmaciesExist(any())).thenReturn(true);
-        when(store.insert(any(), any(), any(), any(), any()))
+        when(store.insert(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new DuplicateKeyException("coupon_code_unique"));
 
         mvc.perform(multipart("/api/v1/coupons")
@@ -201,7 +203,8 @@ class CouponControllerTest {
                 row.createdAt(),
                 NOW,
                 0,
-                0);
+                0,
+                null);
     }
 
     private static CouponStore.CouponRow row(
@@ -225,7 +228,8 @@ class CouponControllerTest {
                 NOW,
                 NOW,
                 redemptions,
-                0);
+                0,
+                null);
     }
 
     private static AccountAuthentication staff(StaffSubtype subtype) {

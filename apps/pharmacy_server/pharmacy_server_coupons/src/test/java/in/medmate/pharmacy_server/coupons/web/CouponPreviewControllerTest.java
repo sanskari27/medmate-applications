@@ -176,7 +176,8 @@ class CouponPreviewControllerTest {
                 NOW,
                 NOW,
                 redemptions,
-                0);
+                0,
+                null);
     }
 
     private static AccountAuthentication customer() {
