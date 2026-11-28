@@ -1,0 +1,20 @@
+meta {
+  name: Cancel medicine request
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicine-requests/{{medicineRequestId}}/cancel
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only, and only while the request is pending.
+}

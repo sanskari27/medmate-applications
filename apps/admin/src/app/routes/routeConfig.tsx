@@ -29,6 +29,7 @@ import { DashboardPage } from "@/features/dashboard";
 import { LeadsPage } from "@/features/leads";
 import { PharmaciesPage } from "@/features/pharmacies";
 import { PrescriptionsPage } from "@/features/prescriptions";
+import { MedicineRequestsPage } from "@/features/requests";
 import { ReviewsPage } from "@/features/reviews";
 import { SupportPage } from "@/features/support";
 import { UsersPage } from "@/features/users";
@@ -69,6 +70,15 @@ export const appRoutes: AppRoute[] = [
     group: "Prescriptions",
     icon: <IconRx size={19} />,
     element: <PrescriptionsPage />,
+  },
+  {
+    path: "/medicine-requests",
+    label: "Medicine requests",
+    title: "Medicine requests",
+    sub: "Pharmacist review",
+    group: "Prescriptions",
+    icon: <IconRx size={19} />,
+    element: <MedicineRequestsPage />,
   },
   {
     path: "/support",
@@ -137,7 +147,8 @@ export const appRoutes: AppRoute[] = [
 export function navRoutes(account: Account | null | undefined): AppRoute[] {
   return appRoutes.filter((route) => {
     if (route.path === "/reviews") return canReview(account);
-    if (route.path === "/prescriptions") return canReviewPrescriptions(account);
+    if (route.path === "/prescriptions" || route.path === "/medicine-requests")
+      return canReviewPrescriptions(account);
     if (route.path === "/support" || route.path === "/leads") return canSupport(account);
     if (route.path === "/catalog" || route.path === "/app-sections")
       return canManageCatalog(account);

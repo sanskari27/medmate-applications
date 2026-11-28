@@ -1,0 +1,1 @@
+export { MedicineRequestDetailPage } from "./MedicineRequestDetailPage";

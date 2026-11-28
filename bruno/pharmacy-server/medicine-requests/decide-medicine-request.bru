@@ -1,0 +1,27 @@
+meta {
+  name: Decide medicine request
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/medicine-requests/{{medicineRequestId}}/decision
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "decision": "complete"
+  }
+}
+
+docs {
+  Platform admin or pharmacist staff, and only while the request is pending. complete marks it completed. reject needs a reason.
+}
