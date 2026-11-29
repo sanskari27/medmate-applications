@@ -22,14 +22,14 @@ public class CartStore {
         this.jdbc = jdbc;
     }
 
-    public record CartRow(UUID accountId, String couponCode, UUID prescriptionUploadId) {}
+    public record CartRow(UUID accountId, String couponCode, UUID prescriptionUploadId, String paymentMethod) {}
 
     public record LineRow(String productId, int qty) {}
 
     public Optional<CartRow> find(UUID accountId) {
         return jdbc.sql(
                         """
-                        SELECT account_id, coupon_code, prescription_upload_id
+                        SELECT account_id, coupon_code, prescription_upload_id, payment_method
                         FROM customer_cart WHERE account_id = :account
                         """)
                 .param("account", accountId)
@@ -158,6 +158,29 @@ public class CartStore {
                 .update();
     }
 
+    public void paymentMethod(UUID accountId, String paymentMethod, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_cart
+                        SET payment_method = :payment, updated_at = :now
+                        WHERE account_id = :account
+                        """)
+                .param("account", accountId)
+                .param("payment", paymentMethod, Types.VARCHAR)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
+    public void clear(UUID accountId, Instant now) {
+        jdbc.sql("DELETE FROM customer_cart_line WHERE account_id = :account")
+                .param("account", accountId)
+                .update();
+        replacePharmacies(accountId, List.of(), now);
+        coupon(accountId, null, now);
+        attachPrescription(accountId, null, now);
+        paymentMethod(accountId, null, now);
+    }
+
     private void touch(UUID accountId, Instant now) {
         jdbc.sql("UPDATE customer_cart SET updated_at = :now WHERE account_id = :account")
                 .param("account", accountId)
@@ -169,6 +192,7 @@ public class CartStore {
         return new CartRow(
                 row.getObject("account_id", UUID.class),
                 row.getString("coupon_code"),
-                row.getObject("prescription_upload_id", UUID.class));
+                row.getObject("prescription_upload_id", UUID.class),
+                row.getString("payment_method"));
     }
 }

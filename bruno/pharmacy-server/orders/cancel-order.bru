@@ -1,0 +1,20 @@
+meta {
+  name: Cancel order
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/orders/00000000-0000-0000-0000-000000000000/cancel
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only. Cancels an order that is still in CONFIRMATION_PENDING. Later statuses return 409.
+}

@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.cart.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.cart.CartRules;
+import in.medmate.pharmacy_server.cart.StackRules;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.catalog.CatalogDocuments;
 import in.medmate.pharmacy_server.catalog.CatalogStore;
@@ -21,10 +22,12 @@ import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -39,8 +42,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class CartService {
 
     static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
+    static final String CURRENCY = "INR";
     private static final Pattern COUPON = Pattern.compile("[A-Z0-9-]{4,20}");
     private static final String SELECT_ADDRESS = "Select a delivery address";
+    private static final String RX_NOT_UPLOADED = "NOT_UPLOADED";
+    private static final String RX_PENDING_VERIFICATION = "PENDING_VERIFICATION";
+    private static final String RX_VERIFIED = "VERIFIED";
+    private static final String RX_REJECTED = "REJECTED";
 
     private final CartStore carts;
     private final AddressStore addresses;
@@ -48,6 +56,8 @@ public class CartService {
     private final StockStore stock;
     private final CatalogStore catalog;
     private final CouponService coupons;
+    private final CartPrescriptionReader prescriptions;
+    private final CartOptions options;
     private final Clock clock;
 
     public CartService(
@@ -57,6 +67,8 @@ public class CartService {
             StockStore stock,
             CatalogStore catalog,
             CouponService coupons,
+            CartPrescriptionReader prescriptions,
+            CartOptions options,
             Clock clock) {
         this.carts = carts;
         this.addresses = addresses;
@@ -64,12 +76,26 @@ public class CartService {
         this.stock = stock;
         this.catalog = catalog;
         this.coupons = coupons;
+        this.prescriptions = prescriptions;
+        this.options = options;
         this.clock = clock;
     }
 
     public CartViews.Cart get(AccountPrincipal actor) {
         requireCustomer(actor);
         return view(actor);
+    }
+
+    /**
+     * Builds the priced cart for checkout: same data as the view, but fails with a clear problem
+     * when any checkout blocker is still open.
+     */
+    public CartViews.Cart checkoutView(AccountPrincipal actor) {
+        CartViews.Cart cart = view(actor);
+        if (!cart.checkoutAllowed()) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "Checkout blocked", String.join(", ", cart.checkoutBlockers()));
+        }
+        return cart;
     }
 
     @Transactional
@@ -130,33 +156,311 @@ public class CartService {
         return view(actor);
     }
 
+    @Transactional
+    public CartViews.Cart savePaymentMethod(AccountPrincipal actor, JsonNode body) {
+        requireCustomer(actor);
+        CartRules.PaymentChoice choice = CartRules.paymentMethod(body);
+        if (choice.problem() != null) {
+            throw bad(choice.problem());
+        }
+        if (!options.paymentEnabled(choice.type())) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        carts.ensure(actor.id(), clock.instant());
+        carts.paymentMethod(actor.id(), choice.type(), clock.instant());
+        return view(actor);
+    }
+
+    @Transactional
+    public CartViews.Cart attachPrescription(AccountPrincipal actor, JsonNode body) {
+        requireCustomer(actor);
+        UUID uploadId = CartRules.prescriptionUploadId(body);
+        Optional<CartPrescriptionReader.Upload> upload =
+                uploadId == null ? Optional.empty() : prescriptions.find(actor.id(), uploadId);
+        if (uploadId == null || upload.isEmpty()) {
+            throw new ApiProblem(HttpStatus.NOT_FOUND, "Not found", "Prescription was not found");
+        }
+        carts.ensure(actor.id(), clock.instant());
+        carts.attachPrescription(actor.id(), uploadId, clock.instant());
+        return view(actor);
+    }
+
     private CartViews.Cart view(AccountPrincipal actor) {
         CartStore.CartRow cart = carts.find(actor.id()).orElse(null);
         List<CartStore.LineRow> stored = cart == null ? List.of() : carts.lines(actor.id());
         List<UUID> chosen = cart == null ? List.of() : carts.pharmacies(actor.id());
         String couponCode = cart == null ? null : cart.couponCode();
         UUID prescriptionUploadId = cart == null ? null : cart.prescriptionUploadId();
+        String paymentMethod = cart == null ? null : cart.paymentMethod();
         AddressStore.AddressRow address = addresses.selected(actor.id()).orElse(null);
         List<CartRules.Line> lines = new ArrayList<>();
         for (CartStore.LineRow row : stored) {
             lines.add(new CartRules.Line(row.productId(), row.qty()));
         }
-        CartRules.Arrangement arrangement =
-                CartRules.arrange(lines, address == null ? List.of() : offers(address, lines), chosen);
         Map<String, String> names = names(lines);
-        Priced priced = price(actor.id(), couponCode, arrangement);
+        Map<String, Boolean> rx = rxFlags(lines);
+        List<CartRules.Offer> offers = address == null ? List.of() : offers(address, lines);
+        Market market = new Market(offers);
+        StackRules.Selection selection = StackRules.select(lines, offers);
+        StackRules.Stack selected = selectedStack(selection.stacks(), chosen);
+        Map<String, UUID> assignment = selected == null ? Map.of() : selected.assignment();
         List<CartViews.Line> lineViews = new ArrayList<>();
-        for (CartRules.LinePlan line : arrangement.lines()) {
-            lineViews.add(lineView(line, names.getOrDefault(line.productId(), line.productId())));
+        for (CartRules.Line line : lines) {
+            lineViews.add(lineView(
+                    line,
+                    assignment.get(line.productId()),
+                    names.getOrDefault(line.productId(), line.productId()),
+                    rx.getOrDefault(line.productId(), false),
+                    market));
         }
+        Priced priced = price(actor.id(), couponCode, selection.stacks(), selected, market, lines);
+        CartViews.Prescription prescription = prescription(lines, rx, prescriptionUploadId, actor);
+        List<String> blockers = blockers(lines, address, selected, prescription, paymentMethod);
         return new CartViews.Cart(
                 lineViews,
+                priced.stacks(),
+                selection.unfulfillableItems(),
                 priced.pharmacies(),
                 couponCode == null ? null : new CartViews.CouponAttachment(couponCode, priced.couponProblem()),
-                priced.totals(),
-                arrangement.selectionSource(),
+                prescription,
+                totals(priced, paymentMethod),
+                paymentMethods(),
+                selected != null && sameSet(chosen, selected.pharmacyIds()) ? CartRules.CHOSEN : CartRules.RECOMMENDED,
                 address == null ? SELECT_ADDRESS : null,
+                blockers.isEmpty(),
+                blockers,
+                paymentMethod,
                 prescriptionUploadId);
+    }
+
+    private static StackRules.Stack selectedStack(List<StackRules.Stack> stacks, List<UUID> chosen) {
+        if (chosen == null || chosen.isEmpty()) {
+            return stacks.isEmpty() ? null : stacks.get(0);
+        }
+        for (StackRules.Stack stack : stacks) {
+            if (sameSet(chosen, stack.pharmacyIds())) {
+                return stack;
+            }
+        }
+        return stacks.isEmpty() ? null : stacks.get(0);
+    }
+
+    private static boolean sameSet(List<UUID> left, List<UUID> right) {
+        return Set.copyOf(left).equals(Set.copyOf(right));
+    }
+
+    private Priced price(
+            UUID customerId,
+            String couponCode,
+            List<StackRules.Stack> stacks,
+            StackRules.Stack selected,
+            Market market,
+            List<CartRules.Line> lines) {
+        boolean couponMissing = couponCode != null
+                && coupons.quoteFor(customerId, couponCode, BigDecimal.ONE, null)
+                        .isEmpty();
+        String couponProblem = couponMissing ? "Coupon is not recognised" : null;
+        BigDecimal merchandise = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal delivery = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal discount = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal payable = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        List<CartViews.Stack> stackViews = new ArrayList<>();
+        int rank = 0;
+        for (StackRules.Stack stack : stacks) {
+            rank++;
+            boolean isSelected = stack == selected;
+            List<CartViews.StackPharmacy> pharmacies = new ArrayList<>();
+            BigDecimal stackTotal = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+            for (UUID pharmacy : stack.pharmacyIds()) {
+                List<String> assigned = assignedTo(pharmacy, stack.assignment());
+                BigDecimal groupMerchandise = market.merchandise(pharmacy, assigned, lines);
+                Double distance = market.distance(pharmacy);
+                DeliveryChargePolicy.Quote charge = DeliveryChargePolicy.quote(distance == null ? 0.0 : distance);
+                BigDecimal groupDelivery =
+                        assigned.isEmpty() ? BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY) : charge.amount();
+                BigDecimal groupDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+                String problem = null;
+                if (isSelected && !assigned.isEmpty() && couponCode != null) {
+                    if (couponMissing) {
+                        problem = "Coupon is not recognised";
+                    } else {
+                        Optional<CouponRules.Quote> quote =
+                                coupons.quoteFor(customerId, couponCode, groupMerchandise, pharmacy);
+                        if (quote.isEmpty()) {
+                            problem = "Coupon is not recognised";
+                        } else if (quote.get().problem() != null) {
+                            problem = quote.get().problem();
+                        } else {
+                            groupDiscount = quote.get().discount();
+                        }
+                    }
+                }
+                BigDecimal groupPayable = CartRules.payable(groupMerchandise, groupDiscount, groupDelivery);
+                if (isSelected && !assigned.isEmpty()) {
+                    merchandise = merchandise.add(groupMerchandise);
+                    delivery = delivery.add(groupDelivery);
+                    discount = discount.add(groupDiscount);
+                    payable = payable.add(groupPayable);
+                }
+                if (!assigned.isEmpty()) {
+                    stackTotal = stackTotal.add(groupPayable);
+                }
+                pharmacies.add(new CartViews.StackPharmacy(
+                        pharmacy,
+                        market.name(pharmacy),
+                        distance,
+                        assigned,
+                        money(groupMerchandise),
+                        distance == null
+                                ? null
+                                : new CartViews.DeliveryCharge(
+                                        money(DeliveryChargePolicy.quote(distance)
+                                                .amount()),
+                                        distance),
+                        money(groupDiscount),
+                        problem,
+                        money(groupPayable)));
+            }
+            stackViews.add(
+                    new CartViews.Stack(rank, stack.pharmacyIds().size(), pharmacies, money(stackTotal), isSelected));
+        }
+        List<CartViews.Pharmacy> pharmacies = pharmacyViews(market, lines, selected);
+        return new Priced(stackViews, pharmacies, couponProblem, merchandise, delivery, discount, payable);
+    }
+
+    private List<CartViews.Pharmacy> pharmacyViews(
+            Market market, List<CartRules.Line> lines, StackRules.Stack selected) {
+        List<CartViews.Pharmacy> views = new ArrayList<>();
+        for (UUID pharmacy : market.pharmacies()) {
+            List<String> supply = market.supply(pharmacy, lines);
+            boolean eligible = !supply.isEmpty();
+            List<String> assigned = selected == null ? List.of() : assignedTo(pharmacy, selected.assignment());
+            boolean inStack = selected != null && selected.pharmacyIds().contains(pharmacy);
+            Double distance = eligible ? market.distance(pharmacy) : null;
+            DeliveryChargePolicy.Quote charge = distance == null
+                    ? new DeliveryChargePolicy.Quote(BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY), 0)
+                    : DeliveryChargePolicy.quote(distance);
+            BigDecimal groupMerchandise = inStack ? market.merchandise(pharmacy, assigned, lines) : BigDecimal.ZERO;
+            views.add(new CartViews.Pharmacy(
+                    pharmacy,
+                    eligible ? market.name(pharmacy) : null,
+                    distance,
+                    inStack,
+                    inStack,
+                    eligible,
+                    supply,
+                    assigned,
+                    money(groupMerchandise),
+                    distance == null ? null : new CartViews.DeliveryCharge(money(charge.amount()), charge.distanceKm()),
+                    money(BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY)),
+                    null,
+                    money(BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY))));
+        }
+        views.sort(Comparator.<CartViews.Pharmacy>comparingDouble(
+                        pharmacy -> pharmacy.distanceKm() == null ? Double.MAX_VALUE : pharmacy.distanceKm())
+                .thenComparing(CartViews.Pharmacy::pharmacyId));
+        return views;
+    }
+
+    private static List<String> assignedTo(UUID pharmacy, Map<String, UUID> assignment) {
+        List<String> ids = new ArrayList<>();
+        for (Map.Entry<String, UUID> entry : assignment.entrySet()) {
+            if (pharmacy.equals(entry.getValue())) {
+                ids.add(entry.getKey());
+            }
+        }
+        return ids;
+    }
+
+    private static List<String> blockers(
+            List<CartRules.Line> lines,
+            AddressStore.AddressRow address,
+            StackRules.Stack selected,
+            CartViews.Prescription prescription,
+            String paymentMethod) {
+        List<String> blockers = new ArrayList<>();
+        if (lines.isEmpty()) {
+            blockers.add("EMPTY_CART");
+        }
+        if (address == null) {
+            blockers.add("SELECT_ADDRESS");
+        }
+        if (selected == null && !lines.isEmpty()) {
+            blockers.add("NO_STACK");
+        }
+        if (paymentMethod == null && !lines.isEmpty()) {
+            blockers.add("SELECT_PAYMENT_METHOD");
+        }
+        if (prescription.required()
+                && !prescription.items().stream().allMatch(item -> RX_VERIFIED.equals(item.status()))) {
+            blockers.add("PRESCRIPTION_REQUIRED");
+        }
+        return blockers;
+    }
+
+    private CartViews.Prescription prescription(
+            List<CartRules.Line> lines,
+            Map<String, Boolean> rxFlags,
+            UUID prescriptionUploadId,
+            AccountPrincipal actor) {
+        String uploadStatus = prescriptionUploadId == null
+                ? null
+                : prescriptions
+                        .find(actor.id(), prescriptionUploadId)
+                        .map(CartPrescriptionReader.Upload::status)
+                        .orElse(null);
+        List<CartViews.PrescriptionItem> items = new ArrayList<>();
+        boolean required = false;
+        for (CartRules.Line line : lines) {
+            if (!rxFlags.getOrDefault(line.productId(), false)) {
+                continue;
+            }
+            required = true;
+            items.add(new CartViews.PrescriptionItem(line.productId(), rxStatus(uploadStatus)));
+        }
+        return new CartViews.Prescription(required, items);
+    }
+
+    private static String rxStatus(String uploadStatus) {
+        if (uploadStatus == null) {
+            return RX_NOT_UPLOADED;
+        }
+        return switch (uploadStatus) {
+            case "pending" -> RX_PENDING_VERIFICATION;
+            case "approved" -> RX_VERIFIED;
+            case "rejected" -> RX_REJECTED;
+            default -> RX_NOT_UPLOADED;
+        };
+    }
+
+    private List<CartViews.PaymentMethod> paymentMethods() {
+        List<CartViews.PaymentMethod> methods = new ArrayList<>();
+        for (String type : List.of(CartRules.COD, CartRules.CARD, CartRules.UPI)) {
+            boolean enabled = options.paymentEnabled(type);
+            methods.add(new CartViews.PaymentMethod(
+                    type, enabled, enabled || CartRules.COD.equals(type) ? null : "COMING_SOON"));
+        }
+        return methods;
+    }
+
+    private CartViews.Totals totals(Priced priced, String paymentMethod) {
+        BigDecimal codFee = CartRules.COD.equals(paymentMethod)
+                ? options.codFee()
+                : BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal fees = options.taxTotal()
+                .add(options.platformFee())
+                .add(options.handlingFee())
+                .add(codFee);
+        return new CartViews.Totals(
+                CURRENCY,
+                money(priced.merchandise()),
+                money(priced.delivery()),
+                money(priced.discount()),
+                money(options.taxTotal()),
+                money(options.platformFee()),
+                money(options.handlingFee()),
+                money(codFee),
+                money(priced.payable().add(fees)));
     }
 
     private List<CartRules.Offer> offers(AddressStore.AddressRow address, List<CartRules.Line> lines) {
@@ -195,77 +499,20 @@ public class CartService {
         return offers;
     }
 
-    private Priced price(UUID customerId, String couponCode, CartRules.Arrangement arrangement) {
-        boolean missing = couponCode != null
-                && coupons.quoteFor(customerId, couponCode, BigDecimal.ONE, null)
-                        .isEmpty();
-        BigDecimal merchandise = BigDecimal.ZERO;
-        BigDecimal delivery = BigDecimal.ZERO;
-        BigDecimal discount = BigDecimal.ZERO;
-        BigDecimal payable = BigDecimal.ZERO;
-        String couponProblem = missing ? "Coupon is not recognised" : null;
-        List<CartViews.Pharmacy> pharmacies = new ArrayList<>();
-        for (CartRules.PharmacyPlan plan : arrangement.pharmacies()) {
-            BigDecimal groupMerchandise = plan.merchandise();
-            DeliveryChargePolicy.Quote charge = plan.distanceKm() == null
-                    ? new DeliveryChargePolicy.Quote(BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY), 0)
-                    : DeliveryChargePolicy.quote(plan.distanceKm());
-            BigDecimal groupDelivery = plan.assignedProductIds().isEmpty()
-                    ? BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY)
-                    : charge.amount();
-            BigDecimal groupDiscount = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
-            String problem = null;
-            if (!plan.assignedProductIds().isEmpty() && couponCode != null) {
-                if (missing) {
-                    problem = "Coupon is not recognised";
-                } else {
-                    Optional<CouponRules.Quote> quote =
-                            coupons.quoteFor(customerId, couponCode, groupMerchandise, plan.pharmacyId());
-                    if (quote.isEmpty()) {
-                        problem = "Coupon is not recognised";
-                    } else if (quote.get().problem() != null) {
-                        problem = quote.get().problem();
-                    } else {
-                        groupDiscount = quote.get().discount();
-                    }
-                }
+    private CartViews.Line lineView(
+            CartRules.Line line, UUID assigned, String name, boolean requiresPrescription, Market market) {
+        List<CartRules.Offer> alternatives = new ArrayList<>();
+        for (CartRules.Offer offer : market.offersFor(line.productId())) {
+            if (offer.availableQty() >= line.qty()) {
+                alternatives.add(offer);
             }
-            BigDecimal groupPayable = CartRules.payable(groupMerchandise, groupDiscount, groupDelivery);
-            if (!plan.assignedProductIds().isEmpty()) {
-                merchandise = merchandise.add(groupMerchandise);
-                delivery = delivery.add(groupDelivery);
-                discount = discount.add(groupDiscount);
-                payable = payable.add(groupPayable);
-            }
-            CartViews.DeliveryCharge deliveryView = plan.distanceKm() == null
-                    ? null
-                    : new CartViews.DeliveryCharge(money(charge.amount()), charge.distanceKm());
-            pharmacies.add(new CartViews.Pharmacy(
-                    plan.pharmacyId(),
-                    plan.name(),
-                    plan.distanceKm(),
-                    plan.recommended(),
-                    plan.selected(),
-                    plan.eligible(),
-                    plan.productIds(),
-                    plan.assignedProductIds(),
-                    money(groupMerchandise),
-                    deliveryView,
-                    money(groupDiscount),
-                    problem,
-                    money(groupPayable)));
         }
-        return new Priced(
-                pharmacies,
-                couponProblem,
-                new CartViews.Totals(money(merchandise), money(delivery), money(discount), money(payable)));
-    }
-
-    private CartViews.Line lineView(CartRules.LinePlan line, String name) {
-        List<CartViews.Alternative> alternatives = new ArrayList<>();
-        for (CartRules.Offer offer : line.alternatives()) {
+        alternatives.sort(
+                Comparator.comparingDouble(CartRules.Offer::distanceKm).thenComparing(CartRules.Offer::pharmacyId));
+        List<CartViews.Alternative> alternativeViews = new ArrayList<>();
+        for (CartRules.Offer offer : alternatives) {
             DeliveryChargePolicy.Quote charge = DeliveryChargePolicy.quote(offer.distanceKm());
-            alternatives.add(new CartViews.Alternative(
+            alternativeViews.add(new CartViews.Alternative(
                     offer.pharmacyId(),
                     offer.pharmacyName(),
                     offer.distanceKm(),
@@ -274,16 +521,33 @@ public class CartService {
                     offer.availableQty(),
                     new CartViews.DeliveryCharge(money(charge.amount()), charge.distanceKm())));
         }
+        CartRules.Offer chosen = assigned == null ? null : market.offer(assigned, line.productId());
+        if (chosen == null || chosen.availableQty() < line.qty()) {
+            return new CartViews.Line(
+                    line.productId(),
+                    name,
+                    line.qty(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    false,
+                    requiresPrescription,
+                    alternativeViews);
+        }
+        BigDecimal total =
+                chosen.onlinePrice().multiply(BigDecimal.valueOf(line.qty())).setScale(2, RoundingMode.HALF_UP);
         return new CartViews.Line(
                 line.productId(),
                 name,
                 line.qty(),
-                line.assignedPharmacyId(),
-                money(line.onlineMrp()),
-                money(line.onlinePrice()),
-                money(line.lineTotal()),
-                line.available(),
-                alternatives);
+                chosen.pharmacyId(),
+                money(chosen.onlineMrp()),
+                money(chosen.onlinePrice()),
+                money(total),
+                true,
+                requiresPrescription,
+                alternativeViews);
     }
 
     private Map<String, String> names(List<CartRules.Line> lines) {
@@ -303,6 +567,25 @@ public class CartService {
             names.put(fmcg.productId(), label(fmcg.displayName(), fmcg.productName()));
         }
         return names;
+    }
+
+    private Map<String, Boolean> rxFlags(List<CartRules.Line> lines) {
+        if (lines.isEmpty()) {
+            return Map.of();
+        }
+        List<String> ids = new ArrayList<>();
+        for (CartRules.Line line : lines) {
+            ids.add(line.productId());
+        }
+        CatalogStore.Found found = catalog.findMany(ids);
+        Map<String, Boolean> flags = new LinkedHashMap<>();
+        for (CatalogDocuments.DrugDetail drug : found.drug()) {
+            flags.put(drug.productId(), drug.prescriptionRequired());
+        }
+        for (CatalogDocuments.FmcgDetail fmcg : found.fmcg()) {
+            flags.put(fmcg.productId(), false);
+        }
+        return flags;
     }
 
     private boolean known(String productId) {
@@ -348,5 +631,84 @@ public class CartService {
         return new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", detail);
     }
 
-    private record Priced(List<CartViews.Pharmacy> pharmacies, String couponProblem, CartViews.Totals totals) {}
+    /** Offers indexed by pharmacy and product. */
+    private static final class Market {
+
+        private final Map<UUID, Map<String, CartRules.Offer>> shelves;
+        private final Map<UUID, CartRules.Offer> anyOffer;
+        private final Map<String, List<CartRules.Offer>> byProduct;
+
+        Market(List<CartRules.Offer> offers) {
+            this.shelves = new LinkedHashMap<>();
+            this.anyOffer = new LinkedHashMap<>();
+            this.byProduct = new LinkedHashMap<>();
+            for (CartRules.Offer offer : offers) {
+                shelves.computeIfAbsent(offer.pharmacyId(), key -> new LinkedHashMap<>())
+                        .put(offer.productId(), offer);
+                anyOffer.putIfAbsent(offer.pharmacyId(), offer);
+                byProduct
+                        .computeIfAbsent(offer.productId(), key -> new ArrayList<>())
+                        .add(offer);
+            }
+        }
+
+        List<UUID> pharmacies() {
+            return new ArrayList<>(anyOffer.keySet());
+        }
+
+        CartRules.Offer offer(UUID pharmacyId, String productId) {
+            return shelves.getOrDefault(pharmacyId, Map.of()).get(productId);
+        }
+
+        List<CartRules.Offer> offersFor(String productId) {
+            return byProduct.getOrDefault(productId, List.of());
+        }
+
+        String name(UUID pharmacyId) {
+            CartRules.Offer offer = anyOffer.get(pharmacyId);
+            return offer == null ? null : offer.pharmacyName();
+        }
+
+        Double distance(UUID pharmacyId) {
+            CartRules.Offer offer = anyOffer.get(pharmacyId);
+            return offer == null ? null : offer.distanceKm();
+        }
+
+        List<String> supply(UUID pharmacyId, List<CartRules.Line> lines) {
+            List<String> ids = new ArrayList<>();
+            for (CartRules.Line line : lines) {
+                CartRules.Offer offer = offer(pharmacyId, line.productId());
+                if (offer != null && offer.availableQty() >= line.qty()) {
+                    ids.add(line.productId());
+                }
+            }
+            return ids;
+        }
+
+        BigDecimal merchandise(UUID pharmacyId, List<String> productIds, List<CartRules.Line> lines) {
+            Map<String, Integer> quantities = new LinkedHashMap<>();
+            for (CartRules.Line line : lines) {
+                quantities.put(line.productId(), line.qty());
+            }
+            BigDecimal total = BigDecimal.ZERO;
+            for (String productId : productIds) {
+                CartRules.Offer shelf = offer(pharmacyId, productId);
+                Integer qty = quantities.get(productId);
+                if (shelf == null || qty == null) {
+                    continue;
+                }
+                total = total.add(shelf.onlinePrice().multiply(BigDecimal.valueOf(qty)));
+            }
+            return total.setScale(2, RoundingMode.HALF_UP);
+        }
+    }
+
+    private record Priced(
+            List<CartViews.Stack> stacks,
+            List<CartViews.Pharmacy> pharmacies,
+            String couponProblem,
+            BigDecimal merchandise,
+            BigDecimal delivery,
+            BigDecimal discount,
+            BigDecimal payable) {}
 }

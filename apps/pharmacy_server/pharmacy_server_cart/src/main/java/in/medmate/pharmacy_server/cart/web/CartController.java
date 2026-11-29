@@ -52,4 +52,14 @@ public class CartController {
     public CartViews.Cart clearCoupon(Authentication authentication) {
         return cart.clearCoupon(Current.require(authentication));
     }
+
+    @PutMapping("/api/v1/customer/cart/payment-method")
+    public CartViews.Cart savePaymentMethod(Authentication authentication, @RequestBody JsonNode body) {
+        return cart.savePaymentMethod(Current.require(authentication), body);
+    }
+
+    @PutMapping("/api/v1/customer/cart/prescription")
+    public CartViews.Cart attachPrescription(Authentication authentication, @RequestBody JsonNode body) {
+        return cart.attachPrescription(Current.require(authentication), body);
+    }
 }

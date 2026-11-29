@@ -1,0 +1,20 @@
+meta {
+  name: List my orders
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/orders
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only. Lists the customer's orders, newest first, with lines, pharmacy breakdown, billing, and the status event history.
+}

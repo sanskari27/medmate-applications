@@ -1,0 +1,281 @@
+package in.medmate.pharmacy_server.orders.store;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@Profile({"local", "prod", "identity-it"})
+public class OrderStore {
+
+    private final JdbcClient jdbc;
+
+    public OrderStore(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record OrderRow(
+            UUID id,
+            UUID accountId,
+            UUID addressId,
+            String paymentMethod,
+            String couponCode,
+            UUID prescriptionUploadId,
+            String status,
+            String currency,
+            BigDecimal merchandise,
+            BigDecimal delivery,
+            BigDecimal discount,
+            BigDecimal taxTotal,
+            BigDecimal platformFee,
+            BigDecimal handlingFee,
+            BigDecimal codFee,
+            BigDecimal payable,
+            Instant createdAt,
+            Instant updatedAt) {}
+
+    public record PharmacyRow(
+            UUID orderId,
+            UUID pharmacyId,
+            BigDecimal merchandise,
+            BigDecimal delivery,
+            BigDecimal discount,
+            BigDecimal payable) {}
+
+    public record LineRow(
+            UUID orderId,
+            String productId,
+            String name,
+            int qty,
+            UUID pharmacyId,
+            BigDecimal unitPrice,
+            BigDecimal lineTotal,
+            boolean requiresPrescription) {}
+
+    public record EventRow(UUID orderId, String status, Instant occurredAt) {}
+
+    public void insert(OrderRow order) {
+        jdbc.sql(
+                        """
+                        INSERT INTO customer_order (
+                          id, account_id, address_id, payment_method, coupon_code, prescription_upload_id,
+                          status, currency, merchandise, delivery, discount, tax_total, platform_fee,
+                          handling_fee, cod_fee, payable, created_at, updated_at)
+                        VALUES (:id, :account, :address, :payment, :coupon, :prescription,
+                          :status, :currency, :merchandise, :delivery, :discount, :tax, :platform,
+                          :handling, :cod, :payable, :created, :updated)
+                        """)
+                .param("id", order.id())
+                .param("account", order.accountId())
+                .param("address", order.addressId())
+                .param("payment", order.paymentMethod())
+                .param("coupon", order.couponCode(), java.sql.Types.VARCHAR)
+                .param("prescription", order.prescriptionUploadId())
+                .param("status", order.status())
+                .param("currency", order.currency())
+                .param("merchandise", order.merchandise())
+                .param("delivery", order.delivery())
+                .param("discount", order.discount())
+                .param("tax", order.taxTotal())
+                .param("platform", order.platformFee())
+                .param("handling", order.handlingFee())
+                .param("cod", order.codFee())
+                .param("payable", order.payable())
+                .param("created", Timestamp.from(order.createdAt()))
+                .param("updated", Timestamp.from(order.updatedAt()))
+                .update();
+        event(order.id(), order.status(), order.createdAt());
+    }
+
+    public void insertPharmacy(PharmacyRow row) {
+        jdbc.sql(
+                        """
+                        INSERT INTO customer_order_pharmacy (
+                          id, order_id, pharmacy_id, merchandise, delivery, discount, payable)
+                        VALUES (:id, :order, :pharmacy, :merchandise, :delivery, :discount, :payable)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("order", row.orderId())
+                .param("pharmacy", row.pharmacyId())
+                .param("merchandise", row.merchandise())
+                .param("delivery", row.delivery())
+                .param("discount", row.discount())
+                .param("payable", row.payable())
+                .update();
+    }
+
+    public void insertLine(LineRow row) {
+        jdbc.sql(
+                        """
+                        INSERT INTO customer_order_line (
+                          id, order_id, product_id, name, qty, pharmacy_id, unit_price, line_total,
+                          requires_prescription)
+                        VALUES (:id, :order, :product, :name, :qty, :pharmacy, :unit, :total, :rx)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("order", row.orderId())
+                .param("product", row.productId())
+                .param("name", row.name())
+                .param("qty", row.qty())
+                .param("pharmacy", row.pharmacyId())
+                .param("unit", row.unitPrice())
+                .param("total", row.lineTotal())
+                .param("rx", row.requiresPrescription())
+                .update();
+    }
+
+    public void event(UUID orderId, String status, Instant occurredAt) {
+        jdbc.sql(
+                        """
+                        INSERT INTO customer_order_event (id, order_id, status, occurred_at)
+                        VALUES (:id, :order, :status, :occurred)
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("order", orderId)
+                .param("status", status)
+                .param("occurred", Timestamp.from(occurredAt))
+                .update();
+    }
+
+    public Optional<OrderRow> find(UUID orderId) {
+        return jdbc.sql(select("WHERE o.id = :id"))
+                .param("id", orderId)
+                .query(OrderStore::order)
+                .optional();
+    }
+
+    public List<OrderRow> listForAccount(UUID accountId) {
+        return jdbc.sql(select("WHERE o.account_id = :account ORDER BY o.created_at DESC, o.id DESC LIMIT 100"))
+                .param("account", accountId)
+                .query(OrderStore::order)
+                .list();
+    }
+
+    public List<PharmacyRow> pharmacies(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT order_id, pharmacy_id, merchandise, delivery, discount, payable
+                        FROM customer_order_pharmacy
+                        WHERE order_id = :order
+                        ORDER BY pharmacy_id
+                        """)
+                .param("order", orderId)
+                .query(OrderStore::pharmacy)
+                .list();
+    }
+
+    public List<LineRow> lines(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT order_id, product_id, name, qty, pharmacy_id, unit_price, line_total,
+                               requires_prescription
+                        FROM customer_order_line
+                        WHERE order_id = :order
+                        ORDER BY product_id
+                        """)
+                .param("order", orderId)
+                .query(OrderStore::line)
+                .list();
+    }
+
+    public List<EventRow> events(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT order_id, status, occurred_at
+                        FROM customer_order_event
+                        WHERE order_id = :order
+                        ORDER BY occurred_at DESC, id DESC
+                        """)
+                .param("order", orderId)
+                .query(OrderStore::event)
+                .list();
+    }
+
+    public int advance(UUID orderId, String from, String to, Instant now) {
+        int updated = jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET status = :to, updated_at = :now
+                        WHERE id = :id AND status = :from
+                        """)
+                .param("to", to)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .param("from", from)
+                .update();
+        if (updated == 1) {
+            event(orderId, to, now);
+        }
+        return updated;
+    }
+
+    private static String select(String tail) {
+        return """
+                SELECT o.id, o.account_id, o.address_id, o.payment_method, o.coupon_code,
+                       o.prescription_upload_id, o.status, o.currency, o.merchandise, o.delivery,
+                       o.discount, o.tax_total, o.platform_fee, o.handling_fee, o.cod_fee, o.payable,
+                       o.created_at, o.updated_at
+                FROM customer_order o
+                """
+                + tail;
+    }
+
+    private static OrderRow order(ResultSet row, int number) throws SQLException {
+        return new OrderRow(
+                row.getObject("id", UUID.class),
+                row.getObject("account_id", UUID.class),
+                row.getObject("address_id", UUID.class),
+                row.getString("payment_method"),
+                row.getString("coupon_code"),
+                row.getObject("prescription_upload_id", UUID.class),
+                row.getString("status"),
+                row.getString("currency"),
+                row.getBigDecimal("merchandise"),
+                row.getBigDecimal("delivery"),
+                row.getBigDecimal("discount"),
+                row.getBigDecimal("tax_total"),
+                row.getBigDecimal("platform_fee"),
+                row.getBigDecimal("handling_fee"),
+                row.getBigDecimal("cod_fee"),
+                row.getBigDecimal("payable"),
+                row.getTimestamp("created_at").toInstant(),
+                row.getTimestamp("updated_at").toInstant());
+    }
+
+    private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {
+        return new PharmacyRow(
+                row.getObject("order_id", UUID.class),
+                row.getObject("pharmacy_id", UUID.class),
+                row.getBigDecimal("merchandise"),
+                row.getBigDecimal("delivery"),
+                row.getBigDecimal("discount"),
+                row.getBigDecimal("payable"));
+    }
+
+    private static LineRow line(ResultSet row, int number) throws SQLException {
+        return new LineRow(
+                row.getObject("order_id", UUID.class),
+                row.getString("product_id"),
+                row.getString("name"),
+                row.getInt("qty"),
+                row.getObject("pharmacy_id", UUID.class),
+                row.getBigDecimal("unit_price"),
+                row.getBigDecimal("line_total"),
+                row.getBoolean("requires_prescription"));
+    }
+
+    private static EventRow event(ResultSet row, int number) throws SQLException {
+        return new EventRow(
+                row.getObject("order_id", UUID.class),
+                row.getString("status"),
+                row.getTimestamp("occurred_at").toInstant());
+    }
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Checkout cart
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/cart/checkout
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer accounts only. Places an order from the cart and clears the cart. Requires a delivery address, a full vendor stack, a payment method, and a verified prescription when any line needs one; open blockers are returned as 409 detail. The new order starts in CONFIRMATION_PENDING.
+}

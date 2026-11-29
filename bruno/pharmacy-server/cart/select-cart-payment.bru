@@ -1,0 +1,27 @@
+meta {
+  name: Select cart payment method
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/payment-method
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "type": "COD"
+  }
+}
+
+docs {
+  Customer accounts only. Chooses the checkout payment method. Only COD is enabled; CARD and UPI return 422 PAYMENT_METHOD_DISABLED until enabled by configuration.
+}

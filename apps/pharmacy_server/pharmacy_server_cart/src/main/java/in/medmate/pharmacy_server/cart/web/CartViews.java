@@ -27,9 +27,24 @@ public final class CartViews {
             String onlinePrice,
             String lineTotal,
             boolean available,
+            boolean requiresPrescription,
             List<Alternative> alternatives) {}
 
     public record Coupon(String code, String discount, String problem) {}
+
+    public record StackPharmacy(
+            UUID pharmacyId,
+            String name,
+            Double distanceKm,
+            List<String> assignedProductIds,
+            String merchandise,
+            DeliveryCharge deliveryCharge,
+            String discount,
+            String problem,
+            String payable) {}
+
+    public record Stack(
+            int rank, int pharmacyCount, List<StackPharmacy> pharmacies, String estimatedTotal, boolean selected) {}
 
     public record Pharmacy(
             UUID pharmacyId,
@@ -48,14 +63,36 @@ public final class CartViews {
 
     public record CouponAttachment(String code, String problem) {}
 
-    public record Totals(String merchandise, String delivery, String discount, String payable) {}
+    public record PrescriptionItem(String itemId, String status) {}
+
+    public record Prescription(boolean required, List<PrescriptionItem> items) {}
+
+    public record PaymentMethod(String type, boolean enabled, String reason) {}
+
+    public record Totals(
+            String currency,
+            String merchandise,
+            String delivery,
+            String discount,
+            String taxTotal,
+            String platformFee,
+            String handlingFee,
+            String codFee,
+            String payable) {}
 
     public record Cart(
             List<Line> lines,
+            List<Stack> stacks,
+            List<String> unfulfillableItems,
             List<Pharmacy> pharmacies,
             CouponAttachment coupon,
+            Prescription prescription,
             Totals totals,
+            List<PaymentMethod> paymentMethods,
             String selectionSource,
             String notice,
+            boolean checkoutAllowed,
+            List<String> checkoutBlockers,
+            String paymentMethod,
             UUID prescriptionUploadId) {}
 }

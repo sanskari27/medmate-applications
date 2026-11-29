@@ -7,6 +7,8 @@ import in.medmate.pharmacy_server.catalog.CatalogDatabase;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,9 +32,12 @@ import org.springframework.test.context.DynamicPropertySource;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class CartIT {
 
+    private static final String RX_UPLOAD = "00000000-0000-4000-8000-000000000093";
+
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         CatalogDatabase.register(registry);
+        registry.add("medmate.cart.fees.cod-fee", () -> "20.00");
     }
 
     @Autowired
@@ -61,14 +66,15 @@ class CartIT {
                     """
                     INSERT INTO drugs (product_id, product_name, display_name, mrp, prescription_required)
                     VALUES ('CART1', 'Crocin Advance', 'Crocin', 25.50, true),
-                           ('CART2', 'Vitamin Bottle', 'Vitamin', 40.00, false)
+                           ('CART2', 'Vitamin Bottle', 'Vitamin', 40.00, false),
+                           ('CART3', 'Empty Shelf', 'Empty', 15.00, false)
                     """);
         }
         sms.clear();
     }
 
     @Test
-    void aCartGroupsNearbyPharmaciesAndQuotesACouponPerGroup() throws Exception {
+    void aCartRecommendsAStackQuotesTheCouponAndBlocksCheckoutUntilRxIsVerified() throws Exception {
         JsonNode nearSession = verify("9822001901", "pharmacy", "signup");
         JsonNode partialSession = verify("9822001902", "pharmacy", "signup");
         JsonNode farSession = verify("9822001903", "pharmacy", "signup");
@@ -97,26 +103,159 @@ class CartIT {
         assertThat(cart.get("selectionSource").asText()).isEqualTo("recommended");
         assertThat(assigned(cart, "CART1")).isEqualTo(near);
         assertThat(assigned(cart, "CART2")).isEqualTo(near);
-        assertThat(pharmacyIds(cart)).contains(near, partial).doesNotContain(far);
+        assertThat(line(cart, "CART1").get("requiresPrescription").asBoolean()).isTrue();
+        assertThat(line(cart, "CART2").get("requiresPrescription").asBoolean()).isFalse();
         assertThat(alternativeIds(cart, "CART1")).contains(near, partial).doesNotContain(far);
         assertThat(alternativeIds(cart, "CART2")).containsExactly(near);
-        assertThat(pharmacy(cart, near).get("selected").asBoolean()).isTrue();
-        assertThat(pharmacy(cart, partial).get("recommended").asBoolean()).isFalse();
+
+        assertThat(cart.get("stacks")).hasSize(1);
+        JsonNode stack = cart.get("stacks").get(0);
+        assertThat(stack.get("rank").asInt()).isEqualTo(1);
+        assertThat(stack.get("pharmacyCount").asInt()).isEqualTo(1);
+        assertThat(stack.get("selected").asBoolean()).isTrue();
+        assertThat(stack.get("estimatedTotal").asText()).isEqualTo("270.00");
+        JsonNode nearInStack = pharmacyIn(stack, near);
+        assertThat(nearInStack.get("assignedProductIds"))
+                .extracting(JsonNode::asText)
+                .containsExactly("CART1", "CART2");
+        assertThat(nearInStack.get("deliveryCharge").get("amount").asText()).isEqualTo("0.00");
+
+        assertThat(cart.get("prescription").get("required").asBoolean()).isTrue();
+        assertThat(cart.get("prescription").get("items").get(0).get("status").asText())
+                .isEqualTo("NOT_UPLOADED");
+        assertThat(cart.get("checkoutAllowed").asBoolean()).isFalse();
+        assertThat(blockers(cart)).contains("PRESCRIPTION_REQUIRED");
+        assertThat(cart.get("paymentMethods").get(0).get("type").asText()).isEqualTo("COD");
+        assertThat(cart.get("paymentMethods").get(0).get("enabled").asBoolean()).isTrue();
+        assertThat(cart.get("paymentMethods").get(1).get("enabled").asBoolean()).isFalse();
+        assertThat(cart.get("paymentMethods").get(1).get("reason").asText()).isEqualTo("COMING_SOON");
+        assertThat(cart.get("totals").get("currency").asText()).isEqualTo("INR");
+        assertThat(cart.get("totals").get("codFee").asText()).isEqualTo("0.00");
 
         JsonNode quoted = put(customer, "/api/v1/customer/cart/coupon", Map.of("code", "save50"));
-        JsonNode nearGroup = pharmacy(quoted, near);
-        assertThat(nearGroup.get("merchandise").asText()).isEqualTo("270.00");
-        assertThat(nearGroup.get("discount").asText()).isEqualTo("50.00");
-        assertThat(nearGroup.get("deliveryCharge").get("amount").asText()).isEqualTo("0.00");
-        assertThat(nearGroup.get("payable").asText()).isEqualTo("220.00");
+        JsonNode nearQuoted = pharmacyIn(quoted.get("stacks").get(0), near);
+        assertThat(nearQuoted.get("merchandise").asText()).isEqualTo("270.00");
+        assertThat(nearQuoted.get("discount").asText()).isEqualTo("50.00");
+        assertThat(nearQuoted.get("payable").asText()).isEqualTo("220.00");
         assertThat(quoted.get("totals").get("payable").asText()).isEqualTo("220.00");
 
-        JsonNode chosen =
-                put(customer, "/api/v1/customer/cart/pharmacies", Map.of("pharmacyIds", java.util.List.of(partial)));
+        JsonNode chosen = put(customer, "/api/v1/customer/cart/pharmacies", Map.of("pharmacyIds", List.of(near)));
         assertThat(chosen.get("selectionSource").asText()).isEqualTo("chosen");
-        assertThat(assigned(chosen, "CART1")).isEqualTo(partial);
-        assertThat(line(chosen, "CART2").get("available").asBoolean()).isFalse();
-        assertThat(pharmacy(chosen, partial).get("discount").asText()).isEqualTo("50.00");
+        assertThat(assigned(chosen, "CART1")).isEqualTo(near);
+
+        JsonNode fallback = put(customer, "/api/v1/customer/cart/pharmacies", Map.of("pharmacyIds", List.of(partial)));
+        assertThat(fallback.get("selectionSource").asText()).isEqualTo("recommended");
+        assertThat(assigned(fallback, "CART2")).isEqualTo(near);
+    }
+
+    @Test
+    void aCartSplitsTheStackWhenNoSinglePharmacyCoversEveryLine() throws Exception {
+        JsonNode nearSession = verify("9822001905", "pharmacy", "signup");
+        JsonNode partialSession = verify("9822001906", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001907", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String partial = partialSession.get("account").get("pharmacyId").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        place(partial, 13.0200, 77.6200);
+        stock(near, "CART1");
+        stock(partial, "CART2");
+        address(customerId);
+
+        String customer = token(customerSession);
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART1", "qty", 1));
+        JsonNode cart = put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART2", "qty", 1));
+
+        assertThat(assigned(cart, "CART1")).isEqualTo(near);
+        assertThat(assigned(cart, "CART2")).isEqualTo(partial);
+        assertThat(cart.get("stacks")).hasSize(1);
+        JsonNode stack = cart.get("stacks").get(0);
+        assertThat(stack.get("pharmacyCount").asInt()).isEqualTo(2);
+        assertThat(stack.get("estimatedTotal").asText()).isEqualTo("200.00");
+        assertThat(pharmacyIn(stack, near).get("deliveryCharge").get("amount").asText())
+                .isEqualTo("0.00");
+        assertThat(pharmacyIn(stack, partial)
+                        .get("deliveryCharge")
+                        .get("amount")
+                        .asText())
+                .isEqualTo("20.00");
+        assertThat(pharmacyIds(cart)).contains(near, partial);
+    }
+
+    @Test
+    void aLineNoPharmacyCanCoverLeavesNoStacks() throws Exception {
+        JsonNode nearSession = verify("9822001908", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001909", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        stock(near, "CART1");
+        address(customerId);
+
+        String customer = token(customerSession);
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART1", "qty", 1));
+        JsonNode cart = put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART3", "qty", 1));
+
+        assertThat(line(cart, "CART3").get("available").asBoolean()).isFalse();
+        assertThat(cart.get("unfulfillableItems")).extracting(JsonNode::asText).containsExactly("CART3");
+        assertThat(cart.get("stacks")).isEmpty();
+        assertThat(blockers(cart)).contains("NO_STACK", "PRESCRIPTION_REQUIRED");
+        assertThat(cart.get("checkoutAllowed").asBoolean()).isFalse();
+    }
+
+    @Test
+    void anApprovedPrescriptionUnblocksCheckout() throws Exception {
+        JsonNode nearSession = verify("9822001910", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001911", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String reviewerId = nearSession.get("account").get("id").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        stock(near, "CART1", "CART2");
+        address(customerId);
+        approvedUpload(customerId, reviewerId);
+
+        String customer = token(customerSession);
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART1", "qty", 1));
+        put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        JsonNode cart = put(customer, "/api/v1/customer/cart/prescription", Map.of("prescriptionUploadId", RX_UPLOAD));
+
+        assertThat(cart.get("prescriptionUploadId").asText()).isEqualTo(RX_UPLOAD);
+        assertThat(cart.get("paymentMethod").asText()).isEqualTo("COD");
+        assertThat(cart.get("prescription").get("required").asBoolean()).isTrue();
+        assertThat(cart.get("prescription").get("items").get(0).get("status").asText())
+                .isEqualTo("VERIFIED");
+        assertThat(cart.get("checkoutAllowed").asBoolean()).isTrue();
+        assertThat(blockers(cart)).isEmpty();
+    }
+
+    @Test
+    void onlyCodIsSelectableAndAddsItsFee() throws Exception {
+        JsonNode nearSession = verify("9822001912", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001913", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        stock(near, "CART1", "CART2");
+        address(customerId);
+
+        String customer = token(customerSession);
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART1", "qty", 2));
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART2", "qty", 1));
+
+        ResponseEntity<JsonNode> card = rest.exchange(
+                "/api/v1/customer/cart/payment-method",
+                HttpMethod.PUT,
+                new HttpEntity<>(Map.of("type", "CARD"), bearer(customer)),
+                JsonNode.class);
+        assertThat(card.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(card.getBody().get("detail").asText()).isEqualTo("PAYMENT_METHOD_DISABLED");
+
+        JsonNode cod = put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        assertThat(cod.get("totals").get("codFee").asText()).isEqualTo("20.00");
+        assertThat(cod.get("totals").get("payable").asText()).isEqualTo("290.00");
+        assertThat(cod.get("totals").get("taxTotal").asText()).isEqualTo("0.00");
+        assertThat(cod.get("totals").get("platformFee").asText()).isEqualTo("0.00");
     }
 
     private void place(String pharmacyId, double latitude, double longitude) throws SQLException {
@@ -166,6 +305,22 @@ class CartIT {
         }
     }
 
+    private void approvedUpload(String accountId, String reviewerId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute(
+                    """
+                    INSERT INTO prescription_upload (
+                      id, account_id, object_key, content_type, file_name, status,
+                      reviewer_account_id, reviewed_at, created_at)
+                    VALUES (
+                      '%s', '%s', 'prescriptions/%s', 'application/pdf', 'rx.pdf', 'approved',
+                      '%s', NOW(), NOW())
+                    """
+                            .formatted(RX_UPLOAD, accountId, RX_UPLOAD, reviewerId));
+        }
+    }
+
     private JsonNode put(String token, String path, Object body) {
         ResponseEntity<JsonNode> response =
                 rest.exchange(path, HttpMethod.PUT, new HttpEntity<>(body, bearer(token)), JsonNode.class);
@@ -174,8 +329,7 @@ class CartIT {
     }
 
     private static String assigned(JsonNode cart, String productId) {
-        JsonNode line = line(cart, productId);
-        return line.get("assignedPharmacyId").asText();
+        return line(cart, productId).get("assignedPharmacyId").asText();
     }
 
     private static JsonNode line(JsonNode cart, String productId) {
@@ -187,8 +341,8 @@ class CartIT {
         throw new AssertionError(productId);
     }
 
-    private static JsonNode pharmacy(JsonNode cart, String pharmacyId) {
-        for (JsonNode pharmacy : cart.get("pharmacies")) {
+    private static JsonNode pharmacyIn(JsonNode stack, String pharmacyId) {
+        for (JsonNode pharmacy : stack.get("pharmacies")) {
             if (pharmacyId.equals(pharmacy.get("pharmacyId").asText())) {
                 return pharmacy;
             }
@@ -196,15 +350,21 @@ class CartIT {
         throw new AssertionError(pharmacyId);
     }
 
-    private static java.util.List<String> pharmacyIds(JsonNode cart) {
-        java.util.List<String> ids = new java.util.ArrayList<>();
+    private static List<String> pharmacyIds(JsonNode cart) {
+        List<String> ids = new ArrayList<>();
         cart.get("pharmacies")
                 .forEach(pharmacy -> ids.add(pharmacy.get("pharmacyId").asText()));
         return ids;
     }
 
-    private static java.util.List<String> alternativeIds(JsonNode cart, String productId) {
-        java.util.List<String> ids = new java.util.ArrayList<>();
+    private static List<String> blockers(JsonNode cart) {
+        List<String> ids = new ArrayList<>();
+        cart.get("checkoutBlockers").forEach(blocker -> ids.add(blocker.asText()));
+        return ids;
+    }
+
+    private static List<String> alternativeIds(JsonNode cart, String productId) {
+        List<String> ids = new ArrayList<>();
         line(cart, productId)
                 .get("alternatives")
                 .forEach(offer -> ids.add(offer.get("pharmacyId").asText()));

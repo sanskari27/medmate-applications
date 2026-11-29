@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.cart.web;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -34,13 +36,18 @@ class CartControllerTest {
 
     private final CartStore carts = Mockito.mock(CartStore.class);
     private final AddressStore addresses = Mockito.mock(AddressStore.class);
+    private final CouponService coupons = Mockito.mock(CouponService.class);
+    private final CartPrescriptionReader prescriptions = Mockito.mock(CartPrescriptionReader.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new CartController(new CartService(
                     carts,
                     addresses,
                     Mockito.mock(NearbyStore.class),
                     Mockito.mock(StockStore.class),
                     Mockito.mock(CatalogStore.class),
-                    Mockito.mock(CouponService.class),
+                    coupons,
+                    prescriptions,
+                    new CartOptions(
+                            new CartOptions.Payment(true, false, false), new CartOptions.Fees(null, null, null, null)),
                     Clock.fixed(Instant.parse("2026-11-28T00:00:00Z"), ZoneOffset.UTC))))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();
@@ -60,8 +67,55 @@ class CartControllerTest {
         mvc.perform(get("/api/v1/customer/cart").principal(account(AccountType.CUSTOMER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lines").isEmpty())
+                .andExpect(jsonPath("$.stacks").isEmpty())
+                .andExpect(jsonPath("$.unfulfillableItems").isEmpty())
                 .andExpect(jsonPath("$.selectionSource").value("recommended"))
-                .andExpect(jsonPath("$.notice").value("Select a delivery address"));
+                .andExpect(jsonPath("$.notice").value("Select a delivery address"))
+                .andExpect(jsonPath("$.checkoutAllowed").value(false))
+                .andExpect(jsonPath("$.checkoutBlockers").isArray());
+    }
+
+    @Test
+    void aDisabledPaymentMethodIsRejected() throws Exception {
+        when(carts.find(CUSTOMER)).thenReturn(Optional.empty());
+        when(addresses.selected(CUSTOMER)).thenReturn(Optional.empty());
+
+        mvc.perform(put("/api/v1/customer/cart/payment-method")
+                        .principal(account(AccountType.CUSTOMER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"CARD\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("PAYMENT_METHOD_DISABLED"));
+    }
+
+    @Test
+    void anUnknownPaymentMethodIsRejected() throws Exception {
+        when(carts.find(CUSTOMER)).thenReturn(Optional.empty());
+        when(addresses.selected(CUSTOMER)).thenReturn(Optional.empty());
+
+        mvc.perform(put("/api/v1/customer/cart/payment-method")
+                        .principal(account(AccountType.CUSTOMER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"WALLET\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Payment method is not recognised"));
+    }
+
+    @Test
+    void paymentMethodsListCodEnabledAndOthersComingSoon() throws Exception {
+        when(carts.find(CUSTOMER)).thenReturn(Optional.empty());
+        when(addresses.selected(CUSTOMER)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/v1/customer/cart").principal(account(AccountType.CUSTOMER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentMethods[0].type").value("COD"))
+                .andExpect(jsonPath("$.paymentMethods[0].enabled").value(true))
+                .andExpect(jsonPath("$.paymentMethods[1].type").value("CARD"))
+                .andExpect(jsonPath("$.paymentMethods[1].enabled").value(false))
+                .andExpect(jsonPath("$.paymentMethods[1].reason").value("COMING_SOON"))
+                .andExpect(jsonPath("$.paymentMethods[2].type").value("UPI"))
+                .andExpect(jsonPath("$.paymentMethods[2].enabled").value(false))
+                .andExpect(jsonPath("$.totals.currency").value("INR"));
     }
 
     private static AccountAuthentication account(AccountType type) {

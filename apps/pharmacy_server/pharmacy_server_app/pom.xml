@@ -126,6 +126,11 @@
     </dependency>
     <dependency>
       <groupId>in.medmate</groupId>
+      <artifactId>pharmacy_server_orders</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>in.medmate</groupId>
       <artifactId>pharmacy_server_care</artifactId>
       <version>${project.version}</version>
     </dependency>
