@@ -14,6 +14,7 @@ public final class SaleViews {
             String patientName,
             String patientPhone,
             String payMode,
+            String channel,
             Instant recordedAt,
             int items,
             String amount) {}
@@ -46,6 +47,7 @@ public final class SaleViews {
             String prescribedBy,
             String prescriptionNumber,
             String payMode,
+            String channel,
             Instant recordedAt,
             String subtotal,
             String discount,

@@ -19,6 +19,8 @@ import { InvoiceDialog } from "../../components/InvoiceDialog/InvoiceDialog";
 import { ReturnDialog } from "../../components/ReturnDialog/ReturnDialog";
 import { ReturnSummary } from "../../components/ReturnSummary/ReturnSummary";
 import {
+  channelLabel,
+  channelTone,
   inr2,
   payLabel,
   saleDate,
@@ -27,6 +29,7 @@ import {
   type SaleRow,
   type SaleStats,
 } from "../../model";
+import { cn } from "@/utils/className";
 import { useCreateReturnMutation, useListSalesQuery, useReadSaleQuery } from "../../sales.api";
 
 export function SalesPage() {
@@ -133,22 +136,30 @@ export function SalesPage() {
           <table className="w-full border-separate border-spacing-0 text-[13.5px]">
             <thead>
               <tr>
-                {["Type", "Invoice no.", "Patient", "Phone", "Pay", "Date", "Items", "Amount"].map(
-                  (heading) => (
-                    <th
-                      key={heading}
-                      className={`bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
-                    >
-                      {heading}
-                    </th>
-                  ),
-                )}
+                {[
+                  "Type",
+                  "Channel",
+                  "Invoice no.",
+                  "Patient",
+                  "Phone",
+                  "Pay",
+                  "Date",
+                  "Items",
+                  "Amount",
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    className={`bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="border-t border-line px-3 py-6 text-center text-muted">
+                  <td colSpan={9} className="border-t border-line px-3 py-6 text-center text-muted">
                     <Text className="text-[13px] text-muted">
                       {register.q.trim() || register.from || register.to || kind
                         ? "No sales match your search."
@@ -160,6 +171,17 @@ export function SalesPage() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="border-t border-line px-3.5 py-[11px]">{typeLabel(row.type)}</td>
+                  <td className="border-t border-line px-3.5 py-[11px]">
+                    <Text
+                      as="span"
+                      className={cn(
+                        "inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+                        channelTone(row.channel),
+                      )}
+                    >
+                      {channelLabel(row.channel)}
+                    </Text>
+                  </td>
                   <td className="border-t border-line px-3.5 py-[11px]">
                     <Button type="button" variant="link" onClick={() => setOpened(row.id)}>
                       {row.type === "return" ? row.id : row.invoiceNumber}

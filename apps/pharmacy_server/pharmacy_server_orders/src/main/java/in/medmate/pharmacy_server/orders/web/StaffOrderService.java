@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.orders.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.billing.web.OnlineInvoiceService;
 import in.medmate.pharmacy_server.identity.access.Access;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
@@ -8,7 +9,7 @@ import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
-import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,12 +26,19 @@ public class StaffOrderService {
     private final OrderStore orders;
     private final OrderService customerOrders;
     private final DocumentStore documents;
-    private final Clock clock;
+    private final OnlineInvoiceService invoices;
+    private final java.time.Clock clock;
 
-    public StaffOrderService(OrderStore orders, OrderService customerOrders, DocumentStore documents, Clock clock) {
+    public StaffOrderService(
+            OrderStore orders,
+            OrderService customerOrders,
+            DocumentStore documents,
+            OnlineInvoiceService invoices,
+            java.time.Clock clock) {
         this.orders = orders;
         this.customerOrders = customerOrders;
         this.documents = documents;
+        this.invoices = invoices;
         this.clock = clock;
     }
 
@@ -97,7 +105,82 @@ public class StaffOrderService {
     public OrderViews.Order onlineOrderDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
         requirePharmacy(actor, OrderRules.ONLINE_ORDERS_DECIDE);
         requirePharmacyOwns(actor, orderId);
-        return decide(orderId, body, OrderRules.CONFIRMATION_PENDING, OrderRules.ASSIGNING_RIDER, ignored -> {});
+        OrderRules.Decision decision = OrderRules.decision(body);
+        if (decision.problem() != null) {
+            throw bad(decision.problem());
+        }
+        OrderStore.OrderRow current = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        if (!OrderRules.CONFIRMATION_PENDING.equals(current.status())) {
+            throw conflict("Order cannot move from " + current.status());
+        }
+        if ("approve".equals(decision.kind())) {
+            invoice(actor.pharmacyId(), current);
+            if (orders.advance(
+                            orderId, OrderRules.CONFIRMATION_PENDING, OrderRules.ASSIGNING_RIDER, null, clock.instant())
+                    != 1) {
+                throw conflict("Order status has changed");
+            }
+        } else {
+            if (orders.advance(
+                            orderId,
+                            OrderRules.CONFIRMATION_PENDING,
+                            OrderRules.CANCELLED,
+                            decision.reason(),
+                            clock.instant())
+                    != 1) {
+                throw conflict("Order status has changed");
+            }
+        }
+        return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    private void invoice(UUID pharmacyId, OrderStore.OrderRow order) {
+        OrderStore.PharmacyRow pharmacyShare = null;
+        for (OrderStore.PharmacyRow row : orders.pharmacies(order.id())) {
+            if (pharmacyId.equals(row.pharmacyId())) {
+                pharmacyShare = row;
+                break;
+            }
+        }
+        if (pharmacyShare == null) {
+            throw missing();
+        }
+        List<OnlineInvoiceService.Line> lines = new ArrayList<>();
+        for (OrderStore.LineRow line : orders.lines(order.id())) {
+            if (!pharmacyId.equals(line.pharmacyId())) {
+                continue;
+            }
+            lines.add(new OnlineInvoiceService.Line(line.productId(), line.name(), line.qty(), line.unitPrice()));
+        }
+        if (lines.isEmpty()) {
+            throw bad("A line is required");
+        }
+        OrderStore.CustomerRef customer = orders.customer(order.accountId()).orElse(null);
+        OrderViews.Order view = customerOrders.read(order.id(), order);
+        String patientName = null;
+        String patientPhone = null;
+        if (customer != null) {
+            patientName = customer.displayName();
+            patientPhone = customer.phone();
+        }
+        if (view.address() != null) {
+            if (patientName == null || patientName.isBlank()) {
+                patientName = view.address().receiverName();
+            }
+            if (patientPhone == null || patientPhone.isBlank()) {
+                patientPhone = view.address().receiverPhone();
+            }
+        }
+        invoices.create(new OnlineInvoiceService.Request(
+                pharmacyId,
+                order.id(),
+                patientName,
+                patientPhone,
+                order.paymentMethod(),
+                pharmacyShare.merchandise(),
+                pharmacyShare.discount(),
+                pharmacyShare.payable(),
+                lines));
     }
 
     private OrderViews.Order pharmacyRead(AccountPrincipal actor, UUID orderId) {

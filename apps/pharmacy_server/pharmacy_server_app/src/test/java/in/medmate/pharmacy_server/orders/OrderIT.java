@@ -131,6 +131,22 @@ class OrderIT {
                 post(pharmacy, "/api/v1/pharmacy/online-orders/" + orderId + "/decision", Map.of("decision", "accept"));
         assertThat(accepted.get("status").asText()).isEqualTo("ASSIGNING_RIDER");
 
+        JsonNode sales = get(pharmacy, "/api/v1/pharmacy/sales");
+        assertThat(sales.get("sales")).isNotEmpty();
+        JsonNode onlineSale = null;
+        for (JsonNode row : sales.get("sales")) {
+            if ("online".equals(row.path("channel").asText())) {
+                onlineSale = row;
+                break;
+            }
+        }
+        assertThat(onlineSale).isNotNull();
+        assertThat(onlineSale.get("type").asText()).isEqualTo("sale");
+        assertThat(onlineSale.get("channel").asText()).isEqualTo("online");
+        assertThat(onlineSale.get("patientPhone").asText()).isEqualTo("9822001922");
+        assertThat(onHand(near, "ORD1")).isEqualTo(8);
+        assertThat(onHand(near, "ORD2")).isEqualTo(9);
+
         JsonNode claimed = post(rider, "/api/v1/rider/orders/" + orderId + "/claim");
         assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
         assertThat(claimed.get("riderAccountId").asText())
@@ -215,9 +231,19 @@ class OrderIT {
                         "INSERT INTO inventory_product (pharmacy_id, product_id, name, reorder_level, online_mrp, online_price) VALUES ('"
                                 + pharmacyId + "', '" + productId + "', '" + productId + "', 1, 100.00, 90.00)");
                 statement.execute(
-                        "INSERT INTO inventory_batch (pharmacy_id, product_id, batch_no, expiry, qty, rate, mrp) VALUES ('"
-                                + pharmacyId + "', '" + productId + "', 'B1', '2099-01', 10, 10.00, 30.00)");
+                        "INSERT INTO inventory_batch (pharmacy_id, product_id, batch_no, expiry, qty, rate, mrp, gst) VALUES ('"
+                                + pharmacyId + "', '" + productId + "', 'B1', '2099-01', 10, 10.00, 30.00, 12)");
             }
+        }
+    }
+
+    private int onHand(String pharmacyId, String productId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                var result = statement.executeQuery("SELECT qty FROM inventory_batch WHERE pharmacy_id = '" + pharmacyId
+                        + "' AND product_id = '" + productId + "' AND batch_no = 'B1'")) {
+            assertThat(result.next()).isTrue();
+            return result.getInt(1);
         }
     }
 

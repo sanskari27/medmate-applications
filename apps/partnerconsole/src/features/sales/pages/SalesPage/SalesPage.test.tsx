@@ -33,6 +33,7 @@ const list = {
       type: "sale",
       invoiceNumber: "INV-0001",
       patientName: "Ada",
+      channel: "counter",
       recordedAt: "2026-11-12T05:00:00Z",
       items: 2,
       amount: "72.00",
@@ -42,6 +43,7 @@ const list = {
       type: "return",
       invoiceNumber: "INV-0001",
       patientName: "Ada",
+      channel: "online",
       recordedAt: "2026-11-12T06:00:00Z",
       items: 1,
       amount: "24.00",
@@ -219,6 +221,8 @@ describe("SalesPage", () => {
     expect(screen.getByText("Returns this month")).toBeTruthy();
     expect(screen.getByText("Net this month")).toBeTruthy();
     expect(screen.getByText("Sales minus returns")).toBeTruthy();
+    expect(screen.getByText("Counter")).toBeTruthy();
+    expect(screen.getByText("Online")).toBeTruthy();
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
     fireEvent.click(invoices[0]!);
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();

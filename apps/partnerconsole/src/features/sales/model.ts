@@ -1,3 +1,5 @@
+export type SaleChannel = "counter" | "online";
+
 export type SaleRow = {
   id: string;
   type: "sale" | "return";
@@ -5,6 +7,7 @@ export type SaleRow = {
   patientName: string;
   patientPhone?: string;
   payMode?: string | null;
+  channel?: SaleChannel | null;
   recordedAt: string;
   items: number;
   amount: string;
@@ -34,6 +37,7 @@ export type SaleDocument = {
   prescribedBy: string | null;
   prescriptionNumber: string | null;
   payMode: string | null;
+  channel?: SaleChannel | null;
   recordedAt: string;
   subtotal: string | null;
   discount: string | null;
@@ -75,6 +79,14 @@ export function canReturnSale(role: string | null | undefined, permissions: stri
 
 export function typeLabel(type: SaleRow["type"]) {
   return type === "return" ? "Return" : "Sale";
+}
+
+export function channelLabel(channel: SaleChannel | null | undefined) {
+  return channel === "online" ? "Online" : "Counter";
+}
+
+export function channelTone(channel: SaleChannel | null | undefined) {
+  return channel === "online" ? "bg-wash text-mid" : "bg-gray-pill text-muted";
 }
 
 export function payLabel(mode: string | null | undefined) {

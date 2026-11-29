@@ -86,6 +86,8 @@ class SaleIT {
         JsonNode list = get(reader, "/pharmacy/sales").getBody();
         assertThat(list.get("sales").get(0).get("id").asText()).isEqualTo("RET-001");
         assertThat(list.get("sales").get(1).get("id").asText()).isEqualTo("INV-0001");
+        assertThat(list.get("sales").get(0).get("channel").asText()).isEqualTo("counter");
+        assertThat(list.get("sales").get(1).get("channel").asText()).isEqualTo("counter");
         assertThat(list.get("sales").get(0).get("items").asInt()).isEqualTo(1);
         assertThat(list.get("sales").get(1).get("items").asInt()).isEqualTo(3);
         assertThat(list.get("stats").get("salesThisMonth").asText()).isEqualTo("0.00");

@@ -60,6 +60,7 @@ public class SaleService {
                     row.patientName(),
                     row.patientPhone(),
                     row.payMode(),
+                    row.channel(),
                     row.recordedAt(),
                     row.items(),
                     money(row.amount()).toPlainString()));
@@ -89,9 +90,13 @@ public class SaleService {
         UUID pharmacyId = actor.pharmacyId();
         return bills.bill(pharmacyId, id, false)
                 .map(bill -> new SaleViews.OneResponse(saleDocument(bill, bills.lines(pharmacyId, bill.number()))))
-                .or(() -> bills.returned(pharmacyId, id)
-                        .map(row -> new SaleViews.OneResponse(
-                                returnDocument(row, bills.returnLines(pharmacyId, row.code())))))
+                .or(() -> bills.returned(pharmacyId, id).map(row -> {
+                    String channel = bills.bill(pharmacyId, row.billNumber(), false)
+                            .map(BillStore.BillRow::channel)
+                            .orElse("counter");
+                    return new SaleViews.OneResponse(
+                            returnDocument(row, bills.returnLines(pharmacyId, row.code()), channel));
+                }))
                 .orElseThrow(() -> missing("Sale was not found"));
     }
 
@@ -165,6 +170,7 @@ public class SaleService {
                 null,
                 null,
                 null,
+                bill.channel(),
                 recordedAt,
                 null,
                 null,
@@ -208,6 +214,7 @@ public class SaleService {
                 bill.prescribedBy(),
                 bill.prescriptionNumber(),
                 bill.payMode(),
+                bill.channel(),
                 bill.soldAt(),
                 money(bill.subtotal()).toPlainString(),
                 money(bill.discount()).toPlainString(),
@@ -219,7 +226,8 @@ public class SaleService {
                 views);
     }
 
-    private static SaleViews.DocumentView returnDocument(BillStore.ReturnRow row, List<BillStore.ReturnLineRow> lines) {
+    private static SaleViews.DocumentView returnDocument(
+            BillStore.ReturnRow row, List<BillStore.ReturnLineRow> lines, String channel) {
         List<SaleViews.LineView> views = new ArrayList<>();
         for (BillStore.ReturnLineRow line : lines) {
             views.add(new SaleViews.LineView(
@@ -245,6 +253,7 @@ public class SaleService {
                 null,
                 null,
                 null,
+                channel,
                 row.recordedAt(),
                 null,
                 null,
