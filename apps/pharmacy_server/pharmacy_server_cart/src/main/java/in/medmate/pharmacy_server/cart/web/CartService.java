@@ -211,6 +211,7 @@ public class CartService {
             lines.add(new CartRules.Line(row.productId(), row.qty()));
         }
         Map<String, String> names = names(lines);
+        Map<String, String> images = images(lines);
         Map<String, Boolean> rx = rxFlags(lines);
         List<CartRules.Offer> offers = address == null ? List.of() : offers(address, lines);
         Market market = new Market(offers);
@@ -223,6 +224,7 @@ public class CartService {
                     line,
                     assignment.get(line.productId()),
                     names.getOrDefault(line.productId(), line.productId()),
+                    images.get(line.productId()),
                     rx.getOrDefault(line.productId(), false),
                     market));
         }
@@ -530,7 +532,12 @@ public class CartService {
     }
 
     private CartViews.Line lineView(
-            CartRules.Line line, UUID assigned, String name, boolean requiresPrescription, Market market) {
+            CartRules.Line line,
+            UUID assigned,
+            String name,
+            String image,
+            boolean requiresPrescription,
+            Market market) {
         List<CartRules.Offer> alternatives = new ArrayList<>();
         for (CartRules.Offer offer : market.offersFor(line.productId())) {
             if (offer.availableQty() >= line.qty()) {
@@ -556,6 +563,7 @@ public class CartService {
             return new CartViews.Line(
                     line.productId(),
                     name,
+                    image,
                     line.qty(),
                     null,
                     null,
@@ -570,6 +578,7 @@ public class CartService {
         return new CartViews.Line(
                 line.productId(),
                 name,
+                image,
                 line.qty(),
                 chosen.pharmacyId(),
                 money(chosen.onlineMrp()),
@@ -597,6 +606,43 @@ public class CartService {
             names.put(fmcg.productId(), label(fmcg.displayName(), fmcg.productName()));
         }
         return names;
+    }
+
+    private Map<String, String> images(List<CartRules.Line> lines) {
+        if (lines.isEmpty()) {
+            return Map.of();
+        }
+        List<String> ids = new ArrayList<>();
+        for (CartRules.Line line : lines) {
+            ids.add(line.productId());
+        }
+        CatalogStore.Found found = catalog.findMany(ids);
+        Map<String, String> images = new LinkedHashMap<>();
+        for (CatalogDocuments.DrugDetail drug : found.drug()) {
+            String image = firstImage(drug.images());
+            if (image != null) {
+                images.put(drug.productId(), image);
+            }
+        }
+        for (CatalogDocuments.FmcgDetail fmcg : found.fmcg()) {
+            String image = firstImage(fmcg.images());
+            if (image != null) {
+                images.put(fmcg.productId(), image);
+            }
+        }
+        return images;
+    }
+
+    private static String firstImage(List<String> images) {
+        if (images == null || images.isEmpty()) {
+            return null;
+        }
+        String url = images.get(0);
+        if (url == null) {
+            return null;
+        }
+        String trimmed = url.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private Map<String, Boolean> rxFlags(List<CartRules.Line> lines) {

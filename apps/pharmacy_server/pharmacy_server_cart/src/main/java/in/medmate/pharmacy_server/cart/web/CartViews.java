@@ -21,6 +21,7 @@ public final class CartViews {
     public record Line(
             String productId,
             String name,
+            String image,
             int qty,
             UUID assignedPharmacyId,
             String onlineMrp,
