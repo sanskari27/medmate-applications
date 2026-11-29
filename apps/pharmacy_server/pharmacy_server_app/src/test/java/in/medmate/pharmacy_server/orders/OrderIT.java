@@ -82,12 +82,11 @@ class OrderIT {
         JsonNode nearSession = verify("9822001921", "pharmacy", "signup");
         JsonNode customerSession = verify("9822001922", "customer", "login");
         String near = nearSession.get("account").get("pharmacyId").asText();
-        String reviewerId = nearSession.get("account").get("id").asText();
         String customerId = customerSession.get("account").get("id").asText();
         place(near, 12.9800, 77.6000);
         stock(near, "ORD1", "ORD2");
         address(customerId);
-        approvedUpload(customerId, reviewerId);
+        pendingUpload(customerId);
         String customer = token(customerSession);
 
         // Blockers: no payment/delivery yet, Rx not attached yet.
@@ -230,19 +229,17 @@ class OrderIT {
         }
     }
 
-    private void approvedUpload(String accountId, String reviewerId) throws SQLException {
+    private void pendingUpload(String accountId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {
             statement.execute(
                     """
                     INSERT INTO prescription_upload (
-                      id, account_id, object_key, content_type, file_name, status,
-                      reviewer_account_id, reviewed_at, created_at)
+                      id, account_id, object_key, content_type, file_name, status, created_at)
                     VALUES (
-                      '%s', '%s', 'prescriptions/%s', 'application/pdf', 'rx.pdf', 'approved',
-                      '%s', NOW(), NOW())
+                      '%s', '%s', 'prescriptions/%s', 'application/pdf', 'rx.pdf', 'pending', NOW())
                     """
-                            .formatted(RX_UPLOAD, accountId, RX_UPLOAD, reviewerId));
+                            .formatted(RX_UPLOAD, accountId, RX_UPLOAD));
         }
     }
 

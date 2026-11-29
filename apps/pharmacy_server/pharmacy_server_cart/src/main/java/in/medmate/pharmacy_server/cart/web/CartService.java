@@ -412,8 +412,7 @@ public class CartService {
         if (deliveryType == null && !lines.isEmpty()) {
             blockers.add("SELECT_DELIVERY_TYPE");
         }
-        if (prescription.required()
-                && !prescription.items().stream().allMatch(item -> RX_VERIFIED.equals(item.status()))) {
+        if (prescription.required() && !rxReady(prescription)) {
             blockers.add("PRESCRIPTION_REQUIRED");
         }
         return blockers;
@@ -440,6 +439,15 @@ public class CartService {
             items.add(new CartViews.PrescriptionItem(line.productId(), rxStatus(uploadStatus)));
         }
         return new CartViews.Prescription(required, items);
+    }
+
+    /**
+     * Checkout needs an attached upload that is still under review or already approved.
+     * Platform or pharmacy staff can finish verification after the order is placed.
+     */
+    private static boolean rxReady(CartViews.Prescription prescription) {
+        return prescription.items().stream()
+                .allMatch(item -> RX_PENDING_VERIFICATION.equals(item.status()) || RX_VERIFIED.equals(item.status()));
     }
 
     private static String rxStatus(String uploadStatus) {

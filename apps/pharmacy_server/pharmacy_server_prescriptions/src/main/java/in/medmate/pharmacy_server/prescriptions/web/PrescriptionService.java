@@ -151,7 +151,7 @@ public class PrescriptionService {
     }
 
     public PrescriptionViews.UploadList list(AccountPrincipal actor, String status) {
-        requirePharmacist(actor);
+        requireReviewer(actor);
         String filter = PrescriptionRules.statusFilter(status);
         if ("".equals(filter)) {
             throw bad("Status is not recognised");
@@ -160,17 +160,17 @@ public class PrescriptionService {
     }
 
     public PrescriptionViews.Detail read(AccountPrincipal actor, UUID id) {
-        requirePharmacist(actor);
+        requireReviewer(actor);
         return detail(uploads.find(id).orElseThrow(PrescriptionService::missing));
     }
 
     public DocumentStore.Stored open(AccountPrincipal actor, UUID id) {
-        requirePharmacist(actor);
+        requireReviewer(actor);
         return open(uploads.find(id).orElseThrow(PrescriptionService::missing));
     }
 
     public PrescriptionViews.MedicineList medicines(AccountPrincipal actor, String query) {
-        requirePharmacist(actor);
+        requireReviewer(actor);
         CatalogRules.Query parsed = CatalogRules.search(query, "50");
         if (parsed.problem() != null) {
             throw bad(parsed.problem());
@@ -190,7 +190,7 @@ public class PrescriptionService {
 
     @Transactional
     public PrescriptionViews.Detail decide(AccountPrincipal actor, UUID id, JsonNode body) {
-        requirePharmacist(actor);
+        requireReviewer(actor);
         PrescriptionRules.Decision decision = PrescriptionRules.decision(body);
         if (decision.problem() != null) {
             throw bad(decision.problem());
@@ -325,10 +325,23 @@ public class PrescriptionService {
         }
     }
 
-    private static void requirePharmacist(AccountPrincipal actor) {
-        if (actor == null || !Access.platform(actor.accountType(), actor.disabled(), actor.subtypes(), "pharmacist")) {
+    private static void requireReviewer(AccountPrincipal actor) {
+        if (actor == null) {
             throw forbidden();
         }
+        if (Access.platform(actor.accountType(), actor.disabled(), actor.subtypes(), "pharmacist")) {
+            return;
+        }
+        if (Access.pharmacyMember(
+                actor.accountType(),
+                actor.disabled(),
+                actor.pharmacyRole(),
+                actor.pharmacyId(),
+                actor.pharmacyId(),
+                actor.verificationStatus())) {
+            return;
+        }
+        throw forbidden();
     }
 
     private static ApiProblem missing() {

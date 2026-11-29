@@ -178,6 +178,40 @@ class PrescriptionUploadIT {
         assertThat(closed.getBody().get("detail").asText()).isEqualTo("This prescription is not approved");
     }
 
+    @Test
+    void anApprovedPharmacyUserCanReviewAPendingPrescription() throws Exception {
+        JsonNode pharmacySession = verify("9822001906", "pharmacy", "signup", false);
+        String pharmacyId = pharmacySession.get("account").get("pharmacyId").asText();
+        approvePharmacy(pharmacyId);
+        stock(pharmacyId);
+        String pharmacy = token(pharmacySession);
+        String customer = token(verify("9822001907", "customer", "login", false));
+
+        byte[] pdf = "%PDF-1.4 pharmacy-review".getBytes(StandardCharsets.UTF_8);
+        JsonNode pending = upload(customer, "rx.pdf", MediaType.APPLICATION_PDF, pdf);
+        String id = pending.get("id").asText();
+
+        JsonNode listed =
+                exchange(pharmacy, HttpMethod.GET, "/api/v1/prescription-uploads?status=pending", null, HttpStatus.OK);
+        assertThat(listed.get("uploads").findValuesAsText("id")).contains(id);
+
+        JsonNode approved = exchange(
+                pharmacy,
+                HttpMethod.POST,
+                "/api/v1/prescription-uploads/" + id + "/decision",
+                Map.of("decision", "approve", "lines", List.of(Map.of("productId", "IN1", "qty", 1))),
+                HttpStatus.OK);
+        assertThat(approved.get("status").asText()).isEqualTo("approved");
+        assertThat(approved.get("lines").get(0).get("productId").asText()).isEqualTo("IN1");
+    }
+
+    private void approvePharmacy(String pharmacyId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("UPDATE pharmacy SET verification_status = 'approved' WHERE id = '" + pharmacyId + "'");
+        }
+    }
+
     private void stock(String pharmacyId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {

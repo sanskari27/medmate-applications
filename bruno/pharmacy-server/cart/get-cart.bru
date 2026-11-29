@@ -17,5 +17,5 @@ headers {
 
 docs {
   Customer accounts only. Returns the lines (each with name, optional catalogue image URL, qty, prices, Rx flag, and alternatives), the minimal pharmacy stacks that cover every line (fewest pharmacies first, up to 5), unfulfillable items, an attached coupon quoted on the selected stack, prescription status per Rx line, billing with currency and fee fields, and the allowed payment methods (COD enabled, CARD and UPI flagged COMING_SOON).
-  checkoutAllowed is false while any blocker is open: SELECT_ADDRESS, NO_STACK, SELECT_PAYMENT_METHOD, or PRESCRIPTION_REQUIRED.
+  checkoutAllowed is false while any blocker is open: SELECT_ADDRESS, NO_STACK, SELECT_PAYMENT_METHOD, SELECT_DELIVERY_TYPE, or PRESCRIPTION_REQUIRED (missing or rejected Rx; pending is enough to place the order).
 }
