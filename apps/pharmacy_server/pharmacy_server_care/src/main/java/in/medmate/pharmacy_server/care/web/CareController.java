@@ -89,6 +89,11 @@ public class CareController {
         return care.updateMedicine(Current.require(authentication), id, body);
     }
 
+    @PostMapping("/api/v1/customer/medicines/{id}/complete")
+    public CareViews.MedicineOne completeMedicine(Authentication authentication, @PathVariable UUID id) {
+        return care.completeMedicine(Current.require(authentication), id);
+    }
+
     @GetMapping("/api/v1/customer/prescriptions")
     public CareViews.PrescriptionList prescriptions(Authentication authentication) {
         return care.prescriptions(Current.require(authentication));

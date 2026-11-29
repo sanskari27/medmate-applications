@@ -435,6 +435,17 @@ public final class CareRules {
         return weekdays.charAt(day.getDayOfWeek().getValue() - 1) == '1';
     }
 
+    /** End date when a course is marked complete: today, or startsOn when the course has not begun. */
+    public static LocalDate completeEndsOn(LocalDate today, LocalDate startsOn, LocalDate endsOn) {
+        if (endsOn != null && !endsOn.isAfter(today)) {
+            return endsOn;
+        }
+        if (startsOn.isAfter(today)) {
+            return startsOn;
+        }
+        return today;
+    }
+
     public static List<LocalDate> window(LocalDate today) {
         List<LocalDate> days = new ArrayList<>();
         for (int ago = 6; ago >= 0; ago--) {

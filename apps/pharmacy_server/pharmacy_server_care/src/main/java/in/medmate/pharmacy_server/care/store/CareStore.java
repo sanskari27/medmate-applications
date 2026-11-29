@@ -53,7 +53,8 @@ public class CareStore {
             BigDecimal stockUnits,
             BigDecimal unitsPerDose,
             boolean reminders,
-            String note) {}
+            String note,
+            Instant completedAt) {}
 
     public record TimeRow(UUID medicineId, LocalTime time) {}
 
@@ -137,7 +138,7 @@ public class CareStore {
     }
 
     public List<MedicineRow> medicines(UUID accountId, UUID memberId) {
-        String sql = medicineSelect() + " WHERE account_id = :account";
+        String sql = medicineSelect() + " WHERE account_id = :account AND completed_at IS NULL";
         if (memberId != null) {
             sql += " AND member_id = :member";
         }
@@ -147,6 +148,20 @@ public class CareStore {
             spec = spec.param("member", memberId);
         }
         return spec.query(CareStore::medicine).list();
+    }
+
+    public int completeMedicine(UUID id, UUID accountId, LocalDate endsOn, Instant now) {
+        return jdbc.sql(
+                        """
+                        UPDATE customer_medicine SET
+                          completed_at = :now, reminders = FALSE, ends_on = :ends, updated_at = :now
+                        WHERE account_id = :account AND id = :id AND completed_at IS NULL
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("ends", Date.valueOf(endsOn))
+                .param("account", accountId)
+                .param("id", id)
+                .update();
     }
 
     public Optional<MedicineRow> medicine(UUID accountId, UUID id) {
@@ -421,7 +436,7 @@ public class CareStore {
     private static String medicineSelect() {
         return """
                 SELECT id, member_id, product_id, name, dose_amount, dose_unit, food, weekdays,
-                       starts_on, ends_on, stock_units, units_per_dose, reminders, note
+                       starts_on, ends_on, stock_units, units_per_dose, reminders, note, completed_at
                 FROM customer_medicine
                 """;
     }
@@ -451,6 +466,7 @@ public class CareStore {
 
     private static MedicineRow medicine(ResultSet row, int number) throws SQLException {
         Date ends = row.getDate("ends_on");
+        Timestamp completed = row.getTimestamp("completed_at");
         return new MedicineRow(
                 row.getObject("id", UUID.class),
                 row.getObject("member_id", UUID.class),
@@ -465,7 +481,8 @@ public class CareStore {
                 row.getBigDecimal("stock_units"),
                 row.getBigDecimal("units_per_dose"),
                 row.getBoolean("reminders"),
-                row.getString("note"));
+                row.getString("note"),
+                completed == null ? null : completed.toInstant());
     }
 
     private static TimeRow time(ResultSet row, int number) throws SQLException {

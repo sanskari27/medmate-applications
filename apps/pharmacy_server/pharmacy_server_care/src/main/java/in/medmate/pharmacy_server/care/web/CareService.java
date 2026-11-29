@@ -15,8 +15,10 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -48,7 +50,11 @@ public class CareService {
         LocalDate today = today();
         List<CareRules.MedicineSnap> medicines = snaps(actor.id(), null);
         ensureDoses(actor.id(), today, medicines);
-        return members(actor.id(), today, medicines, store.doses(actor.id(), today, today, null));
+        return members(
+                actor.id(),
+                today,
+                medicines,
+                activeDoses(store.doses(actor.id(), today, today, null), medicines));
     }
 
     @Transactional
@@ -94,7 +100,8 @@ public class CareService {
         LocalDate selected = CareRules.selectedDate(date, today);
         List<CareRules.MedicineSnap> medicines = snaps(actor.id(), member);
         ensureDoses(actor.id(), today, medicines);
-        List<CareStore.DoseRow> doses = store.doses(actor.id(), today.minusDays(6), today, member);
+        List<CareStore.DoseRow> doses =
+                activeDoses(store.doses(actor.id(), today.minusDays(6), today, member), medicines);
         CareRules.Board board = CareRules.assemble(today, now(), selected, medicines, doseSnaps(doses));
         return boardView(
                 today,
@@ -149,6 +156,9 @@ public class CareService {
     public CareViews.MedicineOne updateMedicine(AccountPrincipal actor, UUID id, JsonNode body) {
         requireCustomer(actor);
         CareStore.MedicineRow current = requireMedicine(actor.id(), id);
+        if (current.completedAt() != null) {
+            throw bad("This medicine course is already complete");
+        }
         List<LocalTime> currentTimes = timesOf(actor.id(), id);
         CareRules.Parsed<CareRules.MedicineValues> parsed =
                 CareRules.parseMedicine(body, medicineValues(current, currentTimes));
@@ -162,6 +172,22 @@ public class CareService {
         store.deletePendingFrom(id, today());
         return new CareViews.MedicineOne(medicineView(
                 store.medicine(actor.id(), id).orElseThrow(), parsed.value().times()));
+    }
+
+    @Transactional
+    public CareViews.MedicineOne completeMedicine(AccountPrincipal actor, UUID id) {
+        requireCustomer(actor);
+        CareStore.MedicineRow current = requireMedicine(actor.id(), id);
+        if (current.completedAt() != null) {
+            throw bad("This medicine course is already complete");
+        }
+        LocalDate today = today();
+        LocalDate ends = CareRules.completeEndsOn(today, current.startsOn(), current.endsOn());
+        if (store.completeMedicine(id, actor.id(), ends, clock.instant()) != 1) {
+            throw bad("This medicine course is already complete");
+        }
+        store.deletePendingFrom(id, today);
+        return new CareViews.MedicineOne(medicineView(store.medicine(actor.id(), id).orElseThrow(), timesOf(actor.id(), id)));
     }
 
     @Transactional(readOnly = true)
@@ -455,6 +481,21 @@ public class CareService {
             }
         }
         return times;
+    }
+
+    private static List<CareStore.DoseRow> activeDoses(
+            List<CareStore.DoseRow> doses, List<CareRules.MedicineSnap> medicines) {
+        Set<UUID> active = new HashSet<>();
+        for (CareRules.MedicineSnap medicine : medicines) {
+            active.add(medicine.id());
+        }
+        List<CareStore.DoseRow> rows = new ArrayList<>();
+        for (CareStore.DoseRow dose : doses) {
+            if (active.contains(dose.medicineId())) {
+                rows.add(dose);
+            }
+        }
+        return rows;
     }
 
     private static List<CareRules.DoseSnap> doseSnaps(List<CareStore.DoseRow> doses) {

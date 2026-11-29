@@ -107,6 +107,12 @@ class CareRulesTest {
                 .isFalse();
         assertThat(CareRules.activeOn(TODAY.plusDays(1), TODAY, TODAY, "1111111"))
                 .isFalse();
+        assertThat(CareRules.completeEndsOn(TODAY, TODAY, null)).isEqualTo(TODAY);
+        assertThat(CareRules.completeEndsOn(TODAY, TODAY.minusDays(2), TODAY.plusDays(3)))
+                .isEqualTo(TODAY);
+        assertThat(CareRules.completeEndsOn(TODAY, TODAY.minusDays(5), TODAY.minusDays(1)))
+                .isEqualTo(TODAY.minusDays(1));
+        assertThat(CareRules.completeEndsOn(TODAY, TODAY.plusDays(2), null)).isEqualTo(TODAY.plusDays(2));
         assertThat(JSON.readTree("{}")).isNotNull();
     }
 

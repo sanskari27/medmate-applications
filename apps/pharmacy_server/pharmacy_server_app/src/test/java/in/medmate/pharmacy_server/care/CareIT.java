@@ -196,6 +196,25 @@ class CareIT {
                 HttpStatus.OK);
         assertThat(skipped.get("dose").get("status").asText()).isEqualTo("skipped");
 
+        JsonNode completed = exchange(
+                customer,
+                HttpMethod.POST,
+                "/api/v1/customer/medicines/" + medicineId + "/complete",
+                Map.of(),
+                HttpStatus.OK);
+        assertThat(completed.get("medicine").get("reminders").asBoolean()).isFalse();
+        assertThat(completed.get("medicine").get("endsOn").asText()).isEqualTo(today);
+        JsonNode afterComplete = exchange(customer, HttpMethod.GET, "/api/v1/customer/dosage", null, HttpStatus.OK);
+        assertThat(afterComplete.get("medicines")).isEmpty();
+        assertThat(afterComplete.get("progress").get("total").asInt()).isEqualTo(0);
+        JsonNode alreadyDone = exchange(
+                customer,
+                HttpMethod.POST,
+                "/api/v1/customer/medicines/" + medicineId + "/complete",
+                Map.of(),
+                HttpStatus.BAD_REQUEST);
+        assertThat(alreadyDone.get("detail").asText()).isEqualTo("This medicine course is already complete");
+
         String prescriptionId = "00000000-0000-4000-8000-0000000000c1";
         String lineId = "00000000-0000-4000-8000-0000000000c2";
         prescribe(customerId, prescriptionId, lineId);
