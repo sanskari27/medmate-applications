@@ -131,7 +131,9 @@ public class WalletService {
             throw new IllegalArgumentException("Order reward needs a customer and an order");
         }
         WalletStore.WalletRow wallet = ensure(customerId);
-        int earned = wallets.orderCredit(customerId, orderId).map(WalletStore.EntryRow::amount).orElse(0);
+        int earned = wallets.orderCredit(customerId, orderId)
+                .map(WalletStore.EntryRow::amount)
+                .orElse(0);
         return new OrderReward(earned, wallet.balance());
     }
 

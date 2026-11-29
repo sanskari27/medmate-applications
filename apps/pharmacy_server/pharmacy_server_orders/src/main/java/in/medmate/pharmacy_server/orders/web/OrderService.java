@@ -105,7 +105,14 @@ public class OrderService {
             grouped.computeIfAbsent(
                     line.assignedPharmacyId(),
                     key -> new OrderStore.PharmacyRow(
-                            orderId, key, null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
+                            orderId,
+                            key,
+                            null,
+                            null,
+                            BigDecimal.ZERO,
+                            BigDecimal.ZERO,
+                            BigDecimal.ZERO,
+                            BigDecimal.ZERO));
         }
         for (CartViews.StackPharmacy stackPharmacy : selectedStackPharmacies(cart)) {
             OrderStore.PharmacyRow row = grouped.get(stackPharmacy.pharmacyId());
@@ -223,9 +230,8 @@ public class OrderService {
         for (OrderStore.PharmacyRow row : orders.pharmacies(orderId)) {
             PharmacyStore.InvoiceRow invoice =
                     pharmacies.invoiceSettings(row.pharmacyId()).orElse(null);
-            String name = row.name() != null && !row.name().isBlank()
-                    ? row.name()
-                    : invoice == null ? null : invoice.name();
+            String name =
+                    row.name() != null && !row.name().isBlank() ? row.name() : invoice == null ? null : invoice.name();
             String licence = invoice == null ? null : blankToNull(invoice.drugLicenceNo());
             String pharmacist = invoice == null ? null : blankToNull(invoice.pharmacistName());
             if (row.distanceKm() != null) {
