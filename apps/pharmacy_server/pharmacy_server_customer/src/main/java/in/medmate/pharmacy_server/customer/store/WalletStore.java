@@ -118,6 +118,19 @@ public class WalletStore {
                 .optional();
     }
 
+    public Optional<EntryRow> orderCredit(UUID customerId, UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT id, amount, kind, order_id, created_at
+                        FROM wallet_entry
+                        WHERE customer_id = :customer AND order_id = :orderId AND kind = 'order'
+                        """)
+                .param("customer", customerId)
+                .param("orderId", orderId)
+                .query(WalletStore::entry)
+                .optional();
+    }
+
     public List<EntryRow> list(UUID customerId) {
         return jdbc.sql(
                         """

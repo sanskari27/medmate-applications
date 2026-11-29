@@ -6,7 +6,9 @@ import in.medmate.pharmacy_server.cart.web.CartService;
 import in.medmate.pharmacy_server.cart.web.CartViews;
 import in.medmate.pharmacy_server.customer.CustomerAccess;
 import in.medmate.pharmacy_server.customer.store.AddressStore;
+import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
+import in.medmate.pharmacy_server.identity.store.PharmacyStore;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
@@ -33,14 +35,24 @@ public class OrderService {
     private final CartService carts;
     private final CartStore cartStore;
     private final AddressStore addresses;
+    private final PharmacyStore pharmacies;
+    private final WalletService wallets;
     private final Clock clock;
 
     public OrderService(
-            OrderStore orders, CartService carts, CartStore cartStore, AddressStore addresses, Clock clock) {
+            OrderStore orders,
+            CartService carts,
+            CartStore cartStore,
+            AddressStore addresses,
+            PharmacyStore pharmacies,
+            WalletService wallets,
+            Clock clock) {
         this.orders = orders;
         this.carts = carts;
         this.cartStore = cartStore;
         this.addresses = addresses;
+        this.pharmacies = pharmacies;
+        this.wallets = wallets;
         this.clock = clock;
     }
 
@@ -84,6 +96,7 @@ public class OrderService {
                     orderId,
                     line.productId(),
                     line.name(),
+                    line.image(),
                     line.qty(),
                     line.assignedPharmacyId(),
                     amount(line.onlinePrice()),
@@ -92,7 +105,7 @@ public class OrderService {
             grouped.computeIfAbsent(
                     line.assignedPharmacyId(),
                     key -> new OrderStore.PharmacyRow(
-                            orderId, key, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
+                            orderId, key, null, null, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
         }
         for (CartViews.StackPharmacy stackPharmacy : selectedStackPharmacies(cart)) {
             OrderStore.PharmacyRow row = grouped.get(stackPharmacy.pharmacyId());
@@ -102,6 +115,8 @@ public class OrderService {
                         new OrderStore.PharmacyRow(
                                 orderId,
                                 stackPharmacy.pharmacyId(),
+                                stackPharmacy.name(),
+                                stackPharmacy.distanceKm(),
                                 amount(stackPharmacy.merchandise()),
                                 stackPharmacy.deliveryCharge() == null
                                         ? BigDecimal.ZERO
@@ -114,6 +129,7 @@ public class OrderService {
             orders.insertPharmacy(row);
         }
         cartStore.clear(actor.id(), now);
+        wallets.onOrderPlaced(actor.id(), orderId);
         return read(orderId, order);
     }
 
@@ -196,15 +212,31 @@ public class OrderService {
                     line.pharmacyId(),
                     line.productId(),
                     line.name(),
+                    line.image(),
                     line.qty(),
                     money(line.unitPrice()),
                     money(line.lineTotal()),
                     line.requiresPrescription()));
         }
-        List<OrderViews.Pharmacy> pharmacies = new ArrayList<>();
+        List<OrderViews.Pharmacy> pharmacyViews = new ArrayList<>();
+        Double maxDistance = null;
         for (OrderStore.PharmacyRow row : orders.pharmacies(orderId)) {
-            pharmacies.add(new OrderViews.Pharmacy(
+            PharmacyStore.InvoiceRow invoice =
+                    pharmacies.invoiceSettings(row.pharmacyId()).orElse(null);
+            String name = row.name() != null && !row.name().isBlank()
+                    ? row.name()
+                    : invoice == null ? null : invoice.name();
+            String licence = invoice == null ? null : blankToNull(invoice.drugLicenceNo());
+            String pharmacist = invoice == null ? null : blankToNull(invoice.pharmacistName());
+            if (row.distanceKm() != null) {
+                maxDistance = maxDistance == null ? row.distanceKm() : Math.max(maxDistance, row.distanceKm());
+            }
+            pharmacyViews.add(new OrderViews.Pharmacy(
                     row.pharmacyId(),
+                    name,
+                    row.distanceKm(),
+                    licence,
+                    pharmacist,
                     money(row.merchandise()),
                     money(row.delivery()),
                     money(row.discount()),
@@ -214,6 +246,13 @@ public class OrderService {
         for (OrderStore.EventRow row : orders.events(orderId)) {
             events.add(new OrderViews.Event(row.status(), row.occurredAt()));
         }
+        AddressStore.AddressRow addressRow = order.addressId() == null
+                ? null
+                : addresses.find(order.accountId(), order.addressId()).orElse(null);
+        OrderViews.Address address = addressRow == null ? null : addressView(addressRow);
+        String instructions = addressRow == null ? null : instructions(addressRow);
+        OrderViews.Eta eta = eta(maxDistance);
+        WalletService.OrderReward reward = wallets.rewardForOrder(order.accountId(), orderId);
         return new OrderViews.Order(
                 order.id(),
                 order.status(),
@@ -222,7 +261,11 @@ public class OrderService {
                 order.couponCode(),
                 order.prescriptionUploadId(),
                 lines,
-                pharmacies,
+                pharmacyViews,
+                address,
+                instructions,
+                eta,
+                new OrderViews.Reward(reward.earned(), reward.walletBalance()),
                 order.currency(),
                 money(order.merchandise()),
                 money(order.delivery()),
@@ -236,6 +279,56 @@ public class OrderService {
                 order.createdAt(),
                 order.updatedAt(),
                 events);
+    }
+
+    private static OrderViews.Address addressView(AddressStore.AddressRow row) {
+        return new OrderViews.Address(
+                row.label(),
+                row.line1(),
+                row.line2(),
+                row.landmark(),
+                row.city(),
+                row.pincode(),
+                row.receiverName(),
+                row.receiverPhone());
+    }
+
+    private static String instructions(AddressStore.AddressRow row) {
+        List<String> parts = new ArrayList<>();
+        if (row.callOnArrival()) {
+            parts.add("Call on arrival");
+        }
+        if (row.leaveWithSecurity()) {
+            parts.add("Leave with security");
+        }
+        if (row.dontRingBell()) {
+            parts.add("Don't ring the bell");
+        }
+        if (row.liftNotWorking()) {
+            parts.add("Lift not working");
+        }
+        if (row.riderNote() != null && !row.riderNote().isBlank()) {
+            parts.add(row.riderNote().trim());
+        }
+        if (parts.isEmpty()) {
+            return null;
+        }
+        return String.join(" · ", parts);
+    }
+
+    private static OrderViews.Eta eta(Double distanceKm) {
+        if (distanceKm == null) {
+            return new OrderViews.Eta(null, null, null);
+        }
+        int low = OrderRules.deliveryMinutes(distanceKm);
+        return new OrderViews.Eta(distanceKm, low, OrderRules.deliveryMinutesHigh(low));
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value;
     }
 
     private static BigDecimal amount(String value) {

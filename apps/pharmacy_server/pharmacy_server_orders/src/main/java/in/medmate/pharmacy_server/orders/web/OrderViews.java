@@ -12,14 +12,38 @@ public final class OrderViews {
             UUID pharmacyId,
             String productId,
             String name,
+            String image,
             int qty,
             String unitPrice,
             String lineTotal,
             boolean requiresPrescription) {}
 
-    public record Pharmacy(UUID pharmacyId, String merchandise, String delivery, String discount, String payable) {}
+    public record Pharmacy(
+            UUID pharmacyId,
+            String name,
+            Double distanceKm,
+            String drugLicenceNo,
+            String pharmacistName,
+            String merchandise,
+            String delivery,
+            String discount,
+            String payable) {}
 
     public record Event(String status, Instant occurredAt) {}
+
+    public record Address(
+            String label,
+            String line1,
+            String line2,
+            String landmark,
+            String city,
+            String pincode,
+            String receiverName,
+            String receiverPhone) {}
+
+    public record Eta(Double distanceKm, Integer minutesLow, Integer minutesHigh) {}
+
+    public record Reward(int earned, int walletBalance) {}
 
     public record Order(
             UUID id,
@@ -30,6 +54,10 @@ public final class OrderViews {
             UUID prescriptionUploadId,
             List<Line> lines,
             List<Pharmacy> pharmacies,
+            Address address,
+            String deliveryInstructions,
+            Eta eta,
+            Reward reward,
             String currency,
             String merchandise,
             String delivery,

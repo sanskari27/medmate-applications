@@ -56,4 +56,17 @@ public final class OrderRules {
     public static boolean cancellable(String status) {
         return CONFIRMATION_PENDING.equals(status);
     }
+
+    /**
+     * Same formula as the pharmacycustomer app: 15 minutes for the first kilometre, then 5 minutes
+     * for each further kilometre.
+     */
+    public static int deliveryMinutes(double distanceKm) {
+        int kilometres = Math.max(1, (int) Math.ceil(distanceKm));
+        return 15 + (kilometres - 1) * 5;
+    }
+
+    public static int deliveryMinutesHigh(int minutesLow) {
+        return minutesLow + 15;
+    }
 }

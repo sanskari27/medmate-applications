@@ -114,6 +114,15 @@ class OrderIT {
         assertThat(orderLine(order, "ORD2").get("requiresPrescription").asBoolean())
                 .isFalse();
         assertThat(order.get("pharmacies").get(0).get("pharmacyId").asText()).isEqualTo(near);
+        assertThat(order.get("pharmacies").get(0).get("distanceKm").asDouble()).isPositive();
+        assertThat(order.get("eta").get("distanceKm").asDouble()).isPositive();
+        assertThat(order.get("eta").get("minutesLow").asInt()).isPositive();
+        assertThat(order.get("eta").get("minutesHigh").asInt())
+                .isEqualTo(order.get("eta").get("minutesLow").asInt() + 15);
+        assertThat(order.get("address").get("line1").asText()).isEqualTo("12 Residency Road");
+        assertThat(order.get("address").get("city").asText()).isEqualTo("Bengaluru");
+        assertThat(order.get("reward").get("earned").asInt()).isEqualTo(15);
+        assertThat(order.get("reward").get("walletBalance").asInt()).isGreaterThanOrEqualTo(15);
         assertThat(order.get("currency").asText()).isEqualTo("INR");
         assertThat(order.get("merchandise").asText()).isEqualTo("270.00");
         assertThat(order.get("codFee").asText()).isEqualTo("20.00");
@@ -121,6 +130,12 @@ class OrderIT {
         assertThat(order.get("payable").asText()).isEqualTo("290.00");
         assertThat(order.get("events").get(0).get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
         String orderId = order.get("id").asText();
+
+        JsonNode fetched = get(customer, "/api/v1/customer/orders/" + orderId);
+        assertThat(fetched.get("id").asText()).isEqualTo(orderId);
+        assertThat(fetched.get("eta").get("minutesLow").asInt())
+                .isEqualTo(order.get("eta").get("minutesLow").asInt());
+        assertThat(fetched.get("reward").get("earned").asInt()).isEqualTo(15);
 
         // The cart is cleared after the order is placed.
         JsonNode cart = get(customer, "/api/v1/customer/cart");

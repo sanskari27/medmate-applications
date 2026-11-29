@@ -40,4 +40,13 @@ class OrderRulesTest {
         assertThat(OrderRules.cancellable("ORDER_CONFIRMED")).isFalse();
         assertThat(OrderRules.cancellable("DELIVERED")).isFalse();
     }
+
+    @Test
+    void deliveryMinutesMatchTheCustomerAppFormula() {
+        assertThat(OrderRules.deliveryMinutes(0.4)).isEqualTo(15);
+        assertThat(OrderRules.deliveryMinutes(1.0)).isEqualTo(15);
+        assertThat(OrderRules.deliveryMinutes(1.2)).isEqualTo(20);
+        assertThat(OrderRules.deliveryMinutes(3.2)).isEqualTo(30);
+        assertThat(OrderRules.deliveryMinutesHigh(32)).isEqualTo(47);
+    }
 }

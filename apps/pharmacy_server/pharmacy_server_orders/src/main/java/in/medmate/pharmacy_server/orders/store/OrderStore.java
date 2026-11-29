@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,8 @@ public class OrderStore {
     public record PharmacyRow(
             UUID orderId,
             UUID pharmacyId,
+            String name,
+            Double distanceKm,
             BigDecimal merchandise,
             BigDecimal delivery,
             BigDecimal discount,
@@ -56,6 +59,7 @@ public class OrderStore {
             UUID orderId,
             String productId,
             String name,
+            String image,
             int qty,
             UUID pharmacyId,
             BigDecimal unitPrice,
@@ -81,7 +85,7 @@ public class OrderStore {
                 .param("address", order.addressId())
                 .param("payment", order.paymentMethod())
                 .param("deliveryType", order.deliveryType())
-                .param("coupon", order.couponCode(), java.sql.Types.VARCHAR)
+                .param("coupon", order.couponCode(), Types.VARCHAR)
                 .param("prescription", order.prescriptionUploadId())
                 .param("status", order.status())
                 .param("currency", order.currency())
@@ -104,12 +108,14 @@ public class OrderStore {
         jdbc.sql(
                         """
                         INSERT INTO customer_order_pharmacy (
-                          id, order_id, pharmacy_id, merchandise, delivery, discount, payable)
-                        VALUES (:id, :order, :pharmacy, :merchandise, :delivery, :discount, :payable)
+                          id, order_id, pharmacy_id, name, distance_km, merchandise, delivery, discount, payable)
+                        VALUES (:id, :order, :pharmacy, :name, :distance, :merchandise, :delivery, :discount, :payable)
                         """)
                 .param("id", UUID.randomUUID())
                 .param("order", row.orderId())
                 .param("pharmacy", row.pharmacyId())
+                .param("name", row.name(), Types.VARCHAR)
+                .param("distance", row.distanceKm(), Types.DOUBLE)
                 .param("merchandise", row.merchandise())
                 .param("delivery", row.delivery())
                 .param("discount", row.discount())
@@ -121,14 +127,15 @@ public class OrderStore {
         jdbc.sql(
                         """
                         INSERT INTO customer_order_line (
-                          id, order_id, product_id, name, qty, pharmacy_id, unit_price, line_total,
+                          id, order_id, product_id, name, image, qty, pharmacy_id, unit_price, line_total,
                           requires_prescription)
-                        VALUES (:id, :order, :product, :name, :qty, :pharmacy, :unit, :total, :rx)
+                        VALUES (:id, :order, :product, :name, :image, :qty, :pharmacy, :unit, :total, :rx)
                         """)
                 .param("id", UUID.randomUUID())
                 .param("order", row.orderId())
                 .param("product", row.productId())
                 .param("name", row.name())
+                .param("image", row.image(), Types.VARCHAR)
                 .param("qty", row.qty())
                 .param("pharmacy", row.pharmacyId())
                 .param("unit", row.unitPrice())
@@ -167,7 +174,7 @@ public class OrderStore {
     public List<PharmacyRow> pharmacies(UUID orderId) {
         return jdbc.sql(
                         """
-                        SELECT order_id, pharmacy_id, merchandise, delivery, discount, payable
+                        SELECT order_id, pharmacy_id, name, distance_km, merchandise, delivery, discount, payable
                         FROM customer_order_pharmacy
                         WHERE order_id = :order
                         ORDER BY pharmacy_id
@@ -180,7 +187,7 @@ public class OrderStore {
     public List<LineRow> lines(UUID orderId) {
         return jdbc.sql(
                         """
-                        SELECT order_id, product_id, name, qty, pharmacy_id, unit_price, line_total,
+                        SELECT order_id, product_id, name, image, qty, pharmacy_id, unit_price, line_total,
                                requires_prescription
                         FROM customer_order_line
                         WHERE order_id = :order
@@ -258,9 +265,13 @@ public class OrderStore {
     }
 
     private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {
+        double distance = row.getDouble("distance_km");
+        Double distanceKm = row.wasNull() ? null : distance;
         return new PharmacyRow(
                 row.getObject("order_id", UUID.class),
                 row.getObject("pharmacy_id", UUID.class),
+                row.getString("name"),
+                distanceKm,
                 row.getBigDecimal("merchandise"),
                 row.getBigDecimal("delivery"),
                 row.getBigDecimal("discount"),
@@ -272,6 +283,7 @@ public class OrderStore {
                 row.getObject("order_id", UUID.class),
                 row.getString("product_id"),
                 row.getString("name"),
+                row.getString("image"),
                 row.getInt("qty"),
                 row.getObject("pharmacy_id", UUID.class),
                 row.getBigDecimal("unit_price"),

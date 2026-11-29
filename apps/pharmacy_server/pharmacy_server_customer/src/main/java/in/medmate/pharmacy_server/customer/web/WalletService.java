@@ -34,6 +34,8 @@ public class WalletService {
 
     public record OrderCredit(boolean orderCredited, boolean referralCredited) {}
 
+    public record OrderReward(int earned, int walletBalance) {}
+
     public record Payment(int applied, BigDecimal due) {}
 
     @Transactional
@@ -121,6 +123,16 @@ public class WalletService {
             wallets.addBalance(buyer.referredBy(), WalletRules.REFERRAL_CREDITS);
         }
         return new OrderCredit(orderCredited, referralCredited);
+    }
+
+    @Transactional
+    public OrderReward rewardForOrder(UUID customerId, UUID orderId) {
+        if (customerId == null || orderId == null) {
+            throw new IllegalArgumentException("Order reward needs a customer and an order");
+        }
+        WalletStore.WalletRow wallet = ensure(customerId);
+        int earned = wallets.orderCredit(customerId, orderId).map(WalletStore.EntryRow::amount).orElse(0);
+        return new OrderReward(earned, wallet.balance());
     }
 
     @Transactional
