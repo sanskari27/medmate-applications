@@ -51,10 +51,7 @@ public class CareService {
         List<CareRules.MedicineSnap> medicines = snaps(actor.id(), null);
         ensureDoses(actor.id(), today, medicines);
         return members(
-                actor.id(),
-                today,
-                medicines,
-                activeDoses(store.doses(actor.id(), today, today, null), medicines));
+                actor.id(), today, medicines, activeDoses(store.doses(actor.id(), today, today, null), medicines));
     }
 
     @Transactional
@@ -187,7 +184,8 @@ public class CareService {
             throw bad("This medicine course is already complete");
         }
         store.deletePendingFrom(id, today);
-        return new CareViews.MedicineOne(medicineView(store.medicine(actor.id(), id).orElseThrow(), timesOf(actor.id(), id)));
+        return new CareViews.MedicineOne(
+                medicineView(store.medicine(actor.id(), id).orElseThrow(), timesOf(actor.id(), id)));
     }
 
     @Transactional(readOnly = true)
