@@ -37,7 +37,12 @@ class CartIT {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         CatalogDatabase.register(registry);
+        // Pin fees so payable assertions stay independent of production defaults.
+        registry.add("medmate.cart.fees.tax-total", () -> "0.00");
+        registry.add("medmate.cart.fees.platform-fee", () -> "0.00");
+        registry.add("medmate.cart.fees.handling-fee", () -> "0.00");
         registry.add("medmate.cart.fees.cod-fee", () -> "20.00");
+        registry.add("medmate.cart.fees.instant-fee", () -> "25.00");
     }
 
     @Autowired
@@ -129,8 +134,14 @@ class CartIT {
         assertThat(cart.get("paymentMethods").get(0).get("enabled").asBoolean()).isTrue();
         assertThat(cart.get("paymentMethods").get(1).get("enabled").asBoolean()).isFalse();
         assertThat(cart.get("paymentMethods").get(1).get("reason").asText()).isEqualTo("COMING_SOON");
+        assertThat(cart.get("deliveryTypes").get(0).get("type").asText()).isEqualTo("STANDARD");
+        assertThat(cart.get("deliveryTypes").get(0).get("fee").asText()).isEqualTo("0.00");
+        assertThat(cart.get("deliveryTypes").get(1).get("type").asText()).isEqualTo("INSTANT");
+        assertThat(cart.get("deliveryTypes").get(1).get("fee").asText()).isEqualTo("25.00");
         assertThat(cart.get("totals").get("currency").asText()).isEqualTo("INR");
         assertThat(cart.get("totals").get("codFee").asText()).isEqualTo("0.00");
+        assertThat(cart.get("totals").get("instantFee").asText()).isEqualTo("0.00");
+        assertThat(blockers(cart)).contains("SELECT_PAYMENT_METHOD", "SELECT_DELIVERY_TYPE");
 
         JsonNode quoted = put(customer, "/api/v1/customer/cart/coupon", Map.of("code", "save50"));
         JsonNode nearQuoted = pharmacyIn(quoted.get("stacks").get(0), near);
@@ -218,10 +229,12 @@ class CartIT {
         String customer = token(customerSession);
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "CART1", "qty", 1));
         put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "STANDARD"));
         JsonNode cart = put(customer, "/api/v1/customer/cart/prescription", Map.of("prescriptionUploadId", RX_UPLOAD));
 
         assertThat(cart.get("prescriptionUploadId").asText()).isEqualTo(RX_UPLOAD);
         assertThat(cart.get("paymentMethod").asText()).isEqualTo("COD");
+        assertThat(cart.get("deliveryType").asText()).isEqualTo("STANDARD");
         assertThat(cart.get("prescription").get("required").asBoolean()).isTrue();
         assertThat(cart.get("prescription").get("items").get(0).get("status").asText())
                 .isEqualTo("VERIFIED");
@@ -256,6 +269,16 @@ class CartIT {
         assertThat(cod.get("totals").get("payable").asText()).isEqualTo("290.00");
         assertThat(cod.get("totals").get("taxTotal").asText()).isEqualTo("0.00");
         assertThat(cod.get("totals").get("platformFee").asText()).isEqualTo("0.00");
+
+        JsonNode standard = put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "STANDARD"));
+        assertThat(standard.get("deliveryType").asText()).isEqualTo("STANDARD");
+        assertThat(standard.get("totals").get("instantFee").asText()).isEqualTo("0.00");
+        assertThat(standard.get("totals").get("payable").asText()).isEqualTo("290.00");
+
+        JsonNode instant = put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "INSTANT"));
+        assertThat(instant.get("deliveryType").asText()).isEqualTo("INSTANT");
+        assertThat(instant.get("totals").get("instantFee").asText()).isEqualTo("25.00");
+        assertThat(instant.get("totals").get("payable").asText()).isEqualTo("315.00");
     }
 
     private void place(String pharmacyId, double latitude, double longitude) throws SQLException {

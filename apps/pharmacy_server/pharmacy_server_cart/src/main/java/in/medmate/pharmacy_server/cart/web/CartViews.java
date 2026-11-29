@@ -69,6 +69,8 @@ public final class CartViews {
 
     public record PaymentMethod(String type, boolean enabled, String reason) {}
 
+    public record DeliveryType(String type, boolean enabled, String fee, String reason) {}
+
     public record Totals(
             String currency,
             String merchandise,
@@ -78,6 +80,7 @@ public final class CartViews {
             String platformFee,
             String handlingFee,
             String codFee,
+            String instantFee,
             String payable) {}
 
     public record Cart(
@@ -89,10 +92,12 @@ public final class CartViews {
             Prescription prescription,
             Totals totals,
             List<PaymentMethod> paymentMethods,
+            List<DeliveryType> deliveryTypes,
             String selectionSource,
             String notice,
             boolean checkoutAllowed,
             List<String> checkoutBlockers,
             String paymentMethod,
+            String deliveryType,
             UUID prescriptionUploadId) {}
 }

@@ -37,7 +37,12 @@ class OrderIT {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         CatalogDatabase.register(registry);
+        // Pin fees so payable assertions stay independent of production defaults.
+        registry.add("medmate.cart.fees.tax-total", () -> "0.00");
+        registry.add("medmate.cart.fees.platform-fee", () -> "0.00");
+        registry.add("medmate.cart.fees.handling-fee", () -> "0.00");
         registry.add("medmate.cart.fees.cod-fee", () -> "20.00");
+        registry.add("medmate.cart.fees.instant-fee", () -> "25.00");
     }
 
     @Autowired
@@ -85,21 +90,24 @@ class OrderIT {
         approvedUpload(customerId, reviewerId);
         String customer = token(customerSession);
 
-        // Blockers: no payment method yet, Rx not attached yet.
+        // Blockers: no payment/delivery yet, Rx not attached yet.
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD1", "qty", 2));
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD2", "qty", 1));
         ResponseEntity<JsonNode> blocked = rest.exchange(
                 "/api/v1/customer/cart/checkout", HttpMethod.POST, new HttpEntity<>(bearer(customer)), JsonNode.class);
         assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(blocked.getBody().get("detail").asText()).isEqualTo("SELECT_PAYMENT_METHOD, PRESCRIPTION_REQUIRED");
+        assertThat(blocked.getBody().get("detail").asText())
+                .isEqualTo("SELECT_PAYMENT_METHOD, SELECT_DELIVERY_TYPE, PRESCRIPTION_REQUIRED");
 
         // Fulfil the blockers.
         put(customer, "/api/v1/customer/cart/prescription", Map.of("prescriptionUploadId", RX_UPLOAD));
         put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "STANDARD"));
 
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
         assertThat(order.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
         assertThat(order.get("paymentMethod").asText()).isEqualTo("COD");
+        assertThat(order.get("deliveryType").asText()).isEqualTo("STANDARD");
         assertThat(order.get("lines")).hasSize(2);
         assertThat(orderLine(order, "ORD1").get("pharmacyId").asText()).isEqualTo(near);
         assertThat(orderLine(order, "ORD1").get("requiresPrescription").asBoolean())
@@ -110,6 +118,7 @@ class OrderIT {
         assertThat(order.get("currency").asText()).isEqualTo("INR");
         assertThat(order.get("merchandise").asText()).isEqualTo("270.00");
         assertThat(order.get("codFee").asText()).isEqualTo("20.00");
+        assertThat(order.get("instantFee").asText()).isEqualTo("0.00");
         assertThat(order.get("payable").asText()).isEqualTo("290.00");
         assertThat(order.get("events").get(0).get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
         String orderId = order.get("id").asText();
@@ -170,7 +179,11 @@ class OrderIT {
 
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD2", "qty", 1));
         put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "INSTANT"));
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
+        assertThat(order.get("deliveryType").asText()).isEqualTo("INSTANT");
+        assertThat(order.get("instantFee").asText()).isEqualTo("25.00");
+        assertThat(order.get("payable").asText()).isEqualTo("135.00");
 
         String orderId = order.get("id").asText();
         JsonNode cancelled = post(customer, "/api/v1/customer/orders/" + orderId + "/cancel");

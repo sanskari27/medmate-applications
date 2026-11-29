@@ -172,6 +172,18 @@ public class CartService {
     }
 
     @Transactional
+    public CartViews.Cart saveDeliveryType(AccountPrincipal actor, JsonNode body) {
+        requireCustomer(actor);
+        CartRules.DeliveryChoice choice = CartRules.deliveryType(body);
+        if (choice.problem() != null) {
+            throw bad(choice.problem());
+        }
+        carts.ensure(actor.id(), clock.instant());
+        carts.deliveryType(actor.id(), choice.type(), clock.instant());
+        return view(actor);
+    }
+
+    @Transactional
     public CartViews.Cart attachPrescription(AccountPrincipal actor, JsonNode body) {
         requireCustomer(actor);
         UUID uploadId = CartRules.prescriptionUploadId(body);
@@ -192,6 +204,7 @@ public class CartService {
         String couponCode = cart == null ? null : cart.couponCode();
         UUID prescriptionUploadId = cart == null ? null : cart.prescriptionUploadId();
         String paymentMethod = cart == null ? null : cart.paymentMethod();
+        String deliveryType = cart == null ? null : cart.deliveryType();
         AddressStore.AddressRow address = addresses.selected(actor.id()).orElse(null);
         List<CartRules.Line> lines = new ArrayList<>();
         for (CartStore.LineRow row : stored) {
@@ -215,7 +228,7 @@ public class CartService {
         }
         Priced priced = price(actor.id(), couponCode, selection.stacks(), selected, market, lines);
         CartViews.Prescription prescription = prescription(lines, rx, prescriptionUploadId, actor);
-        List<String> blockers = blockers(lines, address, selected, prescription, paymentMethod);
+        List<String> blockers = blockers(lines, address, selected, prescription, paymentMethod, deliveryType);
         return new CartViews.Cart(
                 lineViews,
                 priced.stacks(),
@@ -223,13 +236,15 @@ public class CartService {
                 priced.pharmacies(),
                 couponCode == null ? null : new CartViews.CouponAttachment(couponCode, priced.couponProblem()),
                 prescription,
-                totals(priced, paymentMethod),
+                totals(priced, paymentMethod, deliveryType),
                 paymentMethods(),
+                deliveryTypes(),
                 selected != null && sameSet(chosen, selected.pharmacyIds()) ? CartRules.CHOSEN : CartRules.RECOMMENDED,
                 address == null ? SELECT_ADDRESS : null,
                 blockers.isEmpty(),
                 blockers,
                 paymentMethod,
+                deliveryType,
                 prescriptionUploadId);
     }
 
@@ -377,7 +392,8 @@ public class CartService {
             AddressStore.AddressRow address,
             StackRules.Stack selected,
             CartViews.Prescription prescription,
-            String paymentMethod) {
+            String paymentMethod,
+            String deliveryType) {
         List<String> blockers = new ArrayList<>();
         if (lines.isEmpty()) {
             blockers.add("EMPTY_CART");
@@ -390,6 +406,9 @@ public class CartService {
         }
         if (paymentMethod == null && !lines.isEmpty()) {
             blockers.add("SELECT_PAYMENT_METHOD");
+        }
+        if (deliveryType == null && !lines.isEmpty()) {
+            blockers.add("SELECT_DELIVERY_TYPE");
         }
         if (prescription.required()
                 && !prescription.items().stream().allMatch(item -> RX_VERIFIED.equals(item.status()))) {
@@ -443,14 +462,24 @@ public class CartService {
         return methods;
     }
 
-    private CartViews.Totals totals(Priced priced, String paymentMethod) {
+    private List<CartViews.DeliveryType> deliveryTypes() {
+        return List.of(
+                new CartViews.DeliveryType(CartRules.STANDARD, true, money(BigDecimal.ZERO.setScale(2)), null),
+                new CartViews.DeliveryType(CartRules.INSTANT, true, money(options.instantFee()), null));
+    }
+
+    private CartViews.Totals totals(Priced priced, String paymentMethod, String deliveryType) {
         BigDecimal codFee = CartRules.COD.equals(paymentMethod)
                 ? options.codFee()
+                : BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal instantFee = CartRules.INSTANT.equals(deliveryType)
+                ? options.instantFee()
                 : BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
         BigDecimal fees = options.taxTotal()
                 .add(options.platformFee())
                 .add(options.handlingFee())
-                .add(codFee);
+                .add(codFee)
+                .add(instantFee);
         return new CartViews.Totals(
                 CURRENCY,
                 money(priced.merchandise()),
@@ -460,6 +489,7 @@ public class CartService {
                 money(options.platformFee()),
                 money(options.handlingFee()),
                 money(codFee),
+                money(instantFee),
                 money(priced.payable().add(fees)));
     }
 

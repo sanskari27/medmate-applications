@@ -18,6 +18,9 @@ public final class CartRules {
     public static final String CARD = "CARD";
     public static final String UPI = "UPI";
     public static final Set<String> PAYMENT_TYPES = Set.of(COD, CARD, UPI);
+    public static final String INSTANT = "INSTANT";
+    public static final String STANDARD = "STANDARD";
+    public static final Set<String> DELIVERY_TYPES = Set.of(INSTANT, STANDARD);
 
     private CartRules() {}
 
@@ -37,6 +40,8 @@ public final class CartRules {
     public record PharmacyChoice(List<UUID> pharmacyIds, String problem) {}
 
     public record PaymentChoice(String type, String problem) {}
+
+    public record DeliveryChoice(String type, String problem) {}
 
     public static LineChange line(JsonNode body) {
         if (body == null || !body.isObject()) {
@@ -98,6 +103,20 @@ public final class CartRules {
             return new PaymentChoice(null, "Payment method is not recognised");
         }
         return new PaymentChoice(type, null);
+    }
+
+    public static DeliveryChoice deliveryType(JsonNode body) {
+        if (body == null
+                || !body.isObject()
+                || body.get("type") == null
+                || !body.get("type").isTextual()) {
+            return new DeliveryChoice(null, "Delivery type is required");
+        }
+        String type = body.get("type").asText().trim().toUpperCase();
+        if (!DELIVERY_TYPES.contains(type)) {
+            return new DeliveryChoice(null, "Delivery type is not recognised");
+        }
+        return new DeliveryChoice(type, null);
     }
 
     public static UUID prescriptionUploadId(JsonNode body) {

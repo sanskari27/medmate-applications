@@ -41,3 +41,12 @@ management:
       enabled: true
     java:
       enabled: true
+
+medmate:
+  cart:
+    fees:
+      handling-fee: 5.00
+      platform-fee: 10.00
+      tax-total: 0.00
+      cod-fee: 0.00
+      instant-fee: 25.00

@@ -27,6 +27,7 @@ public class OrderStore {
             UUID accountId,
             UUID addressId,
             String paymentMethod,
+            String deliveryType,
             String couponCode,
             UUID prescriptionUploadId,
             String status,
@@ -38,6 +39,7 @@ public class OrderStore {
             BigDecimal platformFee,
             BigDecimal handlingFee,
             BigDecimal codFee,
+            BigDecimal instantFee,
             BigDecimal payable,
             Instant createdAt,
             Instant updatedAt) {}
@@ -66,17 +68,19 @@ public class OrderStore {
         jdbc.sql(
                         """
                         INSERT INTO customer_order (
-                          id, account_id, address_id, payment_method, coupon_code, prescription_upload_id,
-                          status, currency, merchandise, delivery, discount, tax_total, platform_fee,
-                          handling_fee, cod_fee, payable, created_at, updated_at)
-                        VALUES (:id, :account, :address, :payment, :coupon, :prescription,
+                          id, account_id, address_id, payment_method, delivery_type, coupon_code,
+                          prescription_upload_id, status, currency, merchandise, delivery, discount,
+                          tax_total, platform_fee, handling_fee, cod_fee, instant_fee, payable,
+                          created_at, updated_at)
+                        VALUES (:id, :account, :address, :payment, :deliveryType, :coupon, :prescription,
                           :status, :currency, :merchandise, :delivery, :discount, :tax, :platform,
-                          :handling, :cod, :payable, :created, :updated)
+                          :handling, :cod, :instant, :payable, :created, :updated)
                         """)
                 .param("id", order.id())
                 .param("account", order.accountId())
                 .param("address", order.addressId())
                 .param("payment", order.paymentMethod())
+                .param("deliveryType", order.deliveryType())
                 .param("coupon", order.couponCode(), java.sql.Types.VARCHAR)
                 .param("prescription", order.prescriptionUploadId())
                 .param("status", order.status())
@@ -88,6 +92,7 @@ public class OrderStore {
                 .param("platform", order.platformFee())
                 .param("handling", order.handlingFee())
                 .param("cod", order.codFee())
+                .param("instant", order.instantFee())
                 .param("payable", order.payable())
                 .param("created", Timestamp.from(order.createdAt()))
                 .param("updated", Timestamp.from(order.updatedAt()))
@@ -219,10 +224,10 @@ public class OrderStore {
 
     private static String select(String tail) {
         return """
-                SELECT o.id, o.account_id, o.address_id, o.payment_method, o.coupon_code,
+                SELECT o.id, o.account_id, o.address_id, o.payment_method, o.delivery_type, o.coupon_code,
                        o.prescription_upload_id, o.status, o.currency, o.merchandise, o.delivery,
-                       o.discount, o.tax_total, o.platform_fee, o.handling_fee, o.cod_fee, o.payable,
-                       o.created_at, o.updated_at
+                       o.discount, o.tax_total, o.platform_fee, o.handling_fee, o.cod_fee, o.instant_fee,
+                       o.payable, o.created_at, o.updated_at
                 FROM customer_order o
                 """
                 + tail;
@@ -234,6 +239,7 @@ public class OrderStore {
                 row.getObject("account_id", UUID.class),
                 row.getObject("address_id", UUID.class),
                 row.getString("payment_method"),
+                row.getString("delivery_type"),
                 row.getString("coupon_code"),
                 row.getObject("prescription_upload_id", UUID.class),
                 row.getString("status"),
@@ -245,6 +251,7 @@ public class OrderStore {
                 row.getBigDecimal("platform_fee"),
                 row.getBigDecimal("handling_fee"),
                 row.getBigDecimal("cod_fee"),
+                row.getBigDecimal("instant_fee"),
                 row.getBigDecimal("payable"),
                 row.getTimestamp("created_at").toInstant(),
                 row.getTimestamp("updated_at").toInstant());

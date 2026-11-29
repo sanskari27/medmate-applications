@@ -1,7 +1,7 @@
 meta {
   name: Checkout cart
   type: http
-  seq: 10
+  seq: 11
 }
 
 post {
@@ -16,5 +16,5 @@ headers {
 }
 
 docs {
-  Customer accounts only. Places an order from the cart and clears the cart. Requires a delivery address, a full vendor stack, a payment method, and a verified prescription when any line needs one; open blockers are returned as 409 detail. The new order starts in CONFIRMATION_PENDING.
+  Customer accounts only. Places an order from the cart and clears the cart. Requires a delivery address, a full vendor stack, a payment method, a delivery type, and a verified prescription when any line needs one; open blockers are returned as 409 detail. The new order starts in CONFIRMATION_PENDING.
 }

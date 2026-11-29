@@ -21,7 +21,12 @@ public record CartOptions(Payment payment, Fees fees) {
         }
     }
 
-    public record Fees(BigDecimal taxTotal, BigDecimal platformFee, BigDecimal handlingFee, BigDecimal codFee) {}
+    public record Fees(
+            BigDecimal taxTotal,
+            BigDecimal platformFee,
+            BigDecimal handlingFee,
+            BigDecimal codFee,
+            BigDecimal instantFee) {}
 
     public boolean paymentEnabled(String type) {
         Payment configured = payment == null ? new Payment(null, null, null) : payment;
@@ -42,6 +47,10 @@ public record CartOptions(Payment payment, Fees fees) {
 
     public BigDecimal codFee() {
         return zero(fees == null ? null : fees.codFee());
+    }
+
+    public BigDecimal instantFee() {
+        return zero(fees == null ? null : fees.instantFee());
     }
 
     private static BigDecimal zero(BigDecimal value) {

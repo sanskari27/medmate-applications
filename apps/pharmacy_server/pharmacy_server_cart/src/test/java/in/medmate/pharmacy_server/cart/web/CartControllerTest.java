@@ -18,6 +18,7 @@ import in.medmate.pharmacy_server.identity.access.PharmacyRole;
 import in.medmate.pharmacy_server.identity.access.VerificationStatus;
 import in.medmate.pharmacy_server.shared.error.ApiExceptionHandler;
 import in.medmate.pharmacy_server.stock.store.StockStore;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -47,7 +48,8 @@ class CartControllerTest {
                     coupons,
                     prescriptions,
                     new CartOptions(
-                            new CartOptions.Payment(true, false, false), new CartOptions.Fees(null, null, null, null)),
+                            new CartOptions.Payment(true, false, false),
+                            new CartOptions.Fees(null, null, null, null, new BigDecimal("25.00"))),
                     Clock.fixed(Instant.parse("2026-11-28T00:00:00Z"), ZoneOffset.UTC))))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();
@@ -115,7 +117,25 @@ class CartControllerTest {
                 .andExpect(jsonPath("$.paymentMethods[1].reason").value("COMING_SOON"))
                 .andExpect(jsonPath("$.paymentMethods[2].type").value("UPI"))
                 .andExpect(jsonPath("$.paymentMethods[2].enabled").value(false))
-                .andExpect(jsonPath("$.totals.currency").value("INR"));
+                .andExpect(jsonPath("$.deliveryTypes[0].type").value("STANDARD"))
+                .andExpect(jsonPath("$.deliveryTypes[0].fee").value("0.00"))
+                .andExpect(jsonPath("$.deliveryTypes[1].type").value("INSTANT"))
+                .andExpect(jsonPath("$.deliveryTypes[1].fee").value("25.00"))
+                .andExpect(jsonPath("$.totals.currency").value("INR"))
+                .andExpect(jsonPath("$.totals.instantFee").value("0.00"));
+    }
+
+    @Test
+    void anUnknownDeliveryTypeIsRejected() throws Exception {
+        when(carts.find(CUSTOMER)).thenReturn(Optional.empty());
+        when(addresses.selected(CUSTOMER)).thenReturn(Optional.empty());
+
+        mvc.perform(put("/api/v1/customer/cart/delivery-type")
+                        .principal(account(AccountType.CUSTOMER))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPRESS\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Delivery type is not recognised"));
     }
 
     private static AccountAuthentication account(AccountType type) {

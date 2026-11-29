@@ -58,6 +58,11 @@ public class CartController {
         return cart.savePaymentMethod(Current.require(authentication), body);
     }
 
+    @PutMapping("/api/v1/customer/cart/delivery-type")
+    public CartViews.Cart saveDeliveryType(Authentication authentication, @RequestBody JsonNode body) {
+        return cart.saveDeliveryType(Current.require(authentication), body);
+    }
+
     @PutMapping("/api/v1/customer/cart/prescription")
     public CartViews.Cart attachPrescription(Authentication authentication, @RequestBody JsonNode body) {
         return cart.attachPrescription(Current.require(authentication), body);

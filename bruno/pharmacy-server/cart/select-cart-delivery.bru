@@ -1,0 +1,27 @@
+meta {
+  name: Select cart delivery type
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/delivery-type
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "type": "STANDARD"
+  }
+}
+
+docs {
+  Customer accounts only. Chooses STANDARD (free) or INSTANT (+25.00 instantFee on cart totals). Required before checkout.
+}

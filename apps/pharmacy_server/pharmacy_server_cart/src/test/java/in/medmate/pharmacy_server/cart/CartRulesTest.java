@@ -92,6 +92,20 @@ class CartRulesTest {
     }
 
     @Test
+    void deliveryTypeInputIsChecked() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode body = json.createObjectNode();
+        body.put("type", "instant");
+        assertThat(CartRules.deliveryType(body).type()).isEqualTo("INSTANT");
+        body.put("type", "standard");
+        assertThat(CartRules.deliveryType(body).type()).isEqualTo("STANDARD");
+        body.put("type", "EXPRESS");
+        assertThat(CartRules.deliveryType(body).problem()).isEqualTo("Delivery type is not recognised");
+        ObjectNode missing = json.createObjectNode();
+        assertThat(CartRules.deliveryType(missing).problem()).isEqualTo("Delivery type is required");
+    }
+
+    @Test
     void prescriptionInputIsChecked() throws Exception {
         ObjectMapper json = new ObjectMapper();
         ObjectNode body = json.createObjectNode();
