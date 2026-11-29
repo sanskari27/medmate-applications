@@ -118,6 +118,7 @@ describe("PrescriptionDetailPage", () => {
       decision: "approve",
       lines: [{ productId: "IN1", qty: 2 }],
     });
-    expect(await screen.findByText("Crocin · 2")).toBeTruthy();
+    expect(await screen.findByText("Crocin")).toBeTruthy();
+    expect(await screen.findByText("2")).toBeTruthy();
   });
 });

@@ -118,6 +118,15 @@ export const appRoutes: AppRoute[] = [
     element: <CatalogPage />,
   },
   {
+    path: "/inventory-prep",
+    label: "Prepare Inventory",
+    title: "Prepare Inventory",
+    sub: "Opening stock",
+    group: "Catalog",
+    icon: <IconReceipt size={19} />,
+    element: <PrepListPage />,
+  },
+  {
     path: "/app-sections",
     label: "App sections",
     title: "App sections",
@@ -134,14 +143,6 @@ export const appRoutes: AppRoute[] = [
     group: "Coupons",
     icon: <IconTag size={19} />,
     element: <CouponsPage />,
-  },
-  {
-    path: "/inventory-prep",
-    label: "Prepare Inventory",
-    title: "Prepare Inventory",
-    sub: "Opening stock",
-    icon: <IconReceipt size={19} />,
-    element: <PrepListPage />,
   },
   {
     path: "/users",

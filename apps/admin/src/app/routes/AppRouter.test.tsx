@@ -184,9 +184,9 @@ describe("AppRouter", () => {
       "Support",
       "Leads",
       "Manage Catalog",
+      "Prepare Inventory",
       "App sections",
       "Coupons",
-      "Prepare Inventory",
       "Manage Staffs",
     ]);
     const sections = [
