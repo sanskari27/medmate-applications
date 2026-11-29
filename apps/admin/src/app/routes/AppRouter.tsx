@@ -22,6 +22,10 @@ import { CouponsPage } from "@/features/coupons";
 import { LeadDetailPage, LeadsPage } from "@/features/leads";
 import { PharmacyDetailPage } from "@/features/pharmacies";
 import { PrepListPage, PrepSheetPage } from "@/features/prep";
+import {
+  OrderPrescriptionDetailPage,
+  OrderPrescriptionsPage,
+} from "@/features/order-prescriptions";
 import { PrescriptionDetailPage, PrescriptionsPage } from "@/features/prescriptions";
 import { MedicineRequestDetailPage, MedicineRequestsPage } from "@/features/requests";
 import { ReviewDetailPage, ReviewsPage } from "@/features/reviews";
@@ -75,6 +79,7 @@ export function AppRouter() {
               (route) =>
                 route.path !== "/reviews" &&
                 route.path !== "/prescriptions" &&
+                route.path !== "/order-prescriptions" &&
                 route.path !== "/medicine-requests" &&
                 route.path !== "/support" &&
                 route.path !== "/leads" &&
@@ -103,6 +108,18 @@ export function AppRouter() {
             path="/prescriptions/:prescriptionId"
             element={
               prescriptions ? <PrescriptionDetailPage /> : <Navigate to="/dashboard" replace />
+            }
+          />
+          <Route
+            path="/order-prescriptions"
+            element={
+              prescriptions ? <OrderPrescriptionsPage /> : <Navigate to="/dashboard" replace />
+            }
+          />
+          <Route
+            path="/order-prescriptions/:orderId"
+            element={
+              prescriptions ? <OrderPrescriptionDetailPage /> : <Navigate to="/dashboard" replace />
             }
           />
           <Route

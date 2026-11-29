@@ -1,0 +1,27 @@
+meta {
+  name: Pharmacy decide online order
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/pharmacy/online-orders/00000000-0000-0000-0000-000000000000/decision
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "decision": "accept"
+  }
+}
+
+docs {
+  Pharmacy owner or staff with online-orders:decide. accept moves to ASSIGNING_RIDER. reject requires reason and cancels.
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Rider claim order
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/00000000-0000-0000-0000-000000000000/claim
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Claims an ASSIGNING_RIDER order and moves it to RIDER_ASSIGNED. Follow with /on-the-way and /deliver.
+}

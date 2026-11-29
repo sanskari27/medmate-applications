@@ -1,0 +1,27 @@
+meta {
+  name: Admin decide order prescription
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/order-prescriptions/00000000-0000-0000-0000-000000000000/decision
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "decision": "approve"
+  }
+}
+
+docs {
+  Platform admin or pharmacist. approve moves PRESCRIPTION_PENDING to PHARMACIST_RX_PENDING. reject requires reason and cancels the order.
+}

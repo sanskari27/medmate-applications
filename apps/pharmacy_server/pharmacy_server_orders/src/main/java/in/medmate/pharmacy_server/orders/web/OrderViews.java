@@ -45,19 +45,26 @@ public final class OrderViews {
 
     public record Reward(int earned, int walletBalance) {}
 
+    public record Customer(UUID accountId, String phone, String displayName) {}
+
     public record Order(
             UUID id,
             String status,
+            String statusNote,
+            UUID riderAccountId,
             String paymentMethod,
             String deliveryType,
             String couponCode,
             UUID prescriptionUploadId,
+            String prescriptionFileName,
+            String prescriptionContentType,
             List<Line> lines,
             List<Pharmacy> pharmacies,
             Address address,
             String deliveryInstructions,
             Eta eta,
             Reward reward,
+            Customer customer,
             String currency,
             String merchandise,
             String delivery,

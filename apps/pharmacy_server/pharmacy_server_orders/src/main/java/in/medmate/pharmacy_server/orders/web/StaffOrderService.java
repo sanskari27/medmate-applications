@@ -1,0 +1,237 @@
+package in.medmate.pharmacy_server.orders.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.identity.access.Access;
+import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
+import in.medmate.pharmacy_server.identity.access.AccountType;
+import in.medmate.pharmacy_server.identity.documents.DocumentStore;
+import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.store.OrderStore;
+import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile({"local", "prod", "identity-it"})
+@ConditionalOnProperty(prefix = "medmate.catalog", name = "url")
+public class StaffOrderService {
+
+    private final OrderStore orders;
+    private final OrderService customerOrders;
+    private final DocumentStore documents;
+    private final Clock clock;
+
+    public StaffOrderService(OrderStore orders, OrderService customerOrders, DocumentStore documents, Clock clock) {
+        this.orders = orders;
+        this.customerOrders = customerOrders;
+        this.documents = documents;
+        this.clock = clock;
+    }
+
+    public OrderViews.OrderList adminList(AccountPrincipal actor, String filter) {
+        requireAdminReviewer(actor);
+        return new OrderViews.OrderList(views(orders.listByStatuses(adminStatuses(filter))));
+    }
+
+    public OrderViews.Order adminRead(AccountPrincipal actor, UUID orderId) {
+        requireAdminReviewer(actor);
+        OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        requireRxOrder(row.id());
+        return customerOrders.read(orderId, row);
+    }
+
+    @Transactional
+    public OrderViews.Order adminDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
+        requireAdminReviewer(actor);
+        return decide(
+                orderId, body, OrderRules.PRESCRIPTION_PENDING, OrderRules.PHARMACIST_RX_PENDING, this::requireRxOrder);
+    }
+
+    public DocumentStore.Stored adminFile(AccountPrincipal actor, UUID orderId) {
+        requireAdminReviewer(actor);
+        return openFile(orderId);
+    }
+
+    public OrderViews.OrderList pharmacyPrescriptions(AccountPrincipal actor) {
+        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
+        return new OrderViews.OrderList(
+                views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.PHARMACIST_RX_PENDING))));
+    }
+
+    public OrderViews.Order pharmacyPrescriptionRead(AccountPrincipal actor, UUID orderId) {
+        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
+        return pharmacyRead(actor, orderId);
+    }
+
+    @Transactional
+    public OrderViews.Order pharmacyPrescriptionDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
+        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_REVIEW);
+        requirePharmacyOwns(actor, orderId);
+        return decide(orderId, body, OrderRules.PHARMACIST_RX_PENDING, OrderRules.CONFIRMATION_PENDING, ignored -> {});
+    }
+
+    public DocumentStore.Stored pharmacyPrescriptionFile(AccountPrincipal actor, UUID orderId) {
+        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
+        requirePharmacyOwns(actor, orderId);
+        return openFile(orderId);
+    }
+
+    public OrderViews.OrderList onlineOrders(AccountPrincipal actor) {
+        requirePharmacy(actor, OrderRules.ONLINE_ORDERS_READ);
+        return new OrderViews.OrderList(
+                views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.CONFIRMATION_PENDING))));
+    }
+
+    public OrderViews.Order onlineOrderRead(AccountPrincipal actor, UUID orderId) {
+        requirePharmacy(actor, OrderRules.ONLINE_ORDERS_READ);
+        return pharmacyRead(actor, orderId);
+    }
+
+    @Transactional
+    public OrderViews.Order onlineOrderDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
+        requirePharmacy(actor, OrderRules.ONLINE_ORDERS_DECIDE);
+        requirePharmacyOwns(actor, orderId);
+        return decide(orderId, body, OrderRules.CONFIRMATION_PENDING, OrderRules.ASSIGNING_RIDER, ignored -> {});
+    }
+
+    private OrderViews.Order pharmacyRead(AccountPrincipal actor, UUID orderId) {
+        requirePharmacyOwns(actor, orderId);
+        OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        return customerOrders.read(orderId, row);
+    }
+
+    private OrderViews.Order decide(
+            UUID orderId,
+            JsonNode body,
+            String expectedFrom,
+            String approveTo,
+            java.util.function.Consumer<UUID> guard) {
+        OrderRules.Decision decision = OrderRules.decision(body);
+        if (decision.problem() != null) {
+            throw bad(decision.problem());
+        }
+        OrderStore.OrderRow current = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        guard.accept(current.id());
+        if (!expectedFrom.equals(current.status())) {
+            throw conflict("Order cannot move from " + current.status());
+        }
+        String target = "approve".equals(decision.kind()) ? approveTo : OrderRules.CANCELLED;
+        String note = "approve".equals(decision.kind()) ? null : decision.reason();
+        if (orders.advance(orderId, expectedFrom, target, note, clock.instant()) != 1) {
+            throw conflict("Order status has changed");
+        }
+        return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    private DocumentStore.Stored openFile(UUID orderId) {
+        OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        if (row.prescriptionUploadId() == null) {
+            throw missing();
+        }
+        OrderStore.PrescriptionFile file =
+                orders.prescriptionFile(row.prescriptionUploadId()).orElseThrow(StaffOrderService::missing);
+        return documents.get(file.objectKey()).orElseThrow(StaffOrderService::missing);
+    }
+
+    private void requireRxOrder(UUID orderId) {
+        boolean rx = false;
+        for (OrderStore.LineRow line : orders.lines(orderId)) {
+            if (line.requiresPrescription()) {
+                rx = true;
+                break;
+            }
+        }
+        if (!rx) {
+            throw missing();
+        }
+    }
+
+    private void requirePharmacyOwns(AccountPrincipal actor, UUID orderId) {
+        if (!orders.belongsToPharmacy(orderId, actor.pharmacyId())) {
+            throw missing();
+        }
+    }
+
+    private List<OrderViews.Order> views(List<OrderStore.OrderRow> rows) {
+        return rows.stream().map(row -> customerOrders.read(row.id(), row)).toList();
+    }
+
+    private static List<String> adminStatuses(String filter) {
+        if (filter == null || filter.isBlank() || "pending".equalsIgnoreCase(filter)) {
+            return List.of(OrderRules.PRESCRIPTION_PENDING);
+        }
+        if ("forwarded".equalsIgnoreCase(filter)) {
+            return List.of(
+                    OrderRules.PHARMACIST_RX_PENDING,
+                    OrderRules.CONFIRMATION_PENDING,
+                    OrderRules.ASSIGNING_RIDER,
+                    OrderRules.RIDER_ASSIGNED,
+                    OrderRules.RIDER_ON_THE_WAY,
+                    OrderRules.DELIVERED);
+        }
+        if ("rejected".equalsIgnoreCase(filter)) {
+            return List.of(OrderRules.CANCELLED);
+        }
+        if ("all".equalsIgnoreCase(filter)) {
+            return List.of(
+                    OrderRules.PRESCRIPTION_PENDING,
+                    OrderRules.PHARMACIST_RX_PENDING,
+                    OrderRules.CONFIRMATION_PENDING,
+                    OrderRules.ASSIGNING_RIDER,
+                    OrderRules.RIDER_ASSIGNED,
+                    OrderRules.RIDER_ON_THE_WAY,
+                    OrderRules.DELIVERED,
+                    OrderRules.CANCELLED);
+        }
+        throw bad("Status filter is not recognised");
+    }
+
+    private static void requireAdminReviewer(AccountPrincipal actor) {
+        if (actor == null) {
+            throw forbidden();
+        }
+        if (Access.platform(actor.accountType(), actor.disabled(), actor.subtypes(), "pharmacist")) {
+            return;
+        }
+        if (actor.accountType() == AccountType.ADMIN && !actor.disabled()) {
+            return;
+        }
+        throw forbidden();
+    }
+
+    private static void requirePharmacy(AccountPrincipal actor, String key) {
+        if (!Access.pharmacy(
+                actor.accountType(),
+                actor.disabled(),
+                actor.pharmacyRole(),
+                actor.pharmacyId(),
+                actor.pharmacyId(),
+                actor.verificationStatus(),
+                actor.permissions(),
+                key)) {
+            throw forbidden();
+        }
+    }
+
+    private static ApiProblem missing() {
+        return new ApiProblem(HttpStatus.NOT_FOUND, "Not found", "Order was not found");
+    }
+
+    private static ApiProblem forbidden() {
+        return new ApiProblem(HttpStatus.FORBIDDEN, "Forbidden", "This action is not allowed.");
+    }
+
+    private static ApiProblem bad(String detail) {
+        return new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", detail);
+    }
+
+    private static ApiProblem conflict(String detail) {
+        return new ApiProblem(HttpStatus.CONFLICT, "Conflict", detail);
+    }
+}

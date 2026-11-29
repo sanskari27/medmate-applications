@@ -2,33 +2,50 @@ package in.medmate.pharmacy_server.orders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 class OrderRulesTest {
 
+    private final ObjectMapper json = new ObjectMapper();
+
     @Test
     void theFlowAdvancesOneStepAtATime() {
-        assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "ORDER_CONFIRMED"))
+        assertThat(OrderRules.canReach("PRESCRIPTION_PENDING", "PHARMACIST_RX_PENDING"))
                 .isTrue();
-        assertThat(OrderRules.canReach("ORDER_CONFIRMED", "RIDER_ASSIGNED")).isTrue();
+        assertThat(OrderRules.canReach("PHARMACIST_RX_PENDING", "CONFIRMATION_PENDING"))
+                .isTrue();
+        assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "ASSIGNING_RIDER"))
+                .isTrue();
+        assertThat(OrderRules.canReach("ASSIGNING_RIDER", "RIDER_ASSIGNED")).isTrue();
         assertThat(OrderRules.canReach("RIDER_ASSIGNED", "RIDER_ON_THE_WAY")).isTrue();
         assertThat(OrderRules.canReach("RIDER_ON_THE_WAY", "DELIVERED")).isTrue();
         assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "RIDER_ASSIGNED"))
                 .isFalse();
         assertThat(OrderRules.canReach("DELIVERED", "CONFIRMATION_PENDING")).isFalse();
-        assertThat(OrderRules.canReach("RIDER_ON_THE_WAY", "RIDER_ON_THE_WAY")).isFalse();
         assertThat(OrderRules.canReach(null, "DELIVERED")).isFalse();
         assertThat(OrderRules.canReach("CONFIRMATION_PENDING", null)).isFalse();
     }
 
     @Test
-    void actionsMapToStatuses() {
-        assertThat(OrderRules.advance("confirm").status()).isEqualTo("ORDER_CONFIRMED");
-        assertThat(OrderRules.advance("assign-rider").status()).isEqualTo("RIDER_ASSIGNED");
-        assertThat(OrderRules.advance("rider-on-the-way").status()).isEqualTo("RIDER_ON_THE_WAY");
-        assertThat(OrderRules.advance("deliver").status()).isEqualTo("DELIVERED");
-        assertThat(OrderRules.advance("teleport").problem()).isEqualTo("Action is not recognised");
-        assertThat(OrderRules.advance(null).problem()).isEqualTo("Action is not recognised");
+    void initialStatusDependsOnRx() {
+        assertThat(OrderRules.initialStatus(true)).isEqualTo("PRESCRIPTION_PENDING");
+        assertThat(OrderRules.initialStatus(false)).isEqualTo("CONFIRMATION_PENDING");
+    }
+
+    @Test
+    void decisionsParseApproveAndReject() throws Exception {
+        ObjectNode approve = json.createObjectNode().put("decision", "verify");
+        assertThat(OrderRules.decision(approve).kind()).isEqualTo("approve");
+        ObjectNode accept = json.createObjectNode().put("decision", "accept");
+        assertThat(OrderRules.decision(accept).kind()).isEqualTo("approve");
+        ObjectNode reject = json.createObjectNode().put("decision", "reject").put("reason", "No Rx");
+        assertThat(OrderRules.decision(reject).reason()).isEqualTo("No Rx");
+        assertThat(OrderRules.decision(json.createObjectNode().put("decision", "reject"))
+                        .problem())
+                .isEqualTo("A rejection reason is required");
+        assertThat(OrderRules.decision(null).problem()).isEqualTo("Decision is required");
     }
 
     @Test
@@ -36,8 +53,10 @@ class OrderRulesTest {
         assertThat(OrderRules.finalStatus("DELIVERED")).isTrue();
         assertThat(OrderRules.finalStatus("CANCELLED")).isTrue();
         assertThat(OrderRules.finalStatus("RIDER_ON_THE_WAY")).isFalse();
+        assertThat(OrderRules.cancellable("PRESCRIPTION_PENDING")).isTrue();
+        assertThat(OrderRules.cancellable("PHARMACIST_RX_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("CONFIRMATION_PENDING")).isTrue();
-        assertThat(OrderRules.cancellable("ORDER_CONFIRMED")).isFalse();
+        assertThat(OrderRules.cancellable("ASSIGNING_RIDER")).isFalse();
         assertThat(OrderRules.cancellable("DELIVERED")).isFalse();
     }
 

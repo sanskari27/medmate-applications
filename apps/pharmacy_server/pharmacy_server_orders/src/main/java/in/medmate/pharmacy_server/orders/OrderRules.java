@@ -1,44 +1,64 @@
 package in.medmate.pharmacy_server.orders;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Order status machine. An order starts in CONFIRMATION_PENDING when placed, then moves
- * forward only: ORDER_CONFIRMED, RIDER_ASSIGNED, RIDER_ON_THE_WAY, DELIVERED.
+ * Order status machine. Rx orders start in PRESCRIPTION_PENDING (admin), then
+ * PHARMACIST_RX_PENDING, then CONFIRMATION_PENDING (pharmacy Online Orders). Non-Rx orders start
+ * in CONFIRMATION_PENDING. Pharmacy accept moves to ASSIGNING_RIDER; the rider claims through to
+ * DELIVERED. Reject at any gate cancels.
  */
 public final class OrderRules {
 
+    public static final String PRESCRIPTION_PENDING = "PRESCRIPTION_PENDING";
+    public static final String PHARMACIST_RX_PENDING = "PHARMACIST_RX_PENDING";
     public static final String CONFIRMATION_PENDING = "CONFIRMATION_PENDING";
-    public static final String ORDER_CONFIRMED = "ORDER_CONFIRMED";
+    public static final String ASSIGNING_RIDER = "ASSIGNING_RIDER";
     public static final String RIDER_ASSIGNED = "RIDER_ASSIGNED";
     public static final String RIDER_ON_THE_WAY = "RIDER_ON_THE_WAY";
     public static final String DELIVERED = "DELIVERED";
     public static final String CANCELLED = "CANCELLED";
 
-    private static final List<String> FLOW =
-            List.of(CONFIRMATION_PENDING, ORDER_CONFIRMED, RIDER_ASSIGNED, RIDER_ON_THE_WAY, DELIVERED);
+    public static final String ORDER_PRESCRIPTIONS_READ = "order-prescriptions:read";
+    public static final String ORDER_PRESCRIPTIONS_REVIEW = "order-prescriptions:review";
+    public static final String ONLINE_ORDERS_READ = "online-orders:read";
+    public static final String ONLINE_ORDERS_DECIDE = "online-orders:decide";
 
-    private static final Set<String> ADVANCE_ACTIONS = Set.of("confirm", "assign-rider", "rider-on-the-way", "deliver");
+    private static final List<String> FLOW = List.of(
+            PRESCRIPTION_PENDING,
+            PHARMACIST_RX_PENDING,
+            CONFIRMATION_PENDING,
+            ASSIGNING_RIDER,
+            RIDER_ASSIGNED,
+            RIDER_ON_THE_WAY,
+            DELIVERED);
+
+    private static final Set<String> CANCELABLE =
+            Set.of(PRESCRIPTION_PENDING, PHARMACIST_RX_PENDING, CONFIRMATION_PENDING);
 
     private OrderRules() {}
 
-    public record StatusChange(String status, String problem) {}
-
-    /** Resolves the next status for a customer-visible advance action. */
-    public static StatusChange advance(String action) {
-        if (action == null || !ADVANCE_ACTIONS.contains(action)) {
-            return new StatusChange(null, "Action is not recognised");
+    public record Decision(String kind, String reason, String problem) {
+        public static Decision approve() {
+            return new Decision("approve", null, null);
         }
-        return switch (action) {
-            case "confirm" -> new StatusChange(ORDER_CONFIRMED, null);
-            case "assign-rider" -> new StatusChange(RIDER_ASSIGNED, null);
-            case "rider-on-the-way" -> new StatusChange(RIDER_ON_THE_WAY, null);
-            default -> new StatusChange(DELIVERED, null);
-        };
+
+        public static Decision reject(String reason) {
+            return new Decision("reject", reason, null);
+        }
+
+        public static Decision problem(String detail) {
+            return new Decision(null, null, detail);
+        }
     }
 
-    /** True when moving from the current status to the target status follows the flow. */
+    public static String initialStatus(boolean requiresPrescription) {
+        return requiresPrescription ? PRESCRIPTION_PENDING : CONFIRMATION_PENDING;
+    }
+
+    /** True when moving from the current status to the target status follows the flow by one step. */
     public static boolean canReach(String current, String target) {
         if (current == null || target == null) {
             return false;
@@ -52,9 +72,29 @@ public final class OrderRules {
         return DELIVERED.equals(status) || CANCELLED.equals(status);
     }
 
-    /** Cancellation is allowed while the order has not been confirmed yet. */
     public static boolean cancellable(String status) {
-        return CONFIRMATION_PENDING.equals(status);
+        return CANCELABLE.contains(status);
+    }
+
+    public static Decision decision(JsonNode body) {
+        if (body == null || !body.isObject() || !body.path("decision").isTextual()) {
+            return Decision.problem("Decision is required");
+        }
+        String kind = body.get("decision").asText().trim().toLowerCase();
+        if ("approve".equals(kind) || "verify".equals(kind) || "accept".equals(kind)) {
+            return Decision.approve();
+        }
+        if (!"reject".equals(kind)) {
+            return Decision.problem("Decision is not recognised");
+        }
+        if (!body.path("reason").isTextual()) {
+            return Decision.problem("A rejection reason is required");
+        }
+        String reason = body.get("reason").asText().trim();
+        if (reason.isEmpty() || reason.length() > 240) {
+            return Decision.problem("A rejection reason is required");
+        }
+        return Decision.reject(reason);
     }
 
     /**

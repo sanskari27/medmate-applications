@@ -18,6 +18,8 @@ import { OffersPage } from "@/features/offers";
 import { ExpensesPage } from "@/features/expenses";
 import { ReportsPage } from "@/features/reports";
 import { BillingPage } from "@/features/billing";
+import { OrderPrescriptionsPage } from "@/features/order-prescriptions";
+import { OnlineOrdersPage } from "@/features/online-orders";
 import { SalesPage } from "@/features/sales";
 import { PatientsPage } from "@/features/patients";
 import { DoctorsPage } from "@/features/doctors";
@@ -51,6 +53,22 @@ export const appRoutes: AppRoute[] = [
     group: "Counter",
     icon: <IconReceipt size={19} />,
     element: <BillingPage />,
+  },
+  {
+    path: "/order-prescriptions",
+    label: "Order Prescriptions",
+    title: "Order Prescriptions",
+    sub: "Verify prescriptions for online orders",
+    icon: <IconReceipt size={19} />,
+    element: <OrderPrescriptionsPage />,
+  },
+  {
+    path: "/online-orders",
+    label: "Online Orders",
+    title: "Online Orders",
+    sub: "Accept or reject customer orders",
+    icon: <IconTruck size={19} />,
+    element: <OnlineOrdersPage />,
   },
   {
     path: "/sales",

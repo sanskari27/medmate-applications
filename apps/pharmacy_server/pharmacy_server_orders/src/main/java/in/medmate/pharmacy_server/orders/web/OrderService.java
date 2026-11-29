@@ -1,6 +1,5 @@
 package in.medmate.pharmacy_server.orders.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.cart.web.CartService;
 import in.medmate.pharmacy_server.cart.web.CartViews;
@@ -65,6 +64,13 @@ public class OrderService {
         UUID addressId =
                 addresses.selected(actor.id()).map(AddressStore.AddressRow::id).orElse(null);
         CartViews.Totals totals = cart.totals();
+        boolean requiresPrescription = false;
+        for (CartViews.Line line : cart.lines()) {
+            if (line.requiresPrescription()) {
+                requiresPrescription = true;
+                break;
+            }
+        }
         OrderStore.OrderRow order = new OrderStore.OrderRow(
                 orderId,
                 actor.id(),
@@ -73,7 +79,9 @@ public class OrderService {
                 cart.deliveryType(),
                 cart.coupon() == null ? null : cart.coupon().code(),
                 cart.prescriptionUploadId(),
-                OrderRules.CONFIRMATION_PENDING,
+                OrderRules.initialStatus(requiresPrescription),
+                null,
+                null,
                 totals.currency(),
                 amount(totals.merchandise()),
                 amount(totals.delivery()),
@@ -155,24 +163,6 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderViews.Order advance(AccountPrincipal actor, UUID orderId, JsonNode body) {
-        requireCustomer(actor);
-        OrderRules.StatusChange change = statusChange(body);
-        if (change.problem() != null) {
-            throw bad(change.problem());
-        }
-        OrderStore.OrderRow current = owned(actor, orderId);
-        String target = change.status();
-        if (!OrderRules.canReach(current.status(), target)) {
-            throw conflict("Order cannot move from " + current.status() + " to " + target);
-        }
-        if (orders.advance(orderId, current.status(), target, clock.instant()) != 1) {
-            throw conflict("Order status has changed");
-        }
-        return read(orderId, orders.find(orderId).orElseThrow());
-    }
-
-    @Transactional
     public OrderViews.Order cancel(AccountPrincipal actor, UUID orderId) {
         requireCustomer(actor);
         OrderStore.OrderRow current = owned(actor, orderId);
@@ -185,34 +175,7 @@ public class OrderService {
         return read(orderId, orders.find(orderId).orElseThrow());
     }
 
-    private static OrderRules.StatusChange statusChange(JsonNode body) {
-        if (body == null
-                || !body.isObject()
-                || body.get("action") == null
-                || !body.get("action").isTextual()) {
-            return new OrderRules.StatusChange(null, "Action is required");
-        }
-        return OrderRules.advance(body.get("action").asText().trim().toLowerCase());
-    }
-
-    private static List<CartViews.StackPharmacy> selectedStackPharmacies(CartViews.Cart cart) {
-        for (CartViews.Stack stack : cart.stacks()) {
-            if (stack.selected()) {
-                return stack.pharmacies();
-            }
-        }
-        return List.of();
-    }
-
-    private OrderStore.OrderRow owned(AccountPrincipal actor, UUID orderId) {
-        OrderStore.OrderRow order = orders.find(orderId).orElseThrow(OrderService::missing);
-        if (!order.accountId().equals(actor.id())) {
-            throw missing();
-        }
-        return order;
-    }
-
-    private OrderViews.Order read(UUID orderId, OrderStore.OrderRow order) {
+    OrderViews.Order read(UUID orderId, OrderStore.OrderRow order) {
         List<OrderViews.Line> lines = new ArrayList<>();
         for (OrderStore.LineRow line : orders.lines(orderId)) {
             lines.add(new OrderViews.Line(
@@ -259,19 +222,31 @@ public class OrderService {
         String instructions = addressRow == null ? null : instructions(addressRow);
         OrderViews.Eta eta = eta(maxDistance);
         WalletService.OrderReward reward = wallets.rewardForOrder(order.accountId(), orderId);
+        OrderStore.CustomerRef customerRef = orders.customer(order.accountId()).orElse(null);
+        OrderViews.Customer customer = customerRef == null
+                ? null
+                : new OrderViews.Customer(customerRef.accountId(), customerRef.phone(), customerRef.displayName());
+        OrderStore.PrescriptionFile prescription = order.prescriptionUploadId() == null
+                ? null
+                : orders.prescriptionFile(order.prescriptionUploadId()).orElse(null);
         return new OrderViews.Order(
                 order.id(),
                 order.status(),
+                order.statusNote(),
+                order.riderAccountId(),
                 order.paymentMethod(),
                 order.deliveryType(),
                 order.couponCode(),
                 order.prescriptionUploadId(),
+                prescription == null ? null : prescription.fileName(),
+                prescription == null ? null : prescription.contentType(),
                 lines,
                 pharmacyViews,
                 address,
                 instructions,
                 eta,
                 new OrderViews.Reward(reward.earned(), reward.walletBalance()),
+                customer,
                 order.currency(),
                 money(order.merchandise()),
                 money(order.delivery()),
@@ -285,6 +260,23 @@ public class OrderService {
                 order.createdAt(),
                 order.updatedAt(),
                 events);
+    }
+
+    private static List<CartViews.StackPharmacy> selectedStackPharmacies(CartViews.Cart cart) {
+        for (CartViews.Stack stack : cart.stacks()) {
+            if (stack.selected()) {
+                return stack.pharmacies();
+            }
+        }
+        return List.of();
+    }
+
+    private OrderStore.OrderRow owned(AccountPrincipal actor, UUID orderId) {
+        OrderStore.OrderRow order = orders.find(orderId).orElseThrow(OrderService::missing);
+        if (!order.accountId().equals(actor.id())) {
+            throw missing();
+        }
+        return order;
     }
 
     private static OrderViews.Address addressView(AddressStore.AddressRow row) {

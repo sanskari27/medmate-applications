@@ -1,0 +1,20 @@
+meta {
+  name: Admin list order prescriptions
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/order-prescriptions?status=pending
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Platform admin or pharmacist. status=pending|forwarded|rejected|all. Lists Rx orders waiting for or past admin prescription review.
+}

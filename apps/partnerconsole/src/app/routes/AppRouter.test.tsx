@@ -395,6 +395,8 @@ describe("AppRouter", () => {
     expect(names).toEqual([
       "Dashboard",
       "Billing",
+      "Order Prescriptions",
+      "Online Orders",
       "Sales",
       "CRM - Patients",
       "Distributors",

@@ -179,6 +179,7 @@ describe("AppRouter", () => {
       "Pharmacies",
       "Reviews",
       "Prescriptions",
+      "Order Prescriptions",
       "Medicine requests",
       "Support",
       "Leads",

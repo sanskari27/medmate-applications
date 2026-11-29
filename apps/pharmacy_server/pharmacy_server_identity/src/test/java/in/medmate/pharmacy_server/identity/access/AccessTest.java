@@ -80,6 +80,10 @@ class AccessTest {
         assertThat(Access.validKey("offers:delete")).isTrue();
         assertThat(Access.validKey("billing:read")).isTrue();
         assertThat(Access.validKey("billing:create")).isTrue();
+        assertThat(Access.validKey("order-prescriptions:read")).isTrue();
+        assertThat(Access.validKey("order-prescriptions:review")).isTrue();
+        assertThat(Access.validKey("online-orders:read")).isTrue();
+        assertThat(Access.validKey("online-orders:decide")).isTrue();
         assertThat(Access.validKey("sales:read")).isTrue();
         assertThat(Access.validKey("sales:return")).isTrue();
         assertThat(Access.validKey("patients:read")).isTrue();

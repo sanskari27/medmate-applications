@@ -1,0 +1,20 @@
+meta {
+  name: Pharmacy list order prescriptions
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/pharmacy/order-prescriptions
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Pharmacy owner or staff with order-prescriptions:read. Lists PHARMACIST_RX_PENDING orders that include this pharmacy.
+}

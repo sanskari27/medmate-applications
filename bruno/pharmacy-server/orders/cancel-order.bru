@@ -1,7 +1,7 @@
 meta {
   name: Cancel order
   type: http
-  seq: 4
+  seq: 3
 }
 
 post {
@@ -16,5 +16,5 @@ headers {
 }
 
 docs {
-  Customer accounts only. Cancels an order that is still in CONFIRMATION_PENDING. Later statuses return 409.
+  Customer accounts only. Cancels while the order is still in PRESCRIPTION_PENDING, PHARMACIST_RX_PENDING, or CONFIRMATION_PENDING. Later statuses return 409.
 }

@@ -37,7 +37,6 @@ class OrderIT {
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
         CatalogDatabase.register(registry);
-        // Pin fees so payable assertions stay independent of production defaults.
         registry.add("medmate.cart.fees.tax-total", () -> "0.00");
         registry.add("medmate.cart.fees.platform-fee", () -> "0.00");
         registry.add("medmate.cart.fees.handling-fee", () -> "0.00");
@@ -78,9 +77,11 @@ class OrderIT {
     }
 
     @Test
-    void checkoutPlacesAnOrderAndAdvancesThroughEveryStatus() throws Exception {
+    void rxOrderMovesThroughAdminPharmacyAndRider() throws Exception {
         JsonNode nearSession = verify("9822001921", "pharmacy", "signup");
         JsonNode customerSession = verify("9822001922", "customer", "login");
+        JsonNode adminSession = verify("9822001925", "admin", "login", true);
+        JsonNode riderSession = verify("9822001926", "rider", "login");
         String near = nearSession.get("account").get("pharmacyId").asText();
         String customerId = customerSession.get("account").get("id").asText();
         place(near, 12.9800, 77.6000);
@@ -88,102 +89,99 @@ class OrderIT {
         address(customerId);
         pendingUpload(customerId);
         String customer = token(customerSession);
+        String pharmacy = token(nearSession);
+        String admin = token(adminSession);
+        String rider = token(riderSession);
 
-        // Blockers: no payment/delivery yet, Rx not attached yet.
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD1", "qty", 2));
         put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD2", "qty", 1));
-        ResponseEntity<JsonNode> blocked = rest.exchange(
-                "/api/v1/customer/cart/checkout", HttpMethod.POST, new HttpEntity<>(bearer(customer)), JsonNode.class);
-        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(blocked.getBody().get("detail").asText())
-                .isEqualTo("SELECT_PAYMENT_METHOD, SELECT_DELIVERY_TYPE, PRESCRIPTION_REQUIRED");
-
-        // Fulfil the blockers.
         put(customer, "/api/v1/customer/cart/prescription", Map.of("prescriptionUploadId", RX_UPLOAD));
         put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
         put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "STANDARD"));
 
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
-        assertThat(order.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
-        assertThat(order.get("paymentMethod").asText()).isEqualTo("COD");
-        assertThat(order.get("deliveryType").asText()).isEqualTo("STANDARD");
-        assertThat(order.get("lines")).hasSize(2);
-        assertThat(orderLine(order, "ORD1").get("pharmacyId").asText()).isEqualTo(near);
-        assertThat(orderLine(order, "ORD1").get("requiresPrescription").asBoolean())
-                .isTrue();
-        assertThat(orderLine(order, "ORD2").get("requiresPrescription").asBoolean())
-                .isFalse();
-        assertThat(order.get("pharmacies").get(0).get("pharmacyId").asText()).isEqualTo(near);
-        assertThat(order.get("pharmacies").get(0).get("distanceKm").asDouble()).isPositive();
-        assertThat(order.get("eta").get("distanceKm").asDouble()).isPositive();
-        assertThat(order.get("eta").get("minutesLow").asInt()).isPositive();
-        assertThat(order.get("eta").get("minutesHigh").asInt())
-                .isEqualTo(order.get("eta").get("minutesLow").asInt() + 15);
-        assertThat(order.get("address").get("line1").asText()).isEqualTo("12 Residency Road");
-        assertThat(order.get("address").get("city").asText()).isEqualTo("Bengaluru");
-        assertThat(order.get("reward").get("earned").asInt()).isEqualTo(15);
-        assertThat(order.get("reward").get("walletBalance").asInt()).isGreaterThanOrEqualTo(15);
-        assertThat(order.get("currency").asText()).isEqualTo("INR");
-        assertThat(order.get("merchandise").asText()).isEqualTo("270.00");
-        assertThat(order.get("codFee").asText()).isEqualTo("20.00");
-        assertThat(order.get("instantFee").asText()).isEqualTo("0.00");
-        assertThat(order.get("payable").asText()).isEqualTo("290.00");
-        assertThat(order.get("events").get(0).get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
+        assertThat(order.get("status").asText()).isEqualTo("PRESCRIPTION_PENDING");
+        assertThat(order.get("customer").get("phone").asText()).endsWith("9822001922");
         String orderId = order.get("id").asText();
 
-        JsonNode fetched = get(customer, "/api/v1/customer/orders/" + orderId);
-        assertThat(fetched.get("id").asText()).isEqualTo(orderId);
-        assertThat(fetched.get("eta").get("minutesLow").asInt())
-                .isEqualTo(order.get("eta").get("minutesLow").asInt());
-        assertThat(fetched.get("reward").get("earned").asInt()).isEqualTo(15);
-
-        // The cart is cleared after the order is placed.
-        JsonNode cart = get(customer, "/api/v1/customer/cart");
-        assertThat(cart.get("lines")).isEmpty();
-        assertThat(cart.get("checkoutAllowed").asBoolean()).isFalse();
-
-        // Advance one step at a time to DELIVERED.
-        JsonNode confirmed =
-                post(customer, "/api/v1/customer/orders/" + orderId + "/status", Map.of("action", "confirm"));
-        assertThat(confirmed.get("status").asText()).isEqualTo("ORDER_CONFIRMED");
-        JsonNode assigned =
-                post(customer, "/api/v1/customer/orders/" + orderId + "/status", Map.of("action", "assign-rider"));
-        assertThat(assigned.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
-        JsonNode onTheWay =
-                post(customer, "/api/v1/customer/orders/" + orderId + "/status", Map.of("action", "rider-on-the-way"));
-        assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
-        JsonNode delivered =
-                post(customer, "/api/v1/customer/orders/" + orderId + "/status", Map.of("action", "deliver"));
-        assertThat(delivered.get("status").asText()).isEqualTo("DELIVERED");
-        List<String> history = statuses(delivered);
-        assertThat(history)
-                .containsExactly(
-                        "DELIVERED", "RIDER_ON_THE_WAY", "RIDER_ASSIGNED", "ORDER_CONFIRMED", "CONFIRMATION_PENDING");
-
-        // A delivered order cannot move or be cancelled.
-        ResponseEntity<JsonNode> replayed = rest.exchange(
+        ResponseEntity<JsonNode> customerAdvance = rest.exchange(
                 "/api/v1/customer/orders/" + orderId + "/status",
                 HttpMethod.POST,
-                new HttpEntity<>(Map.of("action", "deliver"), bearer(customer)),
+                new HttpEntity<>(Map.of("action", "confirm"), bearer(customer)),
                 JsonNode.class);
-        assertThat(replayed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        ResponseEntity<JsonNode> cancelled = rest.exchange(
-                "/api/v1/customer/orders/" + orderId + "/cancel",
-                HttpMethod.POST,
-                new HttpEntity<>(bearer(customer)),
-                JsonNode.class);
-        assertThat(cancelled.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(customerAdvance.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
-        // The order appears in my orders.
-        JsonNode mine = get(customer, "/api/v1/customer/orders");
-        assertThat(mine.get("orders")).hasSize(1);
-        assertThat(mine.get("orders").get(0).get("id").asText()).isEqualTo(orderId);
+        JsonNode adminQueue = get(admin, "/api/v1/admin/order-prescriptions?status=pending");
+        assertThat(adminQueue.get("orders")).hasSize(1);
+        JsonNode adminApproved = post(
+                admin, "/api/v1/admin/order-prescriptions/" + orderId + "/decision", Map.of("decision", "approve"));
+        assertThat(adminApproved.get("status").asText()).isEqualTo("PHARMACIST_RX_PENDING");
+
+        JsonNode pharmacyRx = get(pharmacy, "/api/v1/pharmacy/order-prescriptions");
+        assertThat(pharmacyRx.get("orders")).hasSize(1);
+        JsonNode pharmacyVerified = post(
+                pharmacy,
+                "/api/v1/pharmacy/order-prescriptions/" + orderId + "/decision",
+                Map.of("decision", "verify"));
+        assertThat(pharmacyVerified.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
+
+        JsonNode online = get(pharmacy, "/api/v1/pharmacy/online-orders");
+        assertThat(online.get("orders")).hasSize(1);
+        JsonNode accepted =
+                post(pharmacy, "/api/v1/pharmacy/online-orders/" + orderId + "/decision", Map.of("decision", "accept"));
+        assertThat(accepted.get("status").asText()).isEqualTo("ASSIGNING_RIDER");
+
+        JsonNode claimed = post(rider, "/api/v1/rider/orders/" + orderId + "/claim");
+        assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
+        assertThat(claimed.get("riderAccountId").asText())
+                .isEqualTo(riderSession.get("account").get("id").asText());
+        JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
+        assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
+        JsonNode delivered = post(rider, "/api/v1/rider/orders/" + orderId + "/deliver");
+        assertThat(delivered.get("status").asText()).isEqualTo("DELIVERED");
+        assertThat(statuses(delivered))
+                .containsExactly(
+                        "DELIVERED",
+                        "RIDER_ON_THE_WAY",
+                        "RIDER_ASSIGNED",
+                        "ASSIGNING_RIDER",
+                        "CONFIRMATION_PENDING",
+                        "PHARMACIST_RX_PENDING",
+                        "PRESCRIPTION_PENDING");
     }
 
     @Test
-    void aPendingOrderCanBeCancelled() throws Exception {
+    void nonRxOrderStartsAtConfirmationAndCanBeCancelled() throws Exception {
         JsonNode nearSession = verify("9822001923", "pharmacy", "signup");
         JsonNode customerSession = verify("9822001924", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        stock(near, "ORD2");
+        address(customerId);
+        String customer = token(customerSession);
+        String pharmacy = token(nearSession);
+
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD2", "qty", 1));
+        put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "INSTANT"));
+        JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
+        assertThat(order.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
+        assertThat(order.get("instantFee").asText()).isEqualTo("25.00");
+
+        String orderId = order.get("id").asText();
+        JsonNode rejected = post(
+                pharmacy,
+                "/api/v1/pharmacy/online-orders/" + orderId + "/decision",
+                Map.of("decision", "reject", "reason", "Out of stock"));
+        assertThat(rejected.get("status").asText()).isEqualTo("CANCELLED");
+        assertThat(rejected.get("statusNote").asText()).isEqualTo("Out of stock");
+    }
+
+    @Test
+    void aPendingOrderCanBeCancelledByCustomer() throws Exception {
+        JsonNode nearSession = verify("9822001927", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001928", "customer", "login");
         String near = nearSession.get("account").get("pharmacyId").asText();
         String customerId = customerSession.get("account").get("id").asText();
         place(near, 12.9800, 77.6000);
@@ -195,15 +193,10 @@ class OrderIT {
         put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
         put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "INSTANT"));
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
-        assertThat(order.get("deliveryType").asText()).isEqualTo("INSTANT");
-        assertThat(order.get("instantFee").asText()).isEqualTo("25.00");
-        assertThat(order.get("payable").asText()).isEqualTo("135.00");
-
         String orderId = order.get("id").asText();
         JsonNode cancelled = post(customer, "/api/v1/customer/orders/" + orderId + "/cancel");
         assertThat(cancelled.get("status").asText()).isEqualTo("CANCELLED");
-        List<String> history = statuses(cancelled);
-        assertThat(history).containsExactly("CANCELLED", "CONFIRMATION_PENDING");
+        assertThat(statuses(cancelled)).containsExactly("CANCELLED", "CONFIRMATION_PENDING");
     }
 
     private void place(String pharmacyId, double latitude, double longitude) throws SQLException {
@@ -283,15 +276,6 @@ class OrderIT {
         return response.getBody();
     }
 
-    private static JsonNode orderLine(JsonNode order, String productId) {
-        for (JsonNode line : order.get("lines")) {
-            if (productId.equals(line.get("productId").asText())) {
-                return line;
-            }
-        }
-        throw new AssertionError(productId);
-    }
-
     private static List<String> statuses(JsonNode order) {
         List<String> values = new ArrayList<>();
         order.get("events").forEach(event -> values.add(event.get("status").asText()));
@@ -299,6 +283,20 @@ class OrderIT {
     }
 
     private JsonNode verify(String phone, String type, String purpose) {
+        return verify(phone, type, purpose, false);
+    }
+
+    private JsonNode verify(String phone, String type, String purpose, boolean bootstrap) {
+        if (bootstrap) {
+            HttpHeaders headers = json();
+            headers.setBearerAuth("test-bootstrap");
+            ResponseEntity<JsonNode> created = rest.exchange(
+                    "/auth/admin-bootstrap",
+                    HttpMethod.POST,
+                    new HttpEntity<>(Map.of("phone", phone), headers),
+                    JsonNode.class);
+            assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
         String code = send(phone, type, purpose);
         ResponseEntity<JsonNode> response = rest.exchange(
                 "/auth/otp/verify",

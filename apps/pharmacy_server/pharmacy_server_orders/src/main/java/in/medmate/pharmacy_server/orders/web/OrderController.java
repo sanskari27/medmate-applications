@@ -1,6 +1,5 @@
 package in.medmate.pharmacy_server.orders.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.identity.web.Current;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -9,7 +8,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -36,12 +34,6 @@ public class OrderController {
     @GetMapping("/api/v1/customer/orders/{orderId}")
     public OrderViews.Order readMine(Authentication authentication, @PathVariable UUID orderId) {
         return orders.readMine(Current.require(authentication), orderId);
-    }
-
-    @PostMapping("/api/v1/customer/orders/{orderId}/status")
-    public OrderViews.Order advance(
-            Authentication authentication, @PathVariable UUID orderId, @RequestBody JsonNode body) {
-        return orders.advance(Current.require(authentication), orderId, body);
     }
 
     @PostMapping("/api/v1/customer/orders/{orderId}/cancel")
