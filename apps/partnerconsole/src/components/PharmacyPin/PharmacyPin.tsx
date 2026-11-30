@@ -39,11 +39,16 @@ export function PharmacyPin({ latitude, longitude, onPin }: PharmacyPinProps) {
     );
   }
 
+  const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "";
+  const src = mapsKey
+    ? `/pharmacy-pin/index.html?key=${encodeURIComponent(mapsKey)}`
+    : "/pharmacy-pin/index.html";
+
   return (
     <iframe
       ref={frame}
       title="Pharmacy location map"
-      src="/pharmacy-pin/index.html"
+      src={src}
       className="h-[420px] w-full rounded-md border border-line bg-paper"
       onLoad={publish}
     />

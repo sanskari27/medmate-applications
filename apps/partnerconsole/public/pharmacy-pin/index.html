@@ -4,12 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Pharmacy location</title>
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-      crossorigin=""
-    />
     <style>
       html,
       body {
@@ -52,6 +46,10 @@
         background: #fff;
         color: #1f6b45;
       }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
       #results {
         list-style: none;
         margin: 0;
@@ -93,55 +91,45 @@
     <ul id="results"></ul>
     <div id="map" role="application" aria-label="Pharmacy map"></div>
     <p id="status">Search or drop a pin on your pharmacy.</p>
-    <script
-      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-      crossorigin=""
-    ></script>
     <script>
       const TYPE = "medmate-pharmacy-pin";
       const ORIGIN = window.location.origin;
-      const GAP = 1100;
-      const BENGALURU = [12.9716, 77.5946];
+      const BENGALURU = { lat: 12.9716, lng: 77.5946 };
       const status = document.getElementById("status");
       const results = document.getElementById("results");
+      const searchForm = document.getElementById("search");
+      const locateButton = document.getElementById("locate");
+      let map = null;
+      let geocoder = null;
       let marker = null;
       let current = null;
-      let timer = 0;
-      let lastCall = 0;
+      let reverseTimer = 0;
+      let ready = false;
 
-      delete L.Icon.Default.prototype._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-      });
-
-      const map = L.map("map", { zoomControl: true, attributionControl: false }).setView(
-        BENGALURU,
-        12,
-      );
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-
-      function schedule(task) {
-        window.clearTimeout(timer);
-        const wait = Math.max(350, lastCall + GAP - Date.now());
-        timer = window.setTimeout(() => {
-          lastCall = Date.now();
-          task();
-        }, wait);
+      function component(components, type) {
+        const match = (components || []).find((entry) => entry.types.includes(type));
+        return match ? match.long_name : "";
       }
 
-      function addressFrom(address) {
-        const parts = address || {};
-        const line = [parts.house_number, parts.road || parts.pedestrian || parts.neighbourhood]
+      function addressFrom(components) {
+        const parts = components || [];
+        const line = [component(parts, "street_number"), component(parts, "route")]
           .filter(Boolean)
           .join(" ");
         return {
-          address: line,
-          city: parts.city || parts.town || parts.village || parts.municipality || "",
-          state: parts.state || "",
-          pincode: String(parts.postcode || "").replace(/\s/g, ""),
+          address:
+            line ||
+            component(parts, "premise") ||
+            component(parts, "sublocality_level_1") ||
+            component(parts, "neighborhood") ||
+            "",
+          city:
+            component(parts, "locality") ||
+            component(parts, "administrative_area_level_2") ||
+            component(parts, "sublocality") ||
+            "",
+          state: component(parts, "administrative_area_level_1") || "",
+          pincode: String(component(parts, "postal_code") || "").replace(/\s/g, ""),
         };
       }
 
@@ -163,85 +151,119 @@
       }
 
       function show(latitude, longitude, announce) {
+        if (!map) return;
         const unchanged =
           current &&
           Math.abs(current.lat - latitude) < 1e-7 &&
           Math.abs(current.lng - longitude) < 1e-7;
         current = { lat: latitude, lng: longitude };
+        const position = { lat: latitude, lng: longitude };
         if (!marker) {
-          marker = L.marker([latitude, longitude], { draggable: true }).addTo(map);
-          marker.on("dragend", () => {
-            const at = marker.getLatLng();
-            show(at.lat, at.lng, true);
+          marker = new google.maps.Marker({
+            map,
+            position,
+            draggable: true,
+          });
+          marker.addListener("dragend", () => {
+            const at = marker.getPosition();
+            if (!at) return;
+            show(at.lat(), at.lng(), true);
           });
         } else {
-          marker.setLatLng([latitude, longitude]);
+          marker.setPosition(position);
         }
-        if (!unchanged) map.setView([latitude, longitude], Math.max(map.getZoom(), 16));
+        if (!unchanged) {
+          const zoom = Math.max(map.getZoom() || 12, 16);
+          map.setCenter(position);
+          map.setZoom(zoom);
+        }
         status.textContent = "Pinned at " + latitude.toFixed(5) + ", " + longitude.toFixed(5);
         if (!announce) return;
         publish(latitude, longitude, {});
-        schedule(() => reverse(latitude, longitude));
+        window.clearTimeout(reverseTimer);
+        reverseTimer = window.setTimeout(() => reverse(latitude, longitude), 350);
       }
 
       function reverse(latitude, longitude) {
-        const url =
-          "https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=" +
-          encodeURIComponent(latitude) +
-          "&lon=" +
-          encodeURIComponent(longitude);
-        fetch(url, { headers: { Accept: "application/json" } })
-          .then((response) => (response.ok ? response.json() : null))
-          .then((body) => {
-            if (!body || !current) return;
-            if (Math.abs(current.lat - latitude) > 1e-7 || Math.abs(current.lng - longitude) > 1e-7)
-              return;
-            publish(latitude, longitude, addressFrom(body.address));
-          })
-          .catch(() => undefined);
+        if (!geocoder) return;
+        geocoder.geocode({ location: { lat: latitude, lng: longitude } }, (places, result) => {
+          if (result !== "OK" || !places || !places[0] || !current) return;
+          if (Math.abs(current.lat - latitude) > 1e-7 || Math.abs(current.lng - longitude) > 1e-7)
+            return;
+          publish(latitude, longitude, addressFrom(places[0].address_components));
+        });
       }
 
       function search(query) {
-        const url =
-          "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=in&limit=5&q=" +
-          encodeURIComponent(query);
-        fetch(url, { headers: { Accept: "application/json" } })
-          .then((response) => (response.ok ? response.json() : []))
-          .then((places) => {
+        if (!geocoder) return;
+        geocoder.geocode(
+          { address: query, componentRestrictions: { country: "IN" } },
+          (places, result) => {
             results.replaceChildren();
-            if (!Array.isArray(places) || places.length === 0) {
+            if (result === "ZERO_RESULTS" || !places || places.length === 0) {
               status.textContent = "No matches. Try a street or area name.";
               return;
             }
-            for (const place of places) {
+            if (result !== "OK") {
+              status.textContent = "Search is unavailable right now.";
+              return;
+            }
+            for (const place of places.slice(0, 5)) {
               const item = document.createElement("li");
               const button = document.createElement("button");
               button.type = "button";
-              button.textContent = place.display_name;
+              button.textContent = place.formatted_address || query;
               button.addEventListener("click", () => {
                 results.replaceChildren();
-                const latitude = Number(place.lat);
-                const longitude = Number(place.lon);
+                const location = place.geometry && place.geometry.location;
+                if (!location) return;
+                const latitude = location.lat();
+                const longitude = location.lng();
                 show(latitude, longitude, false);
-                publish(latitude, longitude, addressFrom(place.address));
+                publish(latitude, longitude, addressFrom(place.address_components));
               });
               item.append(button);
               results.append(item);
             }
-          })
-          .catch(() => {
-            status.textContent = "Search is unavailable right now.";
-          });
+          },
+        );
       }
 
-      document.getElementById("search").addEventListener("submit", (event) => {
+      function setControlsEnabled(enabled) {
+        ready = enabled;
+        searchForm.querySelector("button[type='submit']").disabled = !enabled;
+        locateButton.disabled = !enabled;
+        document.getElementById("query").disabled = !enabled;
+      }
+
+      function initMap() {
+        map = new google.maps.Map(document.getElementById("map"), {
+          center: BENGALURU,
+          zoom: 12,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          clickableIcons: false,
+        });
+        geocoder = new google.maps.Geocoder();
+        map.addListener("click", (event) => {
+          if (!event.latLng) return;
+          show(event.latLng.lat(), event.latLng.lng(), true);
+        });
+        setControlsEnabled(true);
+        status.textContent = "Search or drop a pin on your pharmacy.";
+      }
+
+      searchForm.addEventListener("submit", (event) => {
         event.preventDefault();
+        if (!ready) return;
         const query = document.getElementById("query").value.trim();
         if (!query) return;
-        schedule(() => search(query));
+        search(query);
       });
 
-      document.getElementById("locate").addEventListener("click", () => {
+      locateButton.addEventListener("click", () => {
+        if (!ready) return;
         if (!navigator.geolocation) {
           status.textContent = "This browser cannot share your location.";
           return;
@@ -256,18 +278,47 @@
         );
       });
 
-      map.on("click", (event) => show(event.latlng.lat, event.latlng.lng, true));
-
       window.addEventListener("message", (event) => {
         if (event.origin !== ORIGIN || event.source !== window.parent) return;
         const data = event.data;
         if (!data || data.type !== TYPE) return;
         if (typeof data.latitude !== "number" || typeof data.longitude !== "number") return;
         if (!Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)) return;
+        if (!ready) {
+          window.__pendingPin = { latitude: data.latitude, longitude: data.longitude };
+          return;
+        }
         show(data.latitude, data.longitude, false);
       });
 
-      window.addEventListener("load", () => map.invalidateSize());
+      function onMapsReady() {
+        initMap();
+        const pending = window.__pendingPin;
+        if (pending) {
+          window.__pendingPin = null;
+          show(pending.latitude, pending.longitude, false);
+        }
+      }
+
+      setControlsEnabled(false);
+      const key = new URLSearchParams(window.location.search).get("key");
+      if (!key) {
+        status.textContent =
+          "Google Maps API key is missing. Set VITE_GOOGLE_MAPS_API_KEY and reload.";
+      } else {
+        status.textContent = "Loading map…";
+        window.__onPharmacyMapsReady = onMapsReady;
+        const script = document.createElement("script");
+        script.src =
+          "https://maps.googleapis.com/maps/api/js?key=" +
+          encodeURIComponent(key) +
+          "&loading=async&callback=__onPharmacyMapsReady";
+        script.async = true;
+        script.onerror = () => {
+          status.textContent = "Google Maps failed to load. Check the API key and enabled APIs.";
+        };
+        document.head.appendChild(script);
+      }
     </script>
   </body>
 </html>

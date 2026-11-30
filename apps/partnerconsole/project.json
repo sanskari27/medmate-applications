@@ -19,11 +19,11 @@
       "options": { "cwd": "apps/partnerconsole" }
     },
     "build": {
-      "command": "docker build --target build -t medmate-partnerconsole-build .",
+      "command": "docker build --target build --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole-build .",
       "options": { "cwd": "apps/partnerconsole" }
     },
     "docker": {
-      "command": "docker build --target runtime -t medmate-partnerconsole .",
+      "command": "docker build --target runtime --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole .",
       "options": { "cwd": "apps/partnerconsole" }
     }
   }

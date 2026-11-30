@@ -19,8 +19,10 @@ FROM source AS unit
 RUN npm run unit
 
 FROM source AS build
+ARG VITE_GOOGLE_MAPS_API_KEY=
 ENV VITE_SITE_URL=https://partnerconsole.medmate.in
 ENV VITE_API_BASE_URL=https://pharmacy-server.medmate.in
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

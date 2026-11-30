@@ -9,3 +9,6 @@ apps/*/.medmate
 **/.pytest_cache
 **/.venv
 **/*.log
+**/.env
+**/.env.local
+**/.env.*.local
