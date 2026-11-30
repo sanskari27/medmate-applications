@@ -154,7 +154,20 @@ public class OrderService {
         for (OrderStore.OrderRow row : orders.listForAccount(actor.id())) {
             views.add(read(row.id(), row));
         }
-        return new OrderViews.OrderList(views);
+        return new OrderViews.OrderList(views, stats(views));
+    }
+
+    private static OrderViews.Stats stats(List<OrderViews.Order> views) {
+        int active = 0;
+        BigDecimal spent = BigDecimal.ZERO;
+        for (OrderViews.Order order : views) {
+            if (OrderRules.DELIVERED.equals(order.status())) {
+                spent = spent.add(amount(order.payable()));
+            } else if (!OrderRules.CANCELLED.equals(order.status())) {
+                active += 1;
+            }
+        }
+        return new OrderViews.Stats(views.size(), active, money(spent));
     }
 
     public OrderViews.Order readMine(AccountPrincipal actor, UUID orderId) {

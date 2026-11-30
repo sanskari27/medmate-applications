@@ -210,9 +210,19 @@ class OrderIT {
         put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "INSTANT"));
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
         String orderId = order.get("id").asText();
+        JsonNode activeList = get(customer, "/api/v1/customer/orders");
+        assertThat(activeList.get("stats").get("orders").asInt()).isEqualTo(1);
+        assertThat(activeList.get("stats").get("active").asInt()).isEqualTo(1);
+        assertThat(activeList.get("stats").get("spentOnDelivered").asText()).isEqualTo("0.00");
+
         JsonNode cancelled = post(customer, "/api/v1/customer/orders/" + orderId + "/cancel");
         assertThat(cancelled.get("status").asText()).isEqualTo("CANCELLED");
         assertThat(statuses(cancelled)).containsExactly("CANCELLED", "CONFIRMATION_PENDING");
+
+        JsonNode cancelledList = get(customer, "/api/v1/customer/orders");
+        assertThat(cancelledList.get("stats").get("orders").asInt()).isEqualTo(1);
+        assertThat(cancelledList.get("stats").get("active").asInt()).isEqualTo(0);
+        assertThat(cancelledList.get("stats").get("spentOnDelivered").asText()).isEqualTo("0.00");
     }
 
     private void place(String pharmacyId, double latitude, double longitude) throws SQLException {

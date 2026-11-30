@@ -44,7 +44,7 @@ public class StaffOrderService {
 
     public OrderViews.OrderList adminList(AccountPrincipal actor, String filter) {
         requireAdminReviewer(actor);
-        return new OrderViews.OrderList(views(orders.listByStatuses(adminStatuses(filter))));
+        return OrderViews.OrderList.of(views(orders.listByStatuses(adminStatuses(filter))));
     }
 
     public OrderViews.Order adminRead(AccountPrincipal actor, UUID orderId) {
@@ -68,7 +68,7 @@ public class StaffOrderService {
 
     public OrderViews.OrderList pharmacyPrescriptions(AccountPrincipal actor) {
         requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
-        return new OrderViews.OrderList(
+        return OrderViews.OrderList.of(
                 views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.PHARMACIST_RX_PENDING))));
     }
 
@@ -92,7 +92,7 @@ public class StaffOrderService {
 
     public OrderViews.OrderList onlineOrders(AccountPrincipal actor) {
         requirePharmacy(actor, OrderRules.ONLINE_ORDERS_READ);
-        return new OrderViews.OrderList(
+        return OrderViews.OrderList.of(
                 views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.CONFIRMATION_PENDING))));
     }
 

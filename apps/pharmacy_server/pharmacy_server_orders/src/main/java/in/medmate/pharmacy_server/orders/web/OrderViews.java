@@ -79,5 +79,13 @@ public final class OrderViews {
             Instant updatedAt,
             List<Event> events) {}
 
-    public record OrderList(List<Order> orders) {}
+    public record Stats(int orders, int active, String spentOnDelivered) {}
+
+    public record OrderList(List<Order> orders, Stats stats) {
+        public static OrderList of(List<Order> orders) {
+            return new OrderList(orders, EMPTY_STATS);
+        }
+    }
+
+    public static final Stats EMPTY_STATS = new Stats(0, 0, "0.00");
 }

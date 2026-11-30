@@ -39,7 +39,7 @@ public class RiderOrderService {
         for (OrderStore.OrderRow row : orders.listForRider(actor.id())) {
             views.add(customerOrders.read(row.id(), row));
         }
-        return new OrderViews.OrderList(views);
+        return OrderViews.OrderList.of(views);
     }
 
     public OrderViews.Order read(AccountPrincipal actor, UUID orderId) {
