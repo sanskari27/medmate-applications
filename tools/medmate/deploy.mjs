@@ -77,21 +77,22 @@ export async function deploy(repoRoot) {
     // Every compose file lives in apps/<app>/.medmate. Without -p, Compose
     // names that project "medmate" for every app, and --remove-orphans
     // deletes the other apps.
-    execFileSync(
-      "docker",
-      [
-        "compose",
-        "-p",
-        app.config.name,
-        "-f",
-        composePath(app),
-        "up",
-        "-d",
-        "--build",
-        "--remove-orphans",
-      ],
-      { cwd: repoRoot, stdio: "inherit" },
-    );
+    const secretFile = path.join(repoRoot, ".secrets", `${app.config.name}.env`);
+    const composeArgs = [
+      "compose",
+      "-p",
+      app.config.name,
+      "-f",
+      composePath(app),
+    ];
+    try {
+      await access(secretFile);
+      composeArgs.push("--env-file", secretFile);
+    } catch {
+      // App may have no secrets yet.
+    }
+    composeArgs.push("up", "-d", "--build", "--remove-orphans");
+    execFileSync("docker", composeArgs, { cwd: repoRoot, stdio: "inherit" });
     await writeCaddySite(app.config);
   }
   execFileSync(
@@ -188,6 +189,8 @@ services:
       context: ..
       dockerfile: Dockerfile
       target: runtime
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: \${VITE_GOOGLE_MAPS_API_KEY:-}
     image: medmate-${name}
     restart: unless-stopped
     env_file:
