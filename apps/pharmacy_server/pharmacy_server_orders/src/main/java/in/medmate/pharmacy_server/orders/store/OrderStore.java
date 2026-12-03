@@ -45,7 +45,10 @@ public class OrderStore {
             BigDecimal instantFee,
             BigDecimal payable,
             Instant createdAt,
-            Instant updatedAt) {}
+            Instant updatedAt,
+            String paymentStatus,
+            String cashfreeOrderId,
+            String paymentSessionId) {}
 
     public record PharmacyRow(
             UUID orderId,
@@ -81,10 +84,12 @@ public class OrderStore {
                           id, account_id, address_id, payment_method, delivery_type, coupon_code,
                           prescription_upload_id, status, status_note, rider_account_id, currency,
                           merchandise, delivery, discount, tax_total, platform_fee, handling_fee,
-                          cod_fee, instant_fee, payable, created_at, updated_at)
+                          cod_fee, instant_fee, payable, created_at, updated_at,
+                          payment_status, cashfree_order_id, payment_session_id)
                         VALUES (:id, :account, :address, :payment, :deliveryType, :coupon, :prescription,
                           :status, :note, :rider, :currency, :merchandise, :delivery, :discount, :tax,
-                          :platform, :handling, :cod, :instant, :payable, :created, :updated)
+                          :platform, :handling, :cod, :instant, :payable, :created, :updated,
+                          :paymentStatus, :cashfreeOrder, :paymentSession)
                         """)
                 .param("id", order.id())
                 .param("account", order.accountId())
@@ -108,6 +113,9 @@ public class OrderStore {
                 .param("payable", order.payable())
                 .param("created", Timestamp.from(order.createdAt()))
                 .param("updated", Timestamp.from(order.updatedAt()))
+                .param("paymentStatus", order.paymentStatus())
+                .param("cashfreeOrder", order.cashfreeOrderId(), Types.VARCHAR)
+                .param("paymentSession", order.paymentSessionId(), Types.VARCHAR)
                 .update();
         event(order.id(), order.status(), order.createdAt());
     }
@@ -162,6 +170,57 @@ public class OrderStore {
                 .param("order", orderId)
                 .param("status", status)
                 .param("occurred", Timestamp.from(occurredAt))
+                .update();
+    }
+
+    public void attachSession(UUID orderId, String cashfreeOrderId, String paymentSessionId, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET cashfree_order_id = :cashfree, payment_session_id = :session,
+                            payment_status = 'PENDING', updated_at = :now
+                        WHERE id = :id
+                        """)
+                .param("cashfree", cashfreeOrderId)
+                .param("session", paymentSessionId)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
+    public Optional<OrderRow> findByCashfreeOrderId(String cashfreeOrderId) {
+        return jdbc.sql(select("WHERE o.cashfree_order_id = :id"))
+                .param("id", cashfreeOrderId)
+                .query(OrderStore::order)
+                .optional();
+    }
+
+    public int markPaid(UUID orderId, String nextStatus, Instant now) {
+        int updated = jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET status = :status, payment_status = 'PAID', updated_at = :now
+                        WHERE id = :id AND status = 'PAYMENT_PENDING'
+                        """)
+                .param("status", nextStatus)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+        if (updated == 1) {
+            event(orderId, nextStatus, now);
+        }
+        return updated;
+    }
+
+    public int markPaymentFailed(UUID orderId, Instant now) {
+        return jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET payment_status = 'FAILED', updated_at = :now
+                        WHERE id = :id AND status = 'PAYMENT_PENDING'
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
                 .update();
     }
 
@@ -392,7 +451,8 @@ public class OrderStore {
                 SELECT o.id, o.account_id, o.address_id, o.payment_method, o.delivery_type, o.coupon_code,
                        o.prescription_upload_id, o.status, o.status_note, o.rider_account_id, o.currency,
                        o.merchandise, o.delivery, o.discount, o.tax_total, o.platform_fee, o.handling_fee,
-                       o.cod_fee, o.instant_fee, o.payable, o.created_at, o.updated_at
+                       o.cod_fee, o.instant_fee, o.payable, o.created_at, o.updated_at,
+                       o.payment_status, o.cashfree_order_id, o.payment_session_id
                 FROM customer_order o
                 """
                 + tail;
@@ -421,7 +481,10 @@ public class OrderStore {
                 row.getBigDecimal("instant_fee"),
                 row.getBigDecimal("payable"),
                 row.getTimestamp("created_at").toInstant(),
-                row.getTimestamp("updated_at").toInstant());
+                row.getTimestamp("updated_at").toInstant(),
+                row.getString("payment_status"),
+                row.getString("cashfree_order_id"),
+                row.getString("payment_session_id"));
     }
 
     private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {

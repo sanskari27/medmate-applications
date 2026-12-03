@@ -50,3 +50,7 @@ medmate:
       tax-total: 0.00
       cod-fee: 0.00
       instant-fee: 25.00
+  cashfree:
+    app-id: ${CASHFREE_APP_ID:}
+    secret: ${CASHFREE_SECRET:}
+    notify-url: ${CASHFREE_NOTIFY_URL:https://pharmacy-server.medmate.in/webhooks/cashfree}

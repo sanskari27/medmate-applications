@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.catalog.CatalogStore;
 import in.medmate.pharmacy_server.coupons.web.CouponService;
@@ -50,6 +51,7 @@ class CartControllerTest {
                     new CartOptions(
                             new CartOptions.Payment(true, false, false),
                             new CartOptions.Fees(null, null, null, null, new BigDecimal("25.00"))),
+                    CashfreePayments.offline(),
                     Clock.fixed(Instant.parse("2026-11-28T00:00:00Z"), ZoneOffset.UTC))))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();

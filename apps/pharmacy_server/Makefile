@@ -16,6 +16,7 @@ java21-check:
 	@test -n "$(JAVA21_HOME)" || { echo "Java 21 is required. Install it with: brew install openjdk@21"; exit 1; }
 
 run: java21-check ## Start the API on :8080 against local Postgres
+	set -a; if [ -f ../../.secrets/pharmacy_server.env ]; then . ../../.secrets/pharmacy_server.env; fi; set +a; \
 	JAVA_HOME="$(JAVA21_HOME)" SPRING_PROFILES_ACTIVE=local $(MVN) -pl pharmacy_server_app -am spring-boot:run
 
 test: java21-check ## Run unit tests

@@ -23,3 +23,6 @@ medmate:
     bucket: ""
     prefix: app-uploads/medmate-server
     region: ap-south-1
+  cashfree:
+    app-id: ""
+    secret: ""

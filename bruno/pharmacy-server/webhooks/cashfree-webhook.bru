@@ -1,0 +1,38 @@
+meta {
+  name: Cashfree webhook
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/webhooks/cashfree
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  x-webhook-timestamp: 1700000000
+  x-webhook-signature: replace-with-base64-hmac
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "type": "PAYMENT_SUCCESS_WEBHOOK",
+    "data": {
+      "order": {
+        "order_id": "00000000-0000-0000-0000-000000000000",
+        "order_amount": 1.00
+      },
+      "payment": {
+        "payment_status": "SUCCESS",
+        "payment_amount": 1.00
+      }
+    }
+  }
+}
+
+docs {
+  Public. Cashfree calls https://pharmacy-server.medmate.in/webhooks/cashfree. The signature is Base64 HMAC-SHA256 of the timestamp header plus the raw body, keyed with the Cashfree secret. A matching SUCCESS payment moves the order out of PAYMENT_PENDING. A failed or dropped payment leaves the order payable and marks payment.status FAILED.
+}

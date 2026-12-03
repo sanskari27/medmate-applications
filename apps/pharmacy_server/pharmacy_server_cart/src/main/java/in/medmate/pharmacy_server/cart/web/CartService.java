@@ -3,6 +3,7 @@ package in.medmate.pharmacy_server.cart.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.cart.CartRules;
 import in.medmate.pharmacy_server.cart.StackRules;
+import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.catalog.CatalogDocuments;
 import in.medmate.pharmacy_server.catalog.CatalogStore;
@@ -58,6 +59,7 @@ public class CartService {
     private final CouponService coupons;
     private final CartPrescriptionReader prescriptions;
     private final CartOptions options;
+    private final CashfreePayments cashfree;
     private final Clock clock;
 
     public CartService(
@@ -69,6 +71,7 @@ public class CartService {
             CouponService coupons,
             CartPrescriptionReader prescriptions,
             CartOptions options,
+            CashfreePayments cashfree,
             Clock clock) {
         this.carts = carts;
         this.addresses = addresses;
@@ -78,6 +81,7 @@ public class CartService {
         this.coupons = coupons;
         this.prescriptions = prescriptions;
         this.options = options;
+        this.cashfree = cashfree;
         this.clock = clock;
     }
 
@@ -163,7 +167,7 @@ public class CartService {
         if (choice.problem() != null) {
             throw bad(choice.problem());
         }
-        if (!options.paymentEnabled(choice.type())) {
+        if (!paymentOpen(choice.type())) {
             throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
         }
         carts.ensure(actor.id(), clock.instant());
@@ -465,11 +469,24 @@ public class CartService {
     private List<CartViews.PaymentMethod> paymentMethods() {
         List<CartViews.PaymentMethod> methods = new ArrayList<>();
         for (String type : List.of(CartRules.COD, CartRules.CARD, CartRules.UPI)) {
-            boolean enabled = options.paymentEnabled(type);
-            methods.add(new CartViews.PaymentMethod(
-                    type, enabled, enabled || CartRules.COD.equals(type) ? null : "COMING_SOON"));
+            boolean enabled = paymentOpen(type);
+            methods.add(new CartViews.PaymentMethod(type, enabled, paymentReason(type, enabled)));
         }
         return methods;
+    }
+
+    private boolean paymentOpen(String type) {
+        if (CartRules.COD.equals(type) || !cashfree.configured()) {
+            return options.paymentEnabled(type);
+        }
+        return cashfree.enabled(type);
+    }
+
+    private String paymentReason(String type, boolean enabled) {
+        if (enabled || CartRules.COD.equals(type)) {
+            return null;
+        }
+        return cashfree.configured() ? cashfree.unavailableReason(type) : "COMING_SOON";
     }
 
     private List<CartViews.DeliveryType> deliveryTypes() {

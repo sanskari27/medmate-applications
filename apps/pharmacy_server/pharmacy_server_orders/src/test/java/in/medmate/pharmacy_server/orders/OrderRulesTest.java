@@ -53,6 +53,7 @@ class OrderRulesTest {
         assertThat(OrderRules.finalStatus("DELIVERED")).isTrue();
         assertThat(OrderRules.finalStatus("CANCELLED")).isTrue();
         assertThat(OrderRules.finalStatus("RIDER_ON_THE_WAY")).isFalse();
+        assertThat(OrderRules.cancellable("PAYMENT_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("PRESCRIPTION_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("PHARMACIST_RX_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("CONFIRMATION_PENDING")).isTrue();

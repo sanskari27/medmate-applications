@@ -77,7 +77,11 @@ public final class OrderViews {
             String payable,
             Instant createdAt,
             Instant updatedAt,
-            List<Event> events) {}
+            List<Event> events,
+            Payment payment) {}
+
+    /** Present for Cashfree checkouts. sessionId is set only while payment is still pending. */
+    public record Payment(String provider, String status, String environment, String orderId, String sessionId) {}
 
     public record Stats(int orders, int active, String spentOnDelivered) {}
 

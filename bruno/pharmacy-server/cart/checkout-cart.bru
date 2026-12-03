@@ -16,5 +16,5 @@ headers {
 }
 
 docs {
-  Customer accounts only. Places an order from the cart and clears the cart. Requires a delivery address, a full vendor stack, a payment method, a delivery type, and an attached prescription (pending or approved) when any line needs one; open blockers are returned as 409 detail. The new order starts in CONFIRMATION_PENDING.
+  Customer accounts only. Places an order from the cart and clears the cart. Requires a delivery address, a full vendor stack, a payment method, a delivery type, and an attached prescription (pending or approved) when any line needs one; open blockers are returned as 409 detail. Cash on delivery starts in CONFIRMATION_PENDING (or PRESCRIPTION_PENDING when a prescription is required). Card and UPI start in PAYMENT_PENDING and include payment.sessionId for the Cashfree checkout. The order enters fulfillment only after the Cashfree webhook confirms payment. The payable amount for card and UPI must be at least 1.00.
 }

@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.orders.web;
 
+import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.cart.web.CartService;
 import in.medmate.pharmacy_server.cart.web.CartViews;
@@ -9,6 +10,7 @@ import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.store.PharmacyStore;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.cashfree.CashfreeNotices;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.math.BigDecimal;
@@ -36,6 +38,7 @@ public class OrderService {
     private final AddressStore addresses;
     private final PharmacyStore pharmacies;
     private final WalletService wallets;
+    private final CashfreePayments cashfree;
     private final Clock clock;
 
     public OrderService(
@@ -45,6 +48,7 @@ public class OrderService {
             AddressStore addresses,
             PharmacyStore pharmacies,
             WalletService wallets,
+            CashfreePayments cashfree,
             Clock clock) {
         this.orders = orders;
         this.carts = carts;
@@ -52,6 +56,7 @@ public class OrderService {
         this.addresses = addresses;
         this.pharmacies = pharmacies;
         this.wallets = wallets;
+        this.cashfree = cashfree;
         this.clock = clock;
     }
 
@@ -59,6 +64,10 @@ public class OrderService {
     public OrderViews.Order place(AccountPrincipal actor) {
         requireCustomer(actor);
         CartViews.Cart cart = carts.checkoutView(actor);
+        if (!selectedMethodEnabled(cart)) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        boolean online = online(cart.paymentMethod());
         UUID orderId = UUID.randomUUID();
         Instant now = clock.instant();
         UUID addressId =
@@ -71,6 +80,10 @@ public class OrderService {
                 break;
             }
         }
+        BigDecimal payable = amount(totals.payable());
+        if (online && payable.compareTo(BigDecimal.ONE) < 0) {
+            throw bad("Online payment needs at least 1.00");
+        }
         OrderStore.OrderRow order = new OrderStore.OrderRow(
                 orderId,
                 actor.id(),
@@ -79,7 +92,7 @@ public class OrderService {
                 cart.deliveryType(),
                 cart.coupon() == null ? null : cart.coupon().code(),
                 cart.prescriptionUploadId(),
-                OrderRules.initialStatus(requiresPrescription),
+                online ? OrderRules.PAYMENT_PENDING : OrderRules.initialStatus(requiresPrescription),
                 null,
                 null,
                 totals.currency(),
@@ -91,9 +104,12 @@ public class OrderService {
                 amount(totals.handlingFee()),
                 amount(totals.codFee()),
                 amount(totals.instantFee()),
-                amount(totals.payable()),
+                payable,
                 now,
-                now);
+                now,
+                online ? "PENDING" : "NOT_REQUIRED",
+                null,
+                null);
         orders.insert(order);
         Map<UUID, OrderStore.PharmacyRow> grouped = new java.util.LinkedHashMap<>();
         for (CartViews.Line line : cart.lines()) {
@@ -143,9 +159,62 @@ public class OrderService {
         for (OrderStore.PharmacyRow row : grouped.values()) {
             orders.insertPharmacy(row);
         }
+        if (online) {
+            CashfreePayments.Session session = cashfree.openOrder(
+                    orderId, payable, cart.paymentMethod(), actor.id(), actor.phone(), actor.displayName());
+            orders.attachSession(orderId, session.orderId(), session.paymentSessionId(), now);
+        } else {
+            wallets.onOrderPlaced(actor.id(), orderId);
+        }
         cartStore.clear(actor.id(), now);
-        wallets.onOrderPlaced(actor.id(), orderId);
-        return read(orderId, order);
+        return read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    @Transactional
+    public void acceptCashfree(String timestamp, String signature, byte[] body) {
+        CashfreeNotices.accept(timestamp, signature, body, cashfree.secret(), new CashfreeNotices.Settlement() {
+            @Override
+            public void paid(String cashfreeOrderId, BigDecimal amount) {
+                settlePaid(cashfreeOrderId, amount);
+            }
+
+            @Override
+            public void failed(String cashfreeOrderId) {
+                settleFailed(cashfreeOrderId);
+            }
+        });
+    }
+
+    private void settlePaid(String cashfreeOrderId, BigDecimal amount) {
+        OrderStore.OrderRow order =
+                orders.findByCashfreeOrderId(cashfreeOrderId).orElse(null);
+        if (order == null || !OrderRules.PAYMENT_PENDING.equals(order.status())) {
+            return;
+        }
+        BigDecimal expected = order.payable().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal paid = amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
+        if (paid == null || expected.compareTo(paid) != 0) {
+            throw bad("Payment amount does not match the order");
+        }
+        boolean requiresPrescription = false;
+        for (OrderStore.LineRow line : orders.lines(order.id())) {
+            if (line.requiresPrescription()) {
+                requiresPrescription = true;
+                break;
+            }
+        }
+        if (orders.markPaid(order.id(), OrderRules.initialStatus(requiresPrescription), clock.instant()) == 1) {
+            wallets.onOrderPlaced(order.accountId(), order.id());
+        }
+    }
+
+    private void settleFailed(String cashfreeOrderId) {
+        OrderStore.OrderRow order =
+                orders.findByCashfreeOrderId(cashfreeOrderId).orElse(null);
+        if (order == null || !OrderRules.PAYMENT_PENDING.equals(order.status())) {
+            return;
+        }
+        orders.markPaymentFailed(order.id(), clock.instant());
     }
 
     public OrderViews.OrderList mine(AccountPrincipal actor) {
@@ -272,7 +341,37 @@ public class OrderService {
                 money(order.payable()),
                 order.createdAt(),
                 order.updatedAt(),
-                events);
+                events,
+                payment(order));
+    }
+
+    private OrderViews.Payment payment(OrderStore.OrderRow order) {
+        if (order.cashfreeOrderId() == null) {
+            return null;
+        }
+        boolean pending = OrderRules.PAYMENT_PENDING.equals(order.status());
+        return new OrderViews.Payment(
+                "cashfree",
+                order.paymentStatus(),
+                cashfree.environment(),
+                order.cashfreeOrderId(),
+                pending ? order.paymentSessionId() : null);
+    }
+
+    private static boolean online(String paymentMethod) {
+        return "CARD".equals(paymentMethod) || "UPI".equals(paymentMethod);
+    }
+
+    private static boolean selectedMethodEnabled(CartViews.Cart cart) {
+        if (cart.paymentMethod() == null) {
+            return false;
+        }
+        for (CartViews.PaymentMethod method : cart.paymentMethods()) {
+            if (cart.paymentMethod().equals(method.type())) {
+                return method.enabled();
+            }
+        }
+        return false;
     }
 
     private static List<CartViews.StackPharmacy> selectedStackPharmacies(CartViews.Cart cart) {

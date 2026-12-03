@@ -12,6 +12,7 @@ import java.util.Set;
  */
 public final class OrderRules {
 
+    public static final String PAYMENT_PENDING = "PAYMENT_PENDING";
     public static final String PRESCRIPTION_PENDING = "PRESCRIPTION_PENDING";
     public static final String PHARMACIST_RX_PENDING = "PHARMACIST_RX_PENDING";
     public static final String CONFIRMATION_PENDING = "CONFIRMATION_PENDING";
@@ -36,7 +37,7 @@ public final class OrderRules {
             DELIVERED);
 
     private static final Set<String> CANCELABLE =
-            Set.of(PRESCRIPTION_PENDING, PHARMACIST_RX_PENDING, CONFIRMATION_PENDING);
+            Set.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, PHARMACIST_RX_PENDING, CONFIRMATION_PENDING);
 
     private OrderRules() {}
 

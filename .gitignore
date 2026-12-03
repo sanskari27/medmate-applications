@@ -12,3 +12,4 @@ apps/*/.medmate
 **/.env
 **/.env.local
 **/.env.*.local
+cashfree-api-key.txt

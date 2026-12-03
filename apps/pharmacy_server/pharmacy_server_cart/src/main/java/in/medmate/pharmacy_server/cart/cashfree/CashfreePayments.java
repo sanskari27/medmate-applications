@@ -1,0 +1,191 @@
+package in.medmate.pharmacy_server.cart.cashfree;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+@Component
+@Profile({"local", "prod", "identity-it"})
+@ConditionalOnProperty(prefix = "medmate.catalog", name = "url")
+public class CashfreePayments {
+
+    private static final long SUCCESS_TTL_MS = 60_000;
+    private static final long FAILURE_TTL_MS = 15_000;
+
+    private final CashfreeOptions options;
+    private final RestClient client;
+    private volatile CashfreeModes modes = CashfreeModes.NONE;
+    private volatile boolean fetchFailed;
+    private volatile long fetchedAt;
+
+    public CashfreePayments(CashfreeOptions options) {
+        this(options, client(options));
+    }
+
+    CashfreePayments(CashfreeOptions options, RestClient client) {
+        this.options = options == null ? new CashfreeOptions(null, null, null) : options;
+        this.client = client;
+    }
+
+    public static CashfreePayments offline() {
+        return new CashfreePayments(new CashfreeOptions(null, null, null), null);
+    }
+
+    public boolean configured() {
+        return options.configured();
+    }
+
+    public String environment() {
+        return options.environment();
+    }
+
+    public boolean enabled(String type) {
+        return configured() && current().enabled(type);
+    }
+
+    /** Why a configured method is closed. Null when the method is open. */
+    public String unavailableReason(String type) {
+        if (!configured()) {
+            return "COMING_SOON";
+        }
+        refresh();
+        if (fetchFailed) {
+            return "UNAVAILABLE";
+        }
+        return modes.enabled(type) ? null : "NOT_ENABLED";
+    }
+
+    public String secret() {
+        return options.secret() == null ? "" : options.secret();
+    }
+
+    public Session openOrder(
+            UUID orderId, BigDecimal amount, String method, UUID accountId, String phone, String name) {
+        if (!configured() || client == null) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        String customerPhone = customerPhone(phone);
+        if (customerPhone == null) {
+            throw new ApiProblem(
+                    HttpStatus.BAD_REQUEST, "Bad request", "A 10-digit mobile number is required for online payment");
+        }
+        String instruments = "UPI".equals(method) ? "upi" : "cc,dc,ccc,ppc";
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("order_id", orderId.toString());
+        body.put("order_amount", amount);
+        body.put("order_currency", "INR");
+        body.put(
+                "customer_details",
+                Map.of(
+                        "customer_id",
+                        accountId.toString(),
+                        "customer_phone",
+                        customerPhone,
+                        "customer_name",
+                        customerName(name)));
+        body.put("order_meta", Map.of("notify_url", options.notifyUrlOrDefault(), "payment_methods", instruments));
+        try {
+            JsonNode response = client.post()
+                    .uri("/orders")
+                    .header("x-idempotency-key", orderId.toString())
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+            String session =
+                    response == null ? "" : response.path("payment_session_id").asText("");
+            if (session.isBlank()) {
+                throw new ApiProblem(
+                        HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return a payment session");
+            }
+            return new Session(orderId.toString(), session, options.environment());
+        } catch (ApiProblem problem) {
+            throw problem;
+        } catch (RestClientException exception) {
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not start the payment");
+        }
+    }
+
+    public record Session(String orderId, String paymentSessionId, String environment) {}
+
+    static String customerPhone(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.length() == 12 && digits.startsWith("91")) {
+            digits = digits.substring(2);
+        }
+        if (digits.length() == 11 && digits.startsWith("0")) {
+            digits = digits.substring(1);
+        }
+        return digits.length() == 10 ? digits : null;
+    }
+
+    private CashfreeModes current() {
+        refresh();
+        return modes;
+    }
+
+    private void refresh() {
+        long now = System.currentTimeMillis();
+        long ttl = fetchFailed ? FAILURE_TTL_MS : SUCCESS_TTL_MS;
+        if (now - fetchedAt < ttl && fetchedAt != 0) {
+            return;
+        }
+        synchronized (this) {
+            now = System.currentTimeMillis();
+            ttl = fetchFailed ? FAILURE_TTL_MS : SUCCESS_TTL_MS;
+            if (now - fetchedAt < ttl && fetchedAt != 0) {
+                return;
+            }
+            try {
+                JsonNode body = client.post()
+                        .uri("/eligibility/payment_methods")
+                        .body(Map.of(
+                                "queries",
+                                Map.of("amount", 1),
+                                "filters",
+                                Map.of("payment_methods", List.of("upi", "debit_card", "credit_card", "prepaid_card"))))
+                        .retrieve()
+                        .body(JsonNode.class);
+                modes = CashfreeModes.parse(body);
+                fetchFailed = false;
+            } catch (RuntimeException exception) {
+                modes = CashfreeModes.NONE;
+                fetchFailed = true;
+            }
+            fetchedAt = System.currentTimeMillis();
+        }
+    }
+
+    private static String customerName(String name) {
+        if (name == null || name.isBlank()) {
+            return "Customer";
+        }
+        String trimmed = name.trim();
+        return trimmed.length() > 100 ? trimmed.substring(0, 100) : trimmed;
+    }
+
+    private static RestClient client(CashfreeOptions options) {
+        if (options == null || !options.configured()) {
+            return null;
+        }
+        return RestClient.builder()
+                .baseUrl(options.baseUrl())
+                .defaultHeader("x-client-id", options.appId().trim())
+                .defaultHeader("x-client-secret", options.secret().trim())
+                .defaultHeader("x-api-version", CashfreeOptions.API_VERSION)
+                .defaultHeader("Content-Type", "application/json")
+                .build();
+    }
+}
