@@ -31,17 +31,20 @@ public class CatalogConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    JdbcCatalogStore catalogStore(@Qualifier("catalogDataSource") DataSource catalogDataSource) {
-        FluentConfiguration flyway = Flyway.configure()
-                .dataSource(catalogDataSource)
-                .locations("classpath:db/catalog")
-                .baselineOnMigrate(true)
-                .baselineVersion("0");
-        // A transactional advisory lock stays open for the migration and blocks CREATE INDEX CONCURRENTLY.
-        flyway.getPluginRegister()
-                .getPlugin(PostgreSQLConfigurationExtension.class)
-                .setTransactionalLock(false);
-        flyway.load().migrate();
+    JdbcCatalogStore catalogStore(
+            @Qualifier("catalogDataSource") DataSource catalogDataSource, Environment environment) {
+        if (environment.getProperty("medmate.catalog.migrate", Boolean.class, true)) {
+            FluentConfiguration flyway = Flyway.configure()
+                    .dataSource(catalogDataSource)
+                    .locations("classpath:db/catalog")
+                    .baselineOnMigrate(true)
+                    .baselineVersion("0");
+            // A transactional advisory lock stays open for the migration and blocks CREATE INDEX CONCURRENTLY.
+            flyway.getPluginRegister()
+                    .getPlugin(PostgreSQLConfigurationExtension.class)
+                    .setTransactionalLock(false);
+            flyway.load().migrate();
+        }
         return new JdbcCatalogStore(catalogDataSource);
     }
 }

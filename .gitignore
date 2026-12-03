@@ -1,6 +1,7 @@
 node_modules
 .nx
 .secrets
+.run
 apps/*/.medmate
 **/.next
 **/dist

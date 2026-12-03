@@ -9,7 +9,6 @@ import in.medmate.pharmacy_server.identity.security.JwtFilter;
 import in.medmate.pharmacy_server.identity.security.PharmacyGateFilter;
 import in.medmate.pharmacy_server.identity.session.AccessTokens;
 import in.medmate.pharmacy_server.identity.session.AccountDirectory;
-import in.medmate.pharmacy_server.identity.sms.HttpSmsSender;
 import in.medmate.pharmacy_server.identity.sms.RecordingSmsSender;
 import in.medmate.pharmacy_server.identity.sms.SmsSender;
 import in.medmate.pharmacy_server.identity.sms.TelinfySmsSender;
@@ -59,11 +58,7 @@ public class IdentityConfiguration {
         if (apiKey != null && !apiKey.isBlank()) {
             return new TelinfySmsSender(apiKey);
         }
-        String baseUrl = properties.sms() == null ? "" : properties.sms().baseUrl();
-        if (baseUrl == null || baseUrl.isBlank()) {
-            return recording;
-        }
-        return new HttpSmsSender(baseUrl);
+        return recording;
     }
 
     @Bean

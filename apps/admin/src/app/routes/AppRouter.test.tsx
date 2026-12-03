@@ -60,18 +60,12 @@ afterEach(() => {
 });
 
 describe("AppRouter", () => {
-  it("sends a login code and shows the latest mock OTP", async () => {
+  it("sends a login code and asks for the OTP", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages")) {
-          return json([
-            { phone: "+919876543210", code: "111111" },
-            { phone: "+919876543210", code: "654321" },
-          ]);
-        }
         return json({ detail: "Not found" }, 404);
       }),
     );
@@ -86,8 +80,8 @@ describe("AppRouter", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("654321")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Auto-fill" })).toBeTruthy();
+    expect(await screen.findByPlaceholderText("••••••")).toBeTruthy();
+    expect(screen.queryByText("Demo OTP:")).toBeNull();
   });
 
   it("stays on the OTP step when the code is rejected", async () => {
@@ -96,7 +90,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages")) return json([]);
         if (url.includes("/auth/otp/verify")) {
           const body = typeof input === "string" ? "" : await input.text();
           expect(body).toContain("000000");
@@ -148,8 +141,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) {
           const body = typeof input === "string" ? "" : await input.text();
           expect(JSON.parse(body).accountType).toBe("platform");
@@ -166,7 +157,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
     const nav = document.querySelector("[data-slot=nav]");
@@ -224,8 +217,6 @@ describe("AppRouter", () => {
           expect(JSON.parse(body).accountType).toBe("platform");
           return json({ mode: "otp" });
         }
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) {
           const body = typeof input === "string" ? "" : await input.text();
           expect(JSON.parse(body).accountType).toBe("platform");
@@ -241,7 +232,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Riders" })).toBeTruthy();
@@ -259,8 +252,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) return json(nameless);
         return json({ detail: "Not found" }, 404);
       }),
@@ -272,7 +263,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByText("Platform admin")).toBeTruthy();
     expect(screen.queryByText("Pharmacist")).toBeNull();
@@ -289,8 +282,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) return json(finance);
         return json({ detail: "Not found" }, 404);
       }),
@@ -302,7 +293,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByRole("button", { name: "Pharmacies" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reviews" })).toBeNull();
@@ -329,8 +322,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) return json(both);
         return json({ detail: "Not found" }, 404);
       }),
@@ -342,7 +333,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();

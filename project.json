@@ -1,0 +1,14 @@
+{
+  "name": "medmate",
+  "targets": {
+    "dev-prod-db": {
+      "command": "bash scripts/dev-prod-db.sh",
+      "continuous": true,
+      "configurations": {
+        "clone": {
+          "command": "bash scripts/dev-prod-db.sh --clone"
+        }
+      }
+    }
+  }
+}

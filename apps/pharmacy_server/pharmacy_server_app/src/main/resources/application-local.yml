@@ -15,8 +15,7 @@ medmate:
     refresh-seconds: 2592000
   admin-bootstrap-token: local-bootstrap
   sms:
-    base-url: http://127.0.0.1:8090
-    api-key: ""
+    api-key: ${MEDMATE_SMS_API_KEY:}
   mail:
     mode: recording
     from: "Medmate <noreply@nammamedmate.com>"

@@ -56,18 +56,12 @@ afterEach(() => {
 });
 
 describe("AppRouter", () => {
-  it("sends a login code and shows the latest mock OTP", async () => {
+  it("sends a login code and asks for the OTP", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages")) {
-          return json([
-            { phone: "+919876543210", code: "111111" },
-            { phone: "+919876543210", code: "654321" },
-          ]);
-        }
         return json({ detail: "Not found" }, 404);
       }),
     );
@@ -79,8 +73,8 @@ describe("AppRouter", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText("654321")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Auto-fill" })).toBeTruthy();
+    expect(await screen.findByPlaceholderText("••••••")).toBeTruthy();
+    expect(screen.queryByText("Demo OTP:")).toBeNull();
     expect(screen.queryByPlaceholderText("Sri Sai Medicals")).toBeNull();
   });
 
@@ -90,7 +84,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages")) return json([]);
         if (url.includes("/auth/otp/verify")) {
           const body = typeof input === "string" ? "" : await input.text();
           expect(body).toContain("000000");
@@ -166,8 +159,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) return json(session);
         if (url.includes("/auth/sign-out")) return new Response(null, { status: 204 });
         return json({ detail: "Not found" }, 404);
@@ -180,7 +171,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByText("Loading dashboard")).toBeTruthy();
     expect(screen.getByText("Pharmacy owner")).toBeTruthy();
@@ -196,8 +189,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify")) {
           return json({
             ...session,
@@ -215,7 +206,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(
       await screen.findByText("This number is a staff account. Choose Staff to sign in."),
@@ -362,8 +355,6 @@ describe("AppRouter", () => {
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
         if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-        if (url.includes("/sms-mock/messages"))
-          return json([{ phone: "+919876543210", code: "654321" }]);
         if (url.includes("/auth/otp/verify"))
           return json({ detail: "This pharmacy is restricted." }, 401);
         return json({ detail: "Not found" }, 404);
@@ -377,7 +368,9 @@ describe("AppRouter", () => {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
+    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+      target: { value: "654321" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByText("This pharmacy is restricted.")).toBeTruthy();
     expect(screen.queryByText("Loading dashboard")).toBeNull();

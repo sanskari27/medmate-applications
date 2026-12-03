@@ -2,7 +2,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { ACCOUNT_TYPE } from "@/constants";
 import type { OtpPurpose, PharmacyPortalRole } from "@/types";
 import { roleMismatch } from "../utils/accountRole";
-import { readLatestOtp } from "../services/auth.service";
 import { problemMessage } from "../services/problemMessage";
 import {
   usePinLoginMutation,
@@ -30,12 +29,10 @@ export function useAuthActions() {
     async sendCode(phone: string, purpose: OtpPurpose) {
       try {
         const sent = await sendOtp({ phone, accountType: ACCOUNT_TYPE, purpose }).unwrap();
-        const devCode = sent.mode === "otp" ? await readLatestOtp(phone) : null;
-        return { mode: sent.mode, devCode, error: null };
+        return { mode: sent.mode, error: null };
       } catch (error) {
         return {
           mode: null,
-          devCode: null,
           error: problemMessage(error, "Could not send OTP"),
         };
       }

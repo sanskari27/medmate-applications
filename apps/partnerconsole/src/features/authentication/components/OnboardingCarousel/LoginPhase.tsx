@@ -36,7 +36,6 @@ export function LoginPhase({
   const [otpSent, setOtpSent] = useState(false);
   const [pinMode, setPinMode] = useState(false);
   const [resetPin, setResetPin] = useState(false);
-  const [devCode, setDevCode] = useState<string | null>(null);
   const [fault, setFault] = useState<FieldFault | null>(null);
   const form = useForm<LoginFields>({
     resolver: zodResolver(loginFieldsSchema),
@@ -60,7 +59,6 @@ export function LoginPhase({
     setOtpSent(false);
     setPinMode(false);
     setResetPin(false);
-    setDevCode(null);
     setFault(null);
     form.setValue("otp", "");
     form.setValue("pin", "");
@@ -94,14 +92,12 @@ export function LoginPhase({
       }
       setPinMode(true);
       setOtpSent(false);
-      setDevCode(null);
       form.setValue("pin", "");
       return;
     }
     setOtpSent(true);
     setPinMode(false);
     setResetPin(purpose === "pin_reset");
-    setDevCode(result.devCode);
     form.setValue("otp", "");
   }
 
@@ -125,14 +121,8 @@ export function LoginPhase({
     if (message) setFault({ field: "otp", message });
   }
 
-  function onFill() {
-    if (!devCode) return;
-    form.setValue("otp", devCode);
-  }
-
   function onChangeNumber() {
     setOtpSent(false);
-    setDevCode(null);
     setPinMode(false);
     setResetPin(false);
     form.setValue("otp", "");
@@ -264,17 +254,6 @@ export function LoginPhase({
               aria-invalid={fault?.field === "otp"}
             />
           </Field>
-          {devCode ? (
-            <Text className="mt-2.5 rounded-sm border border-dashed border-line-2 bg-wash-2 px-3 py-2 text-[12.5px] text-muted">
-              Demo OTP:{" "}
-              <Text as="span" className="font-bold">
-                {devCode}
-              </Text>{" "}
-              <Button variant="link" className="m-0 inline p-1.5 text-[13px]" onClick={onFill}>
-                Auto-fill
-              </Button>
-            </Text>
-          ) : null}
           <Button
             size="lg"
             block
