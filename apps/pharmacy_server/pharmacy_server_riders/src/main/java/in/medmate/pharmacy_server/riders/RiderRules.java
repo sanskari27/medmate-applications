@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.riders;
 
+import in.medmate.pharmacy_server.identity.phone.PhoneNumbers;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -12,8 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-
-import in.medmate.pharmacy_server.identity.phone.PhoneNumbers;
 
 public final class RiderRules {
 
@@ -37,19 +36,16 @@ public final class RiderRules {
     private static final Pattern IFSC = Pattern.compile("^[A-Z]{4}0[A-Z0-9]{6}$");
     private static final Pattern UPI = Pattern.compile("^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$");
     private static final Pattern HOLDER = Pattern.compile("^[A-Za-z][A-Za-z .']{1,79}$");
-    private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ISO_LOCAL_DATE
-            .withResolverStyle(ResolverStyle.STRICT);
-    private static final DateTimeFormatter DMY = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter ISO_DATE =
+            DateTimeFormatter.ISO_LOCAL_DATE.withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DMY =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
-    private RiderRules() {
-    }
+    private RiderRules() {}
 
-    public record Upload(String fileName, String contentType, byte[] body) {
-    }
+    public record Upload(String fileName, String contentType, byte[] body) {}
 
-    public record PhotoUpload(Upload file, double latitude, double longitude) {
-    }
+    public record PhotoUpload(Upload file, double latitude, double longitude) {}
 
     public record OnboardingInput(
             String dateOfBirth,
@@ -110,8 +106,7 @@ public final class RiderRules {
             int photoCount,
             RiderVerificationStatus status,
             boolean online,
-            Onboarding onboarding) {
-    }
+            Onboarding onboarding) {}
 
     public record Patch(
             RiderPartnerType partnerType,
@@ -132,8 +127,7 @@ public final class RiderRules {
             boolean registrationPresent,
             Map<RiderDocumentSlot, Upload> documents,
             List<PhotoUpload> photos,
-            OnboardingInput onboarding) {
-    }
+            OnboardingInput onboarding) {}
 
     public record Values(
             RiderPartnerType partnerType,
@@ -144,8 +138,7 @@ public final class RiderRules {
             String panNumber,
             String drivingLicenceNumber,
             String registrationCertificateNumber,
-            Onboarding onboarding) {
-    }
+            Onboarding onboarding) {}
 
     public record Prepared(
             Values values,
@@ -153,8 +146,7 @@ public final class RiderRules {
             List<PhotoUpload> photos,
             boolean complete,
             String problem,
-            String conflict) {
-    }
+            String conflict) {}
 
     public static Prepared prepare(Current current, Patch patch) {
         return prepare(current, patch, LocalDate.of(2026, 12, 4));
@@ -315,8 +307,25 @@ public final class RiderRules {
 
     private static Patch emptyPatch() {
         return new Patch(
-                null, false, null, false, null, false, null, false, null, false, null, false, null, false, null, false,
-                Map.of(), List.of(), OnboardingInput.none());
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                null,
+                false,
+                Map.of(),
+                List.of(),
+                OnboardingInput.none());
     }
 
     private static String lockedProblem(Current current, Patch patch) {
@@ -412,11 +421,11 @@ public final class RiderRules {
 
     private static Onboarding mergeOnboarding(Onboarding current, OnboardingInput input) {
         LocalDate dob = input.datePresent() ? parseDob(input.dateOfBirth()) : current.dateOfBirth();
-        String emergency = input.emergencyPresent()
-                ? normalizeWhatsapp(input.emergencyPhone())
-                : current.emergencyPhone();
+        String emergency =
+                input.emergencyPresent() ? normalizeWhatsapp(input.emergencyPhone()) : current.emergencyPhone();
         String referral = input.referralPresent() ? normalizeReferral(input.referralCode()) : current.referralCode();
-        boolean consent = input.policePresent() ? Boolean.TRUE.equals(flag(input.policeConsent())) : current.policeConsent();
+        boolean consent =
+                input.policePresent() ? Boolean.TRUE.equals(flag(input.policeConsent())) : current.policeConsent();
         String kind = input.payoutPresent() ? normalizeKind(input.payoutKind()) : current.payoutKind();
         String holder = current.accountHolder();
         String account = current.accountNumber();

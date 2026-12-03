@@ -159,13 +159,28 @@ class RiderRulesTest {
                         Map.of(),
                         List.of(photo())));
         assertThat(tooFew.problem()).isNull();
-        List<RiderRules.PhotoUpload> tooManyPhotos =
-                List.of(photo(), photo(), photo(), photo(), photo(), photo());
+        List<RiderRules.PhotoUpload> tooManyPhotos = List.of(photo(), photo(), photo(), photo(), photo(), photo());
         RiderRules.Prepared tooMany = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
-                        false, Map.of(), tooManyPhotos));
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        tooManyPhotos));
         assertThat(tooMany.problem()).isEqualTo("Photos must be between 1 and 5");
         assertThat(RiderRules.presenceProblem(true, RiderVerificationStatus.PENDING))
                 .isEqualTo("Rider is not approved");
@@ -214,17 +229,58 @@ class RiderRulesTest {
         RiderRules.Prepared underAge = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, "Ravi Kumar", true, null, false, null, false, null, false, null, false, null, false,
-                        null, false, Map.of(), List.of(),
+                        null,
+                        false,
+                        "Ravi Kumar",
+                        true,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        List.of(),
                         input("2010-01-01", "9845012345", "", "true", "upi", null, null, null, "ravi@okhdfc", "true")));
         assertThat(underAge.problem()).isEqualTo("You must be 18 or older");
 
         RiderRules.Prepared upi = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, "Ravi Kumar", true, null, false, null, false, "123456789012", true, "ABCDE1234F",
-                        true, null, false, null, false, Map.of(), List.of(photo()),
-                        input("15/01/1990", "9845012345", "mmip421", "true", "upi", null, null, null, "ravi@okhdfc",
+                        null,
+                        false,
+                        "Ravi Kumar",
+                        true,
+                        null,
+                        false,
+                        null,
+                        false,
+                        "123456789012",
+                        true,
+                        "ABCDE1234F",
+                        true,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        List.of(photo()),
+                        input(
+                                "15/01/1990",
+                                "9845012345",
+                                "mmip421",
+                                "true",
+                                "upi",
+                                null,
+                                null,
+                                null,
+                                "ravi@okhdfc",
                                 "true")));
         assertThat(upi.problem()).isNull();
         assertThat(upi.complete()).isTrue();
@@ -235,24 +291,72 @@ class RiderRulesTest {
         RiderRules.Prepared badIfsc = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
-                        false, Map.of(), List.of(),
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        List.of(),
                         input(null, null, null, null, "bank", "Ravi Kumar", "123456789", "BAD", null, "true")));
         assertThat(badIfsc.problem()).isEqualTo("IFSC is not valid");
 
         RiderRules.Prepared badDate = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
-                        false, Map.of(), List.of(),
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        List.of(),
                         input("1990-13-40", null, null, null, null, null, null, null, null, null)));
         assertThat(badDate.problem()).isEqualTo("Date of birth is not valid");
 
         RiderRules.Prepared badPhone = RiderRules.prepare(
                 RiderRules.empty(),
                 patch(
-                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
-                        false, Map.of(), List.of(),
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        null,
+                        false,
+                        Map.of(),
+                        List.of(),
                         input("1990-01-15", "123", " ", "maybe", "cash", "1", "12", null, "not-upi", "yes")));
         assertThat(badPhone.problem()).isEqualTo("Emergency contact is not valid");
     }
