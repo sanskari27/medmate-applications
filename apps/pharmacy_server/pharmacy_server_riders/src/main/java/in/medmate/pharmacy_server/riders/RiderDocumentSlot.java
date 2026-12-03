@@ -14,7 +14,7 @@ public enum RiderDocumentSlot {
     }
 
     public boolean required() {
-        return this != INSURANCE;
+        return true;
     }
 
     public static RiderDocumentSlot parse(String raw) {

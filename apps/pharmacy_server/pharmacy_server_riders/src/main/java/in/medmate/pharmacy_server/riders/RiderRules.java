@@ -248,7 +248,7 @@ public final class RiderRules {
                 blankToNull(licence) == null ? null : normalizeLicence(licence),
                 blankToNull(registration) == null ? null : normalizeLicence(registration),
                 onboarding);
-        boolean complete = complete(values, current.photoCount(), photos.size());
+        boolean complete = complete(values, current.documents(), documents, current.photoCount(), photos.size());
         return new Prepared(values, documents, photos, complete, null, null);
     }
 
@@ -357,20 +357,39 @@ public final class RiderRules {
         return null;
     }
 
-    private static boolean complete(Values values, int existingPhotos, int newPhotos) {
+    private static boolean complete(
+            Values values,
+            Map<RiderDocumentSlot, Boolean> existingDocuments,
+            Map<RiderDocumentSlot, Upload> incomingDocuments,
+            int existingPhotos,
+            int newPhotos) {
         Onboarding onboarding = values.onboarding() == null ? Onboarding.empty() : values.onboarding();
         if (!filled(values.name())
+                || !filled(values.email())
                 || onboarding.dateOfBirth() == null
                 || !filled(onboarding.emergencyPhone())
                 || !filled(values.aadhaarNumber())
                 || !filled(values.panNumber())
                 || !onboarding.policeConsent()
                 || !onboarding.payoutAccepted()
-                || !payoutReady(onboarding)) {
+                || !payoutReady(onboarding)
+                || !documentsReady(existingDocuments, incomingDocuments)) {
             return false;
         }
         int photos = existingPhotos > 0 ? existingPhotos : newPhotos;
         return photos >= PHOTO_MIN_COUNT && photos <= PHOTO_MAX_COUNT;
+    }
+
+    private static boolean documentsReady(
+            Map<RiderDocumentSlot, Boolean> existingDocuments, Map<RiderDocumentSlot, Upload> incomingDocuments) {
+        for (RiderDocumentSlot slot : RiderDocumentSlot.values()) {
+            boolean onFile = existingDocuments != null && Boolean.TRUE.equals(existingDocuments.get(slot));
+            boolean uploaded = incomingDocuments != null && incomingDocuments.containsKey(slot);
+            if (!onFile && !uploaded) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean payoutReady(Onboarding onboarding) {

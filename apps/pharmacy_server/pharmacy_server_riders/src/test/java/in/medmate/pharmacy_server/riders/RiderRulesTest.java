@@ -72,7 +72,31 @@ class RiderRulesTest {
         assertThat(prepared.values().onboarding().payoutKind()).isEqualTo("bank");
         assertThat(prepared.values().aadhaarNumber()).isEqualTo("123456789012");
         assertThat(prepared.values().panNumber()).isEqualTo("ABCDE1234F");
-        assertThat(prepared.documents()).hasSize(4);
+        assertThat(prepared.documents()).hasSize(5);
+        RiderRules.Prepared missingInsurance = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        "MEDMATE_EMPLOYEE",
+                        true,
+                        "Ravi Kumar",
+                        true,
+                        "9845012345",
+                        true,
+                        "ravi@example.com",
+                        true,
+                        "123456789012",
+                        true,
+                        "ABCDE1234F",
+                        true,
+                        "KA01-2020-1234567",
+                        true,
+                        "KA01AB1234",
+                        true,
+                        docsWithout(RiderDocumentSlot.INSURANCE),
+                        photos,
+                        onboarding()));
+        assertThat(missingInsurance.problem()).isNull();
+        assertThat(missingInsurance.complete()).isFalse();
         assertThat(prepared.photos()).hasSize(2);
     }
 
@@ -283,7 +307,7 @@ class RiderRulesTest {
                                 "ravi@okhdfc",
                                 "true")));
         assertThat(upi.problem()).isNull();
-        assertThat(upi.complete()).isTrue();
+        assertThat(upi.complete()).isFalse();
         assertThat(upi.values().onboarding().dateOfBirth()).isEqualTo(java.time.LocalDate.of(1990, 1, 15));
         assertThat(upi.values().onboarding().upiId()).isEqualTo("ravi@okhdfc");
         assertThat(upi.values().onboarding().accountNumber()).isNull();
@@ -409,12 +433,19 @@ class RiderRulesTest {
                 "true");
     }
 
+    private static Map<RiderDocumentSlot, RiderRules.Upload> docsWithout(RiderDocumentSlot slot) {
+        Map<RiderDocumentSlot, RiderRules.Upload> docs = requiredDocs();
+        docs.remove(slot);
+        return docs;
+    }
+
     private static Map<RiderDocumentSlot, RiderRules.Upload> requiredDocs() {
         Map<RiderDocumentSlot, RiderRules.Upload> docs = new EnumMap<>(RiderDocumentSlot.class);
         docs.put(RiderDocumentSlot.AADHAAR, upload("aadhaar.pdf", "application/pdf"));
         docs.put(RiderDocumentSlot.PAN, upload("pan.pdf", "application/pdf"));
         docs.put(RiderDocumentSlot.DRIVING_LICENCE, upload("dl.pdf", "application/pdf"));
         docs.put(RiderDocumentSlot.REGISTRATION_CERTIFICATE, upload("rc.pdf", "application/pdf"));
+        docs.put(RiderDocumentSlot.INSURANCE, upload("insurance.pdf", "application/pdf"));
         return docs;
     }
 

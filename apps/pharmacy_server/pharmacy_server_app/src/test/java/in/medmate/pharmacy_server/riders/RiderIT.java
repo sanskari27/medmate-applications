@@ -89,6 +89,7 @@ class RiderIT {
         complete.add("panDocument", file("pan.pdf", MediaType.APPLICATION_PDF));
         complete.add("drivingLicenceDocument", file("dl.pdf", MediaType.APPLICATION_PDF));
         complete.add("registrationCertificateDocument", file("rc.pdf", MediaType.APPLICATION_PDF));
+        complete.add("insuranceDocument", file("insurance.pdf", MediaType.APPLICATION_PDF));
         complete.add("photos", file("one.jpg", MediaType.IMAGE_JPEG));
         complete.add("photos", file("two.jpg", MediaType.IMAGE_JPEG));
         complete.add("photoLatitudes", "12.9716");
@@ -101,6 +102,8 @@ class RiderIT {
         assertThat(pending.get("payoutKind").asText()).isEqualTo("bank");
         assertThat(pending.get("policeConsent").asBoolean()).isTrue();
         assertThat(pending.get("documents").get("aadhaar").asBoolean()).isTrue();
+        assertThat(pending.get("documents").get("insurance").asBoolean()).isTrue();
+        assertThat(pending.get("email").asText()).isEqualTo("ravi@example.com");
         assertThat(pending.get("photos")).hasSize(2);
 
         MultiValueMap<String, Object> locked = new LinkedMultiValueMap<>();
