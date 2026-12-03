@@ -44,4 +44,19 @@ class CashfreeModesTest {
         assertThat(CashfreePayments.customerPhone("09876543210")).isEqualTo("9876543210");
         assertThat(CashfreePayments.customerPhone("12345")).isNull();
     }
+
+    @Test
+    void returnUrlDefaultsToTheCustomerDeepLink() {
+        CashfreeOptions blank = new CashfreeOptions("TEST", "secret", null, null);
+        assertThat(blank.returnUrlOrDefault()).isEqualTo(CashfreeOptions.DEFAULT_RETURN_URL);
+        assertThat(blank.environment()).isEqualTo("sandbox");
+    }
+
+    @Test
+    void gatewayOrderMarksPaidAndClosedStatuses() {
+        assertThat(new CashfreePayments.GatewayOrder("o1", "PAID", null).paid()).isTrue();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "EXPIRED", null).closed()).isTrue();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).paid()).isFalse();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).closed()).isFalse();
+    }
 }

@@ -18,11 +18,18 @@ export type TaxLine = {
 export type InvoiceTotals = {
   gross: number;
   discount: number;
+  charges: number;
   taxable: number;
   roundOff: number;
   payable: number;
+  exact: boolean;
   savings: number;
   lines: TaxLine[];
+};
+
+export type InvoiceAdjustments = {
+  charges?: number;
+  payable?: number;
 };
 
 export const SAMPLE_CUSTOMER = {
@@ -59,12 +66,17 @@ export function sampleNumber(prefix: string) {
   return `${prefix.trim()}PREVIEW`;
 }
 
-export function computeInvoice(items: InvoiceLine[], discount = 0): InvoiceTotals {
+export function computeInvoice(
+  items: InvoiceLine[],
+  discount = 0,
+  adjustments: InvoiceAdjustments = {},
+): InvoiceTotals {
   const gross = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const mrpTotal = items.reduce((sum, item) => sum + item.mrp * item.qty, 0);
-  const discountApplied = Math.min(discount, gross);
-  const net = gross - discountApplied;
-  const keptShare = gross > 0 ? net / gross : 1;
+  const discountApplied = Math.min(Math.max(discount, 0), gross);
+  const charges = round2(adjustments.charges ?? 0);
+  const net = gross - discountApplied + charges;
+  const keptShare = gross > 0 ? (gross - discountApplied) / gross : 1;
   const inclusiveByRate = new Map<number, number>();
   for (const item of items) {
     const lineAfterDiscount = item.price * item.qty * keptShare;
@@ -78,15 +90,38 @@ export function computeInvoice(items: InvoiceLine[], discount = 0): InvoiceTotal
     taxable += inclusiveAmount - tax;
     lines.push({ gst: gstRate, taxable: inclusiveAmount - tax, cgst: tax / 2, sgst: tax / 2 });
   }
-  const payable = Math.round(net);
+  const exact = adjustments.payable != null;
+  const payable = exact ? round2(adjustments.payable ?? 0) : Math.round(net);
   return {
     gross,
     discount: discountApplied,
+    charges,
     taxable,
-    roundOff: payable - net,
+    roundOff: round2(payable - net),
     payable,
+    exact,
     savings: mrpTotal - gross + discountApplied,
     lines,
+  };
+}
+
+export function round2(value: number) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/** Online bills store the customer payable. The gap above the medicine net is delivery and fees. */
+export function onlineAdjustments(
+  subtotal: string | null,
+  discount: string | null,
+  payable: string | null,
+) {
+  const merchandise = Number(subtotal ?? 0);
+  const off = Number(discount ?? 0);
+  const due = round2(Number(payable ?? 0));
+  return {
+    discount: off,
+    charges: round2(due - (merchandise - off)),
+    payable: due,
   };
 }
 

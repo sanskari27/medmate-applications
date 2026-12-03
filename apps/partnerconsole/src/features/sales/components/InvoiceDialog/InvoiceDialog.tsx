@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { InvoicePaper, invoiceSettingsApi, type InvoiceSale } from "@/features/invoice-settings";
+import {
+  InvoicePaper,
+  invoiceSettingsApi,
+  onlineAdjustments,
+  type InvoiceSale,
+} from "@/features/invoice-settings";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Stack } from "@/components/ui/Stack";
@@ -112,6 +117,20 @@ export function InvoiceDialog({
   );
 }
 
+function billAdjustments(
+  sale: SaleDocument,
+): Pick<InvoiceSale, "billDiscount" | "charges" | "payable"> {
+  if (sale.channel === "online" && sale.payable != null) {
+    const adjustments = onlineAdjustments(sale.subtotal, sale.discount, sale.payable);
+    return {
+      billDiscount: adjustments.discount,
+      charges: adjustments.charges,
+      payable: adjustments.payable,
+    };
+  }
+  return { billDiscount: Number(sale.extraAmount ?? 0), charges: 0 };
+}
+
 function toPaper(sale: SaleDocument): InvoiceSale {
   return {
     number: sale.invoiceNumber,
@@ -120,7 +139,7 @@ function toPaper(sale: SaleDocument): InvoiceSale {
     patientPhone: sale.patientPhone,
     prescribedBy: sale.prescribedBy,
     payMode: sale.payMode,
-    billDiscount: Number(sale.extraAmount ?? 0),
+    ...billAdjustments(sale),
     lines: sale.lines.map((line) => ({
       name: line.name,
       batchNo: line.batchNo,

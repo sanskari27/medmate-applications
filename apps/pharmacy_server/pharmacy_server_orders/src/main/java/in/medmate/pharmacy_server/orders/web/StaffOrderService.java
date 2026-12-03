@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.orders.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.billing.OnlineInvoiceRules;
 import in.medmate.pharmacy_server.billing.web.OnlineInvoiceService;
 import in.medmate.pharmacy_server.identity.access.Access;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
@@ -9,6 +10,7 @@ import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -179,8 +181,17 @@ public class StaffOrderService {
                 order.paymentMethod(),
                 pharmacyShare.merchandise(),
                 pharmacyShare.discount(),
-                pharmacyShare.payable(),
+                OnlineInvoiceRules.invoicePayable(
+                        pharmacyShare.payable(), pharmacyShare.merchandise(), order.merchandise(), orderFees(order)),
                 lines));
+    }
+
+    private static BigDecimal orderFees(OrderStore.OrderRow order) {
+        return order.taxTotal()
+                .add(order.platformFee())
+                .add(order.handlingFee())
+                .add(order.codFee())
+                .add(order.instantFee());
     }
 
     private OrderViews.Order pharmacyRead(AccountPrincipal actor, UUID orderId) {

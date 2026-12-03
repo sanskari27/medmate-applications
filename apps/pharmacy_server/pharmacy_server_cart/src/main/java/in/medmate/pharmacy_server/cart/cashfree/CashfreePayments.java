@@ -35,12 +35,12 @@ public class CashfreePayments {
     }
 
     CashfreePayments(CashfreeOptions options, RestClient client) {
-        this.options = options == null ? new CashfreeOptions(null, null, null) : options;
+        this.options = options == null ? new CashfreeOptions(null, null, null, null) : options;
         this.client = client;
     }
 
     public static CashfreePayments offline() {
-        return new CashfreePayments(new CashfreeOptions(null, null, null), null);
+        return new CashfreePayments(new CashfreeOptions(null, null, null, null), null);
     }
 
     public boolean configured() {
@@ -73,6 +73,17 @@ public class CashfreePayments {
 
     public Session openOrder(
             UUID orderId, BigDecimal amount, String method, UUID accountId, String phone, String name) {
+        return openOrder(orderId.toString(), orderId.toString(), amount, method, accountId, phone, name);
+    }
+
+    public Session openOrder(
+            String cashfreeOrderId,
+            String idempotencyKey,
+            BigDecimal amount,
+            String method,
+            UUID accountId,
+            String phone,
+            String name) {
         if (!configured() || client == null) {
             throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
         }
@@ -83,7 +94,7 @@ public class CashfreePayments {
         }
         String instruments = "UPI".equals(method) ? "upi" : "cc,dc,ccc,ppc";
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("order_id", orderId.toString());
+        body.put("order_id", cashfreeOrderId);
         body.put("order_amount", amount);
         body.put("order_currency", "INR");
         body.put(
@@ -95,11 +106,19 @@ public class CashfreePayments {
                         customerPhone,
                         "customer_name",
                         customerName(name)));
-        body.put("order_meta", Map.of("notify_url", options.notifyUrlOrDefault(), "payment_methods", instruments));
+        body.put(
+                "order_meta",
+                Map.of(
+                        "notify_url",
+                        options.notifyUrlOrDefault(),
+                        "return_url",
+                        options.returnUrlOrDefault(),
+                        "payment_methods",
+                        instruments));
         try {
             JsonNode response = client.post()
                     .uri("/orders")
-                    .header("x-idempotency-key", orderId.toString())
+                    .header("x-idempotency-key", idempotencyKey)
                     .body(body)
                     .retrieve()
                     .body(JsonNode.class);
@@ -109,7 +128,7 @@ public class CashfreePayments {
                 throw new ApiProblem(
                         HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return a payment session");
             }
-            return new Session(orderId.toString(), session, options.environment());
+            return new Session(cashfreeOrderId, session, options.environment());
         } catch (ApiProblem problem) {
             throw problem;
         } catch (RestClientException exception) {
@@ -117,7 +136,45 @@ public class CashfreePayments {
         }
     }
 
+    /** Reads the Cashfree order used to confirm a payment from the SDK callback or return URL. */
+    public GatewayOrder readOrder(String cashfreeOrderId) {
+        if (!configured() || client == null) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        try {
+            JsonNode response = client.get()
+                    .uri("/orders/{id}", cashfreeOrderId)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null) {
+                throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return the order");
+            }
+            String status = response.path("order_status").asText("");
+            JsonNode amountNode = response.get("order_amount");
+            BigDecimal amount = amountNode == null || amountNode.isNull()
+                    ? null
+                    : amountNode.isNumber() || amountNode.isTextual() ? amountNode.decimalValue() : null;
+            return new GatewayOrder(cashfreeOrderId, status, amount);
+        } catch (ApiProblem problem) {
+            throw problem;
+        } catch (RestClientException exception) {
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return the order");
+        }
+    }
+
     public record Session(String orderId, String paymentSessionId, String environment) {}
+
+    public record GatewayOrder(String orderId, String status, BigDecimal amount) {
+        public boolean paid() {
+            return "PAID".equalsIgnoreCase(status);
+        }
+
+        public boolean closed() {
+            return "EXPIRED".equalsIgnoreCase(status)
+                    || "TERMINATED".equalsIgnoreCase(status)
+                    || "CANCELLED".equalsIgnoreCase(status);
+        }
+    }
 
     static String customerPhone(String raw) {
         if (raw == null) {

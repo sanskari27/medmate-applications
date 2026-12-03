@@ -37,6 +37,26 @@ class OnlineInvoiceRulesTest {
     }
 
     @Test
+    void singlePharmacyInvoiceMatchesTheCustomerPayable() {
+        BigDecimal payable = OnlineInvoiceRules.invoicePayable(
+                new BigDecimal("270.00"), new BigDecimal("270.00"), new BigDecimal("270.00"), new BigDecimal("15.00"));
+        assertThat(payable).isEqualByComparingTo("285.00");
+        assertThat(OnlineInvoiceRules.feeShare(
+                        new BigDecimal("270.00"), new BigDecimal("270.00"), new BigDecimal("15.00")))
+                .isEqualByComparingTo("15.00");
+    }
+
+    @Test
+    void splitOrderSharesOrderFeesByMerchandise() {
+        assertThat(OnlineInvoiceRules.feeShare(
+                        new BigDecimal("100.00"), new BigDecimal("400.00"), new BigDecimal("15.00")))
+                .isEqualByComparingTo("3.75");
+        BigDecimal payable = OnlineInvoiceRules.invoicePayable(
+                new BigDecimal("120.00"), new BigDecimal("100.00"), new BigDecimal("400.00"), new BigDecimal("15.00"));
+        assertThat(payable).isEqualByComparingTo("123.75");
+    }
+
+    @Test
     void cardMapsToCreditAndPhoneKeepsLastTenDigits() {
         assertThat(OnlineInvoiceRules.payMode("CARD")).isEqualTo("credit");
         assertThat(OnlineInvoiceRules.phoneDigits("+919886012345")).isEqualTo("9886012345");

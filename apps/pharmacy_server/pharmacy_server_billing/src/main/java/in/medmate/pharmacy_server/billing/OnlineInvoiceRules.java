@@ -58,6 +58,34 @@ public final class OnlineInvoiceRules {
         return digits;
     }
 
+    /**
+     * Payable printed for one pharmacy. Starts from that pharmacy's checkout share (merchandise,
+     * coupon, and delivery) and adds its share of the order-level fees the customer was charged.
+     * A pharmacy that supplies the whole order takes every fee. A split order takes a merchandise
+     * share, so the pharmacy invoices add up to the customer total.
+     */
+    public static BigDecimal invoicePayable(
+            BigDecimal pharmacyPayable,
+            BigDecimal pharmacyMerchandise,
+            BigDecimal orderMerchandise,
+            BigDecimal orderFees) {
+        return money(pharmacyPayable).add(feeShare(pharmacyMerchandise, orderMerchandise, orderFees));
+    }
+
+    public static BigDecimal feeShare(
+            BigDecimal pharmacyMerchandise, BigDecimal orderMerchandise, BigDecimal orderFees) {
+        BigDecimal fees = money(orderFees);
+        BigDecimal pharmacy = money(pharmacyMerchandise);
+        BigDecimal order = money(orderMerchandise);
+        if (fees.signum() == 0 || pharmacy.signum() <= 0 || order.signum() <= 0) {
+            return ZERO;
+        }
+        if (pharmacy.compareTo(order) >= 0) {
+            return fees;
+        }
+        return pharmacy.multiply(fees).divide(order, 2, RoundingMode.HALF_UP);
+    }
+
     public static Quote quote(List<OrderLine> orderLines, List<StockBatch> stock, String paymentMethod) {
         String payMode = payMode(paymentMethod);
         if (payMode == null) {

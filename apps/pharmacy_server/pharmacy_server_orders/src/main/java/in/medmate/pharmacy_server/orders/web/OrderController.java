@@ -40,4 +40,14 @@ public class OrderController {
     public OrderViews.Order cancel(Authentication authentication, @PathVariable UUID orderId) {
         return orders.cancel(Current.require(authentication), orderId);
     }
+
+    @PostMapping("/api/v1/customer/orders/{orderId}/payment/confirm")
+    public OrderViews.Order confirmPayment(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.confirmPayment(Current.require(authentication), orderId);
+    }
+
+    @PostMapping("/api/v1/customer/orders/{orderId}/payment")
+    public OrderViews.Order reopenPayment(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.reopenPayment(Current.require(authentication), orderId);
+    }
 }

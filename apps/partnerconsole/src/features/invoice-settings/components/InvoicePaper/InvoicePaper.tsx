@@ -54,6 +54,8 @@ export type InvoiceSale = {
   prescribedBy: string | null;
   payMode?: string | null;
   billDiscount?: number;
+  charges?: number;
+  payable?: number;
   lines: InvoiceLine[];
 };
 
@@ -68,6 +70,8 @@ type PaperSale = {
   payment: string;
   who: string;
   billDiscount: number;
+  charges: number;
+  payable?: number;
 };
 
 function paymentLabel(mode: string | null | undefined) {
@@ -90,6 +94,7 @@ function paperSale(props: InvoicePaperProps, fallbackSoldAt: number): PaperSale 
       payment: "UPI",
       who: "Preview",
       billDiscount: 0,
+      charges: 0,
     };
   }
   return {
@@ -103,6 +108,8 @@ function paperSale(props: InvoicePaperProps, fallbackSoldAt: number): PaperSale 
     payment: paymentLabel(props.bill.payMode),
     who: props.bill.patientName,
     billDiscount: props.bill.billDiscount ?? 0,
+    charges: props.bill.charges ?? 0,
+    payable: props.bill.payable,
   };
 }
 
@@ -114,7 +121,7 @@ export function InvoicePaper(props: InvoicePaperProps) {
 
 function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) {
   const sale = paperSale(props, soldAt);
-  const totals = computeInvoice(sale.lines, sale.billDiscount);
+  const totals = invoiceTotals(sale);
   const logo = props.showLogo && props.logoUrl ? props.logoUrl : null;
   const stamp = props.showStamp && props.stampUrl ? props.stampUrl : null;
   const modern = props.template === "modern";
@@ -228,13 +235,19 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
             <table className="w-72 border-collapse text-[12px]">
               <tbody>
                 <MoneyRow label="Gross (incl. GST)" value={formatInr2(totals.gross)} />
+                {totals.discount > 0 ? (
+                  <MoneyRow label="Discount" value={formatInr2(totals.discount)} />
+                ) : null}
                 <MoneyRow label="Taxable value" value={formatInr2(totals.taxable)} />
                 {totals.lines.map((line) => (
                   <TaxRow key={line.gst} line={line} />
                 ))}
+                {totals.charges !== 0 ? (
+                  <MoneyRow label="Delivery and fees" value={formatInr2(totals.charges)} />
+                ) : null}
                 <MoneyRow
                   label="Amount payable"
-                  value={formatInr(totals.payable)}
+                  value={payableText(totals)}
                   strong
                   color={minimal ? undefined : props.accent}
                 />
@@ -281,7 +294,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
 
 function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) {
   const sale = paperSale(props, soldAt);
-  const totals = computeInvoice(sale.lines, sale.billDiscount);
+  const totals = invoiceTotals(sale);
   const logo = props.showLogo && props.logoUrl ? props.logoUrl : null;
   const stamp = props.showStamp && props.stampUrl ? props.stampUrl : null;
   return (
@@ -322,6 +335,12 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
         </Stack>
       ))}
       <Box className="my-1 h-px w-full border-t border-dashed border-line" />
+      {totals.discount > 0 ? (
+        <Stack direction="row" justify="between">
+          <Text as="span">Discount</Text>
+          <Text as="span">{formatInr2(totals.discount)}</Text>
+        </Stack>
+      ) : null}
       <Stack direction="row" justify="between">
         <Text as="span">Taxable</Text>
         <Text as="span">{formatInr2(totals.taxable)}</Text>
@@ -332,12 +351,18 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
           <Text as="span">{formatInr2(line.cgst + line.sgst)}</Text>
         </Stack>
       ))}
+      {totals.charges !== 0 ? (
+        <Stack direction="row" justify="between">
+          <Text as="span">Delivery and fees</Text>
+          <Text as="span">{formatInr2(totals.charges)}</Text>
+        </Stack>
+      ) : null}
       <Stack direction="row" justify="between" className="font-extrabold">
         <Text as="span" className="font-extrabold" style={{ color: props.accent }}>
           TOTAL
         </Text>
         <Text as="span" className="font-extrabold" style={{ color: props.accent }}>
-          {formatInr(totals.payable)}
+          {payableText(totals)}
         </Text>
       </Stack>
       <Text variant="caption">You saved {formatInr(totals.savings)} on MRP</Text>
@@ -349,6 +374,17 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
       <Text variant="caption">{props.pharmacy.pharmacistName}</Text>
     </Stack>
   );
+}
+
+function invoiceTotals(sale: PaperSale) {
+  return computeInvoice(sale.lines, sale.billDiscount, {
+    charges: sale.charges,
+    payable: sale.payable,
+  });
+}
+
+function payableText(totals: ReturnType<typeof computeInvoice>) {
+  return totals.exact ? formatInr2(totals.payable) : formatInr(totals.payable);
 }
 
 function LineRow({ item, index }: { item: InvoiceLine; index: number }) {

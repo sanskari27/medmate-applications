@@ -185,6 +185,70 @@ public class OrderService {
         });
     }
 
+    /**
+     * Confirms an online payment after the SDK callback or return URL. Checks Cashfree and settles
+     * the same way as a signed webhook.
+     */
+    @Transactional
+    public OrderViews.Order confirmPayment(AccountPrincipal actor, UUID orderId) {
+        requireCustomer(actor);
+        OrderStore.OrderRow order = owned(actor, orderId);
+        if (!OrderRules.PAYMENT_PENDING.equals(order.status())) {
+            return read(orderId, order);
+        }
+        if (order.cashfreeOrderId() == null) {
+            throw bad("Order has no Cashfree payment");
+        }
+        CashfreePayments.GatewayOrder gateway = cashfree.readOrder(order.cashfreeOrderId());
+        if (gateway.paid()) {
+            settlePaid(gateway.orderId(), gateway.amount() == null ? order.payable() : gateway.amount());
+        } else if (gateway.closed()) {
+            settleFailed(gateway.orderId());
+        }
+        return read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    /** Opens a fresh Cashfree session for a payable order after a failed or dropped payment. */
+    @Transactional
+    public OrderViews.Order reopenPayment(AccountPrincipal actor, UUID orderId) {
+        requireCustomer(actor);
+        OrderStore.OrderRow order = owned(actor, orderId);
+        if (!OrderRules.PAYMENT_PENDING.equals(order.status()) || !online(order.paymentMethod())) {
+            throw conflict("Order is not payable online");
+        }
+        String cashfreeOrderId = orderId + "-r" + clock.instant().getEpochSecond();
+        CashfreePayments.Session session = cashfree.openOrder(
+                cashfreeOrderId,
+                cashfreeOrderId,
+                order.payable(),
+                order.paymentMethod(),
+                actor.id(),
+                actor.phone(),
+                actor.displayName());
+        orders.attachSession(orderId, session.orderId(), session.paymentSessionId(), clock.instant());
+        return read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    /** Confirms from the HTTPS return URL using the Cashfree order id in the query. */
+    @Transactional
+    public OrderViews.Order confirmByCashfreeOrderId(String cashfreeOrderId) {
+        if (cashfreeOrderId == null || cashfreeOrderId.isBlank()) {
+            throw bad("order_id is required");
+        }
+        OrderStore.OrderRow order =
+                orders.findByCashfreeOrderId(cashfreeOrderId).orElseThrow(OrderService::missing);
+        if (!OrderRules.PAYMENT_PENDING.equals(order.status())) {
+            return read(order.id(), order);
+        }
+        CashfreePayments.GatewayOrder gateway = cashfree.readOrder(cashfreeOrderId);
+        if (gateway.paid()) {
+            settlePaid(gateway.orderId(), gateway.amount() == null ? order.payable() : gateway.amount());
+        } else if (gateway.closed()) {
+            settleFailed(gateway.orderId());
+        }
+        return read(order.id(), orders.find(order.id()).orElseThrow());
+    }
+
     private void settlePaid(String cashfreeOrderId, BigDecimal amount) {
         OrderStore.OrderRow order =
                 orders.findByCashfreeOrderId(cashfreeOrderId).orElse(null);

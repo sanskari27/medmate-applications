@@ -144,6 +144,8 @@ class OrderIT {
         assertThat(onlineSale.get("type").asText()).isEqualTo("sale");
         assertThat(onlineSale.get("channel").asText()).isEqualTo("online");
         assertThat(onlineSale.get("patientPhone").asText()).isEqualTo("9822001922");
+        assertThat(onlineSale.get("amount").asText())
+                .isEqualTo(order.get("payable").asText());
         assertThat(onHand(near, "ORD1")).isEqualTo(8);
         assertThat(onHand(near, "ORD2")).isEqualTo(9);
 

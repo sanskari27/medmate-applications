@@ -112,7 +112,8 @@ public class IdentityConfiguration {
                                 "/api/v1/catalog/**",
                                 "/api/v1/inventory-prep",
                                 "/api/v1/inventory-prep/**",
-                                "/webhooks/cashfree")
+                                "/webhooks/cashfree",
+                                "/payments/cashfree/return")
                         .permitAll()
                         .anyRequest()
                         .authenticated())
