@@ -431,12 +431,16 @@ describe("AppRouter", () => {
     );
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        json({
-          drug: { items: [], page: 1, size: 25, total: 0 },
-          fmcg: { items: [], page: 1, size: 25, total: 0 },
-        }),
-      ),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/api/v1/catalog")) {
+          return json({
+            drug: { items: [], page: 1, size: 25, total: 0 },
+            fmcg: { items: [], page: 1, size: 25, total: 0 },
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
     );
     renderAt("/catalog");
     expect(await screen.findByRole("button", { name: "Manage Catalog" })).toBeTruthy();

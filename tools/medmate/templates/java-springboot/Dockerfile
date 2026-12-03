@@ -1,26 +1,33 @@
 FROM maven:3.9-eclipse-temurin-21 AS dev
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -B -DskipTests dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests dependency:go-offline
 COPY src ./src
 
 FROM dev AS format
-RUN mvn -B spotless:check
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B spotless:check
 
 FROM dev AS lint
-RUN mvn -B -DskipTests compile
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests compile
 
 FROM dev AS typecheck
-RUN mvn -B -DskipTests compile
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests compile
 
 FROM dev AS unit
-RUN mvn -B -Dtest=MessageTest test
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -Dtest=MessageTest test
 
 FROM dev AS integration
-RUN mvn -B -Dtest=MessageIT test
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -Dtest=MessageIT test
 
 FROM dev AS build
-RUN mvn -B -DskipTests package
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app

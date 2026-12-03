@@ -57,28 +57,36 @@ COPY pharmacy_server_riders/src pharmacy_server_riders/src
 COPY pharmacy_server_app/src pharmacy_server_app/src
 
 FROM dev AS format
-RUN mvn -B spotless:check
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B spotless:check
 
 FROM dev AS lint
-RUN mvn -B spotless:check
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B spotless:check
 
 FROM dev AS typecheck
-RUN mvn -B -DskipTests compile
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests compile
 
 FROM dev AS unit
-RUN mvn -B test
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B test
 
 FROM dev AS integration
-RUN mvn -B -Dsurefire.skip=true -Dspotless.check.skip=true verify
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -Dsurefire.skip=true -Dspotless.check.skip=true verify
 
 FROM dev AS build
-RUN mvn -B -DskipTests package
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre AS runtime
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl \
-  && rm -rf /var/lib/apt/lists/* \
-  && useradd --system --uid 10001 --home /app app
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --home /app app
 WORKDIR /app
 COPY --from=build /src/pharmacy_server_app/target/pharmacy_server.jar pharmacy_server.jar
 USER app

@@ -1,7 +1,9 @@
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 COPY package.json ./
-RUN corepack enable && corepack prepare pnpm@10.23.0 --activate && pnpm install
+RUN --mount=type=cache,target=/pnpm/store,sharing=locked \
+    corepack enable && corepack prepare pnpm@10.23.0 --activate \
+    && pnpm install --store-dir /pnpm/store
 
 FROM deps AS source
 COPY . .

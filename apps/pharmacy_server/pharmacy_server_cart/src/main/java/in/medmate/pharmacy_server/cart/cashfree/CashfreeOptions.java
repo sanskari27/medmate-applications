@@ -10,10 +10,6 @@ public record CashfreeOptions(String appId, String secret, String notifyUrl, Str
     public static final String DEFAULT_RETURN_URL = "medmate-pharmacycustomer://payment/return?order_id={order_id}";
     public static final String API_VERSION = "2025-01-01";
 
-    public CashfreeOptions(String appId, String secret, String notifyUrl) {
-        this(appId, secret, notifyUrl, null);
-    }
-
     public boolean configured() {
         return text(appId) && text(secret);
     }

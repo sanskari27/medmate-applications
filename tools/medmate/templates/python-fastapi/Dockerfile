@@ -1,7 +1,8 @@
 FROM python:3.13-slim AS dev
 WORKDIR /app
 COPY requirements.txt requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install -r requirements.txt -r requirements-dev.txt
 COPY . .
 ENV PYTHONPATH=/app
 
@@ -26,7 +27,8 @@ RUN python -m compileall -q app
 FROM python:3.13-slim AS runtime
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip install -r requirements.txt
 COPY app ./app
 ENV PORT=__PORT__
 EXPOSE __PORT__
