@@ -26,6 +26,7 @@ COPY pharmacy_server_cart/pom.xml pharmacy_server_cart/pom.xml
 COPY pharmacy_server_orders/pom.xml pharmacy_server_orders/pom.xml
 COPY pharmacy_server_care/pom.xml pharmacy_server_care/pom.xml
 COPY pharmacy_server_prescriptions/pom.xml pharmacy_server_prescriptions/pom.xml
+COPY pharmacy_server_riders/pom.xml pharmacy_server_riders/pom.xml
 COPY pharmacy_server_app/pom.xml pharmacy_server_app/pom.xml
 COPY pharmacy_server_shared/src pharmacy_server_shared/src
 COPY pharmacy_server_identity/src pharmacy_server_identity/src
@@ -52,6 +53,7 @@ COPY pharmacy_server_cart/src pharmacy_server_cart/src
 COPY pharmacy_server_orders/src pharmacy_server_orders/src
 COPY pharmacy_server_care/src pharmacy_server_care/src
 COPY pharmacy_server_prescriptions/src pharmacy_server_prescriptions/src
+COPY pharmacy_server_riders/src pharmacy_server_riders/src
 COPY pharmacy_server_app/src pharmacy_server_app/src
 
 FROM dev AS format

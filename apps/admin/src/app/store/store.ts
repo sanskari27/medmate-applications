@@ -10,6 +10,7 @@ import { orderPrescriptionsApi } from "@/features/order-prescriptions";
 import { prescriptionsApi } from "@/features/prescriptions";
 import { medicineRequestsApi } from "@/features/requests";
 import { reviewsApi } from "@/features/reviews";
+import { ridersApi } from "@/features/riders";
 import { supportApi } from "@/features/support";
 import { usersApi } from "@/features/users";
 import { readPersistedAuth } from "@/services/storage";
@@ -31,6 +32,7 @@ export function createAppStore() {
       getDefaultMiddleware().concat(
         authApi.middleware,
         reviewsApi.middleware,
+        ridersApi.middleware,
         pharmaciesApi.middleware,
         supportApi.middleware,
         leadsApi.middleware,

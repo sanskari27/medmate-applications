@@ -32,6 +32,7 @@ import { OrderPrescriptionsPage } from "@/features/order-prescriptions";
 import { PrescriptionsPage } from "@/features/prescriptions";
 import { MedicineRequestsPage } from "@/features/requests";
 import { ReviewsPage } from "@/features/reviews";
+import { RidersPage } from "@/features/riders";
 import { SupportPage } from "@/features/support";
 import { UsersPage } from "@/features/users";
 
@@ -62,6 +63,15 @@ export const appRoutes: AppRoute[] = [
     sub: "Applications",
     icon: <IconCheck size={19} />,
     element: <ReviewsPage />,
+  },
+  {
+    path: "/riders",
+    label: "Riders",
+    title: "Riders",
+    sub: "Onboarding",
+    group: "Riders",
+    icon: <IconUsers size={19} />,
+    element: <RidersPage />,
   },
   {
     path: "/prescriptions",
@@ -157,7 +167,7 @@ export const appRoutes: AppRoute[] = [
 
 export function navRoutes(account: Account | null | undefined): AppRoute[] {
   return appRoutes.filter((route) => {
-    if (route.path === "/reviews") return canReview(account);
+    if (route.path === "/reviews" || route.path === "/riders") return canReview(account);
     if (
       route.path === "/prescriptions" ||
       route.path === "/order-prescriptions" ||

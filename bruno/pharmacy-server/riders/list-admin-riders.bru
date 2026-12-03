@@ -1,0 +1,20 @@
+meta {
+  name: List admin riders
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/riders?status=pending&page=1&size=25
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Compliance staff or admin. Defaults to pending when status is omitted.
+}

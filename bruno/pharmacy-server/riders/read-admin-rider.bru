@@ -1,0 +1,20 @@
+meta {
+  name: Read admin rider
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/riders/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Compliance staff or admin. Includes document and photo download links for review.
+}

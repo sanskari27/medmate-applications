@@ -1,0 +1,28 @@
+meta {
+  name: Review admin rider
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/00000000-0000-0000-0000-000000000000/review
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "decision": "approve",
+    "comment": null
+  }
+}
+
+docs {
+  Compliance staff or admin. Approve or reject a pending or rejected rider submission. Reject requires a comment.
+}

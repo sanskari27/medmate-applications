@@ -43,6 +43,7 @@
     <module>pharmacy_server_orders</module>
     <module>pharmacy_server_care</module>
     <module>pharmacy_server_prescriptions</module>
+    <module>pharmacy_server_riders</module>
     <module>pharmacy_server_app</module>
   </modules>
 

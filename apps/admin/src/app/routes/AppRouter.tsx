@@ -29,6 +29,7 @@ import {
 import { PrescriptionDetailPage, PrescriptionsPage } from "@/features/prescriptions";
 import { MedicineRequestDetailPage, MedicineRequestsPage } from "@/features/requests";
 import { ReviewDetailPage, ReviewsPage } from "@/features/reviews";
+import { RiderDetailPage, RidersPage } from "@/features/riders";
 import { SupportCasePage, SupportPage } from "@/features/support";
 import { UsersPage } from "@/features/users";
 import { GuestRoute, PinRoute, ProtectedRoute } from "./ProtectedRoute";
@@ -78,6 +79,7 @@ export function AppRouter() {
             .filter(
               (route) =>
                 route.path !== "/reviews" &&
+                route.path !== "/riders" &&
                 route.path !== "/prescriptions" &&
                 route.path !== "/order-prescriptions" &&
                 route.path !== "/medicine-requests" &&
@@ -99,6 +101,14 @@ export function AppRouter() {
           <Route
             path="/reviews/:pharmacyId"
             element={review ? <ReviewDetailPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/riders"
+            element={review ? <RidersPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/riders/:accountId"
+            element={review ? <RiderDetailPage /> : <Navigate to="/dashboard" replace />}
           />
           <Route
             path="/prescriptions"

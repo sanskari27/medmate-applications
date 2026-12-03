@@ -1,0 +1,20 @@
+meta {
+  name: Read rider document
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/documents/aadhaar
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: */*
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Downloads the rider's own stored document for slot aadhaar, pan, driving_licence, registration_certificate, or insurance.
+}

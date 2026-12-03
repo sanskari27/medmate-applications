@@ -10,6 +10,7 @@ import { orderPrescriptionsApi } from "@/features/order-prescriptions";
 import { prescriptionsApi } from "@/features/prescriptions";
 import { medicineRequestsApi } from "@/features/requests";
 import { reviewsApi } from "@/features/reviews";
+import { ridersApi } from "@/features/riders";
 import { supportApi } from "@/features/support";
 import { usersApi } from "@/features/users";
 
@@ -17,6 +18,7 @@ export const rootReducer = combineReducers({
   auth: authReducer,
   [authApi.reducerPath]: authApi.reducer,
   [reviewsApi.reducerPath]: reviewsApi.reducer,
+  [ridersApi.reducerPath]: ridersApi.reducer,
   [pharmaciesApi.reducerPath]: pharmaciesApi.reducer,
   [supportApi.reducerPath]: supportApi.reducer,
   [leadsApi.reducerPath]: leadsApi.reducer,

@@ -1,0 +1,33 @@
+meta {
+  name: Update rider profile
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/rider/profile
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:multipart-form {
+  partnerType: DELIVERY_PARTNER
+  name: Ravi Kumar
+  whatsappNumber: {{examplePhone}}
+  email: ravi@example.com
+  aadhaarNumber: 123456789012
+  panNumber: ABCDE1234F
+  drivingLicenceNumber: KA01-2020-1234567
+  registrationCertificateNumber: KA01AB1234
+}
+
+docs {
+  Rider accounts only. Multipart update for editable profile fields plus document files and geotagged photos.
+  Document numbers, document files, and photos become non-editable after the first successful save.
+  When required fields, documents, and 2-5 photos are all present, verificationStatus becomes pending.
+}

@@ -178,6 +178,7 @@ describe("AppRouter", () => {
       "Home",
       "Pharmacies",
       "Reviews",
+      "Riders",
       "Prescriptions",
       "Order Prescriptions",
       "Medicine requests",
@@ -194,6 +195,7 @@ describe("AppRouter", () => {
     ].map((label) => label.textContent);
     expect(sections).toEqual([
       "Pharmacies",
+      "Riders",
       "Prescriptions",
       "Support",
       "Leads",
@@ -242,6 +244,7 @@ describe("AppRouter", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Auto-fill" }));
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Riders" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();
     expect(screen.getByText("Compliance")).toBeTruthy();
   });

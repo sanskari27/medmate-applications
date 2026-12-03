@@ -1,0 +1,1 @@
+export { RiderDetailPage } from "./RiderDetailPage";

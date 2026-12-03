@@ -1,0 +1,27 @@
+meta {
+  name: Set rider presence
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/presence
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "online": true
+  }
+}
+
+docs {
+  Rider accounts only. online=true requires verificationStatus=approved. online=false is always allowed.
+}

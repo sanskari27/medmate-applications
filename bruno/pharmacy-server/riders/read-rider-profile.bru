@@ -1,0 +1,20 @@
+meta {
+  name: Read rider profile
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/profile
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Returns onboarding fields, document flags, geotagged photos, verification status, and online presence.
+}
