@@ -61,7 +61,7 @@ public class RiderProfileService {
             writeDocument(actor.id(), entry.getKey(), entry.getValue(), now);
         }
         if (!prepared.photos().isEmpty()) {
-            writePhotos(actor.id(), prepared.photos(), now);
+            replacePhotos(actor.id(), prepared.photos(), now);
         }
         boolean resubmit = patch.onboarding() != null && patch.onboarding().acceptedPresent();
         if (prepared.complete()
@@ -116,6 +116,14 @@ public class RiderProfileService {
         String objectKey = "app-uploads/medmate-server/riders/" + accountId + "/documents/" + slot.wire();
         documents.put(objectKey, type, upload.body());
         riders.insertDocument(accountId, slot, fileName(upload.fileName(), slot.wire()), type, objectKey, now);
+    }
+
+    private void replacePhotos(UUID accountId, List<RiderRules.PhotoUpload> photos, Instant now) {
+        for (RiderStore.PhotoRow existing : riders.photos(accountId)) {
+            documents.delete(existing.objectKey());
+        }
+        riders.deletePhotos(accountId);
+        writePhotos(accountId, photos, now);
     }
 
     private void writePhotos(UUID accountId, List<RiderRules.PhotoUpload> photos, Instant now) {

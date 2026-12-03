@@ -160,6 +160,45 @@ class RiderRulesTest {
     }
 
     @Test
+    void incompleteProfileDetailsCanBeChanged() {
+        Map<RiderDocumentSlot, RiderRules.Upload> docs = new EnumMap<>(RiderDocumentSlot.class);
+        docs.put(RiderDocumentSlot.AADHAAR, upload("aadhaar-new.pdf", "application/pdf"));
+        docs.put(RiderDocumentSlot.PAN, upload("pan-new.pdf", "application/pdf"));
+        RiderRules.Prepared prepared = RiderRules.prepare(
+                profile(RiderVerificationStatus.INCOMPLETE),
+                patch(
+                        "MEDMATE_EMPLOYEE",
+                        true,
+                        "New Name",
+                        true,
+                        "9845099999",
+                        true,
+                        "new@example.com",
+                        true,
+                        "9999 9999 9999",
+                        true,
+                        "QWERT1234Y",
+                        true,
+                        "KA02-2021-7654321",
+                        true,
+                        "KA02CD5678",
+                        true,
+                        docs,
+                        List.of(photo(), photo()),
+                        onboarding()));
+        assertThat(prepared.conflict()).isNull();
+        assertThat(prepared.problem()).isNull();
+        assertThat(prepared.values().name()).isEqualTo("New Name");
+        assertThat(prepared.values().aadhaarNumber()).isEqualTo("999999999999");
+        assertThat(prepared.values().panNumber()).isEqualTo("QWERT1234Y");
+        assertThat(prepared.values().drivingLicenceNumber()).isEqualTo("KA02-2021-7654321");
+        assertThat(prepared.values().registrationCertificateNumber()).isEqualTo("KA02CD5678");
+        assertThat(prepared.values().onboarding().emergencyPhone()).isEqualTo("+919845012345");
+        assertThat(prepared.documents()).containsKeys(RiderDocumentSlot.AADHAAR, RiderDocumentSlot.PAN);
+        assertThat(prepared.photos()).hasSize(2);
+    }
+
+    @Test
     void photoBoundsAndPresenceAreChecked() {
         RiderRules.Prepared tooFew = RiderRules.prepare(
                 RiderRules.empty(),
@@ -228,6 +267,10 @@ class RiderRulesTest {
     }
 
     private static RiderRules.Current filled() {
+        return profile(RiderVerificationStatus.PENDING);
+    }
+
+    private static RiderRules.Current profile(RiderVerificationStatus status) {
         Map<RiderDocumentSlot, Boolean> documents = new EnumMap<>(RiderDocumentSlot.class);
         for (RiderDocumentSlot slot : RiderDocumentSlot.values()) {
             documents.put(slot, slot != RiderDocumentSlot.INSURANCE);
@@ -243,7 +286,7 @@ class RiderRulesTest {
                 "KA01AB1234",
                 documents,
                 2,
-                RiderVerificationStatus.PENDING,
+                status,
                 false,
                 RiderRules.Onboarding.empty());
     }

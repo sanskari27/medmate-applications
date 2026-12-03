@@ -329,6 +329,9 @@ public final class RiderRules {
     }
 
     private static String lockedProblem(Current current, Patch patch) {
+        if (current.status() == RiderVerificationStatus.INCOMPLETE) {
+            return null;
+        }
         if (filled(current.aadhaarNumber()) && patch.aadhaarPresent()) {
             return "Aadhaar number cannot be changed";
         }
@@ -376,7 +379,7 @@ public final class RiderRules {
                 || !documentsReady(existingDocuments, incomingDocuments)) {
             return false;
         }
-        int photos = existingPhotos > 0 ? existingPhotos : newPhotos;
+        int photos = newPhotos > 0 ? newPhotos : existingPhotos;
         return photos >= PHOTO_MIN_COUNT && photos <= PHOTO_MAX_COUNT;
     }
 

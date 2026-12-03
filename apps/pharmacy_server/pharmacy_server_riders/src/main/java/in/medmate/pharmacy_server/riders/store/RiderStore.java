@@ -242,6 +242,11 @@ public class RiderStore {
                         INSERT INTO rider_document (
                           account_id, slot, file_name, content_type, object_key, created_at)
                         VALUES (:account, :slot, :fileName, :contentType, :objectKey, :now)
+                        ON CONFLICT (account_id, slot) DO UPDATE SET
+                          file_name = EXCLUDED.file_name,
+                          content_type = EXCLUDED.content_type,
+                          object_key = EXCLUDED.object_key,
+                          created_at = EXCLUDED.created_at
                         """)
                 .param("account", accountId)
                 .param("slot", slot.wire())
@@ -276,6 +281,12 @@ public class RiderStore {
                 .param("id", photoId)
                 .query(RiderStore::photo)
                 .optional();
+    }
+
+    public void deletePhotos(UUID accountId) {
+        jdbc.sql("DELETE FROM rider_photo WHERE account_id = :account")
+                .param("account", accountId)
+                .update();
     }
 
     public void insertPhoto(
