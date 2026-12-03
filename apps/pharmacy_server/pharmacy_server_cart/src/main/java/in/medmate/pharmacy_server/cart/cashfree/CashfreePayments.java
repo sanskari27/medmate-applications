@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class CashfreePayments {
     private volatile boolean fetchFailed;
     private volatile long fetchedAt;
 
+    @Autowired
     public CashfreePayments(CashfreeOptions options) {
         this(options, client(options));
     }
