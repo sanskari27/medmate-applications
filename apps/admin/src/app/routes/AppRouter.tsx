@@ -13,6 +13,7 @@ import {
   canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
+  canViewOrders,
   useAuthActions,
   useAuthState,
 } from "@/features/authentication";
@@ -26,6 +27,7 @@ import {
   OrderPrescriptionDetailPage,
   OrderPrescriptionsPage,
 } from "@/features/order-prescriptions";
+import { OrderDetailPage, OrdersPage } from "@/features/orders";
 import { PrescriptionDetailPage, PrescriptionsPage } from "@/features/prescriptions";
 import { MedicineRequestDetailPage, MedicineRequestsPage } from "@/features/requests";
 import { ReviewDetailPage, ReviewsPage } from "@/features/reviews";
@@ -44,6 +46,7 @@ export function AppRouter() {
   const items = navRoutes(session?.account);
   const review = canReview(session?.account);
   const prescriptions = canReviewPrescriptions(session?.account);
+  const orders = canViewOrders(session?.account);
   const support = canSupport(session?.account);
   const catalog = canManageCatalog(session?.account);
   const coupons = canManageCoupons(session?.account);
@@ -83,6 +86,7 @@ export function AppRouter() {
                 route.path !== "/prescriptions" &&
                 route.path !== "/order-prescriptions" &&
                 route.path !== "/medicine-requests" &&
+                route.path !== "/orders" &&
                 route.path !== "/support" &&
                 route.path !== "/leads" &&
                 route.path !== "/catalog" &&
@@ -143,6 +147,14 @@ export function AppRouter() {
             element={
               prescriptions ? <MedicineRequestDetailPage /> : <Navigate to="/dashboard" replace />
             }
+          />
+          <Route
+            path="/orders"
+            element={orders ? <OrdersPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/orders/:orderId"
+            element={orders ? <OrderDetailPage /> : <Navigate to="/dashboard" replace />}
           />
           <Route
             path="/support"

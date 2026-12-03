@@ -1,0 +1,20 @@
+meta {
+  name: Admin read order
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/orders/00000000-0000-0000-0000-000000000000
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Platform admin, pharmacist, or support. Full order plus rider account and linked online bills. Payment session id is omitted.
+}

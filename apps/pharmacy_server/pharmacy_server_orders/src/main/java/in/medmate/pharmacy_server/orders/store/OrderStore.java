@@ -1,12 +1,17 @@
 package in.medmate.pharmacy_server.orders.store;
 
+import in.medmate.pharmacy_server.orders.AdminOrderRules;
 import java.math.BigDecimal;
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Profile;
@@ -76,6 +81,99 @@ public class OrderStore {
     public record PrescriptionFile(UUID uploadId, String objectKey, String contentType, String fileName) {}
 
     public record CustomerRef(UUID accountId, String phone, String displayName) {}
+
+    public record AdminSummaryRow(
+            UUID id,
+            String status,
+            String statusNote,
+            Instant createdAt,
+            Instant updatedAt,
+            String customerPhone,
+            String customerName,
+            String city,
+            String pincode,
+            List<String> pharmacyNames,
+            int lineCount,
+            boolean requiresPrescription,
+            String deliveryType,
+            String paymentMethod,
+            String paymentStatus,
+            String couponCode,
+            boolean riderAssigned,
+            BigDecimal merchandise,
+            BigDecimal discount,
+            BigDecimal payable,
+            String currency) {}
+
+    public record LinkedBillRow(UUID pharmacyId, String number, BigDecimal payable, Instant soldAt) {}
+
+    public record AdminFilter(
+            String pattern,
+            String status,
+            String paymentStatus,
+            String paymentMethod,
+            String deliveryType,
+            String prescription,
+            Instant from,
+            Instant to,
+            String sort) {
+        public static AdminFilter from(AdminOrderRules.Filter filter) {
+            return new AdminFilter(
+                    filter.pattern(),
+                    filter.status(),
+                    filter.paymentStatus(),
+                    filter.paymentMethod(),
+                    filter.deliveryType(),
+                    filter.prescription(),
+                    filter.from(),
+                    filter.to(),
+                    filter.sort());
+        }
+    }
+
+    private static final String ADMIN_MATCH =
+            """
+            WHERE (CAST(:status AS text) = '' OR o.status = :status)
+              AND (CAST(:paymentStatus AS text) = '' OR o.payment_status = :paymentStatus)
+              AND (CAST(:paymentMethod AS text) = '' OR o.payment_method = :paymentMethod)
+              AND (CAST(:deliveryType AS text) = '' OR o.delivery_type = :deliveryType)
+              AND (CAST(:fromAt AS timestamptz) IS NULL OR o.created_at >= CAST(:fromAt AS timestamptz))
+              AND (CAST(:toAt AS timestamptz) IS NULL OR o.created_at <= CAST(:toAt AS timestamptz))
+              AND (
+                CAST(:prescription AS text) = 'any'
+                OR (
+                  CAST(:prescription AS text) = 'required'
+                  AND EXISTS (
+                    SELECT 1 FROM customer_order_line rx
+                    WHERE rx.order_id = o.id AND rx.requires_prescription)
+                )
+                OR (
+                  CAST(:prescription AS text) = 'none'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM customer_order_line rx
+                    WHERE rx.order_id = o.id AND rx.requires_prescription)
+                )
+              )
+              AND (
+                CAST(:pattern AS text) = ''
+                OR CAST(o.id AS text) LIKE :pattern ESCAPE '\\'
+                OR lower(COALESCE(a.phone, '')) LIKE :pattern ESCAPE '\\'
+                OR lower(COALESCE(a.display_name, '')) LIKE :pattern ESCAPE '\\'
+                OR lower(COALESCE(addr.receiver_phone, '')) LIKE :pattern ESCAPE '\\'
+                OR lower(COALESCE(o.coupon_code, '')) LIKE :pattern ESCAPE '\\'
+                OR EXISTS (
+                  SELECT 1 FROM customer_order_pharmacy p
+                  WHERE p.order_id = o.id
+                    AND lower(COALESCE(p.name, '')) LIKE :pattern ESCAPE '\\')
+              )
+            """;
+
+    private static final String ADMIN_FROM =
+            """
+            FROM customer_order o
+            LEFT JOIN account a ON a.id = o.account_id
+            LEFT JOIN customer_delivery_address addr ON addr.id = o.address_id
+            """;
 
     public void insert(OrderRow order) {
         jdbc.sql(
@@ -321,6 +419,154 @@ public class OrderStore {
                 .query((rs, number) -> new CustomerRef(
                         rs.getObject("id", UUID.class), rs.getString("phone"), rs.getString("display_name")))
                 .optional();
+    }
+
+    public List<AdminSummaryRow> listForAdmin(AdminFilter filter, int limit, int offset) {
+        return bindAdmin(
+                        jdbc.sql(
+                                """
+                                SELECT o.id, o.status, o.status_note, o.created_at, o.updated_at,
+                                       a.phone AS customer_phone, a.display_name AS customer_name,
+                                       addr.city, addr.pincode,
+                                       (
+                                         SELECT COALESCE(array_agg(p.name ORDER BY p.name), ARRAY[]::text[])
+                                         FROM customer_order_pharmacy p
+                                         WHERE p.order_id = o.id AND p.name IS NOT NULL AND p.name <> ''
+                                       ) AS pharmacy_names,
+                                       (
+                                         SELECT COUNT(*)::int FROM customer_order_line l WHERE l.order_id = o.id
+                                       ) AS line_count,
+                                       EXISTS (
+                                         SELECT 1 FROM customer_order_line rx
+                                         WHERE rx.order_id = o.id AND rx.requires_prescription
+                                       ) AS requires_prescription,
+                                       o.delivery_type, o.payment_method, o.payment_status, o.coupon_code,
+                                       (o.rider_account_id IS NOT NULL) AS rider_assigned,
+                                       o.merchandise, o.discount, o.payable, o.currency
+                                """
+                                        + ADMIN_FROM
+                                        + ADMIN_MATCH
+                                        + adminOrderBy(filter.sort())
+                                        + " LIMIT :limit OFFSET :offset"),
+                        filter)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(OrderStore::adminSummary)
+                .list();
+    }
+
+    public long countForAdmin(AdminFilter filter) {
+        Long total = bindAdmin(jdbc.sql("SELECT COUNT(*) " + ADMIN_FROM + ADMIN_MATCH), filter)
+                .query(Long.class)
+                .single();
+        return total == null ? 0L : total;
+    }
+
+    public Map<String, Long> statusCountsForAdmin(AdminFilter filter) {
+        AdminFilter withoutStatus = new AdminFilter(
+                filter.pattern(),
+                "",
+                filter.paymentStatus(),
+                filter.paymentMethod(),
+                filter.deliveryType(),
+                filter.prescription(),
+                filter.from(),
+                filter.to(),
+                filter.sort());
+        Map<String, Long> counts = new LinkedHashMap<>();
+        bindAdmin(
+                        jdbc.sql("SELECT o.status, COUNT(*) AS total " + ADMIN_FROM + ADMIN_MATCH
+                                + " GROUP BY o.status"),
+                        withoutStatus)
+                .query((rs, number) -> {
+                    counts.put(rs.getString("status"), rs.getLong("total"));
+                    return null;
+                })
+                .list();
+        return counts;
+    }
+
+    public List<LinkedBillRow> billsForOrder(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT pharmacy_id, number, payable, sold_at
+                        FROM bill
+                        WHERE order_id = :order AND channel = 'online'
+                        ORDER BY sold_at ASC, number ASC
+                        """)
+                .param("order", orderId)
+                .query((rs, number) -> new LinkedBillRow(
+                        rs.getObject("pharmacy_id", UUID.class),
+                        rs.getString("number"),
+                        rs.getBigDecimal("payable"),
+                        rs.getTimestamp("sold_at").toInstant()))
+                .list();
+    }
+
+    private JdbcClient.StatementSpec bindAdmin(JdbcClient.StatementSpec sql, AdminFilter filter) {
+        return sql.param("status", filter.status(), Types.VARCHAR)
+                .param("paymentStatus", filter.paymentStatus(), Types.VARCHAR)
+                .param("paymentMethod", filter.paymentMethod(), Types.VARCHAR)
+                .param("deliveryType", filter.deliveryType(), Types.VARCHAR)
+                .param("prescription", filter.prescription(), Types.VARCHAR)
+                .param("pattern", filter.pattern(), Types.VARCHAR)
+                .param("fromAt", filter.from() == null ? null : Timestamp.from(filter.from()), Types.TIMESTAMP)
+                .param("toAt", filter.to() == null ? null : Timestamp.from(filter.to()), Types.TIMESTAMP);
+    }
+
+    private static String adminOrderBy(String sort) {
+        if (AdminOrderRules.SORT_OLDEST.equals(sort)) {
+            return " ORDER BY o.created_at ASC, o.id ASC";
+        }
+        if (AdminOrderRules.SORT_PAYABLE.equals(sort)) {
+            return " ORDER BY o.payable DESC, o.created_at DESC, o.id DESC";
+        }
+        return " ORDER BY o.created_at DESC, o.id DESC";
+    }
+
+    private static AdminSummaryRow adminSummary(ResultSet row, int number) throws SQLException {
+        return new AdminSummaryRow(
+                row.getObject("id", UUID.class),
+                row.getString("status"),
+                row.getString("status_note"),
+                row.getTimestamp("created_at").toInstant(),
+                row.getTimestamp("updated_at").toInstant(),
+                row.getString("customer_phone"),
+                row.getString("customer_name"),
+                row.getString("city"),
+                row.getString("pincode"),
+                pharmacyNames(row.getArray("pharmacy_names")),
+                row.getInt("line_count"),
+                row.getBoolean("requires_prescription"),
+                row.getString("delivery_type"),
+                row.getString("payment_method"),
+                row.getString("payment_status"),
+                row.getString("coupon_code"),
+                row.getBoolean("rider_assigned"),
+                row.getBigDecimal("merchandise"),
+                row.getBigDecimal("discount"),
+                row.getBigDecimal("payable"),
+                row.getString("currency"));
+    }
+
+    private static List<String> pharmacyNames(Array array) throws SQLException {
+        if (array == null) {
+            return List.of();
+        }
+        Object raw = array.getArray();
+        if (!(raw instanceof Object[] values)) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (Object value : values) {
+            if (value != null) {
+                String name = value.toString().trim();
+                if (!name.isEmpty()) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
     }
 
     public Optional<PrescriptionFile> prescriptionFile(UUID uploadId) {

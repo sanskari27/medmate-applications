@@ -14,4 +14,5 @@ export {
   canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
+  canViewOrders,
 } from "./utils/portalAccount";

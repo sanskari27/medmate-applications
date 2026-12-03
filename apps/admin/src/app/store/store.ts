@@ -7,6 +7,7 @@ import { leadsApi } from "@/features/leads";
 import { pharmaciesApi } from "@/features/pharmacies";
 import { prepApi } from "@/features/prep";
 import { orderPrescriptionsApi } from "@/features/order-prescriptions";
+import { ordersApi } from "@/features/orders";
 import { prescriptionsApi } from "@/features/prescriptions";
 import { medicineRequestsApi } from "@/features/requests";
 import { reviewsApi } from "@/features/reviews";
@@ -42,6 +43,7 @@ export function createAppStore() {
         prepApi.middleware,
         prescriptionsApi.middleware,
         orderPrescriptionsApi.middleware,
+        ordersApi.middleware,
         medicineRequestsApi.middleware,
         usersApi.middleware,
       ),

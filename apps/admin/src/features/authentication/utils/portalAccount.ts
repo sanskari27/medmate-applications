@@ -53,6 +53,15 @@ export function canReviewPrescriptions(account: Account | null | undefined): boo
   return account.accountType === "admin" || account.subtypes.includes("pharmacist");
 }
 
+export function canViewOrders(account: Account | null | undefined): boolean {
+  if (!account) return false;
+  return (
+    account.accountType === "admin" ||
+    account.subtypes.includes("pharmacist") ||
+    canHandleSupportCases(account)
+  );
+}
+
 export function canUseAdminPortal(account: Account): boolean {
   if (account.accountType === "admin") return true;
   return (

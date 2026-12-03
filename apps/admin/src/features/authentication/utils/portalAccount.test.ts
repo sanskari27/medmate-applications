@@ -11,6 +11,7 @@ import {
   canReviewPrescriptions,
   canSupport,
   canUseAdminPortal,
+  canViewOrders,
 } from "./portalAccount";
 
 function account(type: AccountType, subtypes: string[] = []): Account {
@@ -85,5 +86,11 @@ describe("portal access", () => {
     expect(canReviewPrescriptions(account("staff", ["finance", "pharmacist"]))).toBe(true);
     expect(canReviewPrescriptions(account("staff", ["compliance"]))).toBe(false);
     expect(canReviewPrescriptions(account("pharmacy"))).toBe(false);
+    expect(canViewOrders(account("admin"))).toBe(true);
+    expect(canViewOrders(account("staff", ["pharmacist"]))).toBe(true);
+    expect(canViewOrders(account("staff", ["support"]))).toBe(true);
+    expect(canViewOrders(account("staff", ["compliance"]))).toBe(false);
+    expect(canViewOrders(account("staff", ["finance"]))).toBe(false);
+    expect(canViewOrders(account("pharmacy"))).toBe(false);
   });
 });

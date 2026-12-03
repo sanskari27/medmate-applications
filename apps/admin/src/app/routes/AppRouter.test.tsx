@@ -175,6 +175,7 @@ describe("AppRouter", () => {
       "Prescriptions",
       "Order Prescriptions",
       "Medicine requests",
+      "Orders",
       "Support",
       "Leads",
       "Manage Catalog",
@@ -190,6 +191,7 @@ describe("AppRouter", () => {
       "Pharmacies",
       "Riders",
       "Prescriptions",
+      "Operations",
       "Support",
       "Leads",
       "Catalog",
@@ -239,6 +241,7 @@ describe("AppRouter", () => {
     expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Riders" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Orders" })).toBeNull();
     expect(screen.getByText("Compliance")).toBeTruthy();
   });
 
@@ -558,7 +561,7 @@ describe("AppRouter", () => {
     const names = within(nav as HTMLElement)
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
-    expect(names).toEqual(["Home", "Pharmacies", "Support", "Leads"]);
+    expect(names).toEqual(["Home", "Pharmacies", "Orders", "Support", "Leads"]);
     expect(screen.queryByRole("button", { name: "Reviews" })).toBeNull();
   });
 

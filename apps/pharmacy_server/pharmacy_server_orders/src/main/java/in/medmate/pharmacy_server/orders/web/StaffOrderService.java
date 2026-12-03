@@ -7,12 +7,16 @@ import in.medmate.pharmacy_server.identity.access.Access;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
+import in.medmate.pharmacy_server.orders.AdminOrderRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.web.PageQuery;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -54,6 +58,53 @@ public class StaffOrderService {
         OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
         requireRxOrder(row.id());
         return customerOrders.read(orderId, row);
+    }
+
+    public AdminOrderViews.ListResponse adminOrders(
+            AccountPrincipal actor,
+            PageQuery page,
+            String q,
+            String status,
+            String paymentStatus,
+            String paymentMethod,
+            String deliveryType,
+            String prescription,
+            String from,
+            String to,
+            String sort) {
+        requireAdminViewer(actor);
+        AdminOrderRules.Parsed parsed = AdminOrderRules.parse(
+                q, status, paymentStatus, paymentMethod, deliveryType, prescription, from, to, sort);
+        if (parsed.problem() != null) {
+            throw bad(parsed.problem());
+        }
+        OrderStore.AdminFilter filter = OrderStore.AdminFilter.from(parsed.filter());
+        long total = orders.countForAdmin(filter);
+        List<AdminOrderViews.Summary> rows = orders.listForAdmin(filter, page.size(), page.offset()).stream()
+                .map(StaffOrderService::summary)
+                .toList();
+        Map<String, Long> counts = orders.statusCountsForAdmin(filter);
+        return new AdminOrderViews.ListResponse(rows, page.page(), page.size(), total, counts);
+    }
+
+    public AdminOrderViews.Detail adminOrder(AccountPrincipal actor, UUID orderId) {
+        requireAdminViewer(actor);
+        OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
+        OrderViews.Order order = withoutPaymentSession(customerOrders.read(orderId, row));
+        AdminOrderViews.Rider rider = null;
+        if (row.riderAccountId() != null) {
+            OrderStore.CustomerRef ref = orders.customer(row.riderAccountId()).orElse(null);
+            if (ref != null) {
+                rider = new AdminOrderViews.Rider(ref.accountId(), ref.phone(), ref.displayName());
+            } else {
+                rider = new AdminOrderViews.Rider(row.riderAccountId(), null, null);
+            }
+        }
+        List<AdminOrderViews.LinkedBill> bills = orders.billsForOrder(orderId).stream()
+                .map(bill -> new AdminOrderViews.LinkedBill(
+                        bill.pharmacyId(), bill.number(), money(bill.payable()), bill.soldAt()))
+                .toList();
+        return new AdminOrderViews.Detail(order, rider, bills);
     }
 
     @Transactional
@@ -297,6 +348,94 @@ public class StaffOrderService {
             return;
         }
         throw forbidden();
+    }
+
+    private static void requireAdminViewer(AccountPrincipal actor) {
+        if (actor == null) {
+            throw forbidden();
+        }
+        if (actor.accountType() == AccountType.ADMIN && !actor.disabled()) {
+            return;
+        }
+        if (Access.platform(actor.accountType(), actor.disabled(), actor.subtypes(), "pharmacist")) {
+            return;
+        }
+        if (Access.platform(actor.accountType(), actor.disabled(), actor.subtypes(), "support")) {
+            return;
+        }
+        throw forbidden();
+    }
+
+    private static AdminOrderViews.Summary summary(OrderStore.AdminSummaryRow row) {
+        return new AdminOrderViews.Summary(
+                row.id(),
+                row.status(),
+                row.statusNote(),
+                row.createdAt(),
+                row.updatedAt(),
+                row.customerPhone(),
+                row.customerName(),
+                row.city(),
+                row.pincode(),
+                row.pharmacyNames(),
+                row.lineCount(),
+                row.requiresPrescription(),
+                row.deliveryType(),
+                row.paymentMethod(),
+                row.paymentStatus(),
+                row.couponCode(),
+                row.riderAssigned(),
+                money(row.merchandise()),
+                money(row.discount()),
+                money(row.payable()),
+                row.currency());
+    }
+
+    private static OrderViews.Order withoutPaymentSession(OrderViews.Order order) {
+        OrderViews.Payment payment = order.payment();
+        if (payment == null || payment.sessionId() == null) {
+            return order;
+        }
+        return new OrderViews.Order(
+                order.id(),
+                order.status(),
+                order.statusNote(),
+                order.riderAccountId(),
+                order.paymentMethod(),
+                order.deliveryType(),
+                order.couponCode(),
+                order.prescriptionUploadId(),
+                order.prescriptionFileName(),
+                order.prescriptionContentType(),
+                order.lines(),
+                order.pharmacies(),
+                order.address(),
+                order.deliveryInstructions(),
+                order.eta(),
+                order.reward(),
+                order.customer(),
+                order.currency(),
+                order.merchandise(),
+                order.delivery(),
+                order.discount(),
+                order.taxTotal(),
+                order.platformFee(),
+                order.handlingFee(),
+                order.codFee(),
+                order.instantFee(),
+                order.payable(),
+                order.createdAt(),
+                order.updatedAt(),
+                order.events(),
+                new OrderViews.Payment(
+                        payment.provider(), payment.status(), payment.environment(), payment.orderId(), null));
+    }
+
+    private static String money(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     private static void requirePharmacy(AccountPrincipal actor, String key) {

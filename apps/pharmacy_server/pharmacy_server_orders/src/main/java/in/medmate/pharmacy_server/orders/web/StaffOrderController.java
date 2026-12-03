@@ -3,6 +3,7 @@ package in.medmate.pharmacy_server.orders.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.identity.web.Current;
+import in.medmate.pharmacy_server.shared.web.PageQuery;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -26,6 +27,39 @@ public class StaffOrderController {
 
     public StaffOrderController(StaffOrderService orders) {
         this.orders = orders;
+    }
+
+    @GetMapping("/api/v1/admin/orders")
+    public AdminOrderViews.ListResponse adminOrders(
+            Authentication authentication,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String paymentStatus,
+            @RequestParam(required = false) String paymentMethod,
+            @RequestParam(required = false) String deliveryType,
+            @RequestParam(required = false) String prescription,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) String sort) {
+        return orders.adminOrders(
+                Current.require(authentication),
+                PageQuery.parse(page, size),
+                q,
+                status,
+                paymentStatus,
+                paymentMethod,
+                deliveryType,
+                prescription,
+                from,
+                to,
+                sort);
+    }
+
+    @GetMapping("/api/v1/admin/orders/{orderId}")
+    public AdminOrderViews.Detail adminOrder(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.adminOrder(Current.require(authentication), orderId);
     }
 
     @GetMapping("/api/v1/admin/order-prescriptions")

@@ -20,6 +20,7 @@ import {
   canReview,
   canReviewPrescriptions,
   canSupport,
+  canViewOrders,
 } from "@/features/authentication";
 import { AppSectionsPage } from "@/features/appSections";
 import { CatalogPage } from "@/features/catalog";
@@ -29,6 +30,7 @@ import { DashboardPage } from "@/features/dashboard";
 import { LeadsPage } from "@/features/leads";
 import { PharmaciesPage } from "@/features/pharmacies";
 import { OrderPrescriptionsPage } from "@/features/order-prescriptions";
+import { OrdersPage } from "@/features/orders";
 import { PrescriptionsPage } from "@/features/prescriptions";
 import { MedicineRequestsPage } from "@/features/requests";
 import { ReviewsPage } from "@/features/reviews";
@@ -99,6 +101,15 @@ export const appRoutes: AppRoute[] = [
     group: "Prescriptions",
     icon: <IconRx size={19} />,
     element: <MedicineRequestsPage />,
+  },
+  {
+    path: "/orders",
+    label: "Orders",
+    title: "Orders",
+    sub: "All customer orders",
+    group: "Operations",
+    icon: <IconReceipt size={19} />,
+    element: <OrdersPage />,
   },
   {
     path: "/support",
@@ -174,6 +185,7 @@ export function navRoutes(account: Account | null | undefined): AppRoute[] {
       route.path === "/medicine-requests"
     )
       return canReviewPrescriptions(account);
+    if (route.path === "/orders") return canViewOrders(account);
     if (route.path === "/support" || route.path === "/leads") return canSupport(account);
     if (route.path === "/catalog" || route.path === "/app-sections")
       return canManageCatalog(account);
