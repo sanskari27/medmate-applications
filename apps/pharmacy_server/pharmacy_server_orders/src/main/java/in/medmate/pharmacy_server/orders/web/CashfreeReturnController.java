@@ -36,6 +36,8 @@ public class CashfreeReturnController {
             }
         }
         String target = APP_RETURN + (orderId == null ? "" : orderId);
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(target)).build();
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(target))
+                .build();
     }
 }

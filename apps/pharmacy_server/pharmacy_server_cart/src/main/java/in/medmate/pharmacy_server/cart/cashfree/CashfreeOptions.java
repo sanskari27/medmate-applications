@@ -7,8 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record CashfreeOptions(String appId, String secret, String notifyUrl, String returnUrl) {
 
     public static final String DEFAULT_NOTIFY_URL = "https://pharmacy-server.medmate.in/webhooks/cashfree";
-    public static final String DEFAULT_RETURN_URL =
-            "medmate-pharmacycustomer://payment/return?order_id={order_id}";
+    public static final String DEFAULT_RETURN_URL = "medmate-pharmacycustomer://payment/return?order_id={order_id}";
     public static final String API_VERSION = "2025-01-01";
 
     public CashfreeOptions(String appId, String secret, String notifyUrl) {

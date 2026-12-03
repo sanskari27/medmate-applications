@@ -55,8 +55,11 @@ class CashfreeModesTest {
     @Test
     void gatewayOrderMarksPaidAndClosedStatuses() {
         assertThat(new CashfreePayments.GatewayOrder("o1", "PAID", null).paid()).isTrue();
-        assertThat(new CashfreePayments.GatewayOrder("o1", "EXPIRED", null).closed()).isTrue();
-        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).paid()).isFalse();
-        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).closed()).isFalse();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "EXPIRED", null).closed())
+                .isTrue();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).paid())
+                .isFalse();
+        assertThat(new CashfreePayments.GatewayOrder("o1", "ACTIVE", null).closed())
+                .isFalse();
     }
 }

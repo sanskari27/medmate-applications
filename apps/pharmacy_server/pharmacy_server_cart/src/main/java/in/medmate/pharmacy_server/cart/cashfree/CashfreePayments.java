@@ -142,10 +142,8 @@ public class CashfreePayments {
             throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
         }
         try {
-            JsonNode response = client.get()
-                    .uri("/orders/{id}", cashfreeOrderId)
-                    .retrieve()
-                    .body(JsonNode.class);
+            JsonNode response =
+                    client.get().uri("/orders/{id}", cashfreeOrderId).retrieve().body(JsonNode.class);
             if (response == null) {
                 throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return the order");
             }
