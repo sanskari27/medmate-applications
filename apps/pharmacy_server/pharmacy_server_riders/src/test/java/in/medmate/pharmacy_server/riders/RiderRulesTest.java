@@ -63,10 +63,13 @@ class RiderRulesTest {
                         "KA01AB1234",
                         true,
                         docs,
-                        photos));
+                        photos,
+                        onboarding()));
         assertThat(prepared.problem()).isNull();
         assertThat(prepared.conflict()).isNull();
         assertThat(prepared.complete()).isTrue();
+        assertThat(prepared.values().onboarding().referralCode()).isEqualTo("MMIP421");
+        assertThat(prepared.values().onboarding().payoutKind()).isEqualTo("bank");
         assertThat(prepared.values().aadhaarNumber()).isEqualTo("123456789012");
         assertThat(prepared.values().panNumber()).isEqualTo("ABCDE1234F");
         assertThat(prepared.documents()).hasSize(4);
@@ -155,7 +158,15 @@ class RiderRulesTest {
                         false,
                         Map.of(),
                         List.of(photo())));
-        assertThat(tooFew.problem()).isEqualTo("Photos must be between 2 and 5");
+        assertThat(tooFew.problem()).isNull();
+        List<RiderRules.PhotoUpload> tooManyPhotos =
+                List.of(photo(), photo(), photo(), photo(), photo(), photo());
+        RiderRules.Prepared tooMany = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
+                        false, Map.of(), tooManyPhotos));
+        assertThat(tooMany.problem()).isEqualTo("Photos must be between 1 and 5");
         assertThat(RiderRules.presenceProblem(true, RiderVerificationStatus.PENDING))
                 .isEqualTo("Rider is not approved");
         assertThat(RiderRules.presenceProblem(true, RiderVerificationStatus.APPROVED))
@@ -194,7 +205,104 @@ class RiderRulesTest {
                 documents,
                 2,
                 RiderVerificationStatus.PENDING,
-                false);
+                false,
+                RiderRules.Onboarding.empty());
+    }
+
+    @Test
+    void onboardingFieldsAreCheckedBeforeAProfileCanBeSubmitted() {
+        RiderRules.Prepared underAge = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, "Ravi Kumar", true, null, false, null, false, null, false, null, false, null, false,
+                        null, false, Map.of(), List.of(),
+                        input("2010-01-01", "9845012345", "", "true", "upi", null, null, null, "ravi@okhdfc", "true")));
+        assertThat(underAge.problem()).isEqualTo("You must be 18 or older");
+
+        RiderRules.Prepared upi = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, "Ravi Kumar", true, null, false, null, false, "123456789012", true, "ABCDE1234F",
+                        true, null, false, null, false, Map.of(), List.of(photo()),
+                        input("15/01/1990", "9845012345", "mmip421", "true", "upi", null, null, null, "ravi@okhdfc",
+                                "true")));
+        assertThat(upi.problem()).isNull();
+        assertThat(upi.complete()).isTrue();
+        assertThat(upi.values().onboarding().dateOfBirth()).isEqualTo(java.time.LocalDate.of(1990, 1, 15));
+        assertThat(upi.values().onboarding().upiId()).isEqualTo("ravi@okhdfc");
+        assertThat(upi.values().onboarding().accountNumber()).isNull();
+
+        RiderRules.Prepared badIfsc = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
+                        false, Map.of(), List.of(),
+                        input(null, null, null, null, "bank", "Ravi Kumar", "123456789", "BAD", null, "true")));
+        assertThat(badIfsc.problem()).isEqualTo("IFSC is not valid");
+
+        RiderRules.Prepared badDate = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
+                        false, Map.of(), List.of(),
+                        input("1990-13-40", null, null, null, null, null, null, null, null, null)));
+        assertThat(badDate.problem()).isEqualTo("Date of birth is not valid");
+
+        RiderRules.Prepared badPhone = RiderRules.prepare(
+                RiderRules.empty(),
+                patch(
+                        null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
+                        false, Map.of(), List.of(),
+                        input("1990-01-15", "123", " ", "maybe", "cash", "1", "12", null, "not-upi", "yes")));
+        assertThat(badPhone.problem()).isEqualTo("Emergency contact is not valid");
+    }
+
+    private static RiderRules.OnboardingInput input(
+            String dob,
+            String emergency,
+            String referral,
+            String consent,
+            String kind,
+            String holder,
+            String account,
+            String ifsc,
+            String upi,
+            String accepted) {
+        return new RiderRules.OnboardingInput(
+                dob,
+                dob != null,
+                emergency,
+                emergency != null,
+                referral,
+                referral != null,
+                consent,
+                consent != null,
+                kind,
+                kind != null,
+                holder,
+                holder != null,
+                account,
+                account != null,
+                ifsc,
+                ifsc != null,
+                upi,
+                upi != null,
+                accepted,
+                accepted != null);
+    }
+
+    private static RiderRules.OnboardingInput onboarding() {
+        return input(
+                "1990-01-15",
+                "9845012345",
+                "MMIP421",
+                "true",
+                "bank",
+                "Ravi Kumar",
+                "123456789012",
+                "HDFC0001234",
+                null,
+                "true");
     }
 
     private static Map<RiderDocumentSlot, RiderRules.Upload> requiredDocs() {
@@ -233,6 +341,48 @@ class RiderRulesTest {
             boolean registrationPresent,
             Map<RiderDocumentSlot, RiderRules.Upload> documents,
             List<RiderRules.PhotoUpload> photos) {
+        return patch(
+                partnerType,
+                partnerTypePresent,
+                name,
+                namePresent,
+                whatsappNumber,
+                whatsappPresent,
+                email,
+                emailPresent,
+                aadhaarNumber,
+                aadhaarPresent,
+                panNumber,
+                panPresent,
+                drivingLicenceNumber,
+                drivingLicencePresent,
+                registrationCertificateNumber,
+                registrationPresent,
+                documents,
+                photos,
+                RiderRules.OnboardingInput.none());
+    }
+
+    private static RiderRules.Patch patch(
+            String partnerType,
+            boolean partnerTypePresent,
+            String name,
+            boolean namePresent,
+            String whatsappNumber,
+            boolean whatsappPresent,
+            String email,
+            boolean emailPresent,
+            String aadhaarNumber,
+            boolean aadhaarPresent,
+            String panNumber,
+            boolean panPresent,
+            String drivingLicenceNumber,
+            boolean drivingLicencePresent,
+            String registrationCertificateNumber,
+            boolean registrationPresent,
+            Map<RiderDocumentSlot, RiderRules.Upload> documents,
+            List<RiderRules.PhotoUpload> photos,
+            RiderRules.OnboardingInput onboarding) {
         return new RiderRules.Patch(
                 RiderPartnerType.parse(partnerType),
                 partnerTypePresent,
@@ -251,6 +401,7 @@ class RiderRulesTest {
                 registrationCertificateNumber,
                 registrationPresent,
                 documents,
-                photos);
+                photos,
+                onboarding);
     }
 }

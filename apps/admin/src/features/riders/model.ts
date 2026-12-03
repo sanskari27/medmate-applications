@@ -27,6 +27,16 @@ export type RiderDetail = {
   panNumber: string | null;
   drivingLicenceNumber: string | null;
   registrationCertificateNumber: string | null;
+  dateOfBirth: string | null;
+  emergencyPhone: string | null;
+  referralCode: string | null;
+  policeConsent: boolean;
+  payoutKind: string | null;
+  accountHolder: string | null;
+  accountNumber: string | null;
+  ifsc: string | null;
+  upiId: string | null;
+  payoutAccepted: boolean;
   documents: Record<string, string>;
   photos: RiderPhoto[];
   verificationStatus: RiderStatus;
@@ -82,6 +92,12 @@ export function statusTone(status: string): string {
     default:
       return "bg-gray-pill text-muted";
   }
+}
+
+export function payoutLabel(kind: string | null | undefined): string {
+  if (kind === "bank") return "Bank account";
+  if (kind === "upi") return "UPI";
+  return "—";
 }
 
 export function partnerLabel(type: string | null | undefined): string {

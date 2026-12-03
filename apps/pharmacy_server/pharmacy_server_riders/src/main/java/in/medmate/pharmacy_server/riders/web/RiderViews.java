@@ -29,7 +29,17 @@ public final class RiderViews {
             boolean online,
             String submittedAt,
             String reviewedAt,
-            String reviewComment) {}
+            String reviewComment,
+            String dateOfBirth,
+            String emergencyPhone,
+            String referralCode,
+            boolean policeConsent,
+            String payoutKind,
+            String accountHolder,
+            String accountNumber,
+            String ifsc,
+            String upiId,
+            boolean payoutAccepted) {}
 
     public record PresenceResponse(boolean online, String verificationStatus) {}
 
@@ -60,7 +70,17 @@ public final class RiderViews {
             boolean online,
             String submittedAt,
             String reviewedAt,
-            String reviewComment) {}
+            String reviewComment,
+            String dateOfBirth,
+            String emergencyPhone,
+            String referralCode,
+            boolean policeConsent,
+            String payoutKind,
+            String accountHolder,
+            String accountNumber,
+            String ifsc,
+            String upiId,
+            boolean payoutAccepted) {}
 
     public record ReviewResponse(String accountId, String verificationStatus, String reviewComment, boolean online) {}
 

@@ -24,10 +24,19 @@ body:multipart-form {
   panNumber: ABCDE1234F
   drivingLicenceNumber: KA01-2020-1234567
   registrationCertificateNumber: KA01AB1234
+  dateOfBirth: 1990-01-15
+  emergencyPhone: {{examplePhone}}
+  referralCode: MMIP421
+  policeConsent: true
+  payoutKind: bank
+  accountHolder: Ravi Kumar
+  accountNumber: 123456789012
+  ifsc: HDFC0001234
+  payoutAccepted: true
 }
 
 docs {
-  Rider accounts only. Multipart update for editable profile fields plus document files and geotagged photos.
-  Document numbers, document files, and photos become non-editable after the first successful save.
-  When required fields, documents, and 2-5 photos are all present, verificationStatus becomes pending.
+  Rider accounts only. Multipart update for the profile stepper plus optional document files and a selfie photo.
+  Aadhaar, PAN, document files, and photos become non-editable after the first successful save.
+  A profile is ready for staff review when it has a name, a date of birth of 18 or older, an emergency phone, Aadhaar, PAN, police consent, accepted bank or UPI details, and 1-5 photos. verificationStatus then becomes pending.
 }

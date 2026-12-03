@@ -82,7 +82,21 @@ public class AdminRiderService {
                 row.online(),
                 text(row.submittedAt()),
                 text(row.reviewedAt()),
-                row.reviewComment());
+                row.reviewComment(),
+                text(row.onboarding().dateOfBirth()),
+                row.onboarding().emergencyPhone(),
+                row.onboarding().referralCode(),
+                row.onboarding().policeConsent(),
+                row.onboarding().payoutKind(),
+                row.onboarding().accountHolder(),
+                row.onboarding().accountNumber(),
+                row.onboarding().ifsc(),
+                row.onboarding().upiId(),
+                row.onboarding().payoutAccepted());
+    }
+
+    private static String text(java.time.LocalDate value) {
+        return value == null ? null : value.toString();
     }
 
     @Transactional

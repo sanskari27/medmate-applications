@@ -4,11 +4,13 @@ import in.medmate.pharmacy_server.riders.RiderDocumentSlot;
 import in.medmate.pharmacy_server.riders.RiderPartnerType;
 import in.medmate.pharmacy_server.riders.RiderRules;
 import in.medmate.pharmacy_server.riders.RiderVerificationStatus;
+import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +46,8 @@ public class RiderStore {
             Instant reviewedAt,
             String reviewComment,
             UUID reviewerAccountId,
-            String phone) {}
+            String phone,
+            RiderRules.Onboarding onboarding) {}
 
     public record DocumentRow(
             RiderDocumentSlot slot, String fileName, String contentType, String objectKey, Instant createdAt) {}
@@ -66,7 +69,9 @@ public class RiderStore {
                                p.aadhaar_number, p.pan_number, p.driving_licence_number,
                                p.registration_certificate_number, p.verification_status, p.online,
                                p.submitted_at, p.reviewed_at, p.review_comment, p.reviewer_account_id,
-                               a.phone
+                               a.phone, p.date_of_birth, p.emergency_phone, p.referral_code,
+                               p.police_consent, p.payout_kind, p.account_holder, p.account_number,
+                               p.ifsc, p.upi_id, p.payout_accepted
                         FROM rider_profile p
                         JOIN account a ON a.id = p.account_id
                         WHERE p.account_id = :account
@@ -90,6 +95,8 @@ public class RiderStore {
     }
 
     public void saveProfile(UUID accountId, RiderRules.Values values, Instant now) {
+        RiderRules.Onboarding onboarding =
+                values.onboarding() == null ? RiderRules.Onboarding.empty() : values.onboarding();
         jdbc.sql(
                         """
                         UPDATE rider_profile
@@ -101,6 +108,16 @@ public class RiderStore {
                             pan_number = :pan,
                             driving_licence_number = :licence,
                             registration_certificate_number = :registration,
+                            date_of_birth = :dob,
+                            emergency_phone = :emergency,
+                            referral_code = :referral,
+                            police_consent = :consent,
+                            payout_kind = :payoutKind,
+                            account_holder = :holder,
+                            account_number = :accountNumber,
+                            ifsc = :ifsc,
+                            upi_id = :upi,
+                            payout_accepted = :accepted,
                             updated_at = :now
                         WHERE account_id = :account
                         """)
@@ -118,6 +135,16 @@ public class RiderStore {
                 .param("pan", values.panNumber(), Types.VARCHAR)
                 .param("licence", values.drivingLicenceNumber(), Types.VARCHAR)
                 .param("registration", values.registrationCertificateNumber(), Types.VARCHAR)
+                .param("dob", sqlDate(onboarding.dateOfBirth()), Types.DATE)
+                .param("emergency", onboarding.emergencyPhone(), Types.VARCHAR)
+                .param("referral", onboarding.referralCode(), Types.VARCHAR)
+                .param("consent", onboarding.policeConsent())
+                .param("payoutKind", onboarding.payoutKind(), Types.VARCHAR)
+                .param("holder", onboarding.accountHolder(), Types.VARCHAR)
+                .param("accountNumber", onboarding.accountNumber(), Types.VARCHAR)
+                .param("ifsc", onboarding.ifsc(), Types.VARCHAR)
+                .param("upi", onboarding.upiId(), Types.VARCHAR)
+                .param("accepted", onboarding.payoutAccepted())
                 .param("now", Timestamp.from(now))
                 .update();
     }
@@ -127,10 +154,16 @@ public class RiderStore {
                         """
                         UPDATE rider_profile
                         SET verification_status = 'pending',
-                            submitted_at = COALESCE(submitted_at, :now),
+                            submitted_at = :now,
+                            review_comment = CASE
+                                WHEN verification_status = 'rejected' THEN NULL
+                                ELSE review_comment END,
+                            reviewed_at = CASE
+                                WHEN verification_status = 'rejected' THEN NULL
+                                ELSE reviewed_at END,
                             updated_at = :now
                         WHERE account_id = :account
-                          AND verification_status = 'incomplete'
+                          AND verification_status IN ('incomplete', 'rejected')
                         """)
                 .param("account", accountId)
                 .param("now", Timestamp.from(now))
@@ -283,7 +316,9 @@ public class RiderStore {
                                p.aadhaar_number, p.pan_number, p.driving_licence_number,
                                p.registration_certificate_number, p.verification_status, p.online,
                                p.submitted_at, p.reviewed_at, p.review_comment, p.reviewer_account_id,
-                               a.phone
+                               a.phone, p.date_of_birth, p.emergency_phone, p.referral_code,
+                               p.police_consent, p.payout_kind, p.account_holder, p.account_number,
+                               p.ifsc, p.upi_id, p.payout_accepted
                         FROM rider_profile p
                         JOIN account a ON a.id = p.account_id
                         WHERE p.verification_status IN (:statuses)
@@ -337,7 +372,27 @@ public class RiderStore {
                 instant(rs, "reviewed_at"),
                 rs.getString("review_comment"),
                 rs.getObject("reviewer_account_id", UUID.class),
-                rs.getString("phone"));
+                rs.getString("phone"),
+                onboarding(rs));
+    }
+
+    private static RiderRules.Onboarding onboarding(ResultSet rs) throws SQLException {
+        Date dob = rs.getDate("date_of_birth");
+        return new RiderRules.Onboarding(
+                dob == null ? null : dob.toLocalDate(),
+                rs.getString("emergency_phone"),
+                rs.getString("referral_code"),
+                rs.getBoolean("police_consent"),
+                rs.getString("payout_kind"),
+                rs.getString("account_holder"),
+                rs.getString("account_number"),
+                rs.getString("ifsc"),
+                rs.getString("upi_id"),
+                rs.getBoolean("payout_accepted"));
+    }
+
+    private static Date sqlDate(LocalDate value) {
+        return value == null ? null : Date.valueOf(value);
     }
 
     private static DocumentRow document(ResultSet rs, int rowNum) throws SQLException {

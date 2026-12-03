@@ -72,6 +72,15 @@ class RiderIT {
         assertThat(saved.get("verificationStatus").asText()).isEqualTo("incomplete");
 
         MultiValueMap<String, Object> complete = new LinkedMultiValueMap<>();
+        complete.add("dateOfBirth", "1990-01-15");
+        complete.add("emergencyPhone", "9845098765");
+        complete.add("referralCode", "MMIP421");
+        complete.add("policeConsent", "true");
+        complete.add("payoutKind", "bank");
+        complete.add("accountHolder", "Ravi Kumar");
+        complete.add("accountNumber", "123456789012");
+        complete.add("ifsc", "HDFC0001234");
+        complete.add("payoutAccepted", "true");
         complete.add("aadhaarNumber", "123456789012");
         complete.add("panNumber", "ABCDE1234F");
         complete.add("drivingLicenceNumber", "KA01-2020-1234567");
@@ -88,6 +97,9 @@ class RiderIT {
         complete.add("photoLongitudes", "77.5950");
         JsonNode pending = putMultipart(rider, "/api/v1/rider/profile", complete);
         assertThat(pending.get("verificationStatus").asText()).isEqualTo("pending");
+        assertThat(pending.get("dateOfBirth").asText()).isEqualTo("1990-01-15");
+        assertThat(pending.get("payoutKind").asText()).isEqualTo("bank");
+        assertThat(pending.get("policeConsent").asBoolean()).isTrue();
         assertThat(pending.get("documents").get("aadhaar").asBoolean()).isTrue();
         assertThat(pending.get("photos")).hasSize(2);
 

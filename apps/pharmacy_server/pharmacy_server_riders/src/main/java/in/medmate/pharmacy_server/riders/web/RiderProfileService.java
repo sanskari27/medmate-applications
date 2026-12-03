@@ -11,6 +11,7 @@ import in.medmate.pharmacy_server.riders.store.RiderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -46,7 +47,7 @@ public class RiderProfileService {
         requireRider(actor);
         ensure(actor.id());
         RiderRules.Current current = current(actor.id());
-        RiderRules.Prepared prepared = RiderRules.prepare(current, patch);
+        RiderRules.Prepared prepared = RiderRules.prepare(current, patch, LocalDate.now(clock));
         if (prepared.conflict() != null) {
             throw conflict(prepared.conflict());
         }
@@ -62,7 +63,10 @@ public class RiderProfileService {
         if (!prepared.photos().isEmpty()) {
             writePhotos(actor.id(), prepared.photos(), now);
         }
-        if (prepared.complete() && current.status() == RiderVerificationStatus.INCOMPLETE) {
+        boolean resubmit = patch.onboarding() != null && patch.onboarding().acceptedPresent();
+        if (prepared.complete()
+                && (current.status() == RiderVerificationStatus.INCOMPLETE
+                        || (current.status() == RiderVerificationStatus.REJECTED && resubmit))) {
             riders.markPending(actor.id(), now);
         }
         return view(actor.id());
@@ -148,7 +152,8 @@ public class RiderProfileService {
                 riders.documentFlags(accountId),
                 riders.photos(accountId).size(),
                 row.status(),
-                row.online());
+                row.online(),
+                row.onboarding());
     }
 
     private RiderViews.ProfileResponse view(UUID accountId) {
@@ -181,7 +186,21 @@ public class RiderProfileService {
                 row.online(),
                 text(row.submittedAt()),
                 text(row.reviewedAt()),
-                row.reviewComment());
+                row.reviewComment(),
+                text(row.onboarding().dateOfBirth()),
+                row.onboarding().emergencyPhone(),
+                row.onboarding().referralCode(),
+                row.onboarding().policeConsent(),
+                row.onboarding().payoutKind(),
+                row.onboarding().accountHolder(),
+                row.onboarding().accountNumber(),
+                row.onboarding().ifsc(),
+                row.onboarding().upiId(),
+                row.onboarding().payoutAccepted());
+    }
+
+    private static String text(LocalDate value) {
+        return value == null ? null : value.toString();
     }
 
     private void ensure(UUID accountId) {
@@ -253,7 +272,8 @@ public class RiderProfileService {
             String registrationCertificateNumber,
             boolean registrationPresent,
             Map<RiderDocumentSlot, RiderRules.Upload> documents,
-            List<RiderRules.PhotoUpload> photos) {
+            List<RiderRules.PhotoUpload> photos,
+            RiderRules.OnboardingInput onboarding) {
         Map<RiderDocumentSlot, RiderRules.Upload> files =
                 documents == null ? new EnumMap<>(RiderDocumentSlot.class) : documents;
         if (photos == null) {
@@ -277,7 +297,8 @@ public class RiderProfileService {
                 registrationCertificateNumber,
                 registrationPresent,
                 files,
-                photos);
+                photos,
+                onboarding == null ? RiderRules.OnboardingInput.none() : onboarding);
     }
 
     public static RiderRules.Upload upload(String fileName, String contentType, byte[] body) {

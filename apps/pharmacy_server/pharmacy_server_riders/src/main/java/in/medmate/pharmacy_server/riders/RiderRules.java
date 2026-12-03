@@ -1,6 +1,10 @@
 package in.medmate.pharmacy_server.riders;
 
-import in.medmate.pharmacy_server.identity.phone.PhoneNumbers;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -9,15 +13,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import in.medmate.pharmacy_server.identity.phone.PhoneNumbers;
+
 public final class RiderRules {
 
     public static final int DOCUMENT_MAX = 5 * 1024 * 1024;
     public static final int PHOTO_MAX = 2 * 1024 * 1024;
-    public static final int PHOTO_MIN_COUNT = 2;
+    public static final int PHOTO_MIN_COUNT = 1;
     public static final int PHOTO_MAX_COUNT = 5;
     public static final int NAME_MAX = 120;
     public static final int EMAIL_MAX = 254;
     public static final int COMMENT_MAX = 2000;
+    public static final int HOLDER_MAX = 80;
 
     private static final Set<String> DOCUMENTS = Set.of("image/jpeg", "image/png", "application/pdf");
     private static final Set<String> PHOTOS = Set.of("image/jpeg", "image/png");
@@ -25,12 +32,70 @@ public final class RiderRules {
     private static final Pattern AADHAAR = Pattern.compile("^[0-9]{12}$");
     private static final Pattern PAN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
     private static final Pattern LICENCE = Pattern.compile("^[A-Za-z0-9/-]{5,30}$");
+    private static final Pattern REFERRAL = Pattern.compile("^[A-Za-z0-9]{4,16}$");
+    private static final Pattern ACCOUNT = Pattern.compile("^[0-9]{9,18}$");
+    private static final Pattern IFSC = Pattern.compile("^[A-Z]{4}0[A-Z0-9]{6}$");
+    private static final Pattern UPI = Pattern.compile("^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$");
+    private static final Pattern HOLDER = Pattern.compile("^[A-Za-z][A-Za-z .']{1,79}$");
+    private static final DateTimeFormatter ISO_DATE = DateTimeFormatter.ISO_LOCAL_DATE
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DMY = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
 
-    private RiderRules() {}
+    private RiderRules() {
+    }
 
-    public record Upload(String fileName, String contentType, byte[] body) {}
+    public record Upload(String fileName, String contentType, byte[] body) {
+    }
 
-    public record PhotoUpload(Upload file, double latitude, double longitude) {}
+    public record PhotoUpload(Upload file, double latitude, double longitude) {
+    }
+
+    public record OnboardingInput(
+            String dateOfBirth,
+            boolean datePresent,
+            String emergencyPhone,
+            boolean emergencyPresent,
+            String referralCode,
+            boolean referralPresent,
+            String policeConsent,
+            boolean policePresent,
+            String payoutKind,
+            boolean payoutPresent,
+            String accountHolder,
+            boolean holderPresent,
+            String accountNumber,
+            boolean accountPresent,
+            String ifsc,
+            boolean ifscPresent,
+            String upiId,
+            boolean upiPresent,
+            String payoutAccepted,
+            boolean acceptedPresent) {
+
+        public static OnboardingInput none() {
+            return new OnboardingInput(
+                    null, false, null, false, null, false, null, false, null, false, null, false, null, false, null,
+                    false, null, false, null, false);
+        }
+    }
+
+    public record Onboarding(
+            LocalDate dateOfBirth,
+            String emergencyPhone,
+            String referralCode,
+            boolean policeConsent,
+            String payoutKind,
+            String accountHolder,
+            String accountNumber,
+            String ifsc,
+            String upiId,
+            boolean payoutAccepted) {
+
+        public static Onboarding empty() {
+            return new Onboarding(null, null, null, false, null, null, null, null, null, false);
+        }
+    }
 
     public record Current(
             RiderPartnerType partnerType,
@@ -44,7 +109,9 @@ public final class RiderRules {
             Map<RiderDocumentSlot, Boolean> documents,
             int photoCount,
             RiderVerificationStatus status,
-            boolean online) {}
+            boolean online,
+            Onboarding onboarding) {
+    }
 
     public record Patch(
             RiderPartnerType partnerType,
@@ -64,7 +131,9 @@ public final class RiderRules {
             String registrationCertificateNumber,
             boolean registrationPresent,
             Map<RiderDocumentSlot, Upload> documents,
-            List<PhotoUpload> photos) {}
+            List<PhotoUpload> photos,
+            OnboardingInput onboarding) {
+    }
 
     public record Values(
             RiderPartnerType partnerType,
@@ -74,7 +143,9 @@ public final class RiderRules {
             String aadhaarNumber,
             String panNumber,
             String drivingLicenceNumber,
-            String registrationCertificateNumber) {}
+            String registrationCertificateNumber,
+            Onboarding onboarding) {
+    }
 
     public record Prepared(
             Values values,
@@ -82,15 +153,21 @@ public final class RiderRules {
             List<PhotoUpload> photos,
             boolean complete,
             String problem,
-            String conflict) {}
+            String conflict) {
+    }
 
     public static Prepared prepare(Current current, Patch patch) {
+        return prepare(current, patch, LocalDate.of(2026, 12, 4));
+    }
+
+    public static Prepared prepare(Current current, Patch patch, LocalDate today) {
         if (current == null) {
             current = empty();
         }
         if (patch == null) {
             patch = emptyPatch();
         }
+        LocalDate asOf = today == null ? LocalDate.of(2026, 12, 4) : today;
 
         String locked = lockedProblem(current, patch);
         if (locked != null) {
@@ -131,6 +208,17 @@ public final class RiderRules {
             problem = licenceProblem(patch.registrationPresent(), registration, "Registration certificate");
         }
 
+        OnboardingInput onboardingInput = patch.onboarding() == null ? OnboardingInput.none() : patch.onboarding();
+        Onboarding currentOnboarding = current.onboarding() == null ? Onboarding.empty() : current.onboarding();
+        Onboarding onboarding = null;
+        if (problem == null) {
+            String onboardingProblem = onboardingProblem(onboardingInput, asOf);
+            if (onboardingProblem != null) {
+                return new Prepared(null, Map.of(), List.of(), false, onboardingProblem, null);
+            }
+            onboarding = mergeOnboarding(currentOnboarding, onboardingInput);
+        }
+
         Map<RiderDocumentSlot, Upload> documents = new EnumMap<>(RiderDocumentSlot.class);
         if (patch.documents() != null) {
             for (Map.Entry<RiderDocumentSlot, Upload> entry : patch.documents().entrySet()) {
@@ -166,8 +254,9 @@ public final class RiderRules {
                 blankToNull(aadhaar) == null ? null : normalizeAadhaar(aadhaar),
                 blankToNull(pan) == null ? null : normalizePan(pan),
                 blankToNull(licence) == null ? null : normalizeLicence(licence),
-                blankToNull(registration) == null ? null : normalizeLicence(registration));
-        boolean complete = complete(values, current.documents(), documents, current.photoCount(), photos.size());
+                blankToNull(registration) == null ? null : normalizeLicence(registration),
+                onboarding);
+        boolean complete = complete(values, current.photoCount(), photos.size());
         return new Prepared(values, documents, photos, complete, null, null);
     }
 
@@ -220,13 +309,14 @@ public final class RiderRules {
                 documents,
                 0,
                 RiderVerificationStatus.INCOMPLETE,
-                false);
+                false,
+                Onboarding.empty());
     }
 
     private static Patch emptyPatch() {
         return new Patch(
                 null, false, null, false, null, false, null, false, null, false, null, false, null, false, null, false,
-                Map.of(), List.of());
+                Map.of(), List.of(), OnboardingInput.none());
     }
 
     private static String lockedProblem(Current current, Patch patch) {
@@ -258,33 +348,265 @@ public final class RiderRules {
         return null;
     }
 
-    private static boolean complete(
-            Values values,
-            Map<RiderDocumentSlot, Boolean> existing,
-            Map<RiderDocumentSlot, Upload> uploaded,
-            int existingPhotos,
-            int newPhotos) {
-        if (values.partnerType() == null
-                || !filled(values.name())
-                || !filled(values.whatsappNumber())
-                || !filled(values.email())
+    private static boolean complete(Values values, int existingPhotos, int newPhotos) {
+        Onboarding onboarding = values.onboarding() == null ? Onboarding.empty() : values.onboarding();
+        if (!filled(values.name())
+                || onboarding.dateOfBirth() == null
+                || !filled(onboarding.emergencyPhone())
                 || !filled(values.aadhaarNumber())
                 || !filled(values.panNumber())
-                || !filled(values.drivingLicenceNumber())
-                || !filled(values.registrationCertificateNumber())) {
+                || !onboarding.policeConsent()
+                || !onboarding.payoutAccepted()
+                || !payoutReady(onboarding)) {
             return false;
-        }
-        for (RiderDocumentSlot slot : RiderDocumentSlot.values()) {
-            if (!slot.required()) {
-                continue;
-            }
-            boolean has = Boolean.TRUE.equals(existing.get(slot)) || uploaded.containsKey(slot);
-            if (!has) {
-                return false;
-            }
         }
         int photos = existingPhotos > 0 ? existingPhotos : newPhotos;
         return photos >= PHOTO_MIN_COUNT && photos <= PHOTO_MAX_COUNT;
+    }
+
+    private static boolean payoutReady(Onboarding onboarding) {
+        if ("bank".equals(onboarding.payoutKind())) {
+            return filled(onboarding.accountHolder())
+                    && filled(onboarding.accountNumber())
+                    && filled(onboarding.ifsc());
+        }
+        if ("upi".equals(onboarding.payoutKind())) {
+            return filled(onboarding.upiId());
+        }
+        return false;
+    }
+
+    private static String onboardingProblem(OnboardingInput input, LocalDate today) {
+        String problem = dateProblem(input.datePresent(), input.dateOfBirth(), today);
+        if (problem == null) {
+            problem = emergencyProblem(input.emergencyPresent(), input.emergencyPhone());
+        }
+        if (problem == null) {
+            problem = referralProblem(input.referralPresent(), input.referralCode());
+        }
+        if (problem == null) {
+            problem = flagProblem(input.policePresent(), input.policeConsent(), "Police consent");
+        }
+        if (problem == null) {
+            problem = payoutKindProblem(input.payoutPresent(), input.payoutKind());
+        }
+        if (problem == null && input.payoutPresent()) {
+            String kind = normalizeKind(input.payoutKind());
+            if ("bank".equals(kind)) {
+                problem = holderProblem(input.accountHolder());
+                if (problem == null) {
+                    problem = accountProblem(input.accountNumber());
+                }
+                if (problem == null) {
+                    problem = ifscProblem(input.ifsc());
+                }
+            } else if ("upi".equals(kind)) {
+                problem = upiProblem(input.upiId());
+            }
+        }
+        if (problem == null) {
+            problem = flagProblem(input.acceptedPresent(), input.payoutAccepted(), "Payout confirmation");
+        }
+        return problem;
+    }
+
+    private static Onboarding mergeOnboarding(Onboarding current, OnboardingInput input) {
+        LocalDate dob = input.datePresent() ? parseDob(input.dateOfBirth()) : current.dateOfBirth();
+        String emergency = input.emergencyPresent()
+                ? normalizeWhatsapp(input.emergencyPhone())
+                : current.emergencyPhone();
+        String referral = input.referralPresent() ? normalizeReferral(input.referralCode()) : current.referralCode();
+        boolean consent = input.policePresent() ? Boolean.TRUE.equals(flag(input.policeConsent())) : current.policeConsent();
+        String kind = input.payoutPresent() ? normalizeKind(input.payoutKind()) : current.payoutKind();
+        String holder = current.accountHolder();
+        String account = current.accountNumber();
+        String ifsc = current.ifsc();
+        String upi = current.upiId();
+        if (input.payoutPresent() && "bank".equals(kind)) {
+            holder = normalizeHolder(input.accountHolder());
+            account = digits(input.accountNumber());
+            ifsc = normalizeIfsc(input.ifsc());
+            upi = null;
+        } else if (input.payoutPresent() && "upi".equals(kind)) {
+            holder = null;
+            account = null;
+            ifsc = null;
+            upi = normalizeUpi(input.upiId());
+        }
+        boolean accepted =
+                input.acceptedPresent() ? Boolean.TRUE.equals(flag(input.payoutAccepted())) : current.payoutAccepted();
+        return new Onboarding(dob, emergency, referral, consent, kind, holder, account, ifsc, upi, accepted);
+    }
+
+    private static String dateProblem(boolean present, String value, LocalDate today) {
+        if (!present) {
+            return null;
+        }
+        if (value == null || value.isBlank()) {
+            return "Date of birth is required";
+        }
+        LocalDate dob = parseDob(value);
+        if (dob == null || dob.isAfter(today)) {
+            return "Date of birth is not valid";
+        }
+        if (ChronoUnit.YEARS.between(dob, today) < 18) {
+            return "You must be 18 or older";
+        }
+        return null;
+    }
+
+    private static LocalDate parseDob(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        try {
+            return LocalDate.parse(trimmed, ISO_DATE);
+        } catch (DateTimeParseException ignored) {
+            try {
+                return LocalDate.parse(trimmed, DMY);
+            } catch (DateTimeParseException again) {
+                return null;
+            }
+        }
+    }
+
+    private static String emergencyProblem(boolean present, String value) {
+        if (!present) {
+            return null;
+        }
+        if (value == null || value.isBlank()) {
+            return "Emergency contact is required";
+        }
+        if (PhoneNumbers.normalize(value) == null) {
+            return "Emergency contact is not valid";
+        }
+        return null;
+    }
+
+    private static String referralProblem(boolean present, String value) {
+        if (!present) {
+            return null;
+        }
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        if (!REFERRAL.matcher(value.trim()).matches()) {
+            return "Referral code is not valid";
+        }
+        return null;
+    }
+
+    private static String flagProblem(boolean present, String value, String label) {
+        if (!present) {
+            return null;
+        }
+        if (flag(value) == null) {
+            return label + " is not valid";
+        }
+        return null;
+    }
+
+    private static Boolean flag(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(normalized)) {
+            return Boolean.TRUE;
+        }
+        if ("false".equals(normalized)) {
+            return Boolean.FALSE;
+        }
+        return null;
+    }
+
+    private static String payoutKindProblem(boolean present, String value) {
+        if (!present) {
+            return null;
+        }
+        if (normalizeKind(value) == null) {
+            return "Payout method is not valid";
+        }
+        return null;
+    }
+
+    private static String normalizeKind(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String kind = value.trim().toLowerCase(Locale.ROOT);
+        if ("bank".equals(kind) || "upi".equals(kind)) {
+            return kind;
+        }
+        return null;
+    }
+
+    private static String holderProblem(String value) {
+        if (value == null || value.isBlank()) {
+            return "Account holder is required";
+        }
+        String trimmed = value.trim();
+        if (trimmed.length() > HOLDER_MAX || !HOLDER.matcher(trimmed).matches()) {
+            return "Account holder is not valid";
+        }
+        return null;
+    }
+
+    private static String accountProblem(String value) {
+        if (value == null || digits(value) == null) {
+            return "Account number is not valid";
+        }
+        return null;
+    }
+
+    private static String ifscProblem(String value) {
+        if (value == null || normalizeIfsc(value) == null) {
+            return "IFSC is not valid";
+        }
+        return null;
+    }
+
+    private static String upiProblem(String value) {
+        if (value == null || normalizeUpi(value) == null) {
+            return "UPI ID is not valid";
+        }
+        return null;
+    }
+
+    private static String normalizeReferral(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String normalizeHolder(String value) {
+        return value == null ? null : value.trim();
+    }
+
+    private static String digits(String value) {
+        if (value == null) {
+            return null;
+        }
+        String numbers = value.trim().replace(" ", "");
+        return ACCOUNT.matcher(numbers).matches() ? numbers : null;
+    }
+
+    private static String normalizeIfsc(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String ifsc = value.trim().toUpperCase(Locale.ROOT);
+        return IFSC.matcher(ifsc).matches() ? ifsc : null;
+    }
+
+    private static String normalizeUpi(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String upi = value.trim();
+        return UPI.matcher(upi).matches() ? upi : null;
     }
 
     private static String partnerProblem(boolean present, RiderPartnerType value) {
@@ -391,7 +713,7 @@ public final class RiderRules {
 
     private static String photosProblem(List<PhotoUpload> photos) {
         if (photos.size() < PHOTO_MIN_COUNT || photos.size() > PHOTO_MAX_COUNT) {
-            return "Photos must be between 2 and 5";
+            return "Photos must be between " + PHOTO_MIN_COUNT + " and " + PHOTO_MAX_COUNT;
         }
         for (PhotoUpload photo : photos) {
             if (!present(photo.file())) {
