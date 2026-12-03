@@ -46,9 +46,10 @@ class CashfreeModesTest {
     }
 
     @Test
-    void returnUrlDefaultsToTheCustomerDeepLink() {
+    void returnUrlDefaultsToTheHttpsRedirect() {
         CashfreeOptions blank = new CashfreeOptions("TEST", "secret", null, null);
         assertThat(blank.returnUrlOrDefault()).isEqualTo(CashfreeOptions.DEFAULT_RETURN_URL);
+        assertThat(blank.returnUrlOrDefault()).startsWith("https://");
         assertThat(blank.environment()).isEqualTo("sandbox");
     }
 

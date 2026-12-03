@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
@@ -14,12 +16,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Component
 @Profile({"local", "prod", "identity-it"})
 @ConditionalOnProperty(prefix = "medmate.catalog", name = "url")
 public class CashfreePayments {
 
+    private static final Logger log = LoggerFactory.getLogger(CashfreePayments.class);
     private static final long SUCCESS_TTL_MS = 60_000;
     private static final long FAILURE_TTL_MS = 15_000;
 
@@ -131,7 +135,11 @@ public class CashfreePayments {
             return new Session(cashfreeOrderId, session, options.environment());
         } catch (ApiProblem problem) {
             throw problem;
+        } catch (RestClientResponseException exception) {
+            log.warn("Cashfree rejected the order: {}", exception.getResponseBodyAsString());
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not start the payment");
         } catch (RestClientException exception) {
+            log.warn("Cashfree did not accept the order", exception);
             throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not start the payment");
         }
     }

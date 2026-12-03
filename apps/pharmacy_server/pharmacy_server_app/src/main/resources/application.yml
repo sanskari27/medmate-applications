@@ -54,4 +54,4 @@ medmate:
     app-id: ${CASHFREE_APP_ID:}
     secret: ${CASHFREE_SECRET:}
     notify-url: ${CASHFREE_NOTIFY_URL:https://pharmacy-server.medmate.in/webhooks/cashfree}
-    return-url: ${CASHFREE_RETURN_URL:medmate-pharmacycustomer://payment/return?order_id={order_id}}
+    return-url: ${CASHFREE_RETURN_URL:https://pharmacy-server.medmate.in/payments/cashfree/return?order_id={order_id}}
