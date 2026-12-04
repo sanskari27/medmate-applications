@@ -10,7 +10,7 @@ description: >-
 
 Pharmacy CRM API. Java 21, Spring Boot 3.5.6, Maven reactor at `apps/pharmacy_server`. Host: `pharmacy-server.medmate.in`. The process listens on port 8080. Health: `/actuator/health`.
 
-Requirement docs and the Bruno collection were not in the app folder and were not copied. The old paths are `packages/docs/medmate-server/architecture.md` and `bruno/medmate/<module>/`.
+Requirement docs and the Bruno collection were not in the app folder and were not copied. The old paths are `packages/docs/medmate-server/architecture.md` and `bruno/pharmacy_server/<module>/`.
 
 ## Layout
 
@@ -27,7 +27,7 @@ From `apps/pharmacy_server`: `make format`, then `make verify`.
 - Surefire runs unit tests and `@WebMvcTest` slices.
 - Failsafe runs classes named `*IT`.
 - Spotless uses Palantir Java Format during `verify` and as the `format` deploy gate.
-- A new HTTP route adds a Bruno request under `bruno/medmate/<module>/` and reuses `examplePharmacyId`, `examplePhone`, and `exampleRequestId`.
+- A new HTTP route adds a Bruno request under `bruno/pharmacy_server/<module>/` and reuses `examplePharmacyId`, `examplePhone`, and `exampleRequestId`.
 
 ## Runtime
 

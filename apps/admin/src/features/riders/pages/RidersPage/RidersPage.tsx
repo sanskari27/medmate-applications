@@ -47,7 +47,7 @@ function riderName(row: RiderSummary) {
 
 export function RidersPage() {
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState<RiderStatus | "all">("pending");
+  const [status, setStatus] = useState<RiderStatus | "all">("all");
   const list = useListRidersQuery({
     page,
     size: 25,
@@ -102,7 +102,11 @@ export function RidersPage() {
                 <IconUsers size={22} />
               </Box>
               <Text className="text-[15px] font-bold text-dark">
-                {status === "pending" ? "No riders are waiting." : "No riders match this filter."}
+                {status === "all"
+                  ? "No riders yet."
+                  : status === "pending"
+                    ? "No riders are waiting."
+                    : "No riders match this filter."}
               </Text>
               <Text className="mt-1.5 text-[13px] text-muted">
                 Submitted rider profiles show up here while a decision is still open.

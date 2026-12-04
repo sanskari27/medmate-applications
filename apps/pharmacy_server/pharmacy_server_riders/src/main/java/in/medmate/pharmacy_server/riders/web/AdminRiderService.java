@@ -12,6 +12,7 @@ import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.web.PageQuery;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,9 @@ public class AdminRiderService {
 
     public RiderViews.RiderDetail detail(AccountPrincipal actor, UUID accountId) {
         requireCompliance(actor);
-        RiderStore.ProfileRow row = riders.find(accountId).orElseThrow(AdminRiderService::missing);
+        RiderStore.ProfileRow row = riders.find(accountId)
+                .or(() -> riders.findRiderAccount(accountId))
+                .orElseThrow(AdminRiderService::missing);
         Map<String, String> docs = new LinkedHashMap<>();
         for (RiderStore.DocumentRow document : riders.documents(accountId)) {
             docs.put(
@@ -150,8 +153,10 @@ public class AdminRiderService {
     }
 
     private static List<String> statuses(String rawStatus) {
-        if (rawStatus == null || rawStatus.isBlank()) {
-            return List.of(RiderVerificationStatus.PENDING.wire());
+        if (rawStatus == null || rawStatus.isBlank() || "all".equalsIgnoreCase(rawStatus.trim())) {
+            return Arrays.stream(RiderVerificationStatus.values())
+                    .map(RiderVerificationStatus::wire)
+                    .toList();
         }
         RiderVerificationStatus status = RiderVerificationStatus.parse(rawStatus);
         if (status == null) {

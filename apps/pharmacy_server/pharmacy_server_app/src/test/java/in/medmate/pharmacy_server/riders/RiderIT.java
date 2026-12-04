@@ -58,6 +58,20 @@ class RiderIT {
         String rider = token(riderSession);
         String accountId = riderSession.get("account").get("id").asText();
 
+        JsonNode adminSession = verify("9822003002", "admin", "login", true);
+        String admin = token(adminSession);
+        JsonNode signedIn = get(admin, "/api/v1/admin/riders");
+        assertThat(signedIn.get("total").asLong()).isEqualTo(1);
+        assertThat(signedIn.get("riders")).hasSize(1);
+        assertThat(signedIn.get("riders").get(0).get("accountId").asText()).isEqualTo(accountId);
+        assertThat(signedIn.get("riders").get(0).get("verificationStatus").asText())
+                .isEqualTo("incomplete");
+        JsonNode waiting = get(admin, "/api/v1/admin/riders?status=pending");
+        assertThat(waiting.get("riders")).isEmpty();
+        JsonNode unsigned = get(admin, "/api/v1/admin/riders/" + accountId);
+        assertThat(unsigned.get("verificationStatus").asText()).isEqualTo("incomplete");
+        assertThat(unsigned.get("phone").asText()).isNotBlank();
+
         JsonNode empty = get(rider, "/api/v1/rider/profile");
         assertThat(empty.get("verificationStatus").asText()).isEqualTo("incomplete");
         assertThat(empty.get("online").asBoolean()).isFalse();
@@ -118,14 +132,18 @@ class RiderIT {
                 JsonNode.class);
         assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
-        JsonNode adminSession = verify("9822003002", "admin", "login", true);
-        String admin = token(adminSession);
         JsonNode queue = get(admin, "/api/v1/admin/riders?status=pending");
         assertThat(queue.get("riders")).hasSize(1);
         assertThat(queue.get("riders").get(0).get("accountId").asText()).isEqualTo(accountId);
+        JsonNode everyone = get(admin, "/api/v1/admin/riders");
+        assertThat(everyone.get("riders")).hasSize(1);
 
         JsonNode approved = post(admin, "/api/v1/admin/riders/" + accountId + "/review", Map.of("decision", "approve"));
         assertThat(approved.get("verificationStatus").asText()).isEqualTo("approved");
+        JsonNode afterApproval = get(admin, "/api/v1/admin/riders");
+        assertThat(afterApproval.get("riders")).hasSize(1);
+        assertThat(afterApproval.get("riders").get(0).get("verificationStatus").asText())
+                .isEqualTo("approved");
 
         JsonNode online = post(rider, "/api/v1/rider/presence", Map.of("online", true));
         assertThat(online.get("online").asBoolean()).isTrue();

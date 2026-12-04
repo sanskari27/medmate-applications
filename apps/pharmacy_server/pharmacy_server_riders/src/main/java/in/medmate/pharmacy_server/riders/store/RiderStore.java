@@ -320,20 +320,46 @@ public class RiderStore {
                 .update();
     }
 
+    public Optional<ProfileRow> findRiderAccount(UUID accountId) {
+        return jdbc.sql(
+                        """
+                        SELECT a.id AS account_id, NULL::text AS partner_type, NULL::text AS name,
+                               NULL::text AS whatsapp_number, NULL::text AS email, NULL::text AS aadhaar_number,
+                               NULL::text AS pan_number, NULL::text AS driving_licence_number,
+                               NULL::text AS registration_certificate_number,
+                               'incomplete' AS verification_status, FALSE AS online,
+                               NULL::timestamptz AS submitted_at, NULL::timestamptz AS reviewed_at,
+                               NULL::text AS review_comment, NULL::uuid AS reviewer_account_id, a.phone,
+                               NULL::date AS date_of_birth, NULL::text AS emergency_phone,
+                               NULL::text AS referral_code, FALSE AS police_consent, NULL::text AS payout_kind,
+                               NULL::text AS account_holder, NULL::text AS account_number, NULL::text AS ifsc,
+                               NULL::text AS upi_id, FALSE AS payout_accepted
+                        FROM account a
+                        WHERE a.id = :account AND a.account_type = 'rider'
+                        """)
+                .param("account", accountId)
+                .query(RiderStore::profile)
+                .optional();
+    }
+
     public List<ProfileRow> list(List<String> statuses, int limit, int offset) {
         return jdbc.sql(
                         """
-                        SELECT p.account_id, p.partner_type, p.name, p.whatsapp_number, p.email,
+                        SELECT a.id AS account_id, p.partner_type, p.name, p.whatsapp_number, p.email,
                                p.aadhaar_number, p.pan_number, p.driving_licence_number,
-                               p.registration_certificate_number, p.verification_status, p.online,
+                               p.registration_certificate_number,
+                               COALESCE(p.verification_status, 'incomplete') AS verification_status,
+                               COALESCE(p.online, FALSE) AS online,
                                p.submitted_at, p.reviewed_at, p.review_comment, p.reviewer_account_id,
                                a.phone, p.date_of_birth, p.emergency_phone, p.referral_code,
-                               p.police_consent, p.payout_kind, p.account_holder, p.account_number,
-                               p.ifsc, p.upi_id, p.payout_accepted
-                        FROM rider_profile p
-                        JOIN account a ON a.id = p.account_id
-                        WHERE p.verification_status IN (:statuses)
-                        ORDER BY p.submitted_at DESC NULLS LAST, p.account_id
+                               COALESCE(p.police_consent, FALSE) AS police_consent,
+                               p.payout_kind, p.account_holder, p.account_number,
+                               p.ifsc, p.upi_id, COALESCE(p.payout_accepted, FALSE) AS payout_accepted
+                        FROM account a
+                        LEFT JOIN rider_profile p ON p.account_id = a.id
+                        WHERE a.account_type = 'rider'
+                          AND COALESCE(p.verification_status, 'incomplete') IN (:statuses)
+                        ORDER BY p.submitted_at DESC NULLS LAST, a.id
                         LIMIT :limit OFFSET :offset
                         """)
                 .param("statuses", statuses)
@@ -347,8 +373,10 @@ public class RiderStore {
         return jdbc.sql(
                         """
                         SELECT COUNT(*)
-                        FROM rider_profile
-                        WHERE verification_status IN (:statuses)
+                        FROM account a
+                        LEFT JOIN rider_profile p ON p.account_id = a.id
+                        WHERE a.account_type = 'rider'
+                          AND COALESCE(p.verification_status, 'incomplete') IN (:statuses)
                         """)
                 .param("statuses", statuses)
                 .query(Long.class)

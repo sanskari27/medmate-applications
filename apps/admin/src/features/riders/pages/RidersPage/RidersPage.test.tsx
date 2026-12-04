@@ -79,10 +79,10 @@ describe("RidersPage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
-        if (url.includes("status=pending")) {
-          return json({ riders: [pending], page: 1, size: 25, total: 1 });
+        if (url.includes("status=")) {
+          return json({ riders: [], page: 1, size: 25, total: 0 });
         }
-        return json({ riders: [], page: 1, size: 25, total: 0 });
+        return json({ riders: [pending], page: 1, size: 25, total: 1 });
       }),
     );
 
@@ -99,7 +99,7 @@ describe("RidersPage", () => {
       vi.fn(async () => json({ riders: [], page: 1, size: 25, total: 0 })),
     );
     renderPage();
-    expect(await screen.findByText("No riders are waiting.")).toBeTruthy();
+    expect(await screen.findByText("No riders yet.")).toBeTruthy();
   });
 
   it("loads another status when the filter changes", async () => {
