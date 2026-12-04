@@ -102,6 +102,45 @@ describe("RidersPage", () => {
     expect(await screen.findByText("No riders yet.")).toBeTruthy();
   });
 
+  it("saves partner pay rates and clears a blank amount", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = requestUrl(input);
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      if (url.includes("rider-work-rates")) {
+        if (method === "PUT") {
+          const raw = init?.body ?? (input instanceof Request ? await input.clone().text() : "");
+          return json(JSON.parse(String(raw)));
+        }
+        return json({ perOrderRupees: 25, perKmRupees: null, dailyBonusRupees: 300 });
+      }
+      return json({ riders: [pending], page: 1, size: 25, total: 1 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage();
+    expect(await screen.findByDisplayValue("25")).toBeTruthy();
+    expect(screen.getByLabelText("Per kilometre rupees")).toHaveProperty("value", "");
+    fireEvent.change(screen.getByLabelText("Per kilometre rupees"), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rates" }));
+    expect(await screen.findByText("Rates saved")).toBeTruthy();
+    const saveCall = fetchMock.mock.calls.find(([input, init]) => {
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      return requestUrl(input).includes("rider-work-rates") && method === "PUT";
+    });
+    const raw =
+      saveCall?.[1]?.body ??
+      (saveCall?.[0] instanceof Request ? await saveCall[0].clone().text() : "");
+    expect(JSON.parse(String(raw))).toEqual({
+      perOrderRupees: 25,
+      perKmRupees: 6,
+      dailyBonusRupees: 300,
+    });
+
+    fireEvent.change(screen.getByLabelText("Daily bonus rupees"), { target: { value: "nope" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rates" }));
+    expect(await screen.findByText(/whole number of rupees/)).toBeTruthy();
+  });
+
   it("loads another status when the filter changes", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input);

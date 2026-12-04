@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,51 @@ class RiderIT {
             statement.execute("TRUNCATE account, otp_challenge CASCADE");
         }
         sms.clear();
+    }
+
+    @Test
+    void adminSetsRiderWorkRatesAndTheRiderReadsThem() {
+        String rider = token(verify("9822003011", "rider", "login"));
+        String admin = token(verify("9822003012", "admin", "login", true));
+
+        JsonNode empty = get(rider, "/api/v1/rider/work-rates");
+        assertThat(empty.get("perOrderRupees").isNull()).isTrue();
+        assertThat(empty.get("perKmRupees").isNull()).isTrue();
+        assertThat(empty.get("dailyBonusRupees").isNull()).isTrue();
+
+        Map<String, Integer> rates = new HashMap<>();
+        rates.put("perOrderRupees", 25);
+        rates.put("perKmRupees", 6);
+        rates.put("dailyBonusRupees", 300);
+        JsonNode saved = put(admin, "/api/v1/admin/rider-work-rates", rates);
+        assertThat(saved.get("perOrderRupees").asInt()).isEqualTo(25);
+        assertThat(get(admin, "/api/v1/admin/rider-work-rates")
+                        .get("dailyBonusRupees")
+                        .asInt())
+                .isEqualTo(300);
+        assertThat(get(rider, "/api/v1/rider/work-rates").get("perKmRupees").asInt())
+                .isEqualTo(6);
+
+        Map<String, Integer> cleared = new HashMap<>();
+        cleared.put("perOrderRupees", null);
+        cleared.put("perKmRupees", null);
+        cleared.put("dailyBonusRupees", null);
+        JsonNode blank = put(admin, "/api/v1/admin/rider-work-rates", cleared);
+        assertThat(blank.get("perOrderRupees").isNull()).isTrue();
+
+        ResponseEntity<JsonNode> refused = rest.exchange(
+                "/api/v1/admin/rider-work-rates",
+                HttpMethod.PUT,
+                new HttpEntity<>(Map.of("perOrderRupees", -1), bearer(admin)),
+                JsonNode.class);
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        ResponseEntity<JsonNode> riderWrite = rest.exchange(
+                "/api/v1/admin/rider-work-rates",
+                HttpMethod.PUT,
+                new HttpEntity<>(Map.of("perOrderRupees", 10), bearer(rider)),
+                JsonNode.class);
+        assertThat(riderWrite.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -167,6 +213,13 @@ class RiderIT {
     private JsonNode post(String token, String path, Object body) {
         ResponseEntity<JsonNode> response =
                 rest.exchange(path, HttpMethod.POST, new HttpEntity<>(body, bearer(token)), JsonNode.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return response.getBody();
+    }
+
+    private JsonNode put(String token, String path, Object body) {
+        ResponseEntity<JsonNode> response =
+                rest.exchange(path, HttpMethod.PUT, new HttpEntity<>(body, bearer(token)), JsonNode.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         return response.getBody();
     }

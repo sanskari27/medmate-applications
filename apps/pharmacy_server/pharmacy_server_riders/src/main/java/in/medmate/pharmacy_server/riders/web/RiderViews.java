@@ -85,4 +85,6 @@ public final class RiderViews {
     public record ReviewResponse(String accountId, String verificationStatus, String reviewComment, boolean online) {}
 
     public record StoredFile(String contentType, byte[] body) {}
+
+    public record WorkRates(Integer perOrderRupees, Integer perKmRupees, Integer dailyBonusRupees) {}
 }

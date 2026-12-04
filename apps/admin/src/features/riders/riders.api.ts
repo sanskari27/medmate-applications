@@ -1,6 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { apiClient } from "@/services/api";
-import type { RiderDetail, RiderPage, RiderStatus } from "./model";
+import type { RiderDetail, RiderPage, RiderStatus, RiderWorkRates } from "./model";
 
 export type ReviewBody = {
   decision: "approve" | "reject";
@@ -10,7 +10,7 @@ export type ReviewBody = {
 export const ridersApi = createApi({
   reducerPath: "ridersApi",
   baseQuery: apiClient,
-  tagTypes: ["Rider"],
+  tagTypes: ["Rider", "RiderWorkRates"],
   endpoints: (build) => ({
     listRiders: build.query<RiderPage, { page: number; size: number; status?: RiderStatus }>({
       query: ({ page, size, status }) => {
@@ -40,6 +40,18 @@ export const ridersApi = createApi({
       }),
       invalidatesTags: ["Rider"],
     }),
+    riderWorkRates: build.query<RiderWorkRates, void>({
+      query: () => ({ url: "/api/v1/admin/rider-work-rates" }),
+      providesTags: ["RiderWorkRates"],
+    }),
+    saveRiderWorkRates: build.mutation<RiderWorkRates, RiderWorkRates>({
+      query: (body) => ({
+        url: "/api/v1/admin/rider-work-rates",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["RiderWorkRates"],
+    }),
     readRiderFile: build.query<Blob, string>({
       query: (url) => ({
         url,
@@ -57,4 +69,6 @@ export const {
   useRiderDetailQuery,
   useReviewRiderMutation,
   useReadRiderFileQuery,
+  useRiderWorkRatesQuery,
+  useSaveRiderWorkRatesMutation,
 } = ridersApi;

@@ -46,6 +46,12 @@ export type RiderDetail = {
   reviewComment: string | null;
 };
 
+export type RiderWorkRates = {
+  perOrderRupees: number | null;
+  perKmRupees: number | null;
+  dailyBonusRupees: number | null;
+};
+
 export type RiderPage = {
   riders: RiderSummary[];
   page: number;

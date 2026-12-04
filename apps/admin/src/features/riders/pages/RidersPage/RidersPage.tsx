@@ -16,6 +16,7 @@ import {
   type RiderSummary,
 } from "../../model";
 import { problemMessage } from "../../problemMessage";
+import { RiderWorkRatesCard } from "../../components/RiderWorkRatesCard/RiderWorkRatesCard";
 import { useListRidersQuery } from "../../riders.api";
 
 const FILTERS: { value: RiderStatus | "all"; label: string }[] = [
@@ -64,6 +65,8 @@ export function RidersPage() {
           Review delivery partners and MedMate riders before they can go online
         </Text>
       </Box>
+
+      <RiderWorkRatesCard />
 
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Rider status">
         {FILTERS.map((filter) => (
