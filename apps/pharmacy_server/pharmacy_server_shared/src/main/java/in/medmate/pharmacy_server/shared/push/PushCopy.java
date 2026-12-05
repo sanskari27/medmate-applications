@@ -62,8 +62,8 @@ public final class PushCopy {
     }
 
     /**
-     * One customer notice for a status change. Entering {@code ASSIGNING_RIDER} also alerts online
-     * riders. {@code PRESCRIPTION_PENDING} to {@code CONFIRMATION_PENDING} is the prescription
+     * One customer notice for a status change. Nearby riders are offered separately, not by this
+     * blast. {@code PRESCRIPTION_PENDING} to {@code CONFIRMATION_PENDING} is the prescription
      * notice only, so a placed-order notice is not sent as well.
      */
     public static List<PushNotice> orderStatus(
@@ -82,15 +82,7 @@ public final class PushCopy {
             return List.of();
         }
         if ("ASSIGNING_RIDER".equals(next)) {
-            return List.of(
-                    customer(customerId, "Pharmacy accepted", "We're finding a rider.", "order", orderId),
-                    new PushNotice(
-                            null,
-                            PushAudience.ONLINE_RIDERS,
-                            "New delivery",
-                            "A pharmacy order is ready to claim.",
-                            "order_available",
-                            orderId.toString()));
+            return List.of(customer(customerId, "Pharmacy accepted", "We're finding a rider.", "order", orderId));
         }
         if ("RIDER_ASSIGNED".equals(next)) {
             return List.of(customer(customerId, "Rider assigned", "Your order is being picked up.", "order", orderId));

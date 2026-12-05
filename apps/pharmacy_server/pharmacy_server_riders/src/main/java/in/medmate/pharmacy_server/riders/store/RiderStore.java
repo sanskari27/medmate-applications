@@ -170,6 +170,35 @@ public class RiderStore {
                 .update();
     }
 
+    public List<UUID> onlineApproved() {
+        return jdbc.sql(
+                        """
+                        SELECT account_id FROM rider_profile
+                        WHERE online = TRUE AND verification_status = 'approved'
+                        """)
+                .query((rs, row) -> rs.getObject("account_id", UUID.class))
+                .list();
+    }
+
+    public void markOffline(List<UUID> accountIds, Instant now) {
+        if (accountIds == null || accountIds.isEmpty()) {
+            return;
+        }
+        String ids = accountIds.stream()
+                .map(UUID::toString)
+                .reduce((left, right) -> left + "," + right)
+                .orElse("");
+        jdbc.sql(
+                        """
+                        UPDATE rider_profile
+                        SET online = FALSE, updated_at = :now
+                        WHERE account_id = ANY(CAST(string_to_array(:ids, ',') AS uuid[]))
+                        """)
+                .param("ids", ids)
+                .param("now", Timestamp.from(now))
+                .update();
+    }
+
     public void setOnline(UUID accountId, boolean online, Instant now) {
         jdbc.sql(
                         """

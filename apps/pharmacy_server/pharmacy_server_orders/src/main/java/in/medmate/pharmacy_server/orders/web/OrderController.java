@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orders;
+    private final OrderTrackingService tracking;
 
-    public OrderController(OrderService orders) {
+    public OrderController(OrderService orders, OrderTrackingService tracking) {
         this.orders = orders;
+        this.tracking = tracking;
     }
 
     @PostMapping("/api/v1/customer/cart/checkout")
@@ -34,6 +36,11 @@ public class OrderController {
     @GetMapping("/api/v1/customer/orders/{orderId}")
     public OrderViews.Order readMine(Authentication authentication, @PathVariable UUID orderId) {
         return orders.readMine(Current.require(authentication), orderId);
+    }
+
+    @GetMapping("/api/v1/orders/{orderId}/tracking")
+    public OrderTrackingService.Snapshot tracking(Authentication authentication, @PathVariable UUID orderId) {
+        return tracking.read(Current.require(authentication), orderId);
     }
 
     @PostMapping("/api/v1/customer/orders/{orderId}/cancel")

@@ -39,6 +39,22 @@ public final class AccessTokens {
         }
     }
 
+    public Instant expiresAt(String token, Instant now) {
+        try {
+            SignedJWT jwt = SignedJWT.parse(token);
+            if (!jwt.verify(new MACVerifier(secret))) {
+                return null;
+            }
+            Date expiration = jwt.getJWTClaimsSet().getExpirationTime();
+            if (expiration == null || !expiration.toInstant().isAfter(now)) {
+                return null;
+            }
+            return expiration.toInstant();
+        } catch (Exception exception) {
+            return null;
+        }
+    }
+
     public UUID parse(String token, Instant now) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);

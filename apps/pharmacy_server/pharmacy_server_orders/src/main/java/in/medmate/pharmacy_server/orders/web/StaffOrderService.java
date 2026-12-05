@@ -8,7 +8,11 @@ import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.AdminOrderRules;
+import in.medmate.pharmacy_server.orders.OfferCopy;
+import in.medmate.pharmacy_server.orders.OfferDue;
+import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.push.PushCopy;
@@ -36,6 +40,8 @@ public class StaffOrderService {
     private final OrderService customerOrders;
     private final DocumentStore documents;
     private final OnlineInvoiceService invoices;
+    private final OrderOfferStore offers;
+    private final DispatchSettings dispatch;
     private final java.time.Clock clock;
     private final ApplicationEventPublisher events;
 
@@ -44,12 +50,16 @@ public class StaffOrderService {
             OrderService customerOrders,
             DocumentStore documents,
             OnlineInvoiceService invoices,
+            OrderOfferStore offers,
+            DispatchSettings dispatch,
             java.time.Clock clock,
             ApplicationEventPublisher events) {
         this.orders = orders;
         this.customerOrders = customerOrders;
         this.documents = documents;
         this.invoices = invoices;
+        this.offers = offers;
+        this.dispatch = dispatch;
         this.clock = clock;
         this.events = events;
     }
@@ -156,6 +166,8 @@ public class StaffOrderService {
                 throw conflict("Order status has changed");
             }
             notifyOrder(current, OrderRules.ASSIGNING_RIDER, null);
+            events.publishEvent(new OrderAssignmentChanged(orderId));
+            openOffer(actor.pharmacyId(), current);
         } else {
             if (orders.advance(
                             orderId,
@@ -167,8 +179,22 @@ public class StaffOrderService {
                 throw conflict("Order status has changed");
             }
             notifyOrder(current, OrderRules.CANCELLED, decision.reason());
+            events.publishEvent(new OrderAssignmentChanged(orderId));
         }
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    private void openOffer(UUID pharmacyId, OrderStore.OrderRow current) {
+        java.time.Instant now = clock.instant();
+        OrderStore.Geo pin = orders.pharmacyPin(pharmacyId).orElse(null);
+        if (pin == null || pin.latitude() == null || pin.longitude() == null) {
+            offers.insertNoPin(current.id(), now);
+            orders.setLookingIfNull(current.id(), OfferCopy.LOOKING, now);
+            events.publishEvent(OfferCopy.stillLooking(current.accountId(), current.id()));
+            return;
+        }
+        offers.insertOpen(current.id(), dispatch.radiusKm(), now);
+        events.publishEvent(new OfferDue(current.id()));
     }
 
     private void invoice(UUID pharmacyId, OrderStore.OrderRow order) {
@@ -256,6 +282,7 @@ public class StaffOrderService {
             throw conflict("Order status has changed");
         }
         notifyOrder(current, target, note);
+        events.publishEvent(new OrderAssignmentChanged(orderId));
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
 

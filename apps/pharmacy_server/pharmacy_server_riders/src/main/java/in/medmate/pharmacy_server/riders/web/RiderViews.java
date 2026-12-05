@@ -43,6 +43,8 @@ public final class RiderViews {
 
     public record PresenceResponse(boolean online, String verificationStatus) {}
 
+    public record LocationResponse(int nextPingSeconds) {}
+
     public record RiderSummary(
             String accountId,
             String phone,

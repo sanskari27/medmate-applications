@@ -98,6 +98,7 @@ public class IdentityConfiguration {
                                 "/actuator/**",
                                 "/auth/**",
                                 "/support/stream",
+                                "/orders/track",
                                 "/api/search",
                                 "/api/products",
                                 "/api/products/**",

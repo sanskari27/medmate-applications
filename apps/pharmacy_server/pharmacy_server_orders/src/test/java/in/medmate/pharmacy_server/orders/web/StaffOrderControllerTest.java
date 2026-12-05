@@ -15,6 +15,7 @@ import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.access.StaffSubtype;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
+import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiExceptionHandler;
 import java.math.BigDecimal;
@@ -46,6 +47,8 @@ class StaffOrderControllerTest {
                     customerOrders,
                     documents,
                     invoices,
+                    Mockito.mock(OrderOfferStore.class),
+                    Mockito.mock(DispatchSettings.class),
                     Clock.fixed(NOW, java.time.ZoneOffset.UTC),
                     Mockito.mock(org.springframework.context.ApplicationEventPublisher.class))))
             .setControllerAdvice(new ApiExceptionHandler())

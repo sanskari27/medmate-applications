@@ -2,18 +2,30 @@ package in.medmate.pharmacy_server.orders.web;
 
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
+import in.medmate.pharmacy_server.orders.ClaimFailure;
+import in.medmate.pharmacy_server.orders.OfferCopy;
+import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
+import in.medmate.pharmacy_server.riders.live.RiderFix;
+import in.medmate.pharmacy_server.riders.live.RiderLive;
+import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
+import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.push.PushCopy;
 import in.medmate.pharmacy_server.shared.push.PushNotice;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,14 +36,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class RiderOrderService {
 
     private final OrderStore orders;
+    private final OrderOfferStore offers;
     private final OrderService customerOrders;
+    private final RiderLocationIndex locations;
+    private final RiderLive live;
+    private final DispatchSettings dispatch;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     public RiderOrderService(
-            OrderStore orders, OrderService customerOrders, Clock clock, ApplicationEventPublisher events) {
+            OrderStore orders,
+            OrderOfferStore offers,
+            OrderService customerOrders,
+            RiderLocationIndex locations,
+            RiderLive live,
+            DispatchSettings dispatch,
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.orders = orders;
+        this.offers = offers;
         this.customerOrders = customerOrders;
+        this.locations = locations;
+        this.live = live;
+        this.dispatch = dispatch;
         this.clock = clock;
         this.events = events;
     }
@@ -39,13 +66,40 @@ public class RiderOrderService {
     public OrderViews.OrderList list(AccountPrincipal actor) {
         requireRider(actor);
         List<OrderViews.Order> views = new ArrayList<>();
-        for (OrderStore.OrderRow row : orders.listAssignable()) {
-            views.add(customerOrders.read(row.id(), row));
+        Instant now = clock.instant();
+        RiderFix fix = locations.get(actor.id());
+        if (fix != null && RiderLocationRules.fresh(fix.recordedAt(), now) && live.online(actor.id())) {
+            Map<UUID, List<OrderStore.Pickup>> pickups = new LinkedHashMap<>();
+            for (OrderStore.Pickup pickup : orders.assignablePickups()) {
+                pickups.computeIfAbsent(pickup.orderId(), id -> new ArrayList<>())
+                        .add(pickup);
+            }
+            for (OrderStore.OrderRow row : orders.listAssignable()) {
+                if (visible(pickups.getOrDefault(row.id(), List.of()), fix)) {
+                    views.add(customerOrders.read(row.id(), row));
+                }
+            }
         }
         for (OrderStore.OrderRow row : orders.listForRider(actor.id())) {
             views.add(customerOrders.read(row.id(), row));
         }
         return OrderViews.OrderList.of(views);
+    }
+
+    private boolean visible(List<OrderStore.Pickup> pickups, RiderFix fix) {
+        boolean pinned = false;
+        for (OrderStore.Pickup pickup : pickups) {
+            if (pickup.latitude() == null || pickup.longitude() == null) {
+                continue;
+            }
+            pinned = true;
+            double km = RiderLocationRules.haversineKm(
+                    fix.latitude(), fix.longitude(), pickup.latitude(), pickup.longitude());
+            if (km <= dispatch.radiusKm()) {
+                return true;
+            }
+        }
+        return !pinned;
     }
 
     public OrderViews.Order read(AccountPrincipal actor, UUID orderId) {
@@ -67,9 +121,19 @@ public class RiderOrderService {
         if (!OrderRules.ASSIGNING_RIDER.equals(current.status())) {
             throw conflict("Order cannot be claimed now");
         }
-        if (orders.claim(orderId, actor.id(), clock.instant()) != 1) {
-            throw conflict("Order was already claimed");
+        Instant now = clock.instant();
+        try {
+            if (orders.claim(orderId, actor.id(), OfferCopy.LOOKING, now) != 1) {
+                throw conflict("Order was already claimed");
+            }
+        } catch (DataIntegrityViolationException exception) {
+            if (ClaimFailure.uniqueActiveRider(exception)) {
+                throw conflict("Order was already claimed");
+            }
+            throw exception;
         }
+        offers.claim(orderId, now);
+        events.publishEvent(new OrderAssignmentChanged(orderId));
         notifyOrder(current, OrderRules.RIDER_ASSIGNED);
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
@@ -95,6 +159,7 @@ public class RiderOrderService {
             throw conflict("Order status has changed");
         }
         notifyOrder(current, to);
+        events.publishEvent(new OrderAssignmentChanged(orderId));
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
 

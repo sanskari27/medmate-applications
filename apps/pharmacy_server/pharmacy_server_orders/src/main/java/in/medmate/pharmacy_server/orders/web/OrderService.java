@@ -9,6 +9,7 @@ import in.medmate.pharmacy_server.customer.store.AddressStore;
 import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.store.PharmacyStore;
+import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.OrderSplitRules;
 import in.medmate.pharmacy_server.orders.cashfree.CashfreeNotices;
@@ -333,6 +334,7 @@ public class OrderService {
             throw conflict("Order status has changed");
         }
         notifyOrder(current.status(), OrderRules.CANCELLED, actor.id(), orderId, null);
+        events.publishEvent(new OrderAssignmentChanged(orderId));
         return read(orderId, orders.find(orderId).orElseThrow());
     }
 

@@ -1,0 +1,31 @@
+meta {
+  name: Post rider location
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/location
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "latitude": 12.9716,
+    "longitude": 77.5946,
+    "accuracy": 12,
+    "speed": 4.2,
+    "heading": 90
+  }
+}
+
+docs {
+  Approved rider who is already online. Post a fix immediately after presence online, then every nextPingSeconds. 409 means send presence again. 429 means the previous fix was under 2 seconds ago. accuracy, speed and heading are optional.
+}

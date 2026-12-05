@@ -433,6 +433,82 @@ public class OrderStore {
                 .list();
     }
 
+    public record Geo(Double latitude, Double longitude) {}
+
+    public record Pickup(UUID orderId, Double latitude, Double longitude) {}
+
+    public record ActiveRider(UUID orderId, UUID riderId) {}
+
+    public Optional<Geo> pharmacyPin(UUID pharmacyId) {
+        return jdbc.sql("SELECT latitude, longitude FROM pharmacy WHERE id = :id")
+                .param("id", pharmacyId)
+                .query(OrderStore::geo)
+                .optional();
+    }
+
+    public List<Geo> orderPins(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT p.latitude, p.longitude
+                        FROM customer_order_pharmacy link
+                        JOIN pharmacy p ON p.id = link.pharmacy_id
+                        WHERE link.order_id = :id
+                        """)
+                .param("id", orderId)
+                .query(OrderStore::geo)
+                .list();
+    }
+
+    public Optional<Geo> addressPin(UUID addressId) {
+        if (addressId == null) {
+            return Optional.empty();
+        }
+        return jdbc.sql("SELECT latitude, longitude FROM customer_delivery_address WHERE id = :id")
+                .param("id", addressId)
+                .query(OrderStore::geo)
+                .optional();
+    }
+
+    public List<Pickup> assignablePickups() {
+        return jdbc.sql(
+                        """
+                        SELECT o.id AS order_id, p.latitude, p.longitude
+                        FROM customer_order o
+                        JOIN customer_order_pharmacy link ON link.order_id = o.id
+                        JOIN pharmacy p ON p.id = link.pharmacy_id
+                        WHERE o.status = 'ASSIGNING_RIDER' AND o.rider_account_id IS NULL
+                        """)
+                .query((rs, row) ->
+                        new Pickup(rs.getObject("order_id", UUID.class), (Double) rs.getObject("latitude"), (Double)
+                                rs.getObject("longitude")))
+                .list();
+    }
+
+    public List<ActiveRider> activeRiders() {
+        return jdbc.sql(
+                        """
+                        SELECT id, rider_account_id FROM customer_order
+                        WHERE status IN ('RIDER_ASSIGNED', 'RIDER_ON_THE_WAY')
+                          AND rider_account_id IS NOT NULL
+                        """)
+                .query((rs, row) ->
+                        new ActiveRider(rs.getObject("id", UUID.class), rs.getObject("rider_account_id", UUID.class)))
+                .list();
+    }
+
+    public void setLookingIfNull(UUID orderId, String note, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET status_note = :note, updated_at = :now
+                        WHERE id = :id AND status_note IS NULL
+                        """)
+                .param("note", note)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
     public List<OrderRow> listAssignable() {
         return jdbc.sql(
                         select(
@@ -697,14 +773,23 @@ public class OrderStore {
         return advance(orderId, from, to, statusNote, null, now);
     }
 
-    public int claim(UUID orderId, UUID riderAccountId, Instant now) {
+    public int claim(UUID orderId, UUID riderAccountId, String looking, Instant now) {
         int updated = jdbc.sql(
                         """
                         UPDATE customer_order
-                        SET status = 'RIDER_ASSIGNED', rider_account_id = :rider, updated_at = :now
+                        SET status = 'RIDER_ASSIGNED',
+                            rider_account_id = :rider,
+                            status_note = CASE WHEN status_note = :looking THEN NULL ELSE status_note END,
+                            updated_at = :now
                         WHERE id = :id AND status = 'ASSIGNING_RIDER' AND rider_account_id IS NULL
+                          AND NOT EXISTS (
+                            SELECT 1 FROM customer_order other
+                            WHERE other.rider_account_id = :rider
+                              AND other.status IN ('RIDER_ASSIGNED', 'RIDER_ON_THE_WAY')
+                              AND other.id <> :id)
                         """)
                 .param("rider", riderAccountId)
+                .param("looking", looking)
                 .param("now", Timestamp.from(now))
                 .param("id", orderId)
                 .update();
@@ -754,6 +839,10 @@ public class OrderStore {
             event(orderId, to, now);
         }
         return updated;
+    }
+
+    private static Geo geo(ResultSet rs, int row) throws SQLException {
+        return new Geo((Double) rs.getObject("latitude"), (Double) rs.getObject("longitude"));
     }
 
     private static String select(String tail) {

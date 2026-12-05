@@ -46,10 +46,10 @@ class PushCopyTest {
     }
 
     @Test
-    void assigningRiderAlertsTheCustomerAndOnlineRiders() {
+    void assigningRiderAlertsTheCustomer() {
         assertThat(PushCopy.orderStatus("CONFIRMATION_PENDING", "ASSIGNING_RIDER", ACCOUNT, SUBJECT, null))
                 .extracting(PushNotice::audience)
-                .containsExactly(PushAudience.CUSTOMER, PushAudience.ONLINE_RIDERS);
+                .containsExactly(PushAudience.CUSTOMER);
     }
 
     @Test

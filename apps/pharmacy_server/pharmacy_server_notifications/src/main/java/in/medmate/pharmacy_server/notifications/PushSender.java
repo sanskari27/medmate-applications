@@ -51,7 +51,18 @@ public class PushSender {
         List<String> registered = tokens.tokens(accountId, audience);
         for (String token : registered) {
             try {
-                fcm.send(token, notice.title(), notice.body(), notice.type(), notice.subjectId());
+                if ("order_available".equals(notice.type()) || !notice.data().isEmpty()) {
+                    fcm.send(
+                            token,
+                            notice.title(),
+                            notice.body(),
+                            notice.type(),
+                            notice.subjectId(),
+                            notice.data(),
+                            "order_available".equals(notice.type()));
+                } else {
+                    fcm.send(token, notice.title(), notice.body(), notice.type(), notice.subjectId());
+                }
             } catch (StalePushToken stale) {
                 tokens.deleteToken(token);
             } catch (RuntimeException exception) {

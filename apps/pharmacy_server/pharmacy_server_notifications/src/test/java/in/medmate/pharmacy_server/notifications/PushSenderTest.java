@@ -55,7 +55,7 @@ class PushSenderTest {
         when(tokens.tokens(RIDER, "RIDER")).thenReturn(List.of("rider-token"));
         sender.send(
                 new PushNotice(null, PushAudience.ONLINE_RIDERS, "New delivery", "Ready", "order_available", "order"));
-        verify(fcm).send("rider-token", "New delivery", "Ready", "order_available", "order");
+        verify(fcm).send("rider-token", "New delivery", "Ready", "order_available", "order", java.util.Map.of(), true);
     }
 
     private static PushNotice notice(UUID accountId, PushAudience audience) {

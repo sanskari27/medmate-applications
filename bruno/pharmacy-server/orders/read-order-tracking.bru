@@ -1,0 +1,20 @@
+meta {
+  name: Read order tracking
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/orders/00000000-0000-0000-0000-000000000000/tracking
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Customer who owns the order. Same snapshot the /orders/track socket sends. Call it after every reconnect. Live fixes arrive on the socket after {"type":"auth","accessToken":"..."} and {"type":"subscribe","orderId":"..."}. The socket sends heartbeat, expired, delivered and cancelled.
+}

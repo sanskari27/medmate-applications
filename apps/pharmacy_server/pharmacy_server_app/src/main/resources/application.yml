@@ -52,6 +52,15 @@ medmate:
       instant-fee: 25.00
   fcm:
     credentials-json: ${MEDMATE_FCM_CREDENTIALS_JSON:}
+  maps:
+    api-key: ${MEDMATE_MAPS_API_KEY:}
+  dispatch:
+    radius-km: 8
+    offer-limit: 8
+    offer-window-seconds: 45
+    widen-radius-km: 15
+  tracking:
+    heartbeat-seconds: 25
   cashfree:
     app-id: ${CASHFREE_APP_ID:}
     secret: ${CASHFREE_SECRET:}

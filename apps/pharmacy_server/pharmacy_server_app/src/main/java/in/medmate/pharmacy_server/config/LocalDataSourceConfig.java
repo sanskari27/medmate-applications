@@ -20,7 +20,7 @@ public class LocalDataSourceConfig {
         dataSource.setUsername(environment.getRequiredProperty("spring.datasource.username"));
         dataSource.setPassword(environment.getRequiredProperty("spring.datasource.password"));
         dataSource.setMaximumPoolSize(
-                environment.getProperty("medmate.datasource.maximum-pool-size", Integer.class, 10));
+                environment.getProperty("medmate.datasource.maximum-pool-size", Integer.class, 16));
         return dataSource;
     }
 }

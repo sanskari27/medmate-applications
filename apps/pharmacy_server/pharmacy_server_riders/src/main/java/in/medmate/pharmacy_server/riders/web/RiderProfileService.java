@@ -7,6 +7,7 @@ import in.medmate.pharmacy_server.riders.RiderAccess;
 import in.medmate.pharmacy_server.riders.RiderDocumentSlot;
 import in.medmate.pharmacy_server.riders.RiderRules;
 import in.medmate.pharmacy_server.riders.RiderVerificationStatus;
+import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.store.RiderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.time.Clock;
@@ -28,11 +29,13 @@ public class RiderProfileService {
 
     private final RiderStore riders;
     private final DocumentStore documents;
+    private final RiderLive live;
     private final Clock clock;
 
-    public RiderProfileService(RiderStore riders, DocumentStore documents, Clock clock) {
+    public RiderProfileService(RiderStore riders, DocumentStore documents, RiderLive live, Clock clock) {
         this.riders = riders;
         this.documents = documents;
+        this.live = live;
         this.clock = clock;
     }
 
@@ -89,6 +92,11 @@ public class RiderProfileService {
             throw conflict(problem);
         }
         riders.setOnline(actor.id(), online, clock.instant());
+        if (online) {
+            live.goOnline(actor.id());
+        } else {
+            live.goOffline(actor.id());
+        }
         RiderStore.ProfileRow updated = riders.find(actor.id()).orElseThrow(RiderProfileService::missing);
         return new RiderViews.PresenceResponse(
                 updated.online(), updated.status().wire());
