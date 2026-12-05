@@ -1,0 +1,20 @@
+meta {
+  name: Rider deny ride offer
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/ride-offer/00000000-0000-0000-0000-000000000000/deny
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Declines the offered order. That rider is not offered it again, by poll or by push. The response is the next poll: another nearby offer, or offer null. 404 when this rider has no offer for the order.
+}

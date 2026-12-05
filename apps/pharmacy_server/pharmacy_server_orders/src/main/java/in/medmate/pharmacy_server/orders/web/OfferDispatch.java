@@ -6,6 +6,7 @@ import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.maps.RoadMatrix;
 import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
+import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
@@ -19,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,6 +37,7 @@ public class OfferDispatch {
     private static final Logger log = LoggerFactory.getLogger(OfferDispatch.class);
 
     private final OrderOfferStore offers;
+    private final RiderRideOfferStore rideOffers;
     private final OrderStore orders;
     private final RiderLocationIndex locations;
     private final RiderLive live;
@@ -47,6 +50,7 @@ public class OfferDispatch {
 
     public OfferDispatch(
             OrderOfferStore offers,
+            RiderRideOfferStore rideOffers,
             OrderStore orders,
             RiderLocationIndex locations,
             RiderLive live,
@@ -57,6 +61,7 @@ public class OfferDispatch {
             Clock clock,
             PlatformTransactionManager transactions) {
         this.offers = offers;
+        this.rideOffers = rideOffers;
         this.orders = orders;
         this.locations = locations;
         this.live = live;
@@ -127,10 +132,12 @@ public class OfferDispatch {
             return new Ranked(radius, List.of(), List.of());
         }
         List<RiderFix> nearby = locations.nearby(pin.latitude(), pin.longitude(), radius, now);
+        Set<UUID> denied = nearby.isEmpty() ? Set.of() : rideOffers.deniedRiders(orderId);
         List<RiderFix> chosen = new ArrayList<>();
         for (RiderFix fix : nearby) {
             if (!live.online(fix.riderId())
                     || live.busy(fix.riderId())
+                    || denied.contains(fix.riderId())
                     || offer.offeredRiderIds().contains(fix.riderId())) {
                 continue;
             }

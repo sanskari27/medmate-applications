@@ -1,0 +1,20 @@
+meta {
+  name: Rider approve ride offer
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/ride-offer/00000000-0000-0000-0000-000000000000/approve
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Approves the offered order and claims it (RIDER_ASSIGNED), same result as claim. 404 when this rider was not offered the order. 409 when the offer has expired or another rider already claimed it.
+}

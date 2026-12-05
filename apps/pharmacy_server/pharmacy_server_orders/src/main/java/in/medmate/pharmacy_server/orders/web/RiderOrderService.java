@@ -8,6 +8,7 @@ import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
+import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
@@ -37,6 +38,7 @@ public class RiderOrderService {
 
     private final OrderStore orders;
     private final OrderOfferStore offers;
+    private final RiderRideOfferStore rideOffers;
     private final OrderService customerOrders;
     private final RiderLocationIndex locations;
     private final RiderLive live;
@@ -47,6 +49,7 @@ public class RiderOrderService {
     public RiderOrderService(
             OrderStore orders,
             OrderOfferStore offers,
+            RiderRideOfferStore rideOffers,
             OrderService customerOrders,
             RiderLocationIndex locations,
             RiderLive live,
@@ -55,6 +58,7 @@ public class RiderOrderService {
             ApplicationEventPublisher events) {
         this.orders = orders;
         this.offers = offers;
+        this.rideOffers = rideOffers;
         this.customerOrders = customerOrders;
         this.locations = locations;
         this.live = live;
@@ -133,6 +137,7 @@ public class RiderOrderService {
             throw exception;
         }
         offers.claim(orderId, now);
+        rideOffers.approveIfOffered(actor.id(), orderId, now);
         events.publishEvent(new OrderAssignmentChanged(orderId));
         notifyOrder(current, OrderRules.RIDER_ASSIGNED);
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());

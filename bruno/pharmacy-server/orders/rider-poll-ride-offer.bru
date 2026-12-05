@@ -1,0 +1,20 @@
+meta {
+  name: Rider poll ride offer
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/ride-offer/poll
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Call about every pollAfterSeconds (10) when push is not arriving. The rider must already be online with a fresh location. When a nearby order is still looking for a rider, offer is that request (distance, duration, expiresAt). offer is null when nothing can be attached. The same offer is returned until the rider approves, denies, it expires, or another rider takes the order.
+}

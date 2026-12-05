@@ -59,6 +59,7 @@ medmate:
     offer-limit: 8
     offer-window-seconds: 45
     widen-radius-km: 15
+    poll-seconds: 10
   tracking:
     heartbeat-seconds: 25
   cashfree:
