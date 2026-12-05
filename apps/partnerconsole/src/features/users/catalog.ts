@@ -25,13 +25,6 @@ export const PERMISSION_AREAS: PermissionArea[] = [
         ],
       },
       {
-        module: "Order Prescriptions",
-        actions: [
-          { key: "order-prescriptions:read", label: "Read" },
-          { key: "order-prescriptions:review", label: "Review" },
-        ],
-      },
-      {
         module: "Online Orders",
         actions: [
           { key: "online-orders:read", label: "Read" },

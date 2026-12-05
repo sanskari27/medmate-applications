@@ -38,8 +38,6 @@ public final class PharmacyPermissions {
             "offers:delete",
             "billing:read",
             "billing:create",
-            "order-prescriptions:read",
-            "order-prescriptions:review",
             "online-orders:read",
             "online-orders:decide",
             "sales:read",

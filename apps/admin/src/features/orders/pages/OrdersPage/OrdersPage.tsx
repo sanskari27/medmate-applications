@@ -43,7 +43,6 @@ const PAGE_SIZE = 25;
 const STATUS_SHORT: Record<OrderStatus, string> = {
   PAYMENT_PENDING: "Payment",
   PRESCRIPTION_PENDING: "Prescription",
-  PHARMACIST_RX_PENDING: "Pharmacist",
   CONFIRMATION_PENDING: "Confirm",
   ASSIGNING_RIDER: "Assigning",
   RIDER_ASSIGNED: "Assigned",

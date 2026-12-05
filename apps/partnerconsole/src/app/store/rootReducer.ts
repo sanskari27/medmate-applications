@@ -18,7 +18,6 @@ import { billingApi, billingReducer } from "@/features/billing";
 import { salesApi } from "@/features/sales";
 import { patientsApi } from "@/features/patients";
 import { expensesApi } from "@/features/expenses";
-import { orderPrescriptionsApi } from "@/features/order-prescriptions";
 import { onlineOrdersApi } from "@/features/online-orders";
 import { reportsApi } from "@/features/reports";
 import { dashboardApi } from "@/features/dashboard";
@@ -45,7 +44,6 @@ export const rootReducer = combineReducers({
   [salesApi.reducerPath]: salesApi.reducer,
   [patientsApi.reducerPath]: patientsApi.reducer,
   [expensesApi.reducerPath]: expensesApi.reducer,
-  [orderPrescriptionsApi.reducerPath]: orderPrescriptionsApi.reducer,
   [onlineOrdersApi.reducerPath]: onlineOrdersApi.reducer,
   [reportsApi.reducerPath]: reportsApi.reducer,
   [dashboardApi.reducerPath]: dashboardApi.reducer,

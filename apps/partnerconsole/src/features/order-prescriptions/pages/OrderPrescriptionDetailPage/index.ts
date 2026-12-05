@@ -1,1 +1,0 @@
-export { OrderPrescriptionDetailPage } from "./OrderPrescriptionDetailPage";

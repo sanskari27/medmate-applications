@@ -10,7 +10,6 @@ import type {
 export const ORDER_STATUSES: OrderStatus[] = [
   "PAYMENT_PENDING",
   "PRESCRIPTION_PENDING",
-  "PHARMACIST_RX_PENDING",
   "CONFIRMATION_PENDING",
   "ASSIGNING_RIDER",
   "RIDER_ASSIGNED",
@@ -37,7 +36,6 @@ export function statusTone(status: string): string {
   switch (status) {
     case "CONFIRMATION_PENDING":
     case "PRESCRIPTION_PENDING":
-    case "PHARMACIST_RX_PENDING":
     case "PAYMENT_PENDING":
       return "bg-amber-bg text-gold-d";
     case "CANCELLED":

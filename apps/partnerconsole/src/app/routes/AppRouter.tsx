@@ -19,11 +19,6 @@ import { ExpensesPage, canOpenExpenses } from "@/features/expenses";
 import { ReportPage, ReportsPage, canOpenReports } from "@/features/reports";
 import { BillingPage, canOpenBilling } from "@/features/billing";
 import {
-  OrderPrescriptionDetailPage,
-  OrderPrescriptionsPage,
-  canOpenOrderPrescriptions,
-} from "@/features/order-prescriptions";
-import {
   OnlineOrderDetailPage,
   OnlineOrdersPage,
   canOpenOnlineOrders,
@@ -75,10 +70,6 @@ export function AppRouter() {
   const expensesOpen = canOpenExpenses(session?.account.pharmacyRole, session?.account.permissions);
   const reportsOpen = canOpenReports(session?.account.pharmacyRole, session?.account.permissions);
   const billingOpen = canOpenBilling(session?.account.pharmacyRole, session?.account.permissions);
-  const orderPrescriptionsOpen = canOpenOrderPrescriptions(
-    session?.account.pharmacyRole,
-    session?.account.permissions,
-  );
   const onlineOrdersOpen = canOpenOnlineOrders(
     session?.account.pharmacyRole,
     session?.account.permissions,
@@ -108,13 +99,7 @@ export function AppRouter() {
     "/profile",
     "/support",
   ]);
-  const counterPaths = new Set([
-    "/billing",
-    "/order-prescriptions",
-    "/online-orders",
-    "/sales",
-    "/patients",
-  ]);
+  const counterPaths = new Set(["/billing", "/online-orders", "/sales", "/patients"]);
   let counterLabeled = false;
   const hospitalPaths = new Set(["/doctors", "/departments", "/wards"]);
   let hospitalLabeled = false;
@@ -141,7 +126,6 @@ export function AppRouter() {
       if (route.path === "/expenses") return expensesOpen;
       if (route.path === "/reports") return reportsOpen;
       if (route.path === "/billing") return billingOpen;
-      if (route.path === "/order-prescriptions") return orderPrescriptionsOpen;
       if (route.path === "/online-orders") return onlineOrdersOpen;
       if (route.path === "/sales") return salesOpen;
       if (route.path === "/patients") return patientsOpen;
@@ -215,7 +199,6 @@ export function AppRouter() {
                 route.path !== "/expenses" &&
                 route.path !== "/reports" &&
                 route.path !== "/billing" &&
-                route.path !== "/order-prescriptions" &&
                 route.path !== "/online-orders" &&
                 route.path !== "/sales" &&
                 route.path !== "/patients" &&
@@ -249,26 +232,6 @@ export function AppRouter() {
           <Route
             path="/billing"
             element={billingOpen ? <BillingPage /> : <Navigate to="/dashboard" replace />}
-          />
-          <Route
-            path="/order-prescriptions"
-            element={
-              orderPrescriptionsOpen ? (
-                <OrderPrescriptionsPage />
-              ) : (
-                <Navigate to="/dashboard" replace />
-              )
-            }
-          />
-          <Route
-            path="/order-prescriptions/:orderId"
-            element={
-              orderPrescriptionsOpen ? (
-                <OrderPrescriptionDetailPage />
-              ) : (
-                <Navigate to="/dashboard" replace />
-              )
-            }
           />
           <Route
             path="/online-orders"

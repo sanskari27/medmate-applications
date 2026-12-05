@@ -18,7 +18,6 @@ import { billingApi } from "@/features/billing";
 import { salesApi } from "@/features/sales";
 import { patientsApi } from "@/features/patients";
 import { expensesApi } from "@/features/expenses";
-import { orderPrescriptionsApi } from "@/features/order-prescriptions";
 import { onlineOrdersApi } from "@/features/online-orders";
 import { reportsApi } from "@/features/reports";
 import { dashboardApi } from "@/features/dashboard";
@@ -51,7 +50,6 @@ export function createAppStore() {
         salesApi.middleware,
         patientsApi.middleware,
         expensesApi.middleware,
-        orderPrescriptionsApi.middleware,
         onlineOrdersApi.middleware,
         reportsApi.middleware,
         dashboardApi.middleware,

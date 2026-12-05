@@ -5,16 +5,14 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Order status machine. Rx orders start in PRESCRIPTION_PENDING (admin), then
- * PHARMACIST_RX_PENDING, then CONFIRMATION_PENDING (pharmacy Online Orders). Non-Rx orders start
- * in CONFIRMATION_PENDING. Pharmacy accept moves to ASSIGNING_RIDER; the rider claims through to
- * DELIVERED. Reject at any gate cancels.
+ * Order status machine. Rx orders start in PRESCRIPTION_PENDING (admin). Admin approval and
+ * non-Rx checkout both land in CONFIRMATION_PENDING (pharmacy Online Orders). Pharmacy accept
+ * moves to ASSIGNING_RIDER; the rider claims through to DELIVERED. Reject at any gate cancels.
  */
 public final class OrderRules {
 
     public static final String PAYMENT_PENDING = "PAYMENT_PENDING";
     public static final String PRESCRIPTION_PENDING = "PRESCRIPTION_PENDING";
-    public static final String PHARMACIST_RX_PENDING = "PHARMACIST_RX_PENDING";
     public static final String CONFIRMATION_PENDING = "CONFIRMATION_PENDING";
     public static final String ASSIGNING_RIDER = "ASSIGNING_RIDER";
     public static final String RIDER_ASSIGNED = "RIDER_ASSIGNED";
@@ -22,22 +20,13 @@ public final class OrderRules {
     public static final String DELIVERED = "DELIVERED";
     public static final String CANCELLED = "CANCELLED";
 
-    public static final String ORDER_PRESCRIPTIONS_READ = "order-prescriptions:read";
-    public static final String ORDER_PRESCRIPTIONS_REVIEW = "order-prescriptions:review";
     public static final String ONLINE_ORDERS_READ = "online-orders:read";
     public static final String ONLINE_ORDERS_DECIDE = "online-orders:decide";
 
     private static final List<String> FLOW = List.of(
-            PRESCRIPTION_PENDING,
-            PHARMACIST_RX_PENDING,
-            CONFIRMATION_PENDING,
-            ASSIGNING_RIDER,
-            RIDER_ASSIGNED,
-            RIDER_ON_THE_WAY,
-            DELIVERED);
+            PRESCRIPTION_PENDING, CONFIRMATION_PENDING, ASSIGNING_RIDER, RIDER_ASSIGNED, RIDER_ON_THE_WAY, DELIVERED);
 
-    private static final Set<String> CANCELABLE =
-            Set.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, PHARMACIST_RX_PENDING, CONFIRMATION_PENDING);
+    private static final Set<String> CANCELABLE = Set.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, CONFIRMATION_PENDING);
 
     private OrderRules() {}
 

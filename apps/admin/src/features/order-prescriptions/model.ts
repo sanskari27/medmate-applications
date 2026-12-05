@@ -23,7 +23,6 @@ export function statusTone(status: string): string {
   switch (status) {
     case "CONFIRMATION_PENDING":
     case "PRESCRIPTION_PENDING":
-    case "PHARMACIST_RX_PENDING":
       return "bg-amber-bg text-gold-d";
     case "CANCELLED":
       return "bg-rose-bg text-rose";

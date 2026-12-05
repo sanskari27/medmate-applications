@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Start every app locally.
 # The pharmacy API uses the local Podman Postgres for its own database and the
-# production catalog database through an SSH tunnel. Pass --clone to replace the
-# local app database with a copy of production before startup, so Flyway can
-# migrate that copy and prove the pending migrations.
+# production catalog database through an SSH tunnel. Pass --clone to replace only
+# the local app database on Podman Postgres (localhost:5433/pharmacy_server) with a copy of
+# production before startup, so Flyway can migrate that copy and prove the
+# pending migrations. That Postgres login can own other databases; clone does
+# not drop, create, or restore those.
 # Admin and partner console have no database; their dev servers proxy to the local API.
 set -euo pipefail
 set -m
@@ -19,7 +21,7 @@ for arg in "$@"; do
     --clone) clone=1 ;;
     -h|--help)
       echo "Usage: scripts/dev-prod-db.sh [--clone]"
-      echo "  --clone  Replace the local app database with the production copy, then migrate it."
+      echo "  --clone  Replace only pharmacy_server on Podman Postgres (localhost:5433), then migrate it."
       exit 0
       ;;
     *)
@@ -31,10 +33,11 @@ done
 
 ssh_host="${MEDMATE_SSH_HOST:-medmate.kvm8}"
 db_port="${MEDMATE_PROD_DB_PORT:-15432}"
+local_host="${MEDMATE_LOCAL_DB_HOST:-localhost}"
 local_port="${MEDMATE_LOCAL_DB_PORT:-5433}"
-local_db="${MEDMATE_LOCAL_DB:-medmate_server}"
-local_user="${MEDMATE_LOCAL_DB_USER:-postgres}"
-local_password="${MEDMATE_LOCAL_DB_PASSWORD:-postgres}"
+local_db="${MEDMATE_LOCAL_DB:-pharmacy_server}"
+local_user="${LOCAL_PG_USER:-${MEDMATE_LOCAL_DB_USER:-postgres}}"
+local_password="${LOCAL_PG_PASSWORD:-${MEDMATE_LOCAL_DB_PASSWORD:-postgres}}"
 compose_file="${MEDMATE_LOCAL_COMPOSE:-/Volumes/SSD/appdata/containers/local-dev/compose.yaml}"
 ssh_opts=(-o RequestTTY=no -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30)
 env_file="$run_dir/pharmacy-prod.env"
@@ -107,7 +110,20 @@ stop_pharmacy() {
 }
 
 local_psql() {
-  PGPASSWORD="$local_password" psql -h 127.0.0.1 -p "$local_port" -U "$local_user" -v ON_ERROR_STOP=1 "$@"
+  PGPASSWORD="$local_password" psql -h "$local_host" -p "$local_port" -U "$local_user" -v ON_ERROR_STOP=1 "$@"
+}
+
+require_ident() {
+  local label="$1"
+  local name="$2"
+  if [[ ! "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "${label} must be one database name: ${name}" >&2
+    exit 1
+  fi
+}
+
+other_databases() {
+  local_psql -d postgres -Atqc "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> '${local_db}' ORDER BY 1"
 }
 
 running="$("$podman_bin" machine list --format '{{.Name}} {{.Running}}' 2>/dev/null || true)"
@@ -115,7 +131,7 @@ if ! printf '%s\n' "$running" | grep -Eq '^podman-machine-default\*?[[:space:]]+
   "$podman_bin" machine start podman-machine-default
 fi
 
-echo "Starting local Postgres on 127.0.0.1:${local_port}."
+echo "Starting local Postgres on ${local_host}:${local_port}."
 "$podman_bin" compose -f "$compose_file" up -d
 for _ in $(seq 1 40); do
   if local_psql -d postgres -c "SELECT 1" >/dev/null 2>&1; then
@@ -152,11 +168,11 @@ else
 fi
 
 app_db="$(
-  python3 - "$env_file" "$db_port" "$ssh_host" "$local_port" "$local_db" "$local_user" "$local_password" <<'PY'
+  python3 - "$env_file" "$db_port" "$ssh_host" "$local_host" "$local_port" "$local_db" "$local_user" "$local_password" <<'PY'
 import re, subprocess, sys
 from pathlib import Path
 
-env_path, db_port, ssh_host, local_port, local_db, local_user, local_password = sys.argv[1:]
+env_path, db_port, ssh_host, local_host, local_port, local_db, local_user, local_password = sys.argv[1:]
 
 def remote_file(path):
     return subprocess.check_output(
@@ -188,7 +204,7 @@ if not password:
 app_db = database_name(app["SPRING_DATASOURCE_URL"])
 catalog_db = database_name(app["MEDICINE_DATASOURCE_URL"])
 out = {
-    "SPRING_DATASOURCE_URL": f"jdbc:postgresql://127.0.0.1:{local_port}/{local_db}",
+    "SPRING_DATASOURCE_URL": f"jdbc:postgresql://{local_host}:{local_port}/{local_db}",
     "SPRING_DATASOURCE_USERNAME": local_user,
     "SPRING_DATASOURCE_PASSWORD": local_password,
     "MEDMATE_CATALOG_URL": f"jdbc:postgresql://127.0.0.1:{db_port}/{catalog_db}?sslmode=require",
@@ -230,18 +246,39 @@ if [[ -n "$api_pid" ]]; then
   stop_pharmacy "$api_pid"
 fi
 
+require_ident "Local database" "$local_db"
+if [[ "$local_db" == "postgres" ]]; then
+  echo "The app database cannot be the shared postgres database." >&2
+  exit 1
+fi
+
 if [[ "$clone" == 1 ]]; then
-  echo "Cloning production ${app_db} into local ${local_db}."
+  require_ident "Production database" "$app_db"
+  if [[ "$local_port" != "5433" ]]; then
+    echo "Clone only updates Podman Postgres on localhost:5433." >&2
+    exit 1
+  fi
+  echo "Replacing only ${local_db} on Podman Postgres ${local_host}:${local_port}. Other databases on this server stay as they are."
+  others_before="$run_dir/clone-databases-before"
+  others_after="$run_dir/clone-databases-after"
+  other_databases >"$others_before"
   local_psql -d postgres <<SQL
 SELECT pg_terminate_backend(pid)
 FROM pg_stat_activity
 WHERE datname = '${local_db}' AND pid <> pg_backend_pid();
-DROP DATABASE IF EXISTS ${local_db};
-CREATE DATABASE ${local_db};
+DROP DATABASE IF EXISTS "${local_db}";
+CREATE DATABASE "${local_db}";
 SQL
   ssh -T "${ssh_opts[@]}" "$ssh_host" \
-    "docker compose -f /opt/stack/postgres/compose.yaml exec -T postgres pg_dump -U postgres --no-owner --no-acl ${app_db}" \
-    | "$podman_bin" exec -i postgres psql -U postgres -d "$local_db" -v ON_ERROR_STOP=1 >/dev/null
+    "docker compose -f /opt/stack/postgres/compose.yaml exec -T postgres pg_dump -U postgres --no-owner --no-acl -d ${app_db}" \
+    | "$podman_bin" exec -i postgres psql -U postgres -d "$local_db" -v ON_ERROR_STOP=1 --single-transaction >/dev/null
+  other_databases >"$others_after"
+  if ! cmp -s "$others_before" "$others_after"; then
+    echo "Clone changed a database other than ${local_db}." >&2
+    diff -u "$others_before" "$others_after" >&2 || true
+    exit 1
+  fi
+  rm -f "$others_before" "$others_after"
   echo "Local ${local_db} now matches production ${app_db}. Flyway will apply any newer migrations on startup."
 else
   local_psql -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '${local_db}'" | grep -q 1 \
@@ -287,9 +324,9 @@ echo "Local apps are running."
 echo "  API              http://127.0.0.1:8080"
 echo "  Admin            http://127.0.0.1:3205"
 echo "  Partner console  http://127.0.0.1:3204"
-echo "App database: 127.0.0.1:${local_port}/${local_db}. Catalog reads and writes use production."
+echo "App database: ${local_host}:${local_port}/${local_db}. Catalog reads and writes use production."
 if [[ "$clone" == 1 ]]; then
-  echo "Started from a fresh production copy. Flyway migrates that local copy only."
+  echo "Started from a fresh production copy of ${local_db}. Flyway migrates that database only."
 else
   echo "Pass --clone to replace the local app database with production before migrating."
 fi

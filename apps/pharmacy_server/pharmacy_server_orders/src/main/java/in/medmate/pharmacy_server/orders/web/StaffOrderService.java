@@ -111,35 +111,11 @@ public class StaffOrderService {
     public OrderViews.Order adminDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
         requireAdminReviewer(actor);
         return decide(
-                orderId, body, OrderRules.PRESCRIPTION_PENDING, OrderRules.PHARMACIST_RX_PENDING, this::requireRxOrder);
+                orderId, body, OrderRules.PRESCRIPTION_PENDING, OrderRules.CONFIRMATION_PENDING, this::requireRxOrder);
     }
 
     public DocumentStore.Stored adminFile(AccountPrincipal actor, UUID orderId) {
         requireAdminReviewer(actor);
-        return openFile(orderId);
-    }
-
-    public OrderViews.OrderList pharmacyPrescriptions(AccountPrincipal actor) {
-        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
-        return OrderViews.OrderList.of(
-                views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.PHARMACIST_RX_PENDING))));
-    }
-
-    public OrderViews.Order pharmacyPrescriptionRead(AccountPrincipal actor, UUID orderId) {
-        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
-        return pharmacyRead(actor, orderId);
-    }
-
-    @Transactional
-    public OrderViews.Order pharmacyPrescriptionDecide(AccountPrincipal actor, UUID orderId, JsonNode body) {
-        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_REVIEW);
-        requirePharmacyOwns(actor, orderId);
-        return decide(orderId, body, OrderRules.PHARMACIST_RX_PENDING, OrderRules.CONFIRMATION_PENDING, ignored -> {});
-    }
-
-    public DocumentStore.Stored pharmacyPrescriptionFile(AccountPrincipal actor, UUID orderId) {
-        requirePharmacy(actor, OrderRules.ORDER_PRESCRIPTIONS_READ);
-        requirePharmacyOwns(actor, orderId);
         return openFile(orderId);
     }
 
@@ -313,7 +289,6 @@ public class StaffOrderService {
         }
         if ("forwarded".equalsIgnoreCase(filter)) {
             return List.of(
-                    OrderRules.PHARMACIST_RX_PENDING,
                     OrderRules.CONFIRMATION_PENDING,
                     OrderRules.ASSIGNING_RIDER,
                     OrderRules.RIDER_ASSIGNED,
@@ -326,7 +301,6 @@ public class StaffOrderService {
         if ("all".equalsIgnoreCase(filter)) {
             return List.of(
                     OrderRules.PRESCRIPTION_PENDING,
-                    OrderRules.PHARMACIST_RX_PENDING,
                     OrderRules.CONFIRMATION_PENDING,
                     OrderRules.ASSIGNING_RIDER,
                     OrderRules.RIDER_ASSIGNED,

@@ -84,27 +84,6 @@ public class StaffOrderController {
         return orders.adminDecide(Current.require(authentication), orderId, body);
     }
 
-    @GetMapping("/api/v1/pharmacy/order-prescriptions")
-    public OrderViews.OrderList pharmacyPrescriptions(Authentication authentication) {
-        return orders.pharmacyPrescriptions(Current.require(authentication));
-    }
-
-    @GetMapping("/api/v1/pharmacy/order-prescriptions/{orderId}")
-    public OrderViews.Order pharmacyPrescriptionRead(Authentication authentication, @PathVariable UUID orderId) {
-        return orders.pharmacyPrescriptionRead(Current.require(authentication), orderId);
-    }
-
-    @GetMapping("/api/v1/pharmacy/order-prescriptions/{orderId}/file")
-    public ResponseEntity<byte[]> pharmacyPrescriptionFile(Authentication authentication, @PathVariable UUID orderId) {
-        return file(orders.pharmacyPrescriptionFile(Current.require(authentication), orderId));
-    }
-
-    @PostMapping("/api/v1/pharmacy/order-prescriptions/{orderId}/decision")
-    public OrderViews.Order pharmacyPrescriptionDecide(
-            Authentication authentication, @PathVariable UUID orderId, @RequestBody JsonNode body) {
-        return orders.pharmacyPrescriptionDecide(Current.require(authentication), orderId, body);
-    }
-
     @GetMapping("/api/v1/pharmacy/online-orders")
     public OrderViews.OrderList onlineOrders(Authentication authentication) {
         return orders.onlineOrders(Current.require(authentication));

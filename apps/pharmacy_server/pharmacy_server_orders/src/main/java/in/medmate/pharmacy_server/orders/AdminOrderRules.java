@@ -19,7 +19,6 @@ public final class AdminOrderRules {
     private static final Set<String> STATUSES = Set.of(
             OrderRules.PAYMENT_PENDING,
             OrderRules.PRESCRIPTION_PENDING,
-            OrderRules.PHARMACIST_RX_PENDING,
             OrderRules.CONFIRMATION_PENDING,
             OrderRules.ASSIGNING_RIDER,
             OrderRules.RIDER_ASSIGNED,

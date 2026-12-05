@@ -115,15 +115,7 @@ class OrderIT {
         assertThat(adminQueue.get("orders")).hasSize(1);
         JsonNode adminApproved = post(
                 admin, "/api/v1/admin/order-prescriptions/" + orderId + "/decision", Map.of("decision", "approve"));
-        assertThat(adminApproved.get("status").asText()).isEqualTo("PHARMACIST_RX_PENDING");
-
-        JsonNode pharmacyRx = get(pharmacy, "/api/v1/pharmacy/order-prescriptions");
-        assertThat(pharmacyRx.get("orders")).hasSize(1);
-        JsonNode pharmacyVerified = post(
-                pharmacy,
-                "/api/v1/pharmacy/order-prescriptions/" + orderId + "/decision",
-                Map.of("decision", "verify"));
-        assertThat(pharmacyVerified.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
+        assertThat(adminApproved.get("status").asText()).isEqualTo("CONFIRMATION_PENDING");
 
         JsonNode online = get(pharmacy, "/api/v1/pharmacy/online-orders");
         assertThat(online.get("orders")).hasSize(1);
@@ -164,7 +156,6 @@ class OrderIT {
                         "RIDER_ASSIGNED",
                         "ASSIGNING_RIDER",
                         "CONFIRMATION_PENDING",
-                        "PHARMACIST_RX_PENDING",
                         "PRESCRIPTION_PENDING");
     }
 

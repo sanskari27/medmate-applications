@@ -12,10 +12,10 @@ class OrderRulesTest {
 
     @Test
     void theFlowAdvancesOneStepAtATime() {
-        assertThat(OrderRules.canReach("PRESCRIPTION_PENDING", "PHARMACIST_RX_PENDING"))
+        assertThat(OrderRules.canReach("PRESCRIPTION_PENDING", "CONFIRMATION_PENDING"))
                 .isTrue();
-        assertThat(OrderRules.canReach("PHARMACIST_RX_PENDING", "CONFIRMATION_PENDING"))
-                .isTrue();
+        assertThat(OrderRules.canReach("PRESCRIPTION_PENDING", "ASSIGNING_RIDER"))
+                .isFalse();
         assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "ASSIGNING_RIDER"))
                 .isTrue();
         assertThat(OrderRules.canReach("ASSIGNING_RIDER", "RIDER_ASSIGNED")).isTrue();
@@ -55,7 +55,6 @@ class OrderRulesTest {
         assertThat(OrderRules.finalStatus("RIDER_ON_THE_WAY")).isFalse();
         assertThat(OrderRules.cancellable("PAYMENT_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("PRESCRIPTION_PENDING")).isTrue();
-        assertThat(OrderRules.cancellable("PHARMACIST_RX_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("CONFIRMATION_PENDING")).isTrue();
         assertThat(OrderRules.cancellable("ASSIGNING_RIDER")).isFalse();
         assertThat(OrderRules.cancellable("DELIVERED")).isFalse();

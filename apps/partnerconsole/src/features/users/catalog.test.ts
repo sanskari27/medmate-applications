@@ -18,7 +18,6 @@ describe("staff permission catalog", () => {
     ]);
     expect(PERMISSION_AREAS[0]?.modules.map((module) => module.module)).toEqual([
       "Billing",
-      "Order Prescriptions",
       "Online Orders",
       "Sales",
       "CRM · Patients",
@@ -37,8 +36,6 @@ describe("staff permission catalog", () => {
     expect(PERMISSION_KEYS).toEqual([
       "billing:read",
       "billing:create",
-      "order-prescriptions:read",
-      "order-prescriptions:review",
       "online-orders:read",
       "online-orders:decide",
       "sales:read",
@@ -104,8 +101,8 @@ describe("staff permission catalog", () => {
       "Expenses",
       "Reports",
     ]);
-    expect(PERMISSION_KEYS).toHaveLength(57);
-    expect(accessLabel(["users:read", "support:write", "inventory:read"])).toBe("3 / 57");
+    expect(PERMISSION_KEYS).toHaveLength(55);
+    expect(accessLabel(["users:read", "support:write", "inventory:read"])).toBe("3 / 55");
     expect(togglePermission(["users:read"], "users:read")).toEqual([]);
     expect(togglePermission(["users:read"], "users:create")).toEqual([
       "users:read",
