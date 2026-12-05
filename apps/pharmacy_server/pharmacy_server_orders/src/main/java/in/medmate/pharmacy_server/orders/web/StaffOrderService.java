@@ -402,7 +402,8 @@ public class StaffOrderService {
                 order.updatedAt(),
                 order.events(),
                 new OrderViews.Payment(
-                        payment.provider(), payment.status(), payment.environment(), payment.orderId(), null));
+                        payment.provider(), payment.status(), payment.environment(), payment.orderId(), null),
+                order.checkoutOrderIds());
     }
 
     private static String money(BigDecimal value) {

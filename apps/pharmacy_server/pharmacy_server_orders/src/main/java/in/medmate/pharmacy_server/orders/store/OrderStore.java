@@ -53,7 +53,8 @@ public class OrderStore {
             Instant updatedAt,
             String paymentStatus,
             String cashfreeOrderId,
-            String paymentSessionId) {}
+            String paymentSessionId,
+            UUID checkoutId) {}
 
     public record PharmacyRow(
             UUID orderId,
@@ -183,11 +184,11 @@ public class OrderStore {
                           prescription_upload_id, status, status_note, rider_account_id, currency,
                           merchandise, delivery, discount, tax_total, platform_fee, handling_fee,
                           cod_fee, instant_fee, payable, created_at, updated_at,
-                          payment_status, cashfree_order_id, payment_session_id)
+                          payment_status, cashfree_order_id, payment_session_id, checkout_id)
                         VALUES (:id, :account, :address, :payment, :deliveryType, :coupon, :prescription,
                           :status, :note, :rider, :currency, :merchandise, :delivery, :discount, :tax,
                           :platform, :handling, :cod, :instant, :payable, :created, :updated,
-                          :paymentStatus, :cashfreeOrder, :paymentSession)
+                          :paymentStatus, :cashfreeOrder, :paymentSession, :checkout)
                         """)
                 .param("id", order.id())
                 .param("account", order.accountId())
@@ -214,6 +215,7 @@ public class OrderStore {
                 .param("paymentStatus", order.paymentStatus())
                 .param("cashfreeOrder", order.cashfreeOrderId(), Types.VARCHAR)
                 .param("paymentSession", order.paymentSessionId(), Types.VARCHAR)
+                .param("checkout", order.checkoutId())
                 .update();
         event(order.id(), order.status(), order.createdAt());
     }
@@ -308,6 +310,68 @@ public class OrderStore {
             event(orderId, nextStatus, now);
         }
         return updated;
+    }
+
+    /** Rewrites a paid checkout down to one pharmacy's share. Status stays whatever markPaid set. */
+    public void applyShare(
+            UUID orderId,
+            BigDecimal merchandise,
+            BigDecimal delivery,
+            BigDecimal discount,
+            BigDecimal taxTotal,
+            BigDecimal platformFee,
+            BigDecimal handlingFee,
+            BigDecimal codFee,
+            BigDecimal instantFee,
+            BigDecimal payable,
+            UUID prescriptionUploadId,
+            Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET merchandise = :merchandise, delivery = :delivery, discount = :discount,
+                            tax_total = :tax, platform_fee = :platform, handling_fee = :handling,
+                            cod_fee = :cod, instant_fee = :instant, payable = :payable,
+                            prescription_upload_id = :prescription, updated_at = :now
+                        WHERE id = :id
+                        """)
+                .param("merchandise", merchandise)
+                .param("delivery", delivery)
+                .param("discount", discount)
+                .param("tax", taxTotal)
+                .param("platform", platformFee)
+                .param("handling", handlingFee)
+                .param("cod", codFee)
+                .param("instant", instantFee)
+                .param("payable", payable)
+                .param("prescription", prescriptionUploadId)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
+    public void deleteLines(UUID orderId) {
+        jdbc.sql("DELETE FROM customer_order_line WHERE order_id = :id")
+                .param("id", orderId)
+                .update();
+    }
+
+    public void deletePharmacies(UUID orderId) {
+        jdbc.sql("DELETE FROM customer_order_pharmacy WHERE order_id = :id")
+                .param("id", orderId)
+                .update();
+    }
+
+    public List<UUID> checkoutOrderIds(UUID checkoutId) {
+        return jdbc.sql(
+                        """
+                        SELECT id FROM customer_order
+                        WHERE checkout_id = :checkout
+                        ORDER BY created_at ASC, id ASC
+                        """)
+                .param("checkout", checkoutId)
+                .query((rs, number) -> rs.getObject("id", UUID.class))
+                .list();
     }
 
     public int markPaymentFailed(UUID orderId, Instant now) {
@@ -698,7 +762,7 @@ public class OrderStore {
                        o.prescription_upload_id, o.status, o.status_note, o.rider_account_id, o.currency,
                        o.merchandise, o.delivery, o.discount, o.tax_total, o.platform_fee, o.handling_fee,
                        o.cod_fee, o.instant_fee, o.payable, o.created_at, o.updated_at,
-                       o.payment_status, o.cashfree_order_id, o.payment_session_id
+                       o.payment_status, o.cashfree_order_id, o.payment_session_id, o.checkout_id
                 FROM customer_order o
                 """
                 + tail;
@@ -730,7 +794,8 @@ public class OrderStore {
                 row.getTimestamp("updated_at").toInstant(),
                 row.getString("payment_status"),
                 row.getString("cashfree_order_id"),
-                row.getString("payment_session_id"));
+                row.getString("payment_session_id"),
+                row.getObject("checkout_id", UUID.class));
     }
 
     private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {

@@ -10,6 +10,7 @@ import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.store.PharmacyStore;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.OrderSplitRules;
 import in.medmate.pharmacy_server.orders.cashfree.CashfreeNotices;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
@@ -18,6 +19,8 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -68,23 +71,44 @@ public class OrderService {
             throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
         }
         boolean online = online(cart.paymentMethod());
-        UUID orderId = UUID.randomUUID();
+        List<Slice> slices = slices(cart);
         Instant now = clock.instant();
         UUID addressId =
                 addresses.selected(actor.id()).map(AddressStore.AddressRow::id).orElse(null);
-        CartViews.Totals totals = cart.totals();
-        boolean requiresPrescription = false;
-        for (CartViews.Line line : cart.lines()) {
-            if (line.requiresPrescription()) {
-                requiresPrescription = true;
-                break;
-            }
-        }
-        BigDecimal payable = amount(totals.payable());
+        BigDecimal payable = amount(cart.totals().payable());
         if (online && payable.compareTo(BigDecimal.ONE) < 0) {
             throw bad("Online payment needs at least 1.00");
         }
-        OrderStore.OrderRow order = new OrderStore.OrderRow(
+        if (!online) {
+            UUID checkoutId = UUID.randomUUID();
+            UUID first = null;
+            for (Slice slice : slices) {
+                UUID orderId = UUID.randomUUID();
+                insertSlice(
+                        orderId,
+                        checkoutId,
+                        actor.id(),
+                        addressId,
+                        cart.paymentMethod(),
+                        cart.deliveryType(),
+                        cart.coupon() == null ? null : cart.coupon().code(),
+                        slice.requiresPrescription() ? cart.prescriptionUploadId() : null,
+                        OrderRules.initialStatus(slice.requiresPrescription()),
+                        cart.totals().currency(),
+                        slice,
+                        now,
+                        "NOT_REQUIRED");
+                if (first == null) {
+                    first = orderId;
+                    wallets.onOrderPlaced(actor.id(), orderId);
+                }
+            }
+            cartStore.clear(actor.id(), now);
+            return read(first, orders.find(first).orElseThrow());
+        }
+        UUID orderId = UUID.randomUUID();
+        CartViews.Totals totals = cart.totals();
+        orders.insert(new OrderStore.OrderRow(
                 orderId,
                 actor.id(),
                 addressId,
@@ -92,7 +116,7 @@ public class OrderService {
                 cart.deliveryType(),
                 cart.coupon() == null ? null : cart.coupon().code(),
                 cart.prescriptionUploadId(),
-                online ? OrderRules.PAYMENT_PENDING : OrderRules.initialStatus(requiresPrescription),
+                OrderRules.PAYMENT_PENDING,
                 null,
                 null,
                 totals.currency(),
@@ -107,65 +131,16 @@ public class OrderService {
                 payable,
                 now,
                 now,
-                online ? "PENDING" : "NOT_REQUIRED",
+                "PENDING",
                 null,
-                null);
-        orders.insert(order);
-        Map<UUID, OrderStore.PharmacyRow> grouped = new java.util.LinkedHashMap<>();
-        for (CartViews.Line line : cart.lines()) {
-            if (line.assignedPharmacyId() == null || !line.available()) {
-                throw bad("Cart cannot be fulfilled");
-            }
-            orders.insertLine(new OrderStore.LineRow(
-                    orderId,
-                    line.productId(),
-                    line.name(),
-                    line.image(),
-                    line.qty(),
-                    line.assignedPharmacyId(),
-                    amount(line.onlinePrice()),
-                    amount(line.lineTotal()),
-                    line.requiresPrescription()));
-            grouped.computeIfAbsent(
-                    line.assignedPharmacyId(),
-                    key -> new OrderStore.PharmacyRow(
-                            orderId,
-                            key,
-                            null,
-                            null,
-                            BigDecimal.ZERO,
-                            BigDecimal.ZERO,
-                            BigDecimal.ZERO,
-                            BigDecimal.ZERO));
+                null,
+                orderId));
+        for (Slice slice : slices) {
+            writeSlice(orderId, slice);
         }
-        for (CartViews.StackPharmacy stackPharmacy : selectedStackPharmacies(cart)) {
-            OrderStore.PharmacyRow row = grouped.get(stackPharmacy.pharmacyId());
-            if (row != null) {
-                grouped.put(
-                        stackPharmacy.pharmacyId(),
-                        new OrderStore.PharmacyRow(
-                                orderId,
-                                stackPharmacy.pharmacyId(),
-                                stackPharmacy.name(),
-                                stackPharmacy.distanceKm(),
-                                amount(stackPharmacy.merchandise()),
-                                stackPharmacy.deliveryCharge() == null
-                                        ? BigDecimal.ZERO
-                                        : amount(stackPharmacy.deliveryCharge().amount()),
-                                amount(stackPharmacy.discount()),
-                                amount(stackPharmacy.payable())));
-            }
-        }
-        for (OrderStore.PharmacyRow row : grouped.values()) {
-            orders.insertPharmacy(row);
-        }
-        if (online) {
-            CashfreePayments.Session session = cashfree.openOrder(
-                    orderId, payable, cart.paymentMethod(), actor.id(), actor.phone(), actor.displayName());
-            orders.attachSession(orderId, session.orderId(), session.paymentSessionId(), now);
-        } else {
-            wallets.onOrderPlaced(actor.id(), orderId);
-        }
+        CashfreePayments.Session session = cashfree.openOrder(
+                orderId, payable, cart.paymentMethod(), actor.id(), actor.phone(), actor.displayName());
+        orders.attachSession(orderId, session.orderId(), session.paymentSessionId(), now);
         cartStore.clear(actor.id(), now);
         return read(orderId, orders.find(orderId).orElseThrow());
     }
@@ -260,16 +235,40 @@ public class OrderService {
         if (paid == null || expected.compareTo(paid) != 0) {
             throw bad("Payment amount does not match the order");
         }
-        boolean requiresPrescription = false;
-        for (OrderStore.LineRow line : orders.lines(order.id())) {
-            if (line.requiresPrescription()) {
-                requiresPrescription = true;
-                break;
+        Instant now = clock.instant();
+        List<OrderStore.PharmacyRow> pharmacyRows = orders.pharmacies(order.id());
+        List<OrderStore.LineRow> lineRows = orders.lines(order.id());
+        if (pharmacyRows.size() <= 1) {
+            boolean requiresPrescription = false;
+            for (OrderStore.LineRow line : lineRows) {
+                if (line.requiresPrescription()) {
+                    requiresPrescription = true;
+                    break;
+                }
             }
+            if (orders.markPaid(order.id(), OrderRules.initialStatus(requiresPrescription), now) == 1) {
+                wallets.onOrderPlaced(order.accountId(), order.id());
+            }
+            return;
         }
-        if (orders.markPaid(order.id(), OrderRules.initialStatus(requiresPrescription), clock.instant()) == 1) {
-            wallets.onOrderPlaced(order.accountId(), order.id());
+        List<StoredSlice> stored = storedSlices(order, pharmacyRows, lineRows);
+        StoredSlice first = stored.get(0);
+        if (orders.markPaid(order.id(), OrderRules.initialStatus(first.requiresPrescription()), now) != 1) {
+            return;
         }
+        rewrite(order.id(), first, first.requiresPrescription() ? order.prescriptionUploadId() : null, now);
+        UUID checkoutId = order.checkoutId() == null ? order.id() : order.checkoutId();
+        for (int index = 1; index < stored.size(); index++) {
+            StoredSlice slice = stored.get(index);
+            insertStored(
+                    UUID.randomUUID(),
+                    checkoutId,
+                    order,
+                    slice,
+                    slice.requiresPrescription() ? order.prescriptionUploadId() : null,
+                    now);
+        }
+        wallets.onOrderPlaced(order.accountId(), order.id());
     }
 
     private void settleFailed(String cashfreeOrderId) {
@@ -406,8 +405,284 @@ public class OrderService {
                 order.createdAt(),
                 order.updatedAt(),
                 events,
-                payment(order));
+                payment(order),
+                checkoutOrderIds(order));
     }
+
+    private List<UUID> checkoutOrderIds(OrderStore.OrderRow order) {
+        if (order.checkoutId() == null) {
+            return List.of();
+        }
+        List<UUID> ids = orders.checkoutOrderIds(order.checkoutId());
+        if (ids.size() <= 1) {
+            return List.of();
+        }
+        return ids;
+    }
+
+    private void insertSlice(
+            UUID orderId,
+            UUID checkoutId,
+            UUID accountId,
+            UUID addressId,
+            String paymentMethod,
+            String deliveryType,
+            String couponCode,
+            UUID prescriptionUploadId,
+            String status,
+            String currency,
+            Slice slice,
+            Instant now,
+            String paymentStatus) {
+        OrderSplitRules.Share share = slice.share();
+        orders.insert(new OrderStore.OrderRow(
+                orderId,
+                accountId,
+                addressId,
+                paymentMethod,
+                deliveryType,
+                couponCode,
+                prescriptionUploadId,
+                status,
+                null,
+                null,
+                currency,
+                share.merchandise(),
+                share.delivery(),
+                share.discount(),
+                share.taxTotal(),
+                share.platformFee(),
+                share.handlingFee(),
+                share.codFee(),
+                share.instantFee(),
+                share.payable(),
+                now,
+                now,
+                paymentStatus,
+                null,
+                null,
+                checkoutId));
+        writeSlice(orderId, slice);
+    }
+
+    private void insertStored(
+            UUID orderId,
+            UUID checkoutId,
+            OrderStore.OrderRow source,
+            StoredSlice slice,
+            UUID prescriptionUploadId,
+            Instant now) {
+        OrderSplitRules.Share share = slice.share();
+        orders.insert(new OrderStore.OrderRow(
+                orderId,
+                source.accountId(),
+                source.addressId(),
+                source.paymentMethod(),
+                source.deliveryType(),
+                source.couponCode(),
+                prescriptionUploadId,
+                OrderRules.initialStatus(slice.requiresPrescription()),
+                null,
+                null,
+                source.currency(),
+                share.merchandise(),
+                share.delivery(),
+                share.discount(),
+                share.taxTotal(),
+                share.platformFee(),
+                share.handlingFee(),
+                share.codFee(),
+                share.instantFee(),
+                share.payable(),
+                now,
+                now,
+                "PAID",
+                null,
+                null,
+                checkoutId));
+        for (OrderStore.LineRow line : slice.lines()) {
+            orders.insertLine(new OrderStore.LineRow(
+                    orderId,
+                    line.productId(),
+                    line.name(),
+                    line.image(),
+                    line.qty(),
+                    line.pharmacyId(),
+                    line.unitPrice(),
+                    line.lineTotal(),
+                    line.requiresPrescription()));
+        }
+        orders.insertPharmacy(pharmacyRow(orderId, slice));
+    }
+
+    private void rewrite(UUID orderId, StoredSlice slice, UUID prescriptionUploadId, Instant now) {
+        OrderSplitRules.Share share = slice.share();
+        orders.applyShare(
+                orderId,
+                share.merchandise(),
+                share.delivery(),
+                share.discount(),
+                share.taxTotal(),
+                share.platformFee(),
+                share.handlingFee(),
+                share.codFee(),
+                share.instantFee(),
+                share.payable(),
+                prescriptionUploadId,
+                now);
+        orders.deleteLines(orderId);
+        orders.deletePharmacies(orderId);
+        for (OrderStore.LineRow line : slice.lines()) {
+            orders.insertLine(line);
+        }
+        orders.insertPharmacy(pharmacyRow(orderId, slice));
+    }
+
+    private void writeSlice(UUID orderId, Slice slice) {
+        for (CartViews.Line line : slice.lines()) {
+            orders.insertLine(new OrderStore.LineRow(
+                    orderId,
+                    line.productId(),
+                    line.name(),
+                    line.image(),
+                    line.qty(),
+                    line.assignedPharmacyId(),
+                    amount(line.onlinePrice()),
+                    amount(line.lineTotal()),
+                    line.requiresPrescription()));
+        }
+        OrderSplitRules.Share share = slice.share();
+        orders.insertPharmacy(new OrderStore.PharmacyRow(
+                orderId,
+                share.pharmacyId(),
+                slice.name(),
+                slice.distanceKm(),
+                share.merchandise(),
+                share.delivery(),
+                share.discount(),
+                OrderSplitRules.goodsPayable(share)));
+    }
+
+    private static OrderStore.PharmacyRow pharmacyRow(UUID orderId, StoredSlice slice) {
+        OrderSplitRules.Share share = slice.share();
+        return new OrderStore.PharmacyRow(
+                orderId,
+                share.pharmacyId(),
+                slice.name(),
+                slice.distanceKm(),
+                share.merchandise(),
+                share.delivery(),
+                share.discount(),
+                OrderSplitRules.goodsPayable(share));
+    }
+
+    private List<Slice> slices(CartViews.Cart cart) {
+        Map<UUID, List<CartViews.Line>> byPharmacy = new LinkedHashMap<>();
+        for (CartViews.Line line : cart.lines()) {
+            if (line.assignedPharmacyId() == null || !line.available()) {
+                throw bad("Cart cannot be fulfilled");
+            }
+            byPharmacy
+                    .computeIfAbsent(line.assignedPharmacyId(), key -> new ArrayList<>())
+                    .add(line);
+        }
+        Map<UUID, CartViews.StackPharmacy> selected = new LinkedHashMap<>();
+        for (CartViews.StackPharmacy pharmacy : selectedStackPharmacies(cart)) {
+            selected.put(pharmacy.pharmacyId(), pharmacy);
+        }
+        List<UUID> pharmacyIds = new ArrayList<>(byPharmacy.keySet());
+        pharmacyIds.sort(Comparator.comparing(UUID::toString));
+        List<OrderSplitRules.Part> parts = new ArrayList<>();
+        for (UUID pharmacyId : pharmacyIds) {
+            CartViews.StackPharmacy stack = selected.get(pharmacyId);
+            if (stack == null) {
+                throw bad("Cart cannot be fulfilled");
+            }
+            parts.add(new OrderSplitRules.Part(
+                    pharmacyId,
+                    amount(stack.merchandise()),
+                    stack.deliveryCharge() == null
+                            ? BigDecimal.ZERO
+                            : amount(stack.deliveryCharge().amount()),
+                    amount(stack.discount())));
+        }
+        CartViews.Totals totals = cart.totals();
+        List<OrderSplitRules.Share> shares = OrderSplitRules.shares(
+                parts,
+                new OrderSplitRules.Fees(
+                        amount(totals.taxTotal()),
+                        amount(totals.platformFee()),
+                        amount(totals.handlingFee()),
+                        amount(totals.codFee()),
+                        amount(totals.instantFee())));
+        List<Slice> slices = new ArrayList<>();
+        for (OrderSplitRules.Share share : shares) {
+            CartViews.StackPharmacy stack = selected.get(share.pharmacyId());
+            List<CartViews.Line> lines = byPharmacy.get(share.pharmacyId());
+            boolean requiresPrescription = false;
+            for (CartViews.Line line : lines) {
+                if (line.requiresPrescription()) {
+                    requiresPrescription = true;
+                    break;
+                }
+            }
+            slices.add(new Slice(share, stack.name(), stack.distanceKm(), requiresPrescription, lines));
+        }
+        return slices;
+    }
+
+    private static List<StoredSlice> storedSlices(
+            OrderStore.OrderRow order, List<OrderStore.PharmacyRow> pharmacies, List<OrderStore.LineRow> lines) {
+        List<OrderStore.PharmacyRow> sorted = new ArrayList<>(pharmacies);
+        sorted.sort(Comparator.comparing(row -> row.pharmacyId().toString()));
+        List<OrderSplitRules.Part> parts = new ArrayList<>();
+        for (OrderStore.PharmacyRow row : sorted) {
+            parts.add(new OrderSplitRules.Part(row.pharmacyId(), row.merchandise(), row.delivery(), row.discount()));
+        }
+        List<OrderSplitRules.Share> shares = OrderSplitRules.shares(
+                parts,
+                new OrderSplitRules.Fees(
+                        order.taxTotal(),
+                        order.platformFee(),
+                        order.handlingFee(),
+                        order.codFee(),
+                        order.instantFee()));
+        Map<UUID, List<OrderStore.LineRow>> byPharmacy = new LinkedHashMap<>();
+        for (OrderStore.LineRow line : lines) {
+            byPharmacy
+                    .computeIfAbsent(line.pharmacyId(), key -> new ArrayList<>())
+                    .add(line);
+        }
+        List<StoredSlice> stored = new ArrayList<>();
+        for (int index = 0; index < sorted.size(); index++) {
+            OrderStore.PharmacyRow row = sorted.get(index);
+            List<OrderStore.LineRow> pharmacyLines = byPharmacy.getOrDefault(row.pharmacyId(), List.of());
+            boolean requiresPrescription = false;
+            for (OrderStore.LineRow line : pharmacyLines) {
+                if (line.requiresPrescription()) {
+                    requiresPrescription = true;
+                    break;
+                }
+            }
+            stored.add(new StoredSlice(
+                    shares.get(index), row.name(), row.distanceKm(), requiresPrescription, pharmacyLines));
+        }
+        return stored;
+    }
+
+    private record Slice(
+            OrderSplitRules.Share share,
+            String name,
+            Double distanceKm,
+            boolean requiresPrescription,
+            List<CartViews.Line> lines) {}
+
+    private record StoredSlice(
+            OrderSplitRules.Share share,
+            String name,
+            Double distanceKm,
+            boolean requiresPrescription,
+            List<OrderStore.LineRow> lines) {}
 
     private OrderViews.Payment payment(OrderStore.OrderRow order) {
         if (order.cashfreeOrderId() == null) {

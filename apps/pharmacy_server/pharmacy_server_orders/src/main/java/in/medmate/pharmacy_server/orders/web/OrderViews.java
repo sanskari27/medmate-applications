@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.orders.web;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -78,7 +79,8 @@ public final class OrderViews {
             Instant createdAt,
             Instant updatedAt,
             List<Event> events,
-            Payment payment) {}
+            Payment payment,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> checkoutOrderIds) {}
 
     /** Present for Cashfree checkouts. sessionId is set only while payment is still pending. */
     public record Payment(String provider, String status, String environment, String orderId, String sessionId) {}

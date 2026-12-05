@@ -180,7 +180,8 @@ class StaffOrderControllerTest {
                 NOW,
                 "PAID",
                 "cf-1",
-                "session-secret");
+                "session-secret",
+                null);
     }
 
     private static OrderViews.Order orderWithSession() {
@@ -215,7 +216,8 @@ class StaffOrderControllerTest {
                 Instant.parse("2026-03-01T10:00:00Z"),
                 NOW,
                 List.of(),
-                new OrderViews.Payment("cashfree", "PAID", "sandbox", "cf-1", "session-secret"));
+                new OrderViews.Payment("cashfree", "PAID", "sandbox", "cf-1", "session-secret"),
+                List.of());
     }
 
     private static AccountAuthentication admin() {

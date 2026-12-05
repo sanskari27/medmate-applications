@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.catalog.CatalogDatabase;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -123,7 +124,7 @@ class OrderIT {
                 post(pharmacy, "/api/v1/pharmacy/online-orders/" + orderId + "/decision", Map.of("decision", "accept"));
         assertThat(accepted.get("status").asText()).isEqualTo("ASSIGNING_RIDER");
 
-        JsonNode sales = get(pharmacy, "/api/v1/pharmacy/sales");
+        JsonNode sales = get(pharmacy, "/pharmacy/sales");
         assertThat(sales.get("sales")).isNotEmpty();
         JsonNode onlineSale = null;
         for (JsonNode row : sales.get("sales")) {
@@ -185,6 +186,71 @@ class OrderIT {
                 Map.of("decision", "reject", "reason", "Out of stock"));
         assertThat(rejected.get("status").asText()).isEqualTo("CANCELLED");
         assertThat(rejected.get("statusNote").asText()).isEqualTo("Out of stock");
+    }
+
+    @Test
+    void aMultiPharmacyCheckoutBecomesOneOrderPerPharmacy() throws Exception {
+        JsonNode nearSession = verify("9822001931", "pharmacy", "signup");
+        JsonNode farSession = verify("9822001932", "pharmacy", "signup");
+        JsonNode customerSession = verify("9822001933", "customer", "login");
+        String near = nearSession.get("account").get("pharmacyId").asText();
+        String far = farSession.get("account").get("pharmacyId").asText();
+        String customerId = customerSession.get("account").get("id").asText();
+        place(near, 12.9800, 77.6000);
+        place(far, 13.0200, 77.6200);
+        stock(near, "ORD2");
+        stock(far, "ORD1");
+        address(customerId);
+        pendingUpload(customerId);
+        String customer = token(customerSession);
+        String nearPharmacy = token(nearSession);
+
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD2", "qty", 1));
+        put(customer, "/api/v1/customer/cart/lines", Map.of("productId", "ORD1", "qty", 1));
+        put(customer, "/api/v1/customer/cart/prescription", Map.of("prescriptionUploadId", RX_UPLOAD));
+        put(customer, "/api/v1/customer/cart/payment-method", Map.of("type", "COD"));
+        JsonNode cart = put(customer, "/api/v1/customer/cart/delivery-type", Map.of("type", "STANDARD"));
+
+        post(customer, "/api/v1/customer/cart/checkout");
+        JsonNode listed = get(customer, "/api/v1/customer/orders");
+        assertThat(listed.get("orders")).hasSize(2);
+        assertThat(listed.get("stats").get("orders").asInt()).isEqualTo(2);
+        assertThat(listed.get("stats").get("active").asInt()).isEqualTo(2);
+
+        BigDecimal payable = BigDecimal.ZERO;
+        String confirmationId = null;
+        String prescriptionId = null;
+        for (JsonNode order : listed.get("orders")) {
+            assertThat(order.get("pharmacies")).hasSize(1);
+            assertThat(order.get("lines")).hasSize(1);
+            assertThat(order.get("checkoutOrderIds")).hasSize(2);
+            payable = payable.add(new BigDecimal(order.get("payable").asText()));
+            if ("CONFIRMATION_PENDING".equals(order.get("status").asText())) {
+                confirmationId = order.get("id").asText();
+                assertThat(order.get("pharmacies").get(0).get("pharmacyId").asText())
+                        .isEqualTo(near);
+            }
+            if ("PRESCRIPTION_PENDING".equals(order.get("status").asText())) {
+                prescriptionId = order.get("id").asText();
+                assertThat(order.get("pharmacies").get(0).get("pharmacyId").asText())
+                        .isEqualTo(far);
+            }
+        }
+        assertThat(payable)
+                .isEqualByComparingTo(cart.get("totals").get("payable").asText());
+        assertThat(confirmationId).isNotBlank();
+        assertThat(prescriptionId).isNotBlank();
+
+        JsonNode rejected = post(
+                nearPharmacy,
+                "/api/v1/pharmacy/online-orders/" + confirmationId + "/decision",
+                Map.of("decision", "reject", "reason", "Out of stock"));
+        assertThat(rejected.get("status").asText()).isEqualTo("CANCELLED");
+
+        JsonNode remaining = get(customer, "/api/v1/customer/orders/" + prescriptionId);
+        assertThat(remaining.get("status").asText()).isEqualTo("PRESCRIPTION_PENDING");
+        JsonNode after = get(customer, "/api/v1/customer/orders");
+        assertThat(after.get("stats").get("active").asInt()).isEqualTo(1);
     }
 
     @Test

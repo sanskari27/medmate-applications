@@ -16,6 +16,6 @@ headers {
 }
 
 docs {
-  Customer accounts only. Lists the customer's orders, newest first, with lines, pharmacy breakdown, billing, and the status event history.
+  Customer accounts only. Lists the customer's orders, newest first, with lines, pharmacy breakdown, billing, and the status event history. A checkout fulfilled by several pharmacies appears as one order per pharmacy. checkoutOrderIds, when present, lists every order from that single payment.
   Response also includes stats: orders (total count), active (not delivered or cancelled), spentOnDelivered (sum of payable for DELIVERED orders as a money string).
 }
