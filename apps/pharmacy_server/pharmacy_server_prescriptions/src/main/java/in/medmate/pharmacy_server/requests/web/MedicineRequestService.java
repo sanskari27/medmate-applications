@@ -16,6 +16,7 @@ import in.medmate.pharmacy_server.prescriptions.store.PrescriptionStore;
 import in.medmate.pharmacy_server.requests.MedicineRequestRules;
 import in.medmate.pharmacy_server.requests.store.MedicineRequestStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
 import in.medmate.pharmacy_server.stock.store.StockStore;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class MedicineRequestService {
     private final CartStore carts;
     private final CartService cart;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public MedicineRequestService(
             MedicineRequestStore requests,
@@ -58,7 +61,8 @@ public class MedicineRequestService {
             StockStore stock,
             CartStore carts,
             CartService cart,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.requests = requests;
         this.addresses = addresses;
         this.prescriptions = prescriptions;
@@ -67,6 +71,7 @@ public class MedicineRequestService {
         this.carts = carts;
         this.cart = cart;
         this.clock = clock;
+        this.events = events;
     }
 
     public MedicineRequestViews.Detail create(AccountPrincipal actor, JsonNode body) {
@@ -216,8 +221,14 @@ public class MedicineRequestService {
                 throw bad("Medicine is not stocked at a pharmacy");
             }
             updated = requests.complete(id, actor.id(), decision.productId(), label(found), clock.instant());
+            if (updated == 1) {
+                events.publishEvent(PushCopy.medicineAvailable(row.accountId(), id, label(found)));
+            }
         } else {
             updated = requests.reject(id, actor.id(), decision.reason(), clock.instant());
+            if (updated == 1) {
+                events.publishEvent(PushCopy.medicineRejected(row.accountId(), id, decision.reason()));
+            }
         }
         if (updated != 1) {
             throw conflict("This request is already reviewed");

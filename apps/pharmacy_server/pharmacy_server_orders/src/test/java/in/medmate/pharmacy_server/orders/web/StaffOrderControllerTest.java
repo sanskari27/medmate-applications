@@ -42,7 +42,12 @@ class StaffOrderControllerTest {
     private final DocumentStore documents = Mockito.mock(DocumentStore.class);
     private final OnlineInvoiceService invoices = Mockito.mock(OnlineInvoiceService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new StaffOrderController(new StaffOrderService(
-                    store, customerOrders, documents, invoices, Clock.fixed(NOW, java.time.ZoneOffset.UTC))))
+                    store,
+                    customerOrders,
+                    documents,
+                    invoices,
+                    Clock.fixed(NOW, java.time.ZoneOffset.UTC),
+                    Mockito.mock(org.springframework.context.ApplicationEventPublisher.class))))
             .setControllerAdvice(new ApiExceptionHandler())
             .build();
 

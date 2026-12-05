@@ -15,6 +15,7 @@ import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy_server.prescriptions.store.PrescriptionStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
 import in.medmate.pharmacy_server.stock.store.StockStore;
 import java.io.IOException;
 import java.time.Clock;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class PrescriptionService {
     private final CartStore carts;
     private final CartService cart;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public PrescriptionService(
             PrescriptionStore uploads,
@@ -57,7 +60,8 @@ public class PrescriptionService {
             StockStore stock,
             CartStore carts,
             CartService cart,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.uploads = uploads;
         this.documents = documents;
         this.catalog = catalog;
@@ -65,6 +69,7 @@ public class PrescriptionService {
         this.carts = carts;
         this.cart = cart;
         this.clock = clock;
+        this.events = events;
     }
 
     public PrescriptionViews.Detail upload(AccountPrincipal actor, MultipartFile file) {
@@ -205,6 +210,7 @@ public class PrescriptionService {
             if (uploads.reject(id, actor.id(), decision.reason(), now) != 1) {
                 throw conflict("This prescription is already reviewed");
             }
+            events.publishEvent(PushCopy.prescriptionRejected(upload.accountId(), id, decision.reason()));
             return detail(uploads.find(id).orElseThrow(PrescriptionService::missing));
         }
         List<String> productIds = new ArrayList<>();
@@ -228,6 +234,7 @@ public class PrescriptionService {
             uploads.insertLine(
                     id, line.productId(), names.getOrDefault(line.productId(), line.productId()), line.qty());
         }
+        events.publishEvent(PushCopy.prescriptionVerified(upload.accountId(), id));
         return detail(uploads.find(id).orElseThrow(PrescriptionService::missing));
     }
 

@@ -50,6 +50,8 @@ medmate:
       tax-total: 0.00
       cod-fee: 0.00
       instant-fee: 25.00
+  fcm:
+    credentials-json: ${MEDMATE_FCM_CREDENTIALS_JSON:}
   cashfree:
     app-id: ${CASHFREE_APP_ID:}
     secret: ${CASHFREE_SECRET:}

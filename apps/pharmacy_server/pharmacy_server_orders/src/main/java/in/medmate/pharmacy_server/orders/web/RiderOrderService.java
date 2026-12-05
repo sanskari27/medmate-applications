@@ -5,11 +5,14 @@ import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
+import in.medmate.pharmacy_server.shared.push.PushNotice;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,11 +26,14 @@ public class RiderOrderService {
     private final OrderStore orders;
     private final OrderService customerOrders;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public RiderOrderService(OrderStore orders, OrderService customerOrders, Clock clock) {
+    public RiderOrderService(
+            OrderStore orders, OrderService customerOrders, Clock clock, ApplicationEventPublisher events) {
         this.orders = orders;
         this.customerOrders = customerOrders;
         this.clock = clock;
+        this.events = events;
     }
 
     public OrderViews.OrderList list(AccountPrincipal actor) {
@@ -64,6 +70,7 @@ public class RiderOrderService {
         if (orders.claim(orderId, actor.id(), clock.instant()) != 1) {
             throw conflict("Order was already claimed");
         }
+        notifyOrder(current, OrderRules.RIDER_ASSIGNED);
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
 
@@ -87,6 +94,7 @@ public class RiderOrderService {
         if (orders.advanceForRider(orderId, actor.id(), from, to, clock.instant()) != 1) {
             throw conflict("Order status has changed");
         }
+        notifyOrder(current, to);
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
 
@@ -106,5 +114,12 @@ public class RiderOrderService {
 
     private static ApiProblem conflict(String detail) {
         return new ApiProblem(HttpStatus.CONFLICT, "Conflict", detail);
+    }
+
+    private void notifyOrder(OrderStore.OrderRow current, String next) {
+        for (PushNotice notice :
+                PushCopy.orderStatus(current.status(), next, current.accountId(), current.id(), null)) {
+            events.publishEvent(notice);
+        }
     }
 }

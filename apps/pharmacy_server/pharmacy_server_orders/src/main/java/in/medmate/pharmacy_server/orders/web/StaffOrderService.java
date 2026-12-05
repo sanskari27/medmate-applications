@@ -11,6 +11,8 @@ import in.medmate.pharmacy_server.orders.AdminOrderRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
+import in.medmate.pharmacy_server.shared.push.PushNotice;
 import in.medmate.pharmacy_server.shared.web.PageQuery;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,18 +37,21 @@ public class StaffOrderService {
     private final DocumentStore documents;
     private final OnlineInvoiceService invoices;
     private final java.time.Clock clock;
+    private final ApplicationEventPublisher events;
 
     public StaffOrderService(
             OrderStore orders,
             OrderService customerOrders,
             DocumentStore documents,
             OnlineInvoiceService invoices,
-            java.time.Clock clock) {
+            java.time.Clock clock,
+            ApplicationEventPublisher events) {
         this.orders = orders;
         this.customerOrders = customerOrders;
         this.documents = documents;
         this.invoices = invoices;
         this.clock = clock;
+        this.events = events;
     }
 
     public OrderViews.OrderList adminList(AccountPrincipal actor, String filter) {
@@ -149,6 +155,7 @@ public class StaffOrderService {
                     != 1) {
                 throw conflict("Order status has changed");
             }
+            notifyOrder(current, OrderRules.ASSIGNING_RIDER, null);
         } else {
             if (orders.advance(
                             orderId,
@@ -159,6 +166,7 @@ public class StaffOrderService {
                     != 1) {
                 throw conflict("Order status has changed");
             }
+            notifyOrder(current, OrderRules.CANCELLED, decision.reason());
         }
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
@@ -247,6 +255,7 @@ public class StaffOrderService {
         if (orders.advance(orderId, expectedFrom, target, note, clock.instant()) != 1) {
             throw conflict("Order status has changed");
         }
+        notifyOrder(current, target, note);
         return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
     }
 
@@ -441,5 +450,12 @@ public class StaffOrderService {
 
     private static ApiProblem conflict(String detail) {
         return new ApiProblem(HttpStatus.CONFLICT, "Conflict", detail);
+    }
+
+    private void notifyOrder(OrderStore.OrderRow current, String next, String note) {
+        for (PushNotice notice :
+                PushCopy.orderStatus(current.status(), next, current.accountId(), current.id(), note)) {
+            events.publishEvent(notice);
+        }
     }
 }

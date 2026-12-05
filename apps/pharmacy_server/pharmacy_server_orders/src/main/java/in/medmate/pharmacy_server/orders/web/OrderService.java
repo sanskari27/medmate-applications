@@ -14,6 +14,8 @@ import in.medmate.pharmacy_server.orders.OrderSplitRules;
 import in.medmate.pharmacy_server.orders.cashfree.CashfreeNotices;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
+import in.medmate.pharmacy_server.shared.push.PushNotice;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -43,6 +46,7 @@ public class OrderService {
     private final WalletService wallets;
     private final CashfreePayments cashfree;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public OrderService(
             OrderStore orders,
@@ -52,7 +56,8 @@ public class OrderService {
             PharmacyStore pharmacies,
             WalletService wallets,
             CashfreePayments cashfree,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.orders = orders;
         this.carts = carts;
         this.cartStore = cartStore;
@@ -61,6 +66,7 @@ public class OrderService {
         this.wallets = wallets;
         this.cashfree = cashfree;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -84,6 +90,7 @@ public class OrderService {
             UUID first = null;
             for (Slice slice : slices) {
                 UUID orderId = UUID.randomUUID();
+                String status = OrderRules.initialStatus(slice.requiresPrescription());
                 insertSlice(
                         orderId,
                         checkoutId,
@@ -93,11 +100,12 @@ public class OrderService {
                         cart.deliveryType(),
                         cart.coupon() == null ? null : cart.coupon().code(),
                         slice.requiresPrescription() ? cart.prescriptionUploadId() : null,
-                        OrderRules.initialStatus(slice.requiresPrescription()),
+                        status,
                         cart.totals().currency(),
                         slice,
                         now,
                         "NOT_REQUIRED");
+                notifyOrder(null, status, actor.id(), orderId, null);
                 if (first == null) {
                     first = orderId;
                     wallets.onOrderPlaced(actor.id(), orderId);
@@ -246,27 +254,34 @@ public class OrderService {
                     break;
                 }
             }
-            if (orders.markPaid(order.id(), OrderRules.initialStatus(requiresPrescription), now) == 1) {
+            String next = OrderRules.initialStatus(requiresPrescription);
+            if (orders.markPaid(order.id(), next, now) == 1) {
                 wallets.onOrderPlaced(order.accountId(), order.id());
+                notifyOrder(OrderRules.PAYMENT_PENDING, next, order.accountId(), order.id(), null);
             }
             return;
         }
         List<StoredSlice> stored = storedSlices(order, pharmacyRows, lineRows);
         StoredSlice first = stored.get(0);
-        if (orders.markPaid(order.id(), OrderRules.initialStatus(first.requiresPrescription()), now) != 1) {
+        String firstStatus = OrderRules.initialStatus(first.requiresPrescription());
+        if (orders.markPaid(order.id(), firstStatus, now) != 1) {
             return;
         }
+        notifyOrder(OrderRules.PAYMENT_PENDING, firstStatus, order.accountId(), order.id(), null);
         rewrite(order.id(), first, first.requiresPrescription() ? order.prescriptionUploadId() : null, now);
         UUID checkoutId = order.checkoutId() == null ? order.id() : order.checkoutId();
         for (int index = 1; index < stored.size(); index++) {
             StoredSlice slice = stored.get(index);
+            UUID extraId = UUID.randomUUID();
+            String status = OrderRules.initialStatus(slice.requiresPrescription());
             insertStored(
-                    UUID.randomUUID(),
+                    extraId,
                     checkoutId,
                     order,
                     slice,
                     slice.requiresPrescription() ? order.prescriptionUploadId() : null,
                     now);
+            notifyOrder(null, status, order.accountId(), extraId, null);
         }
         wallets.onOrderPlaced(order.accountId(), order.id());
     }
@@ -317,6 +332,7 @@ public class OrderService {
         if (orders.advance(orderId, current.status(), OrderRules.CANCELLED, clock.instant()) != 1) {
             throw conflict("Order status has changed");
         }
+        notifyOrder(current.status(), OrderRules.CANCELLED, actor.id(), orderId, null);
         return read(orderId, orders.find(orderId).orElseThrow());
     }
 
@@ -807,5 +823,11 @@ public class OrderService {
 
     private static ApiProblem conflict(String detail) {
         return new ApiProblem(HttpStatus.CONFLICT, "Conflict", detail);
+    }
+
+    private void notifyOrder(String previous, String next, UUID accountId, UUID orderId, String note) {
+        for (PushNotice notice : PushCopy.orderStatus(previous, next, accountId, orderId, note)) {
+            events.publishEvent(notice);
+        }
     }
 }

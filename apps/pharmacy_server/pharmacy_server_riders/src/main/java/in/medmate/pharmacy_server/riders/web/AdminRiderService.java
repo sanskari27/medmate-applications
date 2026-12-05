@@ -9,6 +9,7 @@ import in.medmate.pharmacy_server.riders.RiderRules;
 import in.medmate.pharmacy_server.riders.RiderVerificationStatus;
 import in.medmate.pharmacy_server.riders.store.RiderStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
+import in.medmate.pharmacy_server.shared.push.PushCopy;
 import in.medmate.pharmacy_server.shared.web.PageQuery;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,11 +31,14 @@ public class AdminRiderService {
     private final RiderStore riders;
     private final DocumentStore documents;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public AdminRiderService(RiderStore riders, DocumentStore documents, Clock clock) {
+    public AdminRiderService(
+            RiderStore riders, DocumentStore documents, Clock clock, ApplicationEventPublisher events) {
         this.riders = riders;
         this.documents = documents;
         this.clock = clock;
+        this.events = events;
     }
 
     public RiderViews.RiderList list(AccountPrincipal actor, String rawStatus, PageQuery page) {
@@ -123,6 +128,11 @@ public class AdminRiderService {
                 ? RiderVerificationStatus.APPROVED
                 : RiderVerificationStatus.REJECTED;
         riders.review(accountId, status, storedComment, actor.id(), clock.instant());
+        if (status == RiderVerificationStatus.APPROVED) {
+            events.publishEvent(PushCopy.riderApproved(accountId));
+        } else {
+            events.publishEvent(PushCopy.riderRejected(accountId, storedComment));
+        }
         RiderStore.ProfileRow updated = riders.find(accountId).orElseThrow(AdminRiderService::missing);
         return new RiderViews.ReviewResponse(
                 updated.accountId().toString(), updated.status().wire(), updated.reviewComment(), updated.online());

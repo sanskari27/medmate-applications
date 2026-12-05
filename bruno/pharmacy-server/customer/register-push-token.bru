@@ -1,0 +1,43 @@
+meta {
+  name: Register customer push token
+  type: http
+  seq: 19
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/push-token
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "token": "example-customer-fcm-token-value",
+    "platform": "ANDROID"
+  }
+}
+
+tests {
+  test("a customer registers an FCM token", function() {
+    if (!bru.getEnvVar("accessToken")) {
+      expect(res.getStatus()).to.equal(401);
+      expect(res.body.detail).to.equal("Sign in is required");
+      return;
+    }
+    if (res.getStatus() === 403) {
+      expect(res.body.detail).to.equal("This action is not allowed.");
+      return;
+    }
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Customer accounts only. Stores the device FCM registration token. The same token moved to this account replaces any earlier owner.
+}
