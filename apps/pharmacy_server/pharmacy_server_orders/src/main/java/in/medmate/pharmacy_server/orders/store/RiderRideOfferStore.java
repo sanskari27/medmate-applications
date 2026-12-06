@@ -23,7 +23,15 @@ public class RiderRideOfferStore {
     }
 
     public record RideOffer(
-            UUID riderId, UUID orderId, String status, int distanceMeters, int durationSeconds, Instant expiresAt) {}
+            UUID riderId,
+            UUID orderId,
+            String status,
+            int distanceMeters,
+            int durationSeconds,
+            int tripMeters,
+            int tripDurationSeconds,
+            int earnRupees,
+            Instant expiresAt) {}
 
     public record OpenPin(UUID orderId, double radiusKm, double latitude, double longitude) {}
 
@@ -39,7 +47,8 @@ public class RiderRideOfferStore {
     public Optional<RideOffer> lockOffered(UUID riderId) {
         return jdbc.sql(
                         """
-                        SELECT rider_id, order_id, status, distance_meters, duration_seconds, expires_at
+                        SELECT rider_id, order_id, status, distance_meters, duration_seconds,
+                               trip_meters, trip_duration_seconds, earn_rupees, expires_at
                         FROM rider_ride_offers
                         WHERE rider_id = :rider AND status = 'OFFERED'
                         FOR UPDATE
@@ -52,7 +61,8 @@ public class RiderRideOfferStore {
     public Optional<RideOffer> lock(UUID riderId, UUID orderId) {
         return jdbc.sql(
                         """
-                        SELECT rider_id, order_id, status, distance_meters, duration_seconds, expires_at
+                        SELECT rider_id, order_id, status, distance_meters, duration_seconds,
+                               trip_meters, trip_duration_seconds, earn_rupees, expires_at
                         FROM rider_ride_offers
                         WHERE rider_id = :rider AND order_id = :order
                         FOR UPDATE
@@ -77,17 +87,31 @@ public class RiderRideOfferStore {
     }
 
     public int saveOffered(
-            UUID riderId, UUID orderId, int distanceMeters, int durationSeconds, Instant expiresAt, Instant now) {
+            UUID riderId,
+            UUID orderId,
+            int distanceMeters,
+            int durationSeconds,
+            int tripMeters,
+            int tripDurationSeconds,
+            int earnRupees,
+            Instant expiresAt,
+            Instant now) {
         return jdbc.sql(
                         """
                         INSERT INTO rider_ride_offers (
-                          rider_id, order_id, status, distance_meters, duration_seconds, expires_at,
+                          rider_id, order_id, status, distance_meters, duration_seconds,
+                          trip_meters, trip_duration_seconds, earn_rupees, expires_at,
                           created_at, updated_at)
-                        VALUES (:rider, :order, 'OFFERED', :meters, :seconds, :expires, :now, :now)
+                        VALUES (
+                          :rider, :order, 'OFFERED', :meters, :seconds,
+                          :tripMeters, :tripSeconds, :earn, :expires, :now, :now)
                         ON CONFLICT (rider_id, order_id) DO UPDATE
                         SET status = 'OFFERED',
                             distance_meters = EXCLUDED.distance_meters,
                             duration_seconds = EXCLUDED.duration_seconds,
+                            trip_meters = EXCLUDED.trip_meters,
+                            trip_duration_seconds = EXCLUDED.trip_duration_seconds,
+                            earn_rupees = EXCLUDED.earn_rupees,
                             expires_at = EXCLUDED.expires_at,
                             updated_at = EXCLUDED.updated_at
                         WHERE rider_ride_offers.status IN ('OFFERED', 'EXPIRED')
@@ -96,6 +120,9 @@ public class RiderRideOfferStore {
                 .param("order", orderId)
                 .param("meters", distanceMeters)
                 .param("seconds", durationSeconds)
+                .param("tripMeters", tripMeters)
+                .param("tripSeconds", tripDurationSeconds)
+                .param("earn", earnRupees)
                 .param("expires", Timestamp.from(expiresAt))
                 .param("now", Timestamp.from(now))
                 .update();
@@ -190,6 +217,9 @@ public class RiderRideOfferStore {
                 rs.getString("status"),
                 rs.getInt("distance_meters"),
                 rs.getInt("duration_seconds"),
+                rs.getInt("trip_meters"),
+                rs.getInt("trip_duration_seconds"),
+                rs.getInt("earn_rupees"),
                 rs.getTimestamp("expires_at").toInstant());
     }
 

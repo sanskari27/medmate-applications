@@ -3,14 +3,18 @@ package in.medmate.pharmacy_server.orders.web;
 import in.medmate.pharmacy_server.orders.OfferCopy;
 import in.medmate.pharmacy_server.orders.OfferWaveRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.RiderPay;
+import in.medmate.pharmacy_server.orders.TripMeasure;
 import in.medmate.pharmacy_server.orders.maps.RoadMatrix;
 import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
+import in.medmate.pharmacy_server.riders.RiderWorkRates;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
+import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.shared.push.PushAudience;
 import in.medmate.pharmacy_server.shared.push.PushNotice;
 import java.time.Clock;
@@ -42,6 +46,7 @@ public class OfferDispatch {
     private final RiderLocationIndex locations;
     private final RiderLive live;
     private final RoadMatrix roads;
+    private final RiderWorkRatesStore rates;
     private final DispatchSettings settings;
     private final OfferMetrics metrics;
     private final ApplicationEventPublisher events;
@@ -55,6 +60,7 @@ public class OfferDispatch {
             RiderLocationIndex locations,
             RiderLive live,
             RoadMatrix roads,
+            RiderWorkRatesStore rates,
             DispatchSettings settings,
             OfferMetrics metrics,
             ApplicationEventPublisher events,
@@ -66,6 +72,7 @@ public class OfferDispatch {
         this.locations = locations;
         this.live = live;
         this.roads = roads;
+        this.rates = rates;
         this.settings = settings;
         this.metrics = metrics;
         this.events = events;
@@ -131,6 +138,7 @@ public class OfferDispatch {
         if (pin == null) {
             return new Ranked(radius, List.of(), List.of());
         }
+        TripMeasure.Trip trip = trip(orderId, pin);
         List<RiderFix> nearby = locations.nearby(pin.latitude(), pin.longitude(), radius, now);
         Set<UUID> denied = nearby.isEmpty() ? Set.of() : rideOffers.deniedRiders(orderId);
         List<RiderFix> chosen = new ArrayList<>();
@@ -166,14 +174,30 @@ public class OfferDispatch {
                     rider.riderId(),
                     PushAudience.RIDER,
                     "New delivery",
-                    rider.meters() + " m, " + Math.max(1, rider.seconds() / 60) + " min",
+                    "You earn ₹" + earn(trip.meters()),
                     "order_available",
                     orderId.toString(),
-                    Map.of(
-                            "distanceMeters", Integer.toString(rider.meters()),
-                            "durationSeconds", Integer.toString(rider.seconds()))));
+                    RiderPay.pushData(rider.meters(), rider.seconds(), earn(trip.meters()), trip.meters())));
         }
         return new Ranked(radius, ids, notices);
+    }
+
+    private TripMeasure.Trip trip(UUID orderId, OrderStore.Geo pharmacy) {
+        OrderStore.OrderRow row = orders.find(orderId).orElse(null);
+        if (row == null) {
+            return new TripMeasure.Trip(0, 0);
+        }
+        OrderStore.Geo drop = orders.addressPin(row.addressId()).orElse(null);
+        if (drop == null || drop.latitude() == null || drop.longitude() == null) {
+            return new TripMeasure.Trip(0, 0);
+        }
+        return TripMeasure.between(roads, pharmacy.latitude(), pharmacy.longitude(), drop.latitude(), drop.longitude());
+    }
+
+    private int earn(int tripMeters) {
+        RiderWorkRates.Amounts amounts = rates.read();
+        if (amounts == null) amounts = RiderWorkRates.empty();
+        return RiderPay.earnRupees(amounts.perOrderRupees(), amounts.perKmRupees(), tripMeters);
     }
 
     private Map<UUID, RoadMatrix.Leg> legs(List<RiderFix> riders, OrderStore.Geo pin) {

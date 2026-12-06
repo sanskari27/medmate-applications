@@ -435,6 +435,19 @@ public class OrderStore {
 
     public record Geo(Double latitude, Double longitude) {}
 
+    /** One pharmacy stop on an order that is being offered to a rider. */
+    public record OfferStop(
+            String pharmacyName,
+            String pharmacyCity,
+            double pharmacyLat,
+            double pharmacyLng,
+            String dropLine2,
+            String dropCity,
+            Double dropLat,
+            Double dropLng,
+            int pickupCount,
+            boolean requiresPrescription) {}
+
     public record Pickup(UUID orderId, Double latitude, Double longitude) {}
 
     public record ActiveRider(UUID orderId, UUID riderId) {}
@@ -457,6 +470,37 @@ public class OrderStore {
                 .param("id", orderId)
                 .query(OrderStore::geo)
                 .list();
+    }
+
+    public List<OfferStop> offerStops(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT p.name AS pharmacy_name, p.city AS pharmacy_city, p.latitude, p.longitude,
+                               a.line2 AS drop_line2, a.city AS drop_city, a.latitude AS drop_lat, a.longitude AS drop_lng,
+                               (SELECT COUNT(*) FROM customer_order_pharmacy counted
+                                 WHERE counted.order_id = o.id) AS pickup_count,
+                               EXISTS (
+                                 SELECT 1 FROM customer_order_line line
+                                 WHERE line.order_id = o.id AND line.requires_prescription
+                               ) AS requires_prescription
+                        FROM customer_order o
+                        JOIN customer_order_pharmacy link ON link.order_id = o.id
+                        JOIN pharmacy p ON p.id = link.pharmacy_id
+                        LEFT JOIN customer_delivery_address a ON a.id = o.address_id
+                        WHERE o.id = :id
+                          AND p.latitude IS NOT NULL
+                          AND p.longitude IS NOT NULL
+                        """)
+                .param("id", orderId)
+                .query(OrderStore::offerStop)
+                .list();
+    }
+
+    public void setRiderEarn(UUID orderId, int earnRupees) {
+        jdbc.sql("UPDATE customer_order SET rider_earn_rupees = :earn WHERE id = :id")
+                .param("earn", earnRupees)
+                .param("id", orderId)
+                .update();
     }
 
     public Optional<Geo> addressPin(UUID addressId) {
@@ -839,6 +883,20 @@ public class OrderStore {
             event(orderId, to, now);
         }
         return updated;
+    }
+
+    private static OfferStop offerStop(ResultSet rs, int row) throws SQLException {
+        return new OfferStop(
+                rs.getString("pharmacy_name"),
+                rs.getString("pharmacy_city"),
+                rs.getDouble("latitude"),
+                rs.getDouble("longitude"),
+                rs.getString("drop_line2"),
+                rs.getString("drop_city"),
+                (Double) rs.getObject("drop_lat"),
+                (Double) rs.getObject("drop_lng"),
+                rs.getInt("pickup_count"),
+                rs.getBoolean("requires_prescription"));
     }
 
     private static Geo geo(ResultSet rs, int row) throws SQLException {

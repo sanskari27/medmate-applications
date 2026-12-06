@@ -4,9 +4,14 @@ import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.RideOfferRules;
+import in.medmate.pharmacy_server.orders.RiderPay;
+import in.medmate.pharmacy_server.orders.TripMeasure;
+import in.medmate.pharmacy_server.orders.maps.RoadMatrix;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
+import in.medmate.pharmacy_server.riders.RiderWorkRates;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
+import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
@@ -45,6 +50,8 @@ public class RideOfferService {
     private final RiderLocationIndex locations;
     private final RiderLive live;
     private final DispatchSettings dispatch;
+    private final RoadMatrix roads;
+    private final RiderWorkRatesStore rates;
     private final Clock clock;
 
     public RideOfferService(
@@ -54,6 +61,8 @@ public class RideOfferService {
             RiderLocationIndex locations,
             RiderLive live,
             DispatchSettings dispatch,
+            RoadMatrix roads,
+            RiderWorkRatesStore rates,
             Clock clock) {
         this.offers = offers;
         this.orders = orders;
@@ -61,6 +70,8 @@ public class RideOfferService {
         this.locations = locations;
         this.live = live;
         this.dispatch = dispatch;
+        this.roads = roads;
+        this.rates = rates;
         this.clock = clock;
     }
 
@@ -86,6 +97,7 @@ public class RideOfferService {
         if (!offer.expiresAt().isAfter(now)) {
             throw conflict("Ride offer has expired");
         }
+        orders.setRiderEarn(orderId, offer.earnRupees());
         return riderOrders.claim(actor, orderId);
     }
 
@@ -109,7 +121,7 @@ public class RideOfferService {
         if (held.isPresent()) {
             RiderRideOfferStore.RideOffer offer = held.get();
             if (offer.expiresAt().isAfter(now) && assigning(offer.orderId())) {
-                return view(offer);
+                return view(riderId, offer);
             }
             offers.expire(riderId, offer.orderId(), now);
         }
@@ -120,23 +132,38 @@ public class RideOfferService {
             return none();
         }
         RideOfferRules.Attached attached = chosen.get();
+        OrderStore.OfferStop stop = nearestStop(orders.offerStops(attached.orderId()), locations.get(riderId));
+        TripMeasure.Trip trip = tripFrom(stop);
+        int earn = earnFor(trip.meters());
         int wrote = offers.saveOffered(
                 riderId,
                 attached.orderId(),
                 attached.distanceMeters(),
                 attached.durationSeconds(),
+                trip.meters(),
+                trip.seconds(),
+                earn,
                 attached.expiresAt(),
                 now);
         if (wrote != 1) {
             return none();
         }
-        log.info("Offered ride rider={} order={} meters={}", riderId, attached.orderId(), attached.distanceMeters());
+        log.info(
+                "Offered ride rider={} order={} meters={} earn={}",
+                riderId,
+                attached.orderId(),
+                attached.distanceMeters(),
+                earn);
         return new RideOfferViews.Poll(
                 dispatch.pollSeconds(),
-                new RideOfferViews.Offer(
+                card(
                         attached.orderId(),
+                        stop,
                         attached.distanceMeters(),
                         attached.durationSeconds(),
+                        trip.meters(),
+                        trip.seconds(),
+                        earn,
                         attached.expiresAt()));
     }
 
@@ -177,11 +204,75 @@ public class RideOfferService {
         return new RideOfferViews.Poll(dispatch.pollSeconds(), null);
     }
 
-    private RideOfferViews.Poll view(RiderRideOfferStore.RideOffer offer) {
+    private RideOfferViews.Poll view(UUID riderId, RiderRideOfferStore.RideOffer offer) {
+        OrderStore.OfferStop stop = nearestStop(orders.offerStops(offer.orderId()), locations.get(riderId));
         return new RideOfferViews.Poll(
                 dispatch.pollSeconds(),
-                new RideOfferViews.Offer(
-                        offer.orderId(), offer.distanceMeters(), offer.durationSeconds(), offer.expiresAt()));
+                card(
+                        offer.orderId(),
+                        stop,
+                        offer.distanceMeters(),
+                        offer.durationSeconds(),
+                        offer.tripMeters(),
+                        offer.tripDurationSeconds(),
+                        offer.earnRupees(),
+                        offer.expiresAt()));
+    }
+
+    private int earnFor(int tripMeters) {
+        RiderWorkRates.Amounts amounts = rates.read();
+        if (amounts == null) amounts = RiderWorkRates.empty();
+        return RiderPay.earnRupees(amounts.perOrderRupees(), amounts.perKmRupees(), tripMeters);
+    }
+
+    private TripMeasure.Trip tripFrom(OrderStore.OfferStop stop) {
+        if (stop == null || stop.dropLat() == null || stop.dropLng() == null) {
+            return new TripMeasure.Trip(0, 0);
+        }
+        return TripMeasure.between(
+                roads, stop.pharmacyLat(), stop.pharmacyLng(), stop.dropLat(), stop.dropLng());
+    }
+
+    private static OrderStore.OfferStop nearestStop(List<OrderStore.OfferStop> stops, RiderFix fix) {
+        if (stops == null || stops.isEmpty()) return null;
+        OrderStore.OfferStop best = null;
+        double bestKm = Double.MAX_VALUE;
+        for (OrderStore.OfferStop stop : stops) {
+            if (fix == null) return stop;
+            double km = RiderLocationRules.haversineKm(
+                    fix.latitude(), fix.longitude(), stop.pharmacyLat(), stop.pharmacyLng());
+            if (best == null || km < bestKm) {
+                best = stop;
+                bestKm = km;
+            }
+        }
+        return best;
+    }
+
+    private static RideOfferViews.Offer card(
+            UUID orderId,
+            OrderStore.OfferStop stop,
+            int pickupMeters,
+            int pickupSeconds,
+            int tripMeters,
+            int tripSeconds,
+            int earnRupees,
+            Instant expiresAt) {
+        String name = stop == null || stop.pharmacyName() == null ? "" : stop.pharmacyName();
+        String area = stop == null || stop.pharmacyCity() == null ? "" : stop.pharmacyCity();
+        return new RideOfferViews.Offer(
+                orderId,
+                earnRupees,
+                pickupMeters,
+                pickupSeconds,
+                tripMeters,
+                tripSeconds,
+                stop == null ? 0 : stop.pickupCount(),
+                name,
+                area,
+                stop == null ? "" : RiderPay.dropArea(stop.dropLine2(), stop.dropCity()),
+                stop != null && stop.requiresPrescription(),
+                expiresAt);
     }
 
     private static void requireRider(AccountPrincipal actor) {
