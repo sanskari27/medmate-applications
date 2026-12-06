@@ -251,6 +251,12 @@ class RiderRulesTest {
                 .isNull();
         assertThat(RiderRules.presenceProblem(false, RiderVerificationStatus.INCOMPLETE))
                 .isNull();
+        assertThat(RiderRules.presenceProblem(false, RiderVerificationStatus.APPROVED, true))
+                .isEqualTo("Your ride is in progress");
+        assertThat(RiderRules.presenceProblem(false, RiderVerificationStatus.APPROVED, false))
+                .isNull();
+        assertThat(RiderRules.presenceProblem(true, RiderVerificationStatus.APPROVED, true))
+                .isNull();
         assertThat(RiderRules.reviewCommentProblem(true, " ")).isEqualTo("A comment is required");
         assertThat(RiderRules.reviewCommentProblem(false, null)).isNull();
     }

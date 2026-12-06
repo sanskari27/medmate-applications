@@ -87,7 +87,7 @@ public class RiderProfileService {
         }
         boolean online = body.get("online").asBoolean();
         RiderStore.ProfileRow row = riders.find(actor.id()).orElseThrow(RiderProfileService::missing);
-        String problem = RiderRules.presenceProblem(online, row.status());
+        String problem = RiderRules.presenceProblem(online, row.status(), live.busy(actor.id()));
         if (problem != null) {
             throw conflict(problem);
         }

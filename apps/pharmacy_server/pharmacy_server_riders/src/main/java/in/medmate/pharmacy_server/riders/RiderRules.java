@@ -253,8 +253,12 @@ public final class RiderRules {
     }
 
     public static String presenceProblem(boolean online, RiderVerificationStatus status) {
+        return presenceProblem(online, status, false);
+    }
+
+    public static String presenceProblem(boolean online, RiderVerificationStatus status, boolean activeOrder) {
         if (!online) {
-            return null;
+            return activeOrder ? "Your ride is in progress" : null;
         }
         if (status != RiderVerificationStatus.APPROVED) {
             return "Rider is not approved";

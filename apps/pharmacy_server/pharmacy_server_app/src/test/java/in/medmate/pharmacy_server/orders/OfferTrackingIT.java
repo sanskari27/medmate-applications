@@ -150,17 +150,35 @@ class OfferTrackingIT {
     }
 
     @Test
+    void aBusyRiderCannotGoOffline() throws Exception {
+        Ready ready = readyOrder();
+        String accepted = accept(ready);
+        post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/claim");
+        awaitActive(ready.nearRider(), accepted);
+        ResponseEntity<String> blocked = rest.exchange(
+                "/api/v1/rider/presence",
+                HttpMethod.POST,
+                new HttpEntity<>(java.util.Map.of("online", false), bearer(ready.nearToken())),
+                String.class);
+        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(blocked.getBody()).contains("Your ride is in progress");
+        assertThat(get(ready.nearToken(), "/api/v1/rider/profile").get("online").asBoolean())
+                .isTrue();
+
+        post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/on-the-way");
+        post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/deliver");
+        awaitIdle(ready.nearRider());
+        JsonNode offline = post(ready.nearToken(), "/api/v1/rider/presence", java.util.Map.of("online", false));
+        assertThat(offline.get("online").asBoolean()).isFalse();
+    }
+
+    @Test
     void theCustomerTracksTheRiderUntilDelivery() throws Exception {
         Ready ready = readyOrder();
         String accepted = accept(ready);
         JsonNode claimed = post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/claim");
         assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
-        UUID riderId = UUID.fromString(ready.nearRider());
-        UUID orderId = UUID.fromString(ready.orderId());
-        for (int i = 0; i < 40 && !orderId.equals(live.activeOrder(riderId)); i++) {
-            Thread.sleep(50);
-        }
-        assertThat(live.activeOrder(riderId)).isEqualTo(orderId);
+        awaitActive(ready.nearRider(), ready.orderId());
 
         Socket socket = open();
         socket.session.sendMessage(new TextMessage("{\"type\":\"auth\",\"accessToken\":\"" + ready.customer() + "\"}"));
@@ -228,6 +246,23 @@ class OfferTrackingIT {
                     "UPDATE rider_profile SET verification_status = 'approved' WHERE account_id = '" + accountId + "'");
         }
         post(token, "/api/v1/rider/presence", java.util.Map.of("online", true));
+    }
+
+    private void awaitActive(String riderId, String orderId) throws InterruptedException {
+        UUID rider = UUID.fromString(riderId);
+        UUID order = UUID.fromString(orderId);
+        for (int i = 0; i < 40 && !order.equals(live.activeOrder(rider)); i++) {
+            Thread.sleep(50);
+        }
+        assertThat(live.activeOrder(rider)).isEqualTo(order);
+    }
+
+    private void awaitIdle(String riderId) throws InterruptedException {
+        UUID rider = UUID.fromString(riderId);
+        for (int i = 0; i < 40 && live.activeOrder(rider) != null; i++) {
+            Thread.sleep(50);
+        }
+        assertThat(live.activeOrder(rider)).isNull();
     }
 
     private boolean offerExists(String orderId) throws SQLException {
