@@ -38,6 +38,7 @@ public class AssignmentSync {
         live.sync(orderId, active ? row.riderAccountId() : null);
         if (active && row.riderAccountId() != null) {
             hub.follow(orderId, row.riderAccountId());
+            hub.status(orderId, row.status());
         }
         if (OrderRules.DELIVERED.equals(row.status()) || OrderRules.CANCELLED.equals(row.status())) {
             hub.finish(orderId, row.status());

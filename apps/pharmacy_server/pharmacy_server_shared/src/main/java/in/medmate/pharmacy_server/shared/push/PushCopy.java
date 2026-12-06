@@ -94,6 +94,9 @@ public final class PushCopy {
         if ("RIDER_ON_THE_WAY".equals(next)) {
             return List.of(customer(customerId, "On the way", "Your order is out for delivery.", "order", orderId));
         }
+        if ("RIDER_ARRIVED_CUSTOMER".equals(next)) {
+            return List.of(customer(customerId, "Rider has arrived", "Your rider is at your door.", "order", orderId));
+        }
         if ("DELIVERED".equals(next)) {
             return List.of(customer(customerId, "Delivered", "Your order has been delivered.", "order", orderId));
         }

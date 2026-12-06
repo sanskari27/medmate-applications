@@ -171,6 +171,12 @@ public class RiderOrderService {
     }
 
     @Transactional
+    public OrderViews.Order arrivedCustomer(AccountPrincipal actor, UUID orderId) {
+        requireRider(actor);
+        return advance(actor, orderId, OrderRules.RIDER_ON_THE_WAY, OrderRules.RIDER_ARRIVED_CUSTOMER);
+    }
+
+    @Transactional
     public OrderViews.Order photograph(
             AccountPrincipal actor, UUID orderId, String fileName, String contentType, byte[] body) {
         requireRider(actor);
@@ -199,7 +205,8 @@ public class RiderOrderService {
     public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId, String otp) {
         requireRider(actor);
         OrderStore.OrderRow current = orders.find(orderId).orElseThrow(RiderOrderService::missing);
-        if (!OrderRules.RIDER_ON_THE_WAY.equals(current.status()) || !actor.id().equals(current.riderAccountId())) {
+        if (!OrderRules.RIDER_ARRIVED_CUSTOMER.equals(current.status())
+                || !actor.id().equals(current.riderAccountId())) {
             throw conflict("Order cannot move from " + current.status());
         }
         String format = DeliveryOtp.problem(otp);
@@ -213,7 +220,7 @@ public class RiderOrderService {
             int attempts = orders.noteWrongDeliveryOtp(orderId);
             throw bad(attempts >= DeliveryOtp.MAX_ATTEMPTS ? DeliveryOtp.LOCKED : DeliveryOtp.INCORRECT);
         }
-        return advance(actor, orderId, OrderRules.RIDER_ON_THE_WAY, OrderRules.DELIVERED);
+        return advance(actor, orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, OrderRules.DELIVERED);
     }
 
     private OrderViews.Order advance(AccountPrincipal actor, UUID orderId, String from, String to) {

@@ -77,6 +77,15 @@ public class OrderTrackHub {
         }
     }
 
+    public void status(UUID orderId, String status) {
+        String payload = "{\"type\":\"status\",\"status\":\"" + status + "\"}";
+        for (Watch watch : watches.values()) {
+            if (orderId.equals(watch.orderId)) {
+                watch.send(payload);
+            }
+        }
+    }
+
     public void finish(UUID orderId, String status) {
         String type = OrderRules.DELIVERED.equals(status) ? "delivered" : "cancelled";
         for (Watch watch : watches.values()) {

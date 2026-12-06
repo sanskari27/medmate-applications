@@ -19,6 +19,7 @@ public final class OrderRules {
     public static final String RIDER_ASSIGNED = "RIDER_ASSIGNED";
     public static final String RIDER_ARRIVED_PHARMACY = "RIDER_ARRIVED_PHARMACY";
     public static final String RIDER_ON_THE_WAY = "RIDER_ON_THE_WAY";
+    public static final String RIDER_ARRIVED_CUSTOMER = "RIDER_ARRIVED_CUSTOMER";
     public static final String DELIVERED = "DELIVERED";
     public static final String CANCELLED = "CANCELLED";
 
@@ -35,6 +36,7 @@ public final class OrderRules {
             RIDER_ASSIGNED,
             RIDER_ARRIVED_PHARMACY,
             RIDER_ON_THE_WAY,
+            RIDER_ARRIVED_CUSTOMER,
             DELIVERED);
 
     private static final Set<String> CANCELABLE = Set.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, CONFIRMATION_PENDING);
@@ -63,7 +65,8 @@ public final class OrderRules {
     public static boolean withRider(String status) {
         return RIDER_ASSIGNED.equals(status)
                 || RIDER_ARRIVED_PHARMACY.equals(status)
-                || RIDER_ON_THE_WAY.equals(status);
+                || RIDER_ON_THE_WAY.equals(status)
+                || RIDER_ARRIVED_CUSTOMER.equals(status);
     }
 
     /** True when the rider fix is inside {@link #ARRIVAL_RADIUS_KM} of the pharmacy pin. */

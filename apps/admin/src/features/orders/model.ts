@@ -15,6 +15,7 @@ export const ORDER_STATUSES: OrderStatus[] = [
   "RIDER_ASSIGNED",
   "RIDER_ARRIVED_PHARMACY",
   "RIDER_ON_THE_WAY",
+  "RIDER_ARRIVED_CUSTOMER",
   "DELIVERED",
   "CANCELLED",
 ];
@@ -47,6 +48,7 @@ export function statusTone(status: string): string {
     case "RIDER_ASSIGNED":
     case "RIDER_ARRIVED_PHARMACY":
     case "RIDER_ON_THE_WAY":
+    case "RIDER_ARRIVED_CUSTOMER":
       return "bg-wash text-mid";
     default:
       return "bg-gray-pill text-muted";

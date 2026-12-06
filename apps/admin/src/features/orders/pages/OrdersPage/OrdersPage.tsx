@@ -48,6 +48,7 @@ const STATUS_SHORT: Record<OrderStatus, string> = {
   RIDER_ASSIGNED: "Assigned",
   RIDER_ARRIVED_PHARMACY: "At pharmacy",
   RIDER_ON_THE_WAY: "En route",
+  RIDER_ARRIVED_CUSTOMER: "At customer",
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };

@@ -184,7 +184,8 @@ public class OrderTrackingService {
     }
 
     private OrderStore.Geo destination(OrderStore.OrderRow order) {
-        if (OrderRules.RIDER_ON_THE_WAY.equals(order.status())) {
+        if (OrderRules.RIDER_ON_THE_WAY.equals(order.status())
+                || OrderRules.RIDER_ARRIVED_CUSTOMER.equals(order.status())) {
             return orders.addressPin(order.addressId()).orElse(new OrderStore.Geo(null, null));
         }
         for (OrderStore.Geo pin : orders.orderPins(order.id())) {

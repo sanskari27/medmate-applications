@@ -170,6 +170,8 @@ class OrderIT {
         assertThat(arrived.get("status").asText()).isEqualTo("RIDER_ARRIVED_PHARMACY");
         JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
         assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
+        JsonNode atCustomer = post(rider, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
+        assertThat(atCustomer.get("status").asText()).isEqualTo("RIDER_ARRIVED_CUSTOMER");
         ResponseEntity<String> wrongOtp = rest.exchange(
                 "/api/v1/rider/orders/" + orderId + "/deliver",
                 HttpMethod.POST,
@@ -182,6 +184,7 @@ class OrderIT {
         assertThat(statuses(delivered))
                 .containsExactly(
                         "DELIVERED",
+                        "RIDER_ARRIVED_CUSTOMER",
                         "RIDER_ON_THE_WAY",
                         "RIDER_ARRIVED_PHARMACY",
                         "RIDER_ASSIGNED",

@@ -24,6 +24,7 @@ public final class AdminOrderRules {
             OrderRules.RIDER_ASSIGNED,
             OrderRules.RIDER_ARRIVED_PHARMACY,
             OrderRules.RIDER_ON_THE_WAY,
+            OrderRules.RIDER_ARRIVED_CUSTOMER,
             OrderRules.DELIVERED,
             OrderRules.CANCELLED);
 

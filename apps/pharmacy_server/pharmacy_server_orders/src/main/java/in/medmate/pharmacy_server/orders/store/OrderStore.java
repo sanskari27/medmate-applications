@@ -459,7 +459,8 @@ public class OrderStore {
 
     public record PharmacyPlace(String phone, String address, String city, Double latitude, Double longitude) {}
 
-    private static final String CARRYING_STATUSES = "'RIDER_ASSIGNED', 'RIDER_ARRIVED_PHARMACY', 'RIDER_ON_THE_WAY'";
+    private static final String CARRYING_STATUSES =
+            "'RIDER_ASSIGNED', 'RIDER_ARRIVED_PHARMACY', 'RIDER_ON_THE_WAY', 'RIDER_ARRIVED_CUSTOMER'";
 
     public record ActiveRider(UUID orderId, UUID riderId) {}
 

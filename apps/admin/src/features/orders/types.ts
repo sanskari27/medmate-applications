@@ -6,6 +6,7 @@ export type OrderStatus =
   | "RIDER_ASSIGNED"
   | "RIDER_ARRIVED_PHARMACY"
   | "RIDER_ON_THE_WAY"
+  | "RIDER_ARRIVED_CUSTOMER"
   | "DELIVERED"
   | "CANCELLED";
 

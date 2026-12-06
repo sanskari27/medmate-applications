@@ -204,6 +204,7 @@ class OfferTrackingIT {
     }
 
     private JsonNode deliver(String token, String orderId) throws SQLException {
+        post(token, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
         return post(
                 token, "/api/v1/rider/orders/" + orderId + "/deliver", java.util.Map.of("otp", deliveryOtp(orderId)));
     }

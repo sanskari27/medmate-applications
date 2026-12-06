@@ -53,6 +53,11 @@ public class RiderOrderController {
         return orders.onTheWay(Current.require(authentication), orderId);
     }
 
+    @PostMapping("/api/v1/rider/orders/{orderId}/arrived-customer")
+    public OrderViews.Order arrivedCustomer(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.arrivedCustomer(Current.require(authentication), orderId);
+    }
+
     @PostMapping(path = "/api/v1/rider/orders/{orderId}/parcel-photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public OrderViews.Order parcelPhoto(
             Authentication authentication, @PathVariable UUID orderId, @RequestPart("photo") MultipartFile photo)
