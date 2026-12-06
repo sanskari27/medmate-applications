@@ -157,7 +157,7 @@ class RideOfferControllerTest {
 
     @Test
     void theOfferLocksPayAndDescribesTheFirstPickup() throws Exception {
-        when(rates.read()).thenReturn(new RiderWorkRates.Amounts(20, 4, null));
+        when(rates.read()).thenReturn(new RiderWorkRates.Amounts(20, 4, List.of()));
         when(offers.openPins()).thenReturn(List.of(new RiderRideOfferStore.OpenPin(NEAR, 8.0, NEAR_LAT, LNG)));
         when(orders.offerStops(NEAR))
                 .thenReturn(List.of(

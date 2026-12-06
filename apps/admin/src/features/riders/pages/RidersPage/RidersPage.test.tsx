@@ -33,6 +33,7 @@ const pending = {
   partnerType: "DELIVERY_PARTNER",
   verificationStatus: "pending",
   submittedAt: "2026-11-20T10:00:00Z",
+  completedOrders: 4,
 };
 
 function requestUrl(input: RequestInfo | URL) {
@@ -88,6 +89,8 @@ describe("RidersPage", () => {
 
     renderPage();
     expect(await screen.findByRole("link", { name: "Asha" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Orders" })).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
     expect(screen.getByText("Delivery partner")).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Asha" }));
     expect(await screen.findByText("Opened rider-1")).toBeTruthy();
@@ -111,7 +114,11 @@ describe("RidersPage", () => {
           const raw = init?.body ?? (input instanceof Request ? await input.clone().text() : "");
           return json(JSON.parse(String(raw)));
         }
-        return json({ perOrderRupees: 25, perKmRupees: null, dailyBonusRupees: 300 });
+        return json({
+          perOrderRupees: 25,
+          perKmRupees: null,
+          dailyBonuses: [{ orderCount: 8, bonusRupees: 50 }],
+        });
       }
       return json({ riders: [pending], page: 1, size: 25, total: 1 });
     });
@@ -120,7 +127,16 @@ describe("RidersPage", () => {
     renderPage();
     expect(await screen.findByDisplayValue("25")).toBeTruthy();
     expect(screen.getByLabelText("Per kilometre rupees")).toHaveProperty("value", "");
+    expect(screen.getByLabelText("Orders for stage 1")).toHaveProperty("value", "8");
     fireEvent.change(screen.getByLabelText("Per kilometre rupees"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Bonus rupees for stage 1"), {
+      target: { value: "80" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add stage" }));
+    fireEvent.change(screen.getByLabelText("Orders for stage 2"), { target: { value: "15" } });
+    fireEvent.change(screen.getByLabelText("Bonus rupees for stage 2"), {
+      target: { value: "200" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save rates" }));
     expect(await screen.findByText("Rates saved")).toBeTruthy();
     const saveCall = fetchMock.mock.calls.find(([input, init]) => {
@@ -133,12 +149,15 @@ describe("RidersPage", () => {
     expect(JSON.parse(String(raw))).toEqual({
       perOrderRupees: 25,
       perKmRupees: 6,
-      dailyBonusRupees: 300,
+      dailyBonuses: [
+        { orderCount: 8, bonusRupees: 80 },
+        { orderCount: 15, bonusRupees: 200 },
+      ],
     });
 
-    fireEvent.change(screen.getByLabelText("Daily bonus rupees"), { target: { value: "nope" } });
+    fireEvent.change(screen.getByLabelText("Orders for stage 1"), { target: { value: "nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Save rates" }));
-    expect(await screen.findByText(/whole number of rupees/)).toBeTruthy();
+    expect(await screen.findByText(/order count/)).toBeTruthy();
   });
 
   it("loads another status when the filter changes", async () => {

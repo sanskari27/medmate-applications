@@ -120,14 +120,16 @@ export function RidersPage() {
               <table className="w-full border-separate border-spacing-0 text-[13.5px]">
                 <thead>
                   <tr>
-                    {["Rider", "Phone", "Partner", "Status", "Submitted"].map((heading) => (
-                      <th
-                        key={heading}
-                        className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase"
-                      >
-                        {heading}
-                      </th>
-                    ))}
+                    {["Rider", "Phone", "Partner", "Status", "Orders", "Submitted"].map(
+                      (heading) => (
+                        <th
+                          key={heading}
+                          className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase"
+                        >
+                          {heading}
+                        </th>
+                      ),
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -146,6 +148,9 @@ export function RidersPage() {
                       </td>
                       <td className="border-t border-line px-3.5 py-[11px]">
                         <StatusPill status={row.verificationStatus} />
+                      </td>
+                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap tabular-nums text-ink-2">
+                        {row.completedOrders}
                       </td>
                       <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
                         {row.submittedAt ? (

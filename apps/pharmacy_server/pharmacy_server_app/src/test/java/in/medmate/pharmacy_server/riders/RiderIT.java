@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,27 +62,45 @@ class RiderIT {
         JsonNode empty = get(rider, "/api/v1/rider/work-rates");
         assertThat(empty.get("perOrderRupees").isNull()).isTrue();
         assertThat(empty.get("perKmRupees").isNull()).isTrue();
-        assertThat(empty.get("dailyBonusRupees").isNull()).isTrue();
+        assertThat(empty.get("dailyBonuses")).isEmpty();
 
-        Map<String, Integer> rates = new HashMap<>();
+        Map<String, Object> rates = new HashMap<>();
         rates.put("perOrderRupees", 25);
         rates.put("perKmRupees", 6);
-        rates.put("dailyBonusRupees", 300);
+        rates.put(
+                "dailyBonuses",
+                List.of(Map.of("orderCount", 10, "bonusRupees", 150), Map.of("orderCount", 5, "bonusRupees", 50)));
         JsonNode saved = put(admin, "/api/v1/admin/rider-work-rates", rates);
         assertThat(saved.get("perOrderRupees").asInt()).isEqualTo(25);
-        assertThat(get(admin, "/api/v1/admin/rider-work-rates")
-                        .get("dailyBonusRupees")
-                        .asInt())
-                .isEqualTo(300);
+        JsonNode stages = get(admin, "/api/v1/admin/rider-work-rates").get("dailyBonuses");
+        assertThat(stages).hasSize(2);
+        assertThat(stages.get(0).get("orderCount").asInt()).isEqualTo(5);
+        assertThat(stages.get(0).get("bonusRupees").asInt()).isEqualTo(50);
+        assertThat(stages.get(1).get("orderCount").asInt()).isEqualTo(10);
+        assertThat(stages.get(1).get("bonusRupees").asInt()).isEqualTo(150);
         assertThat(get(rider, "/api/v1/rider/work-rates").get("perKmRupees").asInt())
                 .isEqualTo(6);
 
-        Map<String, Integer> cleared = new HashMap<>();
+        Map<String, Object> cleared = new HashMap<>();
         cleared.put("perOrderRupees", null);
         cleared.put("perKmRupees", null);
-        cleared.put("dailyBonusRupees", null);
+        cleared.put("dailyBonuses", List.of());
         JsonNode blank = put(admin, "/api/v1/admin/rider-work-rates", cleared);
         assertThat(blank.get("perOrderRupees").isNull()).isTrue();
+        assertThat(blank.get("dailyBonuses")).isEmpty();
+
+        ResponseEntity<JsonNode> duplicate = rest.exchange(
+                "/api/v1/admin/rider-work-rates",
+                HttpMethod.PUT,
+                new HttpEntity<>(
+                        Map.of(
+                                "dailyBonuses",
+                                List.of(
+                                        Map.of("orderCount", 5, "bonusRupees", 40),
+                                        Map.of("orderCount", 5, "bonusRupees", 80))),
+                        bearer(admin)),
+                JsonNode.class);
+        assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 
         ResponseEntity<JsonNode> refused = rest.exchange(
                 "/api/v1/admin/rider-work-rates",
@@ -110,6 +129,8 @@ class RiderIT {
         assertThat(signedIn.get("total").asLong()).isEqualTo(1);
         assertThat(signedIn.get("riders")).hasSize(1);
         assertThat(signedIn.get("riders").get(0).get("accountId").asText()).isEqualTo(accountId);
+        assertThat(signedIn.get("riders").get(0).get("completedOrders").asLong())
+                .isZero();
         assertThat(signedIn.get("riders").get(0).get("verificationStatus").asText())
                 .isEqualTo("incomplete");
         JsonNode waiting = get(admin, "/api/v1/admin/riders?status=pending");
@@ -195,6 +216,67 @@ class RiderIT {
         assertThat(online.get("online").asBoolean()).isTrue();
         JsonNode offline = post(rider, "/api/v1/rider/presence", Map.of("online", false));
         assertThat(offline.get("online").asBoolean()).isFalse();
+    }
+
+    @Test
+    void adminListsRidersByCompletedOrdersDescending() throws SQLException {
+        JsonNode fewer = verify("9822003021", "rider", "login");
+        JsonNode more = verify("9822003022", "rider", "login");
+        String admin = token(verify("9822003023", "admin", "login", true));
+        String fewerId = fewer.get("account").get("id").asText();
+        String moreId = more.get("account").get("id").asText();
+        deliver(moreId, 2);
+        deliver(fewerId, 1);
+        deliverCancelled(moreId);
+
+        JsonNode listed = get(admin, "/api/v1/admin/riders");
+        assertThat(listed.get("riders")).hasSize(2);
+        assertThat(listed.get("riders").get(0).get("accountId").asText()).isEqualTo(moreId);
+        assertThat(listed.get("riders").get(0).get("completedOrders").asLong()).isEqualTo(2);
+        assertThat(listed.get("riders").get(1).get("accountId").asText()).isEqualTo(fewerId);
+        assertThat(listed.get("riders").get(1).get("completedOrders").asLong()).isEqualTo(1);
+    }
+
+    private void deliver(String riderId, int count) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            for (int i = 0; i < count; i++) {
+                statement.execute(
+                        """
+                        INSERT INTO customer_order (
+                          id, account_id, payment_method, status, currency,
+                          merchandise, delivery, discount, tax_total, platform_fee, handling_fee, cod_fee, payable,
+                          created_at, updated_at, delivery_type, instant_fee, payment_status, delivery_otp,
+                          rider_account_id)
+                        VALUES (
+                          gen_random_uuid(), '%s', 'COD', 'DELIVERED', 'INR',
+                          0, 0, 0, 0, 0, 0, 0, 0,
+                          now(), now(), 'STANDARD', 0, 'NOT_REQUIRED', '1234',
+                          '%s')
+                        """
+                                .formatted(riderId, riderId));
+            }
+        }
+    }
+
+    private void deliverCancelled(String riderId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute(
+                    """
+                    INSERT INTO customer_order (
+                      id, account_id, payment_method, status, currency,
+                      merchandise, delivery, discount, tax_total, platform_fee, handling_fee, cod_fee, payable,
+                      created_at, updated_at, delivery_type, instant_fee, payment_status, delivery_otp,
+                      rider_account_id)
+                    VALUES (
+                      gen_random_uuid(), '%s', 'COD', 'CANCELLED', 'INR',
+                      0, 0, 0, 0, 0, 0, 0, 0,
+                      now(), now(), 'STANDARD', 0, 'NOT_REQUIRED', '1234',
+                      '%s')
+                    """
+                            .formatted(riderId, riderId));
+        }
     }
 
     private JsonNode putMultipart(String token, String path, MultiValueMap<String, Object> body) {

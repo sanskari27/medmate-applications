@@ -7,6 +7,7 @@ export type RiderSummary = {
   partnerType: string | null;
   verificationStatus: RiderStatus;
   submittedAt: string | null;
+  completedOrders: number;
 };
 
 export type RiderPhoto = {
@@ -46,10 +47,15 @@ export type RiderDetail = {
   reviewComment: string | null;
 };
 
+export type DailyBonusStage = {
+  orderCount: number;
+  bonusRupees: number;
+};
+
 export type RiderWorkRates = {
   perOrderRupees: number | null;
   perKmRupees: number | null;
-  dailyBonusRupees: number | null;
+  dailyBonuses: DailyBonusStage[];
 };
 
 export type RiderPage = {

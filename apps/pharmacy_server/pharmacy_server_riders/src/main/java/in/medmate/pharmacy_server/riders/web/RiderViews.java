@@ -51,7 +51,8 @@ public final class RiderViews {
             String name,
             String partnerType,
             String verificationStatus,
-            String submittedAt) {}
+            String submittedAt,
+            long completedOrders) {}
 
     public record RiderList(List<RiderSummary> riders, int page, int size, long total) {}
 
@@ -88,5 +89,7 @@ public final class RiderViews {
 
     public record StoredFile(String contentType, byte[] body) {}
 
-    public record WorkRates(Integer perOrderRupees, Integer perKmRupees, Integer dailyBonusRupees) {}
+    public record DailyBonus(Integer orderCount, Integer bonusRupees) {}
+
+    public record WorkRates(Integer perOrderRupees, Integer perKmRupees, List<DailyBonus> dailyBonuses) {}
 }

@@ -30,6 +30,8 @@ public class RiderStore {
         this.jdbc = jdbc;
     }
 
+    public record ListedRider(ProfileRow profile, long completedOrders) {}
+
     public record ProfileRow(
             UUID accountId,
             RiderPartnerType partnerType,
@@ -371,7 +373,7 @@ public class RiderStore {
                 .optional();
     }
 
-    public List<ProfileRow> list(List<String> statuses, int limit, int offset) {
+    public List<ListedRider> list(List<String> statuses, int limit, int offset) {
         return jdbc.sql(
                         """
                         SELECT a.id AS account_id, p.partner_type, p.name, p.whatsapp_number, p.email,
@@ -383,18 +385,25 @@ public class RiderStore {
                                a.phone, p.date_of_birth, p.emergency_phone, p.referral_code,
                                COALESCE(p.police_consent, FALSE) AS police_consent,
                                p.payout_kind, p.account_holder, p.account_number,
-                               p.ifsc, p.upi_id, COALESCE(p.payout_accepted, FALSE) AS payout_accepted
+                               p.ifsc, p.upi_id, COALESCE(p.payout_accepted, FALSE) AS payout_accepted,
+                               COALESCE(delivered.completed_orders, 0) AS completed_orders
                         FROM account a
                         LEFT JOIN rider_profile p ON p.account_id = a.id
+                        LEFT JOIN (
+                          SELECT rider_account_id, COUNT(*) AS completed_orders
+                          FROM customer_order
+                          WHERE status = 'DELIVERED' AND rider_account_id IS NOT NULL
+                          GROUP BY rider_account_id
+                        ) delivered ON delivered.rider_account_id = a.id
                         WHERE a.account_type = 'rider'
                           AND COALESCE(p.verification_status, 'incomplete') IN (:statuses)
-                        ORDER BY p.submitted_at DESC NULLS LAST, a.id
+                        ORDER BY completed_orders DESC, p.submitted_at DESC NULLS LAST, a.id
                         LIMIT :limit OFFSET :offset
                         """)
                 .param("statuses", statuses)
                 .param("limit", limit)
                 .param("offset", offset)
-                .query(RiderStore::profile)
+                .query((rs, row) -> new ListedRider(profile(rs, row), rs.getLong("completed_orders")))
                 .list();
     }
 

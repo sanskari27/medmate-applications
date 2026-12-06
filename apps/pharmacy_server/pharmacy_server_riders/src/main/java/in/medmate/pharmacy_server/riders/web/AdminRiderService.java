@@ -175,14 +175,16 @@ public class AdminRiderService {
         return List.of(status.wire());
     }
 
-    private static RiderViews.RiderSummary summary(RiderStore.ProfileRow row) {
+    private static RiderViews.RiderSummary summary(RiderStore.ListedRider listed) {
+        RiderStore.ProfileRow row = listed.profile();
         return new RiderViews.RiderSummary(
                 row.accountId().toString(),
                 row.phone(),
                 row.name(),
                 row.partnerType() == null ? null : row.partnerType().wire(),
                 row.status().wire(),
-                text(row.submittedAt()));
+                text(row.submittedAt()),
+                listed.completedOrders());
     }
 
     private static void requireCompliance(AccountPrincipal actor) {

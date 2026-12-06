@@ -7,6 +7,8 @@ import in.medmate.pharmacy_server.riders.RiderWorkRates;
 import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,18 +44,38 @@ public class RiderWorkRatesService {
         if (request == null) {
             throw bad("Rates are required");
         }
-        RiderWorkRates.Amounts amounts =
-                new RiderWorkRates.Amounts(request.perOrderRupees(), request.perKmRupees(), request.dailyBonusRupees());
-        String problem = RiderWorkRates.problem(amounts);
+        List<RiderWorkRates.StageDraft> drafts = drafts(request.dailyBonuses());
+        String problem = RiderWorkRates.problem(request.perOrderRupees(), request.perKmRupees(), drafts);
         if (problem != null) {
             throw bad(problem);
         }
+        RiderWorkRates.Amounts amounts = new RiderWorkRates.Amounts(
+                request.perOrderRupees(), request.perKmRupees(), RiderWorkRates.stages(drafts));
         rates.save(amounts, clock.instant());
         return view(amounts);
     }
 
+    private static List<RiderWorkRates.StageDraft> drafts(List<RiderViews.DailyBonus> bonuses) {
+        if (bonuses == null) return List.of();
+        List<RiderWorkRates.StageDraft> drafts = new ArrayList<>();
+        for (RiderViews.DailyBonus bonus : bonuses) {
+            if (bonus == null) {
+                drafts.add(null);
+            } else {
+                drafts.add(new RiderWorkRates.StageDraft(bonus.orderCount(), bonus.bonusRupees()));
+            }
+        }
+        return drafts;
+    }
+
     private static RiderViews.WorkRates view(RiderWorkRates.Amounts amounts) {
-        return new RiderViews.WorkRates(amounts.perOrderRupees(), amounts.perKmRupees(), amounts.dailyBonusRupees());
+        List<RiderViews.DailyBonus> bonuses = new ArrayList<>();
+        if (amounts.dailyBonuses() != null) {
+            for (RiderWorkRates.Stage stage : amounts.dailyBonuses()) {
+                bonuses.add(new RiderViews.DailyBonus(stage.orderCount(), stage.bonusRupees()));
+            }
+        }
+        return new RiderViews.WorkRates(amounts.perOrderRupees(), amounts.perKmRupees(), List.copyOf(bonuses));
     }
 
     private static void requireCompliance(AccountPrincipal actor) {

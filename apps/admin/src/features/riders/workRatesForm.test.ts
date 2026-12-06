@@ -1,26 +1,56 @@
 import { describe, expect, it } from "vitest";
-import { amountField, parseWorkRates } from "./workRatesForm";
+import { amountField, parseWorkRates, stageFields } from "./workRatesForm";
 
 describe("parseWorkRates", () => {
-  it("turns blank fields into unset amounts and keeps whole rupees", () => {
+  it("turns blank pay fields into unset amounts and keeps bonus stages", () => {
     expect(amountField(null)).toBe("");
     expect(amountField(undefined)).toBe("");
     expect(amountField(25)).toBe("25");
-    expect(parseWorkRates({ perOrder: " 25 ", perKm: "", dailyBonus: "300" })).toEqual({
+    expect(stageFields([{ orderCount: 5, bonusRupees: 50 }])).toEqual([
+      { orders: "5", rupees: "50" },
+    ]);
+    expect(
+      parseWorkRates({
+        perOrder: " 25 ",
+        perKm: "",
+        stages: [
+          { orders: "10", rupees: "150" },
+          { orders: " 5 ", rupees: "50" },
+        ],
+      }),
+    ).toEqual({
       perOrderRupees: 25,
       perKmRupees: null,
-      dailyBonusRupees: 300,
+      dailyBonuses: [
+        { orderCount: 5, bonusRupees: 50 },
+        { orderCount: 10, bonusRupees: 150 },
+      ],
     });
-    expect(parseWorkRates({ perOrder: "0", perKm: "100000", dailyBonus: "6" })).toEqual({
+    expect(parseWorkRates({ perOrder: "0", perKm: "100000", stages: [] })).toEqual({
       perOrderRupees: 0,
       perKmRupees: 100000,
-      dailyBonusRupees: 6,
+      dailyBonuses: [],
     });
   });
 
-  it("refuses letters, decimals, and amounts above 100000", () => {
-    expect(parseWorkRates({ perOrder: "25.5", perKm: "6", dailyBonus: "300" })).toBeNull();
-    expect(parseWorkRates({ perOrder: "25", perKm: "six", dailyBonus: "300" })).toBeNull();
-    expect(parseWorkRates({ perOrder: "25", perKm: "6", dailyBonus: "100001" })).toBeNull();
+  it("refuses letters, decimals, duplicate counts, and amounts above the limit", () => {
+    expect(parseWorkRates({ perOrder: "25.5", perKm: "6", stages: [] })).toBeNull();
+    expect(parseWorkRates({ perOrder: "25", perKm: "six", stages: [] })).toBeNull();
+    expect(
+      parseWorkRates({ perOrder: "25", perKm: "6", stages: [{ orders: "5", rupees: "100001" }] }),
+    ).toBeNull();
+    expect(
+      parseWorkRates({ perOrder: "25", perKm: "6", stages: [{ orders: "0", rupees: "50" }] }),
+    ).toBeNull();
+    expect(
+      parseWorkRates({
+        perOrder: "25",
+        perKm: "6",
+        stages: [
+          { orders: "5", rupees: "50" },
+          { orders: "5", rupees: "80" },
+        ],
+      }),
+    ).toBeNull();
   });
 });
