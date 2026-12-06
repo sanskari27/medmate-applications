@@ -86,7 +86,9 @@ public final class OrderViews {
             List<Event> events,
             Payment payment,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> checkoutOrderIds,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String deliveryOtp) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) String deliveryOtp,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String handedTo,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String handedToName) {
 
         public Order withoutDeliveryOtp() {
             if (deliveryOtp == null) {
@@ -125,7 +127,9 @@ public final class OrderViews {
                     events,
                     payment,
                     checkoutOrderIds,
-                    null);
+                    null,
+                    handedTo,
+                    handedToName);
         }
     }
 

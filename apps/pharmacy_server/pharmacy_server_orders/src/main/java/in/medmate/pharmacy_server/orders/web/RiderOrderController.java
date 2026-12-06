@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.orders.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy_server.identity.web.Current;
+import in.medmate.pharmacy_server.orders.DeliveryHandover;
 import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import java.io.IOException;
 import java.util.UUID;
@@ -79,6 +80,7 @@ public class RiderOrderController {
     @PostMapping("/api/v1/rider/orders/{orderId}/deliver")
     public OrderViews.Order deliver(
             Authentication authentication, @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
-        return orders.deliver(Current.require(authentication), orderId, DeliveryOtp.supplied(body));
+        return orders.deliver(
+                Current.require(authentication), orderId, DeliveryOtp.supplied(body), DeliveryHandover.read(body));
     }
 }

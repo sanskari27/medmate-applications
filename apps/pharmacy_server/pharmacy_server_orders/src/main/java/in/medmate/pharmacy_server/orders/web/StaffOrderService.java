@@ -455,7 +455,9 @@ public class StaffOrderService {
                 new OrderViews.Payment(
                         payment.provider(), payment.status(), payment.environment(), payment.orderId(), null),
                 order.checkoutOrderIds(),
-                order.deliveryOtp());
+                order.deliveryOtp(),
+                order.handedTo(),
+                order.handedToName());
     }
 
     private static String money(BigDecimal value) {

@@ -202,8 +202,27 @@ class OrderIT {
                 String.class);
         assertThat(wrongOtp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(wrongOtp.getBody()).contains("Delivery OTP is incorrect");
-        JsonNode delivered = post(rider, "/api/v1/rider/orders/" + orderId + "/deliver", Map.of("otp", deliveryOtp));
+        ResponseEntity<String> noReceiver = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("otp", deliveryOtp), bearer(rider)),
+                String.class);
+        assertThat(noReceiver.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(noReceiver.getBody()).contains("Say who received the parcel");
+        ResponseEntity<String> namelessFamily = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("otp", deliveryOtp, "receiver", "family", "receiverName", "  "), bearer(rider)),
+                String.class);
+        assertThat(namelessFamily.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(namelessFamily.getBody()).contains("Name is required");
+        JsonNode delivered = post(
+                rider,
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                Map.of("otp", deliveryOtp, "receiver", "family", "receiverName", "  Ravi  Kumar "));
         assertThat(delivered.get("status").asText()).isEqualTo("DELIVERED");
+        assertThat(delivered.get("handedTo").asText()).isEqualTo("family");
+        assertThat(delivered.get("handedToName").asText()).isEqualTo("Ravi Kumar");
         assertThat(statuses(delivered))
                 .containsExactly(
                         "DELIVERED",

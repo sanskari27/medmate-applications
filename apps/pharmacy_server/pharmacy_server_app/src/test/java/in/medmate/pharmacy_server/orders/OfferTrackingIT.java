@@ -208,7 +208,9 @@ class OfferTrackingIT {
         post(token, "/api/v1/rider/location", java.util.Map.of("latitude", 12.9716, "longitude", 77.5946));
         post(token, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
         return post(
-                token, "/api/v1/rider/orders/" + orderId + "/deliver", java.util.Map.of("otp", deliveryOtp(orderId)));
+                token,
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                java.util.Map.of("otp", deliveryOtp(orderId), "receiver", "customer"));
     }
 
     private String deliveryOtp(String orderId) throws SQLException {

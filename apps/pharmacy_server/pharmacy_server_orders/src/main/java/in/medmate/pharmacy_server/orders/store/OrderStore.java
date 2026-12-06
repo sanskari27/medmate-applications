@@ -86,6 +86,8 @@ public class OrderStore {
 
     public record ParcelPhoto(String objectKey, String contentType, String fileName) {}
 
+    public record Handover(String receiver, String name) {}
+
     public record CustomerRef(UUID accountId, String phone, String displayName) {}
 
     public record AdminSummaryRow(
@@ -1033,6 +1035,31 @@ public class OrderStore {
                 .param("id", orderId)
                 .update();
         return deliveryOtpAttempts(orderId);
+    }
+
+    public void saveHandover(UUID orderId, String receiver, String name, Instant at) {
+        jdbc.sql(
+                        """
+                        INSERT INTO order_handover (order_id, receiver, receiver_name, created_at)
+                        VALUES (:id, :receiver, :name, :at)
+                        """)
+                .param("id", orderId)
+                .param("receiver", receiver)
+                .param("name", name, Types.VARCHAR)
+                .param("at", Timestamp.from(at))
+                .update();
+    }
+
+    public Optional<Handover> handover(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT receiver, receiver_name
+                        FROM order_handover
+                        WHERE order_id = :id
+                        """)
+                .param("id", orderId)
+                .query((rs, number) -> new Handover(rs.getString("receiver"), rs.getString("receiver_name")))
+                .optional();
     }
 
     public Optional<ParcelPhoto> parcelPhoto(UUID orderId) {

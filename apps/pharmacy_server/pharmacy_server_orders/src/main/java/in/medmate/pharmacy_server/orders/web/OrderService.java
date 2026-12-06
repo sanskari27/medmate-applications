@@ -401,6 +401,7 @@ public class OrderService {
         OrderStore.PrescriptionFile prescription = order.prescriptionUploadId() == null
                 ? null
                 : orders.prescriptionFile(order.prescriptionUploadId()).orElse(null);
+        OrderStore.Handover handover = orders.handover(order.id()).orElse(null);
         return new OrderViews.Order(
                 order.id(),
                 order.status(),
@@ -434,7 +435,9 @@ public class OrderService {
                 events,
                 payment(order),
                 checkoutOrderIds(order),
-                order.deliveryOtp());
+                order.deliveryOtp(),
+                handover == null ? null : handover.receiver(),
+                handover == null ? null : handover.name());
     }
 
     private List<UUID> checkoutOrderIds(OrderStore.OrderRow order) {

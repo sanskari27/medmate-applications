@@ -4,6 +4,7 @@ import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.ClaimFailure;
+import in.medmate.pharmacy_server.orders.DeliveryHandover;
 import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OfferCopy;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
@@ -214,9 +215,15 @@ public class RiderOrderService {
     }
 
     @Transactional
-    public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId, String otp) {
+    public OrderViews.Order deliver(
+            AccountPrincipal actor, UUID orderId, String otp, DeliveryHandover.Receipt handover) {
         OrderStore.OrderRow current = deliveryOtpOrder(actor, orderId);
         requireDeliveryOtp(current, otp);
+        String problem = DeliveryHandover.problem(handover);
+        if (problem != null) {
+            throw bad(problem);
+        }
+        orders.saveHandover(orderId, handover.receiver(), handover.name(), clock.instant());
         return advance(actor, orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, OrderRules.DELIVERED);
     }
 

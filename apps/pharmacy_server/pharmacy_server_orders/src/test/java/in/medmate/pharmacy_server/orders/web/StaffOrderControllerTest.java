@@ -265,7 +265,9 @@ class StaffOrderControllerTest {
                 List.of(),
                 new OrderViews.Payment("cashfree", "PAID", "sandbox", "cf-1", "session-secret"),
                 List.of(),
-                "4821");
+                "4821",
+                null,
+                null);
     }
 
     private static AccountAuthentication admin() {
