@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.support.access;
 
 import in.medmate.pharmacy_server.identity.access.AccountType;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -16,6 +17,7 @@ public final class SupportRules {
     public static final int SUBJECT_LIMIT = 140;
     public static final int MESSAGE_LIMIT = 4000;
     public static final int QUESTION_LIMIT = 300;
+    public static final int IMAGE_LIMIT = 2_000_000;
 
     private SupportRules() {}
 
@@ -38,6 +40,8 @@ public final class SupportRules {
     public record Phase(Status status, UUID assigneeId) {}
 
     public record FaqText(String question, String answer) {}
+
+    public record Photo(String type, byte[] body) {}
 
     public static List<String> ticketCategories(AccountType type) {
         if (type == AccountType.CUSTOMER) {
@@ -89,6 +93,42 @@ public final class SupportRules {
             throw bad("Message is too long.");
         }
         return text;
+    }
+
+    public static String caption(String raw, boolean photo) {
+        if (raw == null || raw.isBlank()) {
+            if (photo) {
+                return "";
+            }
+            throw bad("Message is required.");
+        }
+        return message(raw);
+    }
+
+    public static Photo photo(String contentType, byte[] body) {
+        if (body == null || body.length == 0) {
+            return null;
+        }
+        String type = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        int split = type.indexOf(';');
+        type = (split >= 0 ? type.substring(0, split) : type).trim();
+        if ("image/jpg".equals(type)) {
+            type = "image/jpeg";
+        }
+        if (!"image/jpeg".equals(type) && !"image/png".equals(type) && !"image/webp".equals(type)) {
+            throw bad("Photo must be a JPEG, PNG, or WebP.");
+        }
+        if (body.length > IMAGE_LIMIT) {
+            throw bad("Photo is too large.");
+        }
+        return new Photo(type, body);
+    }
+
+    public static String dataUrl(String type, byte[] body) {
+        if (type == null || type.isBlank() || body == null || body.length == 0) {
+            return null;
+        }
+        return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(body);
     }
 
     public static FaqText faq(String question, String answer) {

@@ -85,4 +85,40 @@ class SupportRulesTest {
                 .isInstanceOf(SupportProblem.class)
                 .hasMessage("This chat is already resolved.");
     }
+
+    @Test
+    void aPhotoCanStandAloneAndACaptionStillHasToFit() {
+        assertThat(SupportRules.caption("  Thanks  ", false)).isEqualTo("Thanks");
+        assertThat(SupportRules.caption("  ", true)).isEmpty();
+        assertThat(SupportRules.caption(null, true)).isEmpty();
+        assertThatThrownBy(() -> SupportRules.caption("  ", false))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Message is required.");
+        assertThatThrownBy(() -> SupportRules.caption("x".repeat(4001), true))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Message is too long.");
+
+        byte[] jpeg = new byte[] {1, 2, 3};
+        SupportRules.Photo photo = SupportRules.photo("image/jpg; charset=binary", jpeg);
+        assertThat(photo.type()).isEqualTo("image/jpeg");
+        assertThat(SupportRules.photo("image/png", jpeg).type()).isEqualTo("image/png");
+        assertThat(SupportRules.photo("image/webp", jpeg).type()).isEqualTo("image/webp");
+        assertThat(SupportRules.photo("image/jpeg", null)).isNull();
+        assertThatThrownBy(() -> SupportRules.photo(null, jpeg))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Photo must be a JPEG, PNG, or WebP.");
+        assertThat(SupportRules.photo(null, new byte[0])).isNull();
+        assertThatThrownBy(() -> SupportRules.photo("image/gif", jpeg))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Photo must be a JPEG, PNG, or WebP.");
+        assertThatThrownBy(() -> SupportRules.photo("image/jpeg", new byte[SupportRules.IMAGE_LIMIT + 1]))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Photo is too large.");
+
+        assertThat(SupportRules.dataUrl("image/jpeg", jpeg)).startsWith("data:image/jpeg;base64,");
+        assertThat(SupportRules.dataUrl("  ", jpeg)).isNull();
+        assertThat(SupportRules.dataUrl(null, jpeg)).isNull();
+        assertThat(SupportRules.dataUrl("image/jpeg", new byte[0])).isNull();
+        assertThat(SupportRules.dataUrl("image/jpeg", null)).isNull();
+    }
 }

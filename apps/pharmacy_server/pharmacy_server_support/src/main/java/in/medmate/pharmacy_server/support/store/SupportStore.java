@@ -35,7 +35,8 @@ public class SupportStore {
             Instant resolvedAt,
             UUID resolvedBy) {}
 
-    public record MessageRow(UUID id, UUID caseId, UUID authorId, String body, Instant createdAt) {}
+    public record MessageRow(
+            UUID id, UUID caseId, UUID authorId, String body, Instant createdAt, String imageType, byte[] imageBytes) {}
 
     public List<FaqRow> faqs(boolean publishedOnly) {
         String sql = publishedOnly
@@ -227,10 +228,33 @@ public class SupportStore {
                 == 1;
     }
 
+    public boolean insertPhoto(
+            UUID id, UUID caseId, UUID authorId, String body, Instant now, String imageType, byte[] imageBytes) {
+        return jdbc.sql(
+                                """
+                        INSERT INTO support_message (
+                            id, case_id, author_id, body, created_at, image_type, image_bytes
+                        )
+                        SELECT :id, :caseId, :author, :body, :created, :imageType, :imageBytes
+                        WHERE EXISTS (
+                            SELECT 1 FROM support_case WHERE id = :caseId AND status <> 'resolved'
+                        )
+                        """)
+                        .param("id", id)
+                        .param("caseId", caseId)
+                        .param("author", authorId)
+                        .param("body", body)
+                        .param("created", Timestamp.from(now))
+                        .param("imageType", imageType)
+                        .param("imageBytes", imageBytes)
+                        .update()
+                == 1;
+    }
+
     public List<MessageRow> messages(UUID caseId) {
         return jdbc.sql(
                         """
-                        SELECT id, case_id, author_id, body, created_at
+                        SELECT id, case_id, author_id, body, created_at, image_type, image_bytes
                         FROM support_message
                         WHERE case_id = :caseId
                         ORDER BY created_at, id
@@ -280,6 +304,8 @@ public class SupportStore {
                 rs.getObject("case_id", UUID.class),
                 rs.getObject("author_id", UUID.class),
                 rs.getString("body"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getString("image_type"),
+                rs.getBytes("image_bytes"));
     }
 }

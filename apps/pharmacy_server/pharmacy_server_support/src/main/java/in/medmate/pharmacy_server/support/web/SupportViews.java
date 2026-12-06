@@ -10,7 +10,8 @@ public final class SupportViews {
 
     public record FaqView(UUID id, String question, String answer, int position, boolean published) {}
 
-    public record MessageView(UUID id, UUID authorId, String authorName, String body, Instant createdAt) {}
+    public record MessageView(
+            UUID id, UUID authorId, String authorName, String body, Instant createdAt, String imageUrl) {}
 
     public record CaseSummary(
             UUID id,

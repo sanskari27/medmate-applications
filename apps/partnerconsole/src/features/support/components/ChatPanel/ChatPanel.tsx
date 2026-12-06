@@ -123,6 +123,9 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
                       : "rounded-[18px] rounded-bl-[4px] bg-paper text-ink shadow-sm",
                   )}
                 >
+                  {message.imageUrl ? (
+                    <img src={message.imageUrl} alt="Photo" className="mb-1 max-h-40 rounded-md" />
+                  ) : null}
                   {message.body}
                 </div>
               </div>

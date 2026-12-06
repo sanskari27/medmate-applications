@@ -23,7 +23,8 @@ public interface SupportService {
 
     SupportViews.CaseDetail caseDetail(AccountPrincipal principal, UUID id);
 
-    SupportViews.MessageView message(AccountPrincipal principal, UUID id, String text);
+    SupportViews.MessageView message(
+            AccountPrincipal principal, UUID id, String text, byte[] image, String contentType);
 
     SupportViews.CaseDetail claim(AccountPrincipal principal, UUID id);
 

@@ -51,7 +51,8 @@ public class ClosedSupportService implements SupportService {
     }
 
     @Override
-    public SupportViews.MessageView message(AccountPrincipal principal, UUID id, String text) {
+    public SupportViews.MessageView message(
+            AccountPrincipal principal, UUID id, String text, byte[] image, String contentType) {
         throw closed();
     }
 

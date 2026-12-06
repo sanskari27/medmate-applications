@@ -3,9 +3,11 @@ package in.medmate.pharmacy_server.support.web;
 import in.medmate.pharmacy_server.identity.web.Current;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.web.PageQuery;
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -13,7 +15,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 public class SupportController {
@@ -72,10 +76,22 @@ public class SupportController {
         return support.caseDetail(Current.require(authentication), id);
     }
 
-    @PostMapping("/support/cases/{id}/messages")
+    @PostMapping(path = "/support/cases/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SupportViews.MessageView message(
             Authentication authentication, @PathVariable UUID id, @RequestBody MessageRequest request) {
-        return support.message(Current.require(authentication), id, request.text());
+        return support.message(Current.require(authentication), id, request.text(), null, null);
+    }
+
+    @PostMapping(path = "/support/cases/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public SupportViews.MessageView messagePhoto(
+            Authentication authentication,
+            @PathVariable UUID id,
+            @RequestParam(value = "text", required = false) String text,
+            @RequestPart(value = "image", required = false) MultipartFile image)
+            throws IOException {
+        byte[] bytes = image == null || image.isEmpty() ? null : image.getBytes();
+        String type = image == null ? null : image.getContentType();
+        return support.message(Current.require(authentication), id, text, bytes, type);
     }
 
     @PostMapping("/support/cases/{id}/claim")

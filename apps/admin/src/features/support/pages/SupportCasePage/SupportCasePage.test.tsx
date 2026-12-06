@@ -1,10 +1,10 @@
+import { createAppStore } from "@/app/store";
+import { writeSession } from "@/services/storage";
+import type { Account, Session } from "@/types";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/app/store";
-import { writeSession } from "@/services/storage";
-import type { Account, Session } from "@/types";
 import { SupportCasePage } from "./SupportCasePage";
 
 const session: Session = {

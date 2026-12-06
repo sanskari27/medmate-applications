@@ -154,7 +154,8 @@ public class JdbcSupportService implements SupportService {
 
     @Override
     @Transactional
-    public SupportViews.MessageView message(AccountPrincipal principal, UUID id, String text) {
+    public SupportViews.MessageView message(
+            AccountPrincipal principal, UUID id, String text, byte[] image, String contentType) {
         if (!SupportAccess.listCases(principal)) {
             throw forbidden();
         }
@@ -163,10 +164,14 @@ public class JdbcSupportService implements SupportService {
             throw forbidden();
         }
         SupportRules.reply(phase(current));
-        String body = SupportRules.message(text);
+        SupportRules.Photo photo = SupportRules.photo(contentType, image);
+        String body = SupportRules.caption(text, photo != null);
         UUID messageId = UUID.randomUUID();
         Instant now = clock.instant();
-        if (!store.insertMessage(messageId, id, principal.id(), body, now)) {
+        boolean saved = photo == null
+                ? store.insertMessage(messageId, id, principal.id(), body, now)
+                : store.insertPhoto(messageId, id, principal.id(), body, now, photo.type(), photo.body());
+        if (!saved) {
             throw conflict("This chat is already resolved.");
         }
         String authorName = directory.displayNames(Set.of(principal.id())).getOrDefault(principal.id(), "");
@@ -174,7 +179,8 @@ public class JdbcSupportService implements SupportService {
             hub.messageCreated(id, current.pharmacyId(), current.openedBy());
             hub.caseUpdated(id, current.pharmacyId(), current.openedBy());
         });
-        return new SupportViews.MessageView(messageId, principal.id(), authorName, body, now);
+        String imageUrl = photo == null ? null : SupportRules.dataUrl(photo.type(), photo.body());
+        return new SupportViews.MessageView(messageId, principal.id(), authorName, body, now, imageUrl);
     }
 
     @Override
@@ -231,7 +237,8 @@ public class JdbcSupportService implements SupportService {
                         message.authorId(),
                         names.getOrDefault(message.authorId(), ""),
                         message.body(),
-                        message.createdAt()))
+                        message.createdAt(),
+                        SupportRules.dataUrl(message.imageType(), message.imageBytes())))
                 .toList();
         SupportViews.CaseSummary summary =
                 summary(row, pharmacyName, names.getOrDefault(row.openedBy(), ""), name(names, row.assigneeId()));

@@ -80,7 +80,7 @@ afterEach(() => {
 describe("ChatPanel", () => {
   it("lets the owner send while waiting and hides the composer after resolve", async () => {
     let status: "waiting" | "resolved" = "waiting";
-    const messages = [{ id: "m1", body: "One line is wrong." }];
+    const messages = [{ id: "m1", body: "One line is wrong.", imageUrl: "data:image/jpeg;base64,aa" }];
     vi.stubGlobal("WebSocket", Socket);
     vi.stubGlobal(
       "fetch",

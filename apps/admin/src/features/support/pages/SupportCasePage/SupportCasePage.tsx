@@ -68,6 +68,9 @@ export function SupportCasePage() {
               <Text className="text-[12px] font-bold text-ink-2">
                 {message.authorName || "Support"}
               </Text>
+              {message.imageUrl ? (
+                <img src={message.imageUrl} alt="Photo" className="mt-2 max-h-40 rounded-sm" />
+              ) : null}
               <Text className="text-[13.5px] text-ink">{message.body}</Text>
             </Box>
           ))}
