@@ -183,10 +183,22 @@ class OrderIT {
         post(rider, "/api/v1/rider/location", Map.of("latitude", 12.9716, "longitude", 77.5946));
         JsonNode atCustomer = post(rider, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
         assertThat(atCustomer.get("status").asText()).isEqualTo("RIDER_ARRIVED_CUSTOMER");
+        String wrongCode = "0000".equals(deliveryOtp) ? "0001" : "0000";
+        ResponseEntity<String> wrongCheck = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/delivery-otp",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("otp", wrongCode), bearer(rider)),
+                String.class);
+        assertThat(wrongCheck.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(wrongCheck.getBody()).contains("Delivery OTP is incorrect");
+        assertThat(get(rider, "/api/v1/rider/orders/" + orderId).get("status").asText())
+                .isEqualTo("RIDER_ARRIVED_CUSTOMER");
+        JsonNode checked = post(rider, "/api/v1/rider/orders/" + orderId + "/delivery-otp", Map.of("otp", deliveryOtp));
+        assertThat(checked.get("status").asText()).isEqualTo("RIDER_ARRIVED_CUSTOMER");
         ResponseEntity<String> wrongOtp = rest.exchange(
                 "/api/v1/rider/orders/" + orderId + "/deliver",
                 HttpMethod.POST,
-                new HttpEntity<>(Map.of("otp", "0000".equals(deliveryOtp) ? "0001" : "0000"), bearer(rider)),
+                new HttpEntity<>(Map.of("otp", wrongCode), bearer(rider)),
                 String.class);
         assertThat(wrongOtp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(wrongOtp.getBody()).contains("Delivery OTP is incorrect");

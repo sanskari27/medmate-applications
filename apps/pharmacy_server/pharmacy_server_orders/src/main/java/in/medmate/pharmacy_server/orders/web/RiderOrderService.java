@@ -207,25 +207,41 @@ public class RiderOrderService {
     }
 
     @Transactional
+    public OrderViews.Order confirmDeliveryOtp(AccountPrincipal actor, UUID orderId, String otp) {
+        OrderStore.OrderRow current = deliveryOtpOrder(actor, orderId);
+        requireDeliveryOtp(current, otp);
+        return shown(current);
+    }
+
+    @Transactional
     public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId, String otp) {
+        OrderStore.OrderRow current = deliveryOtpOrder(actor, orderId);
+        requireDeliveryOtp(current, otp);
+        return advance(actor, orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, OrderRules.DELIVERED);
+    }
+
+    private OrderStore.OrderRow deliveryOtpOrder(AccountPrincipal actor, UUID orderId) {
         requireRider(actor);
         OrderStore.OrderRow current = orders.find(orderId).orElseThrow(RiderOrderService::missing);
         if (!OrderRules.RIDER_ARRIVED_CUSTOMER.equals(current.status())
                 || !actor.id().equals(current.riderAccountId())) {
             throw conflict("Order cannot move from " + current.status());
         }
+        return current;
+    }
+
+    private void requireDeliveryOtp(OrderStore.OrderRow current, String otp) {
         String format = DeliveryOtp.problem(otp);
         if (format != null) {
             throw bad(format);
         }
-        if (orders.deliveryOtpAttempts(orderId) >= DeliveryOtp.MAX_ATTEMPTS) {
+        if (orders.deliveryOtpAttempts(current.id()) >= DeliveryOtp.MAX_ATTEMPTS) {
             throw bad(DeliveryOtp.LOCKED);
         }
         if (!DeliveryOtp.matches(current.deliveryOtp(), otp)) {
-            int attempts = orders.noteWrongDeliveryOtp(orderId);
+            int attempts = orders.noteWrongDeliveryOtp(current.id());
             throw bad(attempts >= DeliveryOtp.MAX_ATTEMPTS ? DeliveryOtp.LOCKED : DeliveryOtp.INCORRECT);
         }
-        return advance(actor, orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, OrderRules.DELIVERED);
     }
 
     private OrderViews.Order advance(AccountPrincipal actor, UUID orderId, String from, String to) {

@@ -70,6 +70,12 @@ public class RiderOrderController {
                 photo.getBytes());
     }
 
+    @PostMapping("/api/v1/rider/orders/{orderId}/delivery-otp")
+    public OrderViews.Order deliveryOtp(
+            Authentication authentication, @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
+        return orders.confirmDeliveryOtp(Current.require(authentication), orderId, DeliveryOtp.supplied(body));
+    }
+
     @PostMapping("/api/v1/rider/orders/{orderId}/deliver")
     public OrderViews.Order deliver(
             Authentication authentication, @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
