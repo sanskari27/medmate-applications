@@ -38,6 +38,15 @@ class OrderRulesTest {
     }
 
     @Test
+    void arrivalRequiresOneHundredMetresOfThePharmacy() {
+        assertThat(OrderRules.atPharmacy(12.98, 77.60, 12.98, 77.60)).isTrue();
+        assertThat(OrderRules.atPharmacy(12.9808, 77.60, 12.98, 77.60)).isTrue();
+        assertThat(OrderRules.atPharmacy(12.9820, 77.60, 12.98, 77.60)).isFalse();
+        assertThat(OrderRules.atPharmacy(12.98, 77.60, null, 77.60)).isFalse();
+        assertThat(OrderRules.atPharmacy(12.98, 77.60, 12.98, null)).isFalse();
+    }
+
+    @Test
     void initialStatusDependsOnRx() {
         assertThat(OrderRules.initialStatus(true)).isEqualTo("PRESCRIPTION_PENDING");
         assertThat(OrderRules.initialStatus(false)).isEqualTo("CONFIRMATION_PENDING");

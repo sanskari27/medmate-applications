@@ -146,6 +146,22 @@ class OrderIT {
         assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
         assertThat(claimed.get("riderAccountId").asText())
                 .isEqualTo(riderSession.get("account").get("id").asText());
+        String riderId = riderSession.get("account").get("id").asText();
+        get(rider, "/api/v1/rider/profile");
+        approveRider(riderId);
+        post(rider, "/api/v1/rider/presence", Map.of("online", true));
+        post(rider, "/api/v1/rider/location", Map.of("latitude", 12.9900, "longitude", 77.6000));
+        ResponseEntity<String> tooFar = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/arrived",
+                HttpMethod.POST,
+                new HttpEntity<>(bearer(rider)),
+                String.class);
+        assertThat(tooFar.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(tooFar.getBody()).contains("100 metres");
+        assertThat(get(rider, "/api/v1/rider/orders/" + orderId).get("status").asText())
+                .isEqualTo("RIDER_ASSIGNED");
+        Thread.sleep(2100);
+        post(rider, "/api/v1/rider/location", Map.of("latitude", 12.9800, "longitude", 77.6000));
         JsonNode arrived = post(rider, "/api/v1/rider/orders/" + orderId + "/arrived");
         assertThat(arrived.get("status").asText()).isEqualTo("RIDER_ARRIVED_PHARMACY");
         JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
@@ -285,6 +301,14 @@ class OrderIT {
         assertThat(cancelledList.get("stats").get("orders").asInt()).isEqualTo(1);
         assertThat(cancelledList.get("stats").get("active").asInt()).isEqualTo(0);
         assertThat(cancelledList.get("stats").get("spentOnDelivered").asText()).isEqualTo("0.00");
+    }
+
+    private void approveRider(String accountId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute(
+                    "UPDATE rider_profile SET verification_status = 'approved' WHERE account_id = '" + accountId + "'");
+        }
     }
 
     private void place(String pharmacyId, double latitude, double longitude) throws SQLException {

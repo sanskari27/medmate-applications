@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.orders;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
 import java.util.List;
 import java.util.Set;
 
@@ -23,6 +24,9 @@ public final class OrderRules {
 
     public static final String ONLINE_ORDERS_READ = "online-orders:read";
     public static final String ONLINE_ORDERS_DECIDE = "online-orders:decide";
+
+    /** A rider may mark arrived only inside this distance of a pickup pharmacy. */
+    public static final double ARRIVAL_RADIUS_KM = 0.1;
 
     private static final List<String> FLOW = List.of(
             PRESCRIPTION_PENDING,
@@ -60,6 +64,16 @@ public final class OrderRules {
         return RIDER_ASSIGNED.equals(status)
                 || RIDER_ARRIVED_PHARMACY.equals(status)
                 || RIDER_ON_THE_WAY.equals(status);
+    }
+
+    /** True when the rider fix is inside {@link #ARRIVAL_RADIUS_KM} of the pharmacy pin. */
+    public static boolean atPharmacy(
+            double riderLatitude, double riderLongitude, Double pharmacyLatitude, Double pharmacyLongitude) {
+        if (pharmacyLatitude == null || pharmacyLongitude == null) {
+            return false;
+        }
+        return RiderLocationRules.haversineKm(riderLatitude, riderLongitude, pharmacyLatitude, pharmacyLongitude)
+                <= ARRIVAL_RADIUS_KM;
     }
 
     /** True when moving from the current status to the target status follows the flow by one step. */
