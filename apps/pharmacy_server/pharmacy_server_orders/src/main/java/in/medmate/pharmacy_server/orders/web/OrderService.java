@@ -363,6 +363,8 @@ public class OrderService {
             if (row.distanceKm() != null) {
                 maxDistance = maxDistance == null ? row.distanceKm() : Math.max(maxDistance, row.distanceKm());
             }
+            OrderStore.PharmacyPlace place =
+                    orders.pharmacyPlace(row.pharmacyId()).orElse(null);
             pharmacyViews.add(new OrderViews.Pharmacy(
                     row.pharmacyId(),
                     name,
@@ -372,7 +374,12 @@ public class OrderService {
                     money(row.merchandise()),
                     money(row.delivery()),
                     money(row.discount()),
-                    money(row.payable())));
+                    money(row.payable()),
+                    place == null ? null : blankToNull(place.phone()),
+                    place == null ? null : blankToNull(place.address()),
+                    place == null ? null : blankToNull(place.city()),
+                    place == null ? null : place.latitude(),
+                    place == null ? null : place.longitude()));
         }
         List<OrderViews.Event> events = new ArrayList<>();
         for (OrderStore.EventRow row : orders.events(orderId)) {

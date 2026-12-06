@@ -34,8 +34,7 @@ public class AssignmentSync {
         if (row == null) {
             return;
         }
-        boolean active =
-                OrderRules.RIDER_ASSIGNED.equals(row.status()) || OrderRules.RIDER_ON_THE_WAY.equals(row.status());
+        boolean active = OrderRules.withRider(row.status());
         live.sync(orderId, active ? row.riderAccountId() : null);
         if (active && row.riderAccountId() != null) {
             hub.follow(orderId, row.riderAccountId());

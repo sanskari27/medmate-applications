@@ -451,7 +451,29 @@ public class OrderStore {
 
     public record Pickup(UUID orderId, Double latitude, Double longitude) {}
 
+    public record PharmacyPlace(String phone, String address, String city, Double latitude, Double longitude) {}
+
+    private static final String CARRYING_STATUSES = "'RIDER_ASSIGNED', 'RIDER_ARRIVED_PHARMACY', 'RIDER_ON_THE_WAY'";
+
     public record ActiveRider(UUID orderId, UUID riderId) {}
+
+    public Optional<PharmacyPlace> pharmacyPlace(UUID pharmacyId) {
+        return jdbc.sql(
+                        """
+                        SELECT a.phone, p.address, p.city, p.latitude, p.longitude
+                        FROM pharmacy p
+                        JOIN account a ON a.id = p.owner_account_id
+                        WHERE p.id = :id
+                        """)
+                .param("id", pharmacyId)
+                .query((rs, row) -> new PharmacyPlace(
+                        rs.getString("phone"),
+                        rs.getString("address"),
+                        rs.getString("city"),
+                        (Double) rs.getObject("latitude"),
+                        (Double) rs.getObject("longitude")))
+                .optional();
+    }
 
     public Optional<Geo> pharmacyPin(UUID pharmacyId) {
         return jdbc.sql("SELECT latitude, longitude FROM pharmacy WHERE id = :id")
@@ -534,9 +556,10 @@ public class OrderStore {
         return jdbc.sql(
                         """
                         SELECT id, rider_account_id FROM customer_order
-                        WHERE status IN ('RIDER_ASSIGNED', 'RIDER_ON_THE_WAY')
+                        WHERE status IN (%s)
                           AND rider_account_id IS NOT NULL
-                        """)
+                        """
+                                .formatted(CARRYING_STATUSES))
                 .query((rs, row) ->
                         new ActiveRider(rs.getObject("id", UUID.class), rs.getObject("rider_account_id", UUID.class)))
                 .list();
@@ -568,14 +591,14 @@ public class OrderStore {
     }
 
     public List<OrderRow> listForRider(UUID riderAccountId) {
-        return jdbc.sql(
-                        select(
-                                """
+        return jdbc.sql(select(
+                        """
                         WHERE o.rider_account_id = :rider
-                          AND o.status IN ('RIDER_ASSIGNED', 'RIDER_ON_THE_WAY')
+                          AND o.status IN (%s)
                         ORDER BY o.updated_at DESC, o.id DESC
                         LIMIT 100
-                        """))
+                        """
+                                .formatted(CARRYING_STATUSES)))
                 .param("rider", riderAccountId)
                 .query(OrderStore::order)
                 .list();
@@ -831,9 +854,10 @@ public class OrderStore {
                           AND NOT EXISTS (
                             SELECT 1 FROM customer_order other
                             WHERE other.rider_account_id = :rider
-                              AND other.status IN ('RIDER_ASSIGNED', 'RIDER_ON_THE_WAY')
+                              AND other.status IN (%s)
                               AND other.id <> :id)
-                        """)
+                        """
+                                .formatted(CARRYING_STATUSES))
                 .param("rider", riderAccountId)
                 .param("looking", looking)
                 .param("now", Timestamp.from(now))

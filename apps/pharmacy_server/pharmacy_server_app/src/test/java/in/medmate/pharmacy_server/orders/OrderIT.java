@@ -146,6 +146,8 @@ class OrderIT {
         assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
         assertThat(claimed.get("riderAccountId").asText())
                 .isEqualTo(riderSession.get("account").get("id").asText());
+        JsonNode arrived = post(rider, "/api/v1/rider/orders/" + orderId + "/arrived");
+        assertThat(arrived.get("status").asText()).isEqualTo("RIDER_ARRIVED_PHARMACY");
         JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
         assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
         JsonNode delivered = post(rider, "/api/v1/rider/orders/" + orderId + "/deliver");
@@ -154,6 +156,7 @@ class OrderIT {
                 .containsExactly(
                         "DELIVERED",
                         "RIDER_ON_THE_WAY",
+                        "RIDER_ARRIVED_PHARMACY",
                         "RIDER_ASSIGNED",
                         "ASSIGNING_RIDER",
                         "CONFIRMATION_PENDING",

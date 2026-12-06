@@ -19,8 +19,17 @@ class OrderRulesTest {
         assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "ASSIGNING_RIDER"))
                 .isTrue();
         assertThat(OrderRules.canReach("ASSIGNING_RIDER", "RIDER_ASSIGNED")).isTrue();
-        assertThat(OrderRules.canReach("RIDER_ASSIGNED", "RIDER_ON_THE_WAY")).isTrue();
+        assertThat(OrderRules.canReach("RIDER_ASSIGNED", "RIDER_ARRIVED_PHARMACY"))
+                .isTrue();
+        assertThat(OrderRules.canReach("RIDER_ARRIVED_PHARMACY", "RIDER_ON_THE_WAY"))
+                .isTrue();
+        assertThat(OrderRules.canReach("RIDER_ASSIGNED", "RIDER_ON_THE_WAY")).isFalse();
         assertThat(OrderRules.canReach("RIDER_ON_THE_WAY", "DELIVERED")).isTrue();
+        assertThat(OrderRules.withRider("RIDER_ARRIVED_PHARMACY")).isTrue();
+        assertThat(OrderRules.withRider("RIDER_ASSIGNED")).isTrue();
+        assertThat(OrderRules.withRider("RIDER_ON_THE_WAY")).isTrue();
+        assertThat(OrderRules.withRider("DELIVERED")).isFalse();
+        assertThat(OrderRules.withRider(null)).isFalse();
         assertThat(OrderRules.canReach("CONFIRMATION_PENDING", "RIDER_ASSIGNED"))
                 .isFalse();
         assertThat(OrderRules.canReach("DELIVERED", "CONFIRMATION_PENDING")).isFalse();

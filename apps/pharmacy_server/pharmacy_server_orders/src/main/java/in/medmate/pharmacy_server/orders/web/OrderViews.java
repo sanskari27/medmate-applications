@@ -28,7 +28,12 @@ public final class OrderViews {
             String merchandise,
             String delivery,
             String discount,
-            String payable) {}
+            String payable,
+            String phone,
+            String address,
+            String city,
+            Double latitude,
+            Double longitude) {}
 
     public record Event(String status, Instant occurredAt) {}
 

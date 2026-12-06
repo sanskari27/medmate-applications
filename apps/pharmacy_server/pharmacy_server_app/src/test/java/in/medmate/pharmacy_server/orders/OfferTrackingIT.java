@@ -165,6 +165,7 @@ class OfferTrackingIT {
         assertThat(get(ready.nearToken(), "/api/v1/rider/profile").get("online").asBoolean())
                 .isTrue();
 
+        post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/arrived");
         post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/on-the-way");
         post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/deliver");
         awaitIdle(ready.nearRider());
@@ -195,6 +196,7 @@ class OfferTrackingIT {
         JsonNode tracking = get(ready.customer(), "/api/v1/orders/" + ready.orderId() + "/tracking");
         assertThat(tracking.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
         assertThat(tracking.get("latitude").asDouble()).isEqualTo(12.9802);
+        post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/arrived");
         post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/on-the-way");
         post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/deliver");
         assertThat(await(socket, "delivered", 5)).contains("delivered");

@@ -328,6 +328,7 @@ public class StaffOrderService {
                     OrderRules.CONFIRMATION_PENDING,
                     OrderRules.ASSIGNING_RIDER,
                     OrderRules.RIDER_ASSIGNED,
+                    OrderRules.RIDER_ARRIVED_PHARMACY,
                     OrderRules.RIDER_ON_THE_WAY,
                     OrderRules.DELIVERED);
         }
@@ -340,6 +341,7 @@ public class StaffOrderService {
                     OrderRules.CONFIRMATION_PENDING,
                     OrderRules.ASSIGNING_RIDER,
                     OrderRules.RIDER_ASSIGNED,
+                    OrderRules.RIDER_ARRIVED_PHARMACY,
                     OrderRules.RIDER_ON_THE_WAY,
                     OrderRules.DELIVERED,
                     OrderRules.CANCELLED);

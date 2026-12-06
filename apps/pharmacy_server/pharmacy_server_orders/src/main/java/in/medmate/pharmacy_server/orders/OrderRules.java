@@ -16,6 +16,7 @@ public final class OrderRules {
     public static final String CONFIRMATION_PENDING = "CONFIRMATION_PENDING";
     public static final String ASSIGNING_RIDER = "ASSIGNING_RIDER";
     public static final String RIDER_ASSIGNED = "RIDER_ASSIGNED";
+    public static final String RIDER_ARRIVED_PHARMACY = "RIDER_ARRIVED_PHARMACY";
     public static final String RIDER_ON_THE_WAY = "RIDER_ON_THE_WAY";
     public static final String DELIVERED = "DELIVERED";
     public static final String CANCELLED = "CANCELLED";
@@ -24,7 +25,13 @@ public final class OrderRules {
     public static final String ONLINE_ORDERS_DECIDE = "online-orders:decide";
 
     private static final List<String> FLOW = List.of(
-            PRESCRIPTION_PENDING, CONFIRMATION_PENDING, ASSIGNING_RIDER, RIDER_ASSIGNED, RIDER_ON_THE_WAY, DELIVERED);
+            PRESCRIPTION_PENDING,
+            CONFIRMATION_PENDING,
+            ASSIGNING_RIDER,
+            RIDER_ASSIGNED,
+            RIDER_ARRIVED_PHARMACY,
+            RIDER_ON_THE_WAY,
+            DELIVERED);
 
     private static final Set<String> CANCELABLE = Set.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, CONFIRMATION_PENDING);
 
@@ -46,6 +53,13 @@ public final class OrderRules {
 
     public static String initialStatus(boolean requiresPrescription) {
         return requiresPrescription ? PRESCRIPTION_PENDING : CONFIRMATION_PENDING;
+    }
+
+    /** True while this rider is still carrying the order, including the stop at the pharmacy. */
+    public static boolean withRider(String status) {
+        return RIDER_ASSIGNED.equals(status)
+                || RIDER_ARRIVED_PHARMACY.equals(status)
+                || RIDER_ON_THE_WAY.equals(status);
     }
 
     /** True when moving from the current status to the target status follows the flow by one step. */

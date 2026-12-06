@@ -30,6 +30,7 @@ export function statusTone(status: string): string {
     case "DELIVERED":
     case "ASSIGNING_RIDER":
     case "RIDER_ASSIGNED":
+    case "RIDER_ARRIVED_PHARMACY":
     case "RIDER_ON_THE_WAY":
       return "bg-wash text-mid";
     default:

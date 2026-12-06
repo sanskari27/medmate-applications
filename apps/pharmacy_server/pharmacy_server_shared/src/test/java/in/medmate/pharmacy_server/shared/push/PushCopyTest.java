@@ -57,6 +57,9 @@ class PushCopyTest {
         assertThat(PushCopy.orderStatus("ASSIGNING_RIDER", "RIDER_ASSIGNED", ACCOUNT, SUBJECT, null))
                 .extracting(PushNotice::title)
                 .containsExactly("Rider assigned");
+        assertThat(PushCopy.orderStatus("RIDER_ASSIGNED", "RIDER_ARRIVED_PHARMACY", ACCOUNT, SUBJECT, null))
+                .extracting(PushNotice::title)
+                .containsExactly("Rider at the pharmacy");
         assertThat(PushCopy.orderStatus("RIDER_ASSIGNED", "RIDER_ON_THE_WAY", ACCOUNT, SUBJECT, null))
                 .extracting(PushNotice::title)
                 .containsExactly("On the way");

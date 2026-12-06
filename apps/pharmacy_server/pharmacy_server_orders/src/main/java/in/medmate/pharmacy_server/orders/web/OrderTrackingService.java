@@ -80,8 +80,7 @@ public class OrderTrackingService {
                 && actor.accountType() == AccountType.CUSTOMER
                 && actor.id().equals(order.accountId())
                 && order.riderAccountId() != null
-                && (OrderRules.RIDER_ASSIGNED.equals(order.status())
-                        || OrderRules.RIDER_ON_THE_WAY.equals(order.status()));
+                && OrderRules.withRider(order.status());
     }
 
     private Snapshot snapshot(OrderStore.OrderRow order, RiderFix fix, Eta quote) {

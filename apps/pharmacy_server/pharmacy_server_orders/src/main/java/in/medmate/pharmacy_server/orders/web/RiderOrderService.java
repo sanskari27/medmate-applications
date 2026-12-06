@@ -144,9 +144,15 @@ public class RiderOrderService {
     }
 
     @Transactional
+    public OrderViews.Order arrived(AccountPrincipal actor, UUID orderId) {
+        requireRider(actor);
+        return advance(actor, orderId, OrderRules.RIDER_ASSIGNED, OrderRules.RIDER_ARRIVED_PHARMACY);
+    }
+
+    @Transactional
     public OrderViews.Order onTheWay(AccountPrincipal actor, UUID orderId) {
         requireRider(actor);
-        return advance(actor, orderId, OrderRules.RIDER_ASSIGNED, OrderRules.RIDER_ON_THE_WAY);
+        return advance(actor, orderId, OrderRules.RIDER_ARRIVED_PHARMACY, OrderRules.RIDER_ON_THE_WAY);
     }
 
     @Transactional

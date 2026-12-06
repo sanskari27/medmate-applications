@@ -36,6 +36,11 @@ public class RiderOrderController {
         return orders.claim(Current.require(authentication), orderId);
     }
 
+    @PostMapping("/api/v1/rider/orders/{orderId}/arrived")
+    public OrderViews.Order arrived(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.arrived(Current.require(authentication), orderId);
+    }
+
     @PostMapping("/api/v1/rider/orders/{orderId}/on-the-way")
     public OrderViews.Order onTheWay(Authentication authentication, @PathVariable UUID orderId) {
         return orders.onTheWay(Current.require(authentication), orderId);
