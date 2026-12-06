@@ -11,10 +11,10 @@ import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.RiderWorkRates;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
-import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
+import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.time.Clock;
 import java.time.Instant;
@@ -229,8 +229,7 @@ public class RideOfferService {
         if (stop == null || stop.dropLat() == null || stop.dropLng() == null) {
             return new TripMeasure.Trip(0, 0);
         }
-        return TripMeasure.between(
-                roads, stop.pharmacyLat(), stop.pharmacyLng(), stop.dropLat(), stop.dropLng());
+        return TripMeasure.between(roads, stop.pharmacyLat(), stop.pharmacyLng(), stop.dropLat(), stop.dropLng());
     }
 
     private static OrderStore.OfferStop nearestStop(List<OrderStore.OfferStop> stops, RiderFix fix) {

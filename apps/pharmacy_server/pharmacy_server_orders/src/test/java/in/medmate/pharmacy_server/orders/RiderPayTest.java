@@ -47,15 +47,16 @@ class RiderPayTest {
                 77.64);
         assertThat(driven).isEqualTo(new TripMeasure.Trip(3700, 900));
 
-        TripMeasure.Trip straight = TripMeasure.between(
-                (origins, destination) -> Optional.empty(), 12.9716, 77.5946, 12.9352, 77.6245);
+        TripMeasure.Trip straight =
+                TripMeasure.between((origins, destination) -> Optional.empty(), 12.9716, 77.5946, 12.9352, 77.6245);
         TripMeasure.Trip none = TripMeasure.between(
                 (origins, destination) -> Optional.of(List.of()), 12.9716, 77.5946, 12.9352, 77.6245);
         assertThat(none.meters()).isEqualTo(straight.meters());
         assertThat(straight.meters()).isPositive();
         assertThat(straight.seconds()).isPositive();
 
-        TripMeasure.Trip absent = TripMeasure.between((origins, destination) -> null, 12.9716, 77.5946, 12.9352, 77.6245);
+        TripMeasure.Trip absent =
+                TripMeasure.between((origins, destination) -> null, 12.9716, 77.5946, 12.9352, 77.6245);
         assertThat(absent.meters()).isEqualTo(straight.meters());
     }
 }

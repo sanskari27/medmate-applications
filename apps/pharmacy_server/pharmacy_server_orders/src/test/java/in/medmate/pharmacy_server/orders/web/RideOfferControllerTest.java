@@ -22,12 +22,12 @@ import in.medmate.pharmacy_server.orders.maps.RoadMatrix;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.RiderWorkRates;
-import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.riders.live.MemoryRiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
+import in.medmate.pharmacy_server.riders.store.RiderWorkRatesStore;
 import in.medmate.pharmacy_server.shared.error.ApiExceptionHandler;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -61,8 +61,7 @@ class RideOfferControllerTest {
     private final RiderLocationIndex locations = new MemoryRiderLocationIndex();
     private final RiderLive live = new RiderLive(locations);
     private final RiderWorkRatesStore rates = Mockito.mock(RiderWorkRatesStore.class);
-    private final RoadMatrix roads =
-            (origins, destination) -> Optional.of(List.of(new RoadMatrix.Leg(0, 3700, 900)));
+    private final RoadMatrix roads = (origins, destination) -> Optional.of(List.of(new RoadMatrix.Leg(0, 3700, 900)));
     private final MockMvc mvc;
 
     RideOfferControllerTest() {
@@ -112,7 +111,8 @@ class RideOfferControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pollAfterSeconds").value(10))
                 .andExpect(jsonPath("$.offer").value(nullValue()));
-        verify(offers, never()).saveOffered(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), any());
+        verify(offers, never())
+                .saveOffered(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
@@ -132,8 +132,8 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.expiresAt").value("2026-03-01T12:00:45Z"));
 
         when(offers.lockOffered(RIDER))
-                .thenReturn(Optional.of(
-                        new RiderRideOfferStore.RideOffer(RIDER, NEAR, "OFFERED", 400, 900, 3700, 900, 35, NOW.plusSeconds(45))));
+                .thenReturn(Optional.of(new RiderRideOfferStore.RideOffer(
+                        RIDER, NEAR, "OFFERED", 400, 900, 3700, 900, 35, NOW.plusSeconds(45))));
         when(orders.find(NEAR)).thenReturn(Optional.of(assigning(NEAR)));
 
         mvc.perform(post("/api/v1/rider/ride-offer/poll").principal(rider()))
@@ -141,7 +141,16 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.orderId").value(NEAR.toString()))
                 .andExpect(jsonPath("$.offer.distanceMeters").value(400));
         verify(offers)
-                .saveOffered(eq(RIDER), eq(NEAR), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), eq(NOW.plusSeconds(45)), eq(NOW));
+                .saveOffered(
+                        eq(RIDER),
+                        eq(NEAR),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        anyInt(),
+                        eq(NOW.plusSeconds(45)),
+                        eq(NOW));
     }
 
     @Test
@@ -150,8 +159,7 @@ class RideOfferControllerTest {
         when(offers.openPins()).thenReturn(List.of(new RiderRideOfferStore.OpenPin(NEAR, 8.0, NEAR_LAT, LNG)));
         when(orders.offerStops(NEAR))
                 .thenReturn(List.of(
-                        new OrderStore.OfferStop(
-                                null, null, FAR_LAT, LNG, "  ", "Bengaluru", null, null, 2, false),
+                        new OrderStore.OfferStop(null, null, FAR_LAT, LNG, "  ", "Bengaluru", null, null, 2, false),
                         new OrderStore.OfferStop(
                                 "CityCare Chemists",
                                 "Bengaluru",
@@ -185,8 +193,7 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.pharmacyArea").value("Bengaluru"))
                 .andExpect(jsonPath("$.offer.dropArea").value("HSR Sector 4"))
                 .andExpect(jsonPath("$.offer.requiresPrescription").value(true));
-        verify(offers)
-                .saveOffered(eq(RIDER), eq(NEAR), anyInt(), anyInt(), eq(3700), eq(900), eq(35), any(), eq(NOW));
+        verify(offers).saveOffered(eq(RIDER), eq(NEAR), anyInt(), anyInt(), eq(3700), eq(900), eq(35), any(), eq(NOW));
     }
 
     @Test
@@ -196,7 +203,8 @@ class RideOfferControllerTest {
         mvc.perform(post("/api/v1/rider/ride-offer/poll").principal(rider()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.offer").value(nullValue()));
-        verify(offers, never()).saveOffered(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), any());
+        verify(offers, never())
+                .saveOffered(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
@@ -215,8 +223,8 @@ class RideOfferControllerTest {
     @Test
     void approveClaimsTheOfferedOrder() throws Exception {
         when(offers.lock(RIDER, NEAR))
-                .thenReturn(Optional.of(
-                        new RiderRideOfferStore.RideOffer(RIDER, NEAR, "OFFERED", 400, 900, 3700, 900, 35, NOW.plusSeconds(45))));
+                .thenReturn(Optional.of(new RiderRideOfferStore.RideOffer(
+                        RIDER, NEAR, "OFFERED", 400, 900, 3700, 900, 35, NOW.plusSeconds(45))));
         when(riderOrders.claim(any(), eq(NEAR))).thenReturn(assigned());
 
         mvc.perform(post("/api/v1/rider/ride-offer/" + NEAR + "/approve").principal(rider()))
@@ -229,8 +237,8 @@ class RideOfferControllerTest {
     @Test
     void anExpiredOfferCannotBeApproved() throws Exception {
         when(offers.lock(RIDER, NEAR))
-                .thenReturn(Optional.of(
-                        new RiderRideOfferStore.RideOffer(RIDER, NEAR, "OFFERED", 400, 900, 0, 0, 0, NOW.minusSeconds(1))));
+                .thenReturn(Optional.of(new RiderRideOfferStore.RideOffer(
+                        RIDER, NEAR, "OFFERED", 400, 900, 0, 0, 0, NOW.minusSeconds(1))));
 
         mvc.perform(post("/api/v1/rider/ride-offer/" + NEAR + "/approve").principal(rider()))
                 .andExpect(status().isConflict())

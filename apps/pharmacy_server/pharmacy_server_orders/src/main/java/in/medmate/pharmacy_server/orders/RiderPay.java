@@ -22,8 +22,7 @@ public final class RiderPay {
         return "";
     }
 
-    public static Map<String, String> pushData(
-            int pickupMeters, int pickupSeconds, int earnRupees, int tripMeters) {
+    public static Map<String, String> pushData(int pickupMeters, int pickupSeconds, int earnRupees, int tripMeters) {
         return Map.of(
                 "distanceMeters", Integer.toString(pickupMeters),
                 "durationSeconds", Integer.toString(pickupSeconds),
