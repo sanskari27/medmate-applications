@@ -26,7 +26,7 @@ public final class OrderRules {
     public static final String ONLINE_ORDERS_READ = "online-orders:read";
     public static final String ONLINE_ORDERS_DECIDE = "online-orders:decide";
 
-    /** A rider may mark arrived only inside this distance of a pickup pharmacy. */
+    /** A rider may mark arrived only inside this distance of a pickup pharmacy or the customer. */
     public static final double ARRIVAL_RADIUS_KM = 0.1;
 
     private static final List<String> FLOW = List.of(
@@ -72,10 +72,21 @@ public final class OrderRules {
     /** True when the rider fix is inside {@link #ARRIVAL_RADIUS_KM} of the pharmacy pin. */
     public static boolean atPharmacy(
             double riderLatitude, double riderLongitude, Double pharmacyLatitude, Double pharmacyLongitude) {
-        if (pharmacyLatitude == null || pharmacyLongitude == null) {
+        return withinArrival(riderLatitude, riderLongitude, pharmacyLatitude, pharmacyLongitude);
+    }
+
+    /** True when the rider fix is inside {@link #ARRIVAL_RADIUS_KM} of the customer address. */
+    public static boolean atCustomer(
+            double riderLatitude, double riderLongitude, Double customerLatitude, Double customerLongitude) {
+        return withinArrival(riderLatitude, riderLongitude, customerLatitude, customerLongitude);
+    }
+
+    private static boolean withinArrival(
+            double riderLatitude, double riderLongitude, Double pinLatitude, Double pinLongitude) {
+        if (pinLatitude == null || pinLongitude == null) {
             return false;
         }
-        return RiderLocationRules.haversineKm(riderLatitude, riderLongitude, pharmacyLatitude, pharmacyLongitude)
+        return RiderLocationRules.haversineKm(riderLatitude, riderLongitude, pinLatitude, pinLongitude)
                 <= ARRIVAL_RADIUS_KM;
     }
 

@@ -173,6 +173,11 @@ public class RiderOrderService {
     @Transactional
     public OrderViews.Order arrivedCustomer(AccountPrincipal actor, UUID orderId) {
         requireRider(actor);
+        OrderStore.OrderRow current = orders.find(orderId).orElseThrow(RiderOrderService::missing);
+        if (!OrderRules.RIDER_ON_THE_WAY.equals(current.status()) || !actor.id().equals(current.riderAccountId())) {
+            throw conflict("Order cannot move from " + current.status());
+        }
+        requireNearCustomer(actor, current.addressId());
         return advance(actor, orderId, OrderRules.RIDER_ON_THE_WAY, OrderRules.RIDER_ARRIVED_CUSTOMER);
     }
 
@@ -251,6 +256,18 @@ public class RiderOrderService {
             }
         }
         throw conflict("You must be within 100 metres of the pharmacy");
+    }
+
+    private void requireNearCustomer(AccountPrincipal actor, UUID addressId) {
+        RiderFix fix = locations.get(actor.id());
+        if (fix == null || !RiderLocationRules.fresh(fix.recordedAt(), clock.instant())) {
+            throw conflict("Send your current location within 100 metres of the customer");
+        }
+        OrderStore.Geo pin = orders.addressPin(addressId).orElse(null);
+        if (pin != null && OrderRules.atCustomer(fix.latitude(), fix.longitude(), pin.latitude(), pin.longitude())) {
+            return;
+        }
+        throw conflict("You must be within 100 metres of the customer");
     }
 
     private static void requireRider(AccountPrincipal actor) {

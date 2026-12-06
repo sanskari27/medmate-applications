@@ -203,7 +203,9 @@ class OfferTrackingIT {
         socket.session.close();
     }
 
-    private JsonNode deliver(String token, String orderId) throws SQLException {
+    private JsonNode deliver(String token, String orderId) throws Exception {
+        Thread.sleep(2100);
+        post(token, "/api/v1/rider/location", java.util.Map.of("latitude", 12.9716, "longitude", 77.5946));
         post(token, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
         return post(
                 token, "/api/v1/rider/orders/" + orderId + "/deliver", java.util.Map.of("otp", deliveryOtp(orderId)));

@@ -170,6 +170,17 @@ class OrderIT {
         assertThat(arrived.get("status").asText()).isEqualTo("RIDER_ARRIVED_PHARMACY");
         JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
         assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
+        ResponseEntity<String> awayFromCustomer = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/arrived-customer",
+                HttpMethod.POST,
+                new HttpEntity<>(bearer(rider)),
+                String.class);
+        assertThat(awayFromCustomer.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(awayFromCustomer.getBody()).contains("100 metres of the customer");
+        assertThat(get(rider, "/api/v1/rider/orders/" + orderId).get("status").asText())
+                .isEqualTo("RIDER_ON_THE_WAY");
+        Thread.sleep(2100);
+        post(rider, "/api/v1/rider/location", Map.of("latitude", 12.9716, "longitude", 77.5946));
         JsonNode atCustomer = post(rider, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
         assertThat(atCustomer.get("status").asText()).isEqualTo("RIDER_ARRIVED_CUSTOMER");
         ResponseEntity<String> wrongOtp = rest.exchange(

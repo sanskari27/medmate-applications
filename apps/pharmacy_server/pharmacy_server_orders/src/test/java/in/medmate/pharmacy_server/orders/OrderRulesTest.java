@@ -48,6 +48,11 @@ class OrderRulesTest {
         assertThat(OrderRules.atPharmacy(12.9820, 77.60, 12.98, 77.60)).isFalse();
         assertThat(OrderRules.atPharmacy(12.98, 77.60, null, 77.60)).isFalse();
         assertThat(OrderRules.atPharmacy(12.98, 77.60, 12.98, null)).isFalse();
+        assertThat(OrderRules.atCustomer(12.9716, 77.5946, 12.9716, 77.5946)).isTrue();
+        assertThat(OrderRules.atCustomer(12.9724, 77.5946, 12.9716, 77.5946)).isTrue();
+        assertThat(OrderRules.atCustomer(12.9800, 77.6000, 12.9716, 77.5946)).isFalse();
+        assertThat(OrderRules.atCustomer(12.9716, 77.5946, null, 77.5946)).isFalse();
+        assertThat(OrderRules.atCustomer(12.9716, 77.5946, 12.9716, null)).isFalse();
     }
 
     @Test

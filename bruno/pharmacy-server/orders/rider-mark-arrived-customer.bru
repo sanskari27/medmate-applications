@@ -1,0 +1,20 @@
+meta {
+  name: Rider mark arrived at customer
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/00000000-0000-0000-0000-000000000000/arrived-customer
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Moves RIDER_ON_THE_WAY to RIDER_ARRIVED_CUSTOMER when the rider's location ping is under 30 seconds old and within 100 metres of the customer delivery address. 409 when the rider is farther away, has no current location, or the order cannot leave its current status.
+}
