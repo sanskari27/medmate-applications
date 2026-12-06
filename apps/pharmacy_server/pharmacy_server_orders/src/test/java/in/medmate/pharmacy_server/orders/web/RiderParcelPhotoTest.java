@@ -8,6 +8,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
@@ -48,7 +49,8 @@ class RiderParcelPhotoTest {
             Mockito.mock(DispatchSettings.class),
             Clock.fixed(NOW, ZoneOffset.UTC),
             Mockito.mock(ApplicationEventPublisher.class),
-            documents);
+            documents,
+            Mockito.mock(CashfreePayments.class));
 
     @Test
     void savesAJpegAndKeepsTheFileNameTail() {
@@ -206,6 +208,7 @@ class RiderParcelPhotoTest {
                 null,
                 null,
                 null,
-                "4821");
+                "4821",
+                null);
     }
 }

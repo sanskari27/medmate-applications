@@ -228,7 +228,8 @@ class StaffOrderControllerTest {
                 "cf-1",
                 "session-secret",
                 null,
-                "4821");
+                "4821",
+                null);
     }
 
     private static OrderViews.Order orderWithSession() {

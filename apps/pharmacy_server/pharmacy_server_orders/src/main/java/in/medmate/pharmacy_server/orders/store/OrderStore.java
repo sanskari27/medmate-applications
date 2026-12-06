@@ -57,7 +57,8 @@ public class OrderStore {
             String cashfreeOrderId,
             String paymentSessionId,
             UUID checkoutId,
-            String deliveryOtp) {}
+            String deliveryOtp,
+            String upiQr) {}
 
     public record PharmacyRow(
             UUID orderId,
@@ -291,6 +292,40 @@ public class OrderStore {
                         """)
                 .param("cashfree", cashfreeOrderId)
                 .param("session", paymentSessionId)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
+    public void saveUpiQr(UUID orderId, String qr, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET upi_qr = :qr, updated_at = :now
+                        WHERE id = :id
+                        """)
+                .param("qr", qr)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
+    /**
+     * Records a doorstep collection. The order status stays where the rider left it. Returns 1 only
+     * the first time the row becomes paid.
+     */
+    public int markCollectionPaid(UUID orderId, Instant now) {
+        return jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET payment_status = 'PAID', upi_qr = NULL, updated_at = :now
+                        WHERE id = :id
+                          AND payment_method = 'COD'
+                          AND payment_status <> 'PAID'
+                          AND status <> 'PAYMENT_PENDING'
+                          AND status <> 'DELIVERED'
+                          AND status <> 'CANCELLED'
+                        """)
                 .param("now", Timestamp.from(now))
                 .param("id", orderId)
                 .update();
@@ -946,7 +981,7 @@ public class OrderStore {
                        o.merchandise, o.delivery, o.discount, o.tax_total, o.platform_fee, o.handling_fee,
                        o.cod_fee, o.instant_fee, o.payable, o.created_at, o.updated_at,
                        o.payment_status, o.cashfree_order_id, o.payment_session_id, o.checkout_id,
-                       o.delivery_otp
+                       o.delivery_otp, o.upi_qr
                 FROM customer_order o
                 """
                 + tail;
@@ -980,7 +1015,8 @@ public class OrderStore {
                 row.getString("cashfree_order_id"),
                 row.getString("payment_session_id"),
                 row.getObject("checkout_id", UUID.class),
-                row.getString("delivery_otp"));
+                row.getString("delivery_otp"),
+                row.getString("upi_qr"));
     }
 
     private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {

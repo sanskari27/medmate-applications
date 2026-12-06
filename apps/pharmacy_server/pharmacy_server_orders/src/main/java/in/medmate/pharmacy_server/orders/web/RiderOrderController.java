@@ -77,6 +77,11 @@ public class RiderOrderController {
         return orders.confirmDeliveryOtp(Current.require(authentication), orderId, DeliveryOtp.supplied(body));
     }
 
+    @PostMapping("/api/v1/rider/orders/{orderId}/payment")
+    public OrderViews.Collection payment(Authentication authentication, @PathVariable UUID orderId) {
+        return orders.collect(Current.require(authentication), orderId);
+    }
+
     @PostMapping("/api/v1/rider/orders/{orderId}/deliver")
     public OrderViews.Order deliver(
             Authentication authentication, @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {

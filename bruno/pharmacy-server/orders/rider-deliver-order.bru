@@ -23,5 +23,5 @@ body:json {
 }
 
 docs {
-  Rider accounts only. Moves RIDER_ON_THE_WAY to DELIVERED when otp matches the 4-digit delivery OTP on the customer order. 400 when the code is missing, not four digits, incorrect, or locked after 5 wrong codes. The rider and pharmacy order payloads omit deliveryOtp.
+  Rider accounts only. Moves RIDER_ARRIVED_CUSTOMER to DELIVERED when otp matches the 4-digit delivery OTP on the customer order. Cash on delivery of at least 1.00 also requires payment_status PAID; otherwise the response is 400 and the order stays with the rider. 400 when the code is missing, not four digits, incorrect, or locked after 5 wrong codes. The rider and pharmacy order payloads omit deliveryOtp.
 }

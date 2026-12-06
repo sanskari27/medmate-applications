@@ -9,6 +9,7 @@ import in.medmate.pharmacy_server.customer.store.AddressStore;
 import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.store.PharmacyStore;
+import in.medmate.pharmacy_server.orders.CodCollection;
 import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
@@ -145,7 +146,8 @@ public class OrderService {
                 null,
                 null,
                 orderId,
-                DeliveryOtp.issue()));
+                DeliveryOtp.issue(),
+                null));
         for (Slice slice : slices) {
             writeSlice(orderId, slice);
         }
@@ -161,12 +163,16 @@ public class OrderService {
         CashfreeNotices.accept(timestamp, signature, body, cashfree.secret(), new CashfreeNotices.Settlement() {
             @Override
             public void paid(String cashfreeOrderId, BigDecimal amount) {
-                settlePaid(cashfreeOrderId, amount);
+                if (!settleCollection(cashfreeOrderId, amount)) {
+                    settlePaid(cashfreeOrderId, amount);
+                }
             }
 
             @Override
             public void failed(String cashfreeOrderId) {
-                settleFailed(cashfreeOrderId);
+                if (!collection(cashfreeOrderId)) {
+                    settleFailed(cashfreeOrderId);
+                }
             }
         });
     }
@@ -233,6 +239,36 @@ public class OrderService {
             settleFailed(gateway.orderId());
         }
         return read(order.id(), orders.find(order.id()).orElseThrow());
+    }
+
+    /**
+     * Marks a doorstep COD collection paid and tells the assigned rider. The order status does not
+     * change. Returns true when this Cashfree id belongs to a collection, including one already paid.
+     */
+    public boolean settleCollection(String cashfreeOrderId, BigDecimal amount) {
+        OrderStore.OrderRow order =
+                orders.findByCashfreeOrderId(cashfreeOrderId).orElse(null);
+        if (order == null || !CodCollection.collection(order.paymentMethod(), order.status())) {
+            return false;
+        }
+        if (OrderRules.CANCELLED.equals(order.status()) || OrderRules.DELIVERED.equals(order.status())) {
+            return true;
+        }
+        BigDecimal expected = order.payable().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal paid = amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
+        if (paid == null || expected.compareTo(paid) != 0) {
+            throw bad("Payment amount does not match the order");
+        }
+        if (orders.markCollectionPaid(order.id(), clock.instant()) == 1 && order.riderAccountId() != null) {
+            events.publishEvent(PushCopy.paymentCollected(order.riderAccountId(), order.id(), expected));
+        }
+        return true;
+    }
+
+    private boolean collection(String cashfreeOrderId) {
+        OrderStore.OrderRow order =
+                orders.findByCashfreeOrderId(cashfreeOrderId).orElse(null);
+        return order != null && CodCollection.collection(order.paymentMethod(), order.status());
     }
 
     private void settlePaid(String cashfreeOrderId, BigDecimal amount) {
@@ -493,7 +529,8 @@ public class OrderService {
                 null,
                 null,
                 checkoutId,
-                DeliveryOtp.issue()));
+                DeliveryOtp.issue(),
+                null));
         writeSlice(orderId, slice);
     }
 
@@ -532,7 +569,8 @@ public class OrderService {
                 null,
                 null,
                 checkoutId,
-                DeliveryOtp.issue()));
+                DeliveryOtp.issue(),
+                null));
         for (OrderStore.LineRow line : slice.lines()) {
             orders.insertLine(new OrderStore.LineRow(
                     orderId,

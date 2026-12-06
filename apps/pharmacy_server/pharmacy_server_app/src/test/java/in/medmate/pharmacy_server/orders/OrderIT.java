@@ -216,6 +216,17 @@ class OrderIT {
                 String.class);
         assertThat(namelessFamily.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(namelessFamily.getBody()).contains("Name is required");
+        ResponseEntity<String> unpaid = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        Map.of("otp", deliveryOtp, "receiver", "family", "receiverName", "Ravi Kumar"), bearer(rider)),
+                String.class);
+        assertThat(unpaid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(unpaid.getBody()).contains("Collect the payment before completing the order");
+        assertThat(get(rider, "/api/v1/rider/orders/" + orderId).get("status").asText())
+                .isEqualTo("RIDER_ARRIVED_CUSTOMER");
+        markPaid(orderId);
         JsonNode delivered = post(
                 rider,
                 "/api/v1/rider/orders/" + orderId + "/deliver",
@@ -357,6 +368,13 @@ class OrderIT {
         assertThat(cancelledList.get("stats").get("orders").asInt()).isEqualTo(1);
         assertThat(cancelledList.get("stats").get("active").asInt()).isEqualTo(0);
         assertThat(cancelledList.get("stats").get("spentOnDelivered").asText()).isEqualTo("0.00");
+    }
+
+    private void markPaid(String orderId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("UPDATE customer_order SET payment_status = 'PAID' WHERE id = '" + orderId + "'");
+        }
     }
 
     private void approveRider(String accountId) throws SQLException {

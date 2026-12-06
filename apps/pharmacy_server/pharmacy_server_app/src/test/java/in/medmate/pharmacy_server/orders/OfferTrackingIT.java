@@ -207,10 +207,18 @@ class OfferTrackingIT {
         Thread.sleep(2100);
         post(token, "/api/v1/rider/location", java.util.Map.of("latitude", 12.9716, "longitude", 77.5946));
         post(token, "/api/v1/rider/orders/" + orderId + "/arrived-customer");
+        markPaid(orderId);
         return post(
                 token,
                 "/api/v1/rider/orders/" + orderId + "/deliver",
                 java.util.Map.of("otp", deliveryOtp(orderId), "receiver", "customer"));
+    }
+
+    private void markPaid(String orderId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement()) {
+            statement.execute("UPDATE customer_order SET payment_status = 'PAID' WHERE id = '" + orderId + "'");
+        }
     }
 
     private String deliveryOtp(String orderId) throws SQLException {

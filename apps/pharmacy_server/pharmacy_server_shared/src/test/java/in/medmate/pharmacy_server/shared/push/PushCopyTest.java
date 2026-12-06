@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.shared.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -80,6 +81,12 @@ class PushCopyTest {
     @Test
     void riderReviewCopy() {
         assertThat(PushCopy.riderApproved(ACCOUNT).audience()).isEqualTo(PushAudience.RIDER);
+        assertThat(PushCopy.paymentCollected(ACCOUNT, SUBJECT, new BigDecimal("10"))
+                        .body())
+                .isEqualTo("₹10.00 collected for this order.");
+        assertThat(PushCopy.paymentCollected(ACCOUNT, SUBJECT, new BigDecimal("10"))
+                        .type())
+                .isEqualTo("payment_collected");
         assertThat(PushCopy.riderRejected(ACCOUNT, "Upload a clearer licence").body())
                 .isEqualTo("Upload a clearer licence");
     }

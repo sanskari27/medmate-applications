@@ -133,6 +133,9 @@ public final class OrderViews {
         }
     }
 
+    /** Doorstep UPI collection. {@code qrcode} is a PNG data URI while the customer still owes the order. */
+    public record Collection(String status, String qrcode) {}
+
     /** Present for Cashfree checkouts. sessionId is set only while payment is still pending. */
     public record Payment(String provider, String status, String environment, String orderId, String sessionId) {}
 

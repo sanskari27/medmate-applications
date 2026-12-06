@@ -1,0 +1,20 @@
+meta {
+  name: Rider collect payment
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/00000000-0000-0000-0000-000000000000/payment
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only, and only for the assigned rider once the order is RIDER_ARRIVED_CUSTOMER. For cash on delivery of at least 1.00, opens a Cashfree UPI QR when none is open and returns status PENDING with qrcode as a PNG data URI. Repeating the call reuses that QR while the Cashfree order is open, and returns status PAID with qrcode null once the customer has paid. A prepaid order, or cash on delivery below 1.00, returns PAID immediately.
+}

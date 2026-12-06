@@ -144,6 +144,42 @@ public class CashfreePayments {
         }
     }
 
+    /** Dynamic UPI QR for a payment session. The value is a PNG data URI. */
+    public String upiQr(String paymentSessionId) {
+        if (!configured() || client == null) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        if (paymentSessionId == null || paymentSessionId.isBlank()) {
+            throw new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", "Order has no Cashfree payment");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("payment_session_id", paymentSessionId);
+        body.put("payment_method", Map.of("upi", Map.of("channel", "qrcode", "upi_expiry_minutes", 10)));
+        try {
+            JsonNode response =
+                    client.post().uri("/orders/sessions").body(body).retrieve().body(JsonNode.class);
+            return qrCode(response);
+        } catch (ApiProblem problem) {
+            throw problem;
+        } catch (RestClientResponseException exception) {
+            log.warn("Cashfree rejected the UPI QR: {}", exception.getResponseBodyAsString());
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return a UPI QR");
+        } catch (RestClientException exception) {
+            log.warn("Cashfree did not return a UPI QR", exception);
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return a UPI QR");
+        }
+    }
+
+    static String qrCode(JsonNode response) {
+        String qr = response == null
+                ? ""
+                : response.path("data").path("payload").path("qrcode").asText("");
+        if (qr.isBlank()) {
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Payment failed", "Cashfree did not return a UPI QR");
+        }
+        return qr;
+    }
+
     /** Reads the Cashfree order used to confirm a payment from the SDK callback or return URL. */
     public GatewayOrder readOrder(String cashfreeOrderId) {
         if (!configured() || client == null) {

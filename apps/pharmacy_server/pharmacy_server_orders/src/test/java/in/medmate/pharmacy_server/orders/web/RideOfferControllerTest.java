@@ -302,7 +302,8 @@ class RideOfferControllerTest {
                 null,
                 null,
                 null,
-                "4821");
+                "4821",
+                null);
     }
 
     private static OrderViews.Order assigned() {

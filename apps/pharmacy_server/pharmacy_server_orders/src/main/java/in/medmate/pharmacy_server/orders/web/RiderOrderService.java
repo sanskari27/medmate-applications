@@ -1,9 +1,11 @@
 package in.medmate.pharmacy_server.orders.web;
 
+import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.ClaimFailure;
+import in.medmate.pharmacy_server.orders.CodCollection;
 import in.medmate.pharmacy_server.orders.DeliveryHandover;
 import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OfferCopy;
@@ -54,6 +56,7 @@ public class RiderOrderService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final DocumentStore documents;
+    private final CashfreePayments cashfree;
 
     public RiderOrderService(
             OrderStore orders,
@@ -65,7 +68,8 @@ public class RiderOrderService {
             DispatchSettings dispatch,
             Clock clock,
             ApplicationEventPublisher events,
-            DocumentStore documents) {
+            DocumentStore documents,
+            CashfreePayments cashfree) {
         this.orders = orders;
         this.offers = offers;
         this.rideOffers = rideOffers;
@@ -76,6 +80,7 @@ public class RiderOrderService {
         this.clock = clock;
         this.events = events;
         this.documents = documents;
+        this.cashfree = cashfree;
     }
 
     public OrderViews.OrderList list(AccountPrincipal actor) {
@@ -223,8 +228,73 @@ public class RiderOrderService {
         if (problem != null) {
             throw bad(problem);
         }
+        String due = CodCollection.problem(current.paymentMethod(), current.paymentStatus(), current.payable());
+        if (due != null) {
+            throw bad(due);
+        }
         orders.saveHandover(orderId, handover.receiver(), handover.name(), clock.instant());
         return advance(actor, orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, OrderRules.DELIVERED);
+    }
+
+    @Transactional
+    public OrderViews.Collection collect(AccountPrincipal actor, UUID orderId) {
+        OrderStore.OrderRow current = deliveryOtpOrder(actor, orderId);
+        if (!CodCollection.due(current.paymentMethod(), current.paymentStatus(), current.payable())) {
+            return new OrderViews.Collection("PAID", null);
+        }
+        if (current.cashfreeOrderId() != null && "PENDING".equals(current.paymentStatus())) {
+            CashfreePayments.GatewayOrder gateway = cashfree.readOrder(current.cashfreeOrderId());
+            if (gateway.paid()) {
+                customerOrders.settleCollection(
+                        gateway.orderId(), gateway.amount() == null ? current.payable() : gateway.amount());
+                return new OrderViews.Collection("PAID", null);
+            }
+            if (!gateway.closed()) {
+                String qr = current.upiQr();
+                if (qr == null || qr.isBlank()) {
+                    qr = cashfree.upiQr(current.paymentSessionId());
+                    orders.saveUpiQr(orderId, qr, clock.instant());
+                }
+                return new OrderViews.Collection("PENDING", qr);
+            }
+        }
+        return openCollection(current);
+    }
+
+    private OrderViews.Collection openCollection(OrderStore.OrderRow current) {
+        OrderStore.CustomerRef customer = orders.customer(current.accountId())
+                .orElseThrow(() -> bad("A 10-digit mobile number is required for online payment"));
+        boolean first = current.cashfreeOrderId() == null;
+        String cashfreeOrderId = first
+                ? current.id() + "-cod"
+                : current.id() + "-cod-" + clock.instant().getEpochSecond();
+        CashfreePayments.Session session;
+        try {
+            session = openUpi(customer, current, cashfreeOrderId);
+        } catch (ApiProblem problem) {
+            if (!first) {
+                throw problem;
+            }
+            cashfreeOrderId = current.id() + "-cod-" + clock.instant().getEpochSecond();
+            session = openUpi(customer, current, cashfreeOrderId);
+        }
+        String qr = cashfree.upiQr(session.paymentSessionId());
+        Instant now = clock.instant();
+        orders.attachSession(current.id(), session.orderId(), session.paymentSessionId(), now);
+        orders.saveUpiQr(current.id(), qr, now);
+        return new OrderViews.Collection("PENDING", qr);
+    }
+
+    private CashfreePayments.Session openUpi(
+            OrderStore.CustomerRef customer, OrderStore.OrderRow current, String cashfreeOrderId) {
+        return cashfree.openOrder(
+                cashfreeOrderId,
+                cashfreeOrderId,
+                current.payable(),
+                "UPI",
+                customer.accountId(),
+                customer.phone(),
+                customer.displayName());
     }
 
     private OrderStore.OrderRow deliveryOtpOrder(AccountPrincipal actor, UUID orderId) {

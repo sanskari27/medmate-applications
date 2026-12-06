@@ -1,5 +1,7 @@
 package in.medmate.pharmacy_server.shared.push;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,6 +51,19 @@ public final class PushCopy {
                 "You can go on duty.",
                 "rider_verification",
                 accountId.toString());
+    }
+
+    public static PushNotice paymentCollected(UUID riderAccountId, UUID orderId, BigDecimal amount) {
+        String rupees = amount == null
+                ? ""
+                : "₹" + amount.setScale(2, RoundingMode.HALF_UP).toPlainString() + " ";
+        return new PushNotice(
+                riderAccountId,
+                PushAudience.RIDER,
+                "Payment received",
+                rupees + "collected for this order.",
+                "payment_collected",
+                orderId.toString());
     }
 
     public static PushNotice riderRejected(UUID accountId, String comment) {
