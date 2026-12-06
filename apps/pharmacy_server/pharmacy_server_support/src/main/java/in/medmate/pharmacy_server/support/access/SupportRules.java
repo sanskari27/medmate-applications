@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.support.access;
 
+import in.medmate.pharmacy_server.identity.access.AccountType;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -8,6 +9,9 @@ public final class SupportRules {
 
     public static final List<String> TICKET_CATEGORIES =
             List.of("Billing", "Inventory", "Online store", "Payments", "Account", "Other");
+    public static final List<String> CUSTOMER_CATEGORIES =
+            List.of("Orders", "Delivery", "Prescriptions", "Payments", "Account", "Other");
+    public static final List<String> RIDER_CATEGORIES = List.of("Orders", "Payout", "Account", "Safety", "Other");
     public static final String LIVE_CHAT = "Live chat";
     public static final int SUBJECT_LIMIT = 140;
     public static final int MESSAGE_LIMIT = 4000;
@@ -35,14 +39,24 @@ public final class SupportRules {
 
     public record FaqText(String question, String answer) {}
 
-    public static Opened open(String kind, String subject, String category, String details) {
+    public static List<String> ticketCategories(AccountType type) {
+        if (type == AccountType.CUSTOMER) {
+            return CUSTOMER_CATEGORIES;
+        }
+        if (type == AccountType.RIDER) {
+            return RIDER_CATEGORIES;
+        }
+        return TICKET_CATEGORIES;
+    }
+
+    public static Opened open(AccountType type, String kind, String subject, String category, String details) {
         if ("chat".equals(kind)) {
             return new Opened(subject(subject), LIVE_CHAT, null);
         }
         if (!"ticket".equals(kind)) {
             throw bad("Support case kind is not recognised.");
         }
-        if (category == null || !TICKET_CATEGORIES.contains(category)) {
+        if (category == null || !ticketCategories(type).contains(category)) {
             throw bad("Category is not recognised.");
         }
         return new Opened(subject(subject), category, optionalText(details, "Details are too long."));

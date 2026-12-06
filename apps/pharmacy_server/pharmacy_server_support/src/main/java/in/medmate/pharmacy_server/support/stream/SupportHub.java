@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.support.access.SupportAccess;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,24 +28,28 @@ public final class SupportHub {
         connections.remove(session.getId());
     }
 
-    public void caseUpdated(UUID caseId, UUID pharmacyId) {
-        send("case.updated", caseId, pharmacyId);
+    public void caseUpdated(UUID caseId, UUID pharmacyId, UUID openedBy) {
+        send("case.updated", caseId, pharmacyId, openedBy);
     }
 
-    public void messageCreated(UUID caseId, UUID pharmacyId) {
-        send("message.created", caseId, pharmacyId);
+    public void messageCreated(UUID caseId, UUID pharmacyId, UUID openedBy) {
+        send("message.created", caseId, pharmacyId, openedBy);
     }
 
-    private void send(String type, UUID caseId, UUID pharmacyId) {
+    private void send(String type, UUID caseId, UUID pharmacyId, UUID openedBy) {
         String payload;
         try {
-            payload = json.writeValueAsString(
-                    Map.of("type", type, "caseId", caseId.toString(), "pharmacyId", pharmacyId.toString()));
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("type", type);
+            body.put("caseId", caseId.toString());
+            body.put("pharmacyId", pharmacyId == null ? null : pharmacyId.toString());
+            body.put("openedBy", openedBy == null ? null : openedBy.toString());
+            payload = json.writeValueAsString(body);
         } catch (IOException exception) {
             return;
         }
         for (Connection connection : connections.values()) {
-            if (!SupportAccess.readCase(connection.principal, pharmacyId)) {
+            if (!SupportAccess.readCase(connection.principal, pharmacyId, openedBy)) {
                 continue;
             }
             try {

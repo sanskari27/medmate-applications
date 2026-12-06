@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.support.web;
 
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
+import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.session.AccountDirectory;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.web.PageQuery;
@@ -99,15 +100,17 @@ public class JdbcSupportService implements SupportService {
         if (!SupportAccess.createCase(principal)) {
             throw forbidden();
         }
-        SupportRules.Opened opened = SupportRules.open(kind, subject, category, details);
+        SupportRules.Opened opened = SupportRules.open(principal.accountType(), kind, subject, category, details);
         UUID id = UUID.randomUUID();
         Instant now = clock.instant();
-        store.insertCase(id, principal.pharmacyId(), principal.id(), opened.subject(), opened.category(), now);
+        UUID pharmacyId = principal.accountType() == AccountType.PHARMACY ? principal.pharmacyId() : null;
+        store.insertCase(id, pharmacyId, principal.id(), opened.subject(), opened.category(), now);
         if (opened.firstMessage() != null) {
             store.insertMessage(UUID.randomUUID(), id, principal.id(), opened.firstMessage(), now);
         }
-        SupportViews.CaseDetail detail = detail(requireCase(id));
-        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId()));
+        SupportStore.CaseRow row = requireCase(id);
+        SupportViews.CaseDetail detail = detail(row);
+        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId(), row.openedBy()));
         return detail;
     }
 
@@ -116,12 +119,25 @@ public class JdbcSupportService implements SupportService {
         if (!SupportAccess.listCases(principal)) {
             throw forbidden();
         }
-        UUID pharmacyId = SupportAccess.editFaqs(principal) ? null : principal.pharmacyId();
+        if (SupportAccess.editFaqs(principal)) {
+            return new SupportViews.CaseList(
+                    summaries(store.cases(null, page.size(), page.offset())),
+                    page.page(),
+                    page.size(),
+                    store.caseCount(null));
+        }
+        if (principal.accountType() == AccountType.PHARMACY) {
+            return new SupportViews.CaseList(
+                    summaries(store.cases(principal.pharmacyId(), page.size(), page.offset())),
+                    page.page(),
+                    page.size(),
+                    store.caseCount(principal.pharmacyId()));
+        }
         return new SupportViews.CaseList(
-                summaries(store.cases(pharmacyId, page.size(), page.offset())),
+                summaries(store.casesOpenedBy(principal.id(), page.size(), page.offset())),
                 page.page(),
                 page.size(),
-                store.caseCount(pharmacyId));
+                store.caseCountOpenedBy(principal.id()));
     }
 
     @Override
@@ -130,7 +146,7 @@ public class JdbcSupportService implements SupportService {
             throw forbidden();
         }
         SupportStore.CaseRow row = requireCase(id);
-        if (!SupportAccess.readCase(principal, row.pharmacyId())) {
+        if (!SupportAccess.readCase(principal, row.pharmacyId(), row.openedBy())) {
             throw forbidden();
         }
         return detail(row);
@@ -143,7 +159,7 @@ public class JdbcSupportService implements SupportService {
             throw forbidden();
         }
         SupportStore.CaseRow current = requireCase(id);
-        if (!SupportAccess.reply(principal, current.pharmacyId())) {
+        if (!SupportAccess.reply(principal, current.pharmacyId(), current.openedBy())) {
             throw forbidden();
         }
         SupportRules.reply(phase(current));
@@ -155,8 +171,8 @@ public class JdbcSupportService implements SupportService {
         }
         String authorName = directory.displayNames(Set.of(principal.id())).getOrDefault(principal.id(), "");
         afterCommit(() -> {
-            hub.messageCreated(id, current.pharmacyId());
-            hub.caseUpdated(id, current.pharmacyId());
+            hub.messageCreated(id, current.pharmacyId(), current.openedBy());
+            hub.caseUpdated(id, current.pharmacyId(), current.openedBy());
         });
         return new SupportViews.MessageView(messageId, principal.id(), authorName, body, now);
     }
@@ -172,8 +188,9 @@ public class JdbcSupportService implements SupportService {
         if (!store.claim(id, principal.id())) {
             throw conflict("This chat has already been picked up.");
         }
-        SupportViews.CaseDetail detail = detail(requireCase(id));
-        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId()));
+        SupportStore.CaseRow claimed = requireCase(id);
+        SupportViews.CaseDetail detail = detail(claimed);
+        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId(), claimed.openedBy()));
         return detail;
     }
 
@@ -181,15 +198,16 @@ public class JdbcSupportService implements SupportService {
     @Transactional
     public SupportViews.CaseDetail resolve(AccountPrincipal principal, UUID id) {
         SupportStore.CaseRow row = requireCase(id);
-        if (!SupportAccess.resolve(principal, row.pharmacyId())) {
+        if (!SupportAccess.resolve(principal, row.pharmacyId(), row.openedBy())) {
             throw forbidden();
         }
         SupportRules.resolve(phase(row));
         if (!store.resolve(id, principal.id(), clock.instant())) {
             throw conflict("This chat is already resolved.");
         }
-        SupportViews.CaseDetail detail = detail(requireCase(id));
-        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId()));
+        SupportStore.CaseRow resolved = requireCase(id);
+        SupportViews.CaseDetail detail = detail(resolved);
+        afterCommit(() -> hub.caseUpdated(detail.id(), detail.pharmacyId(), resolved.openedBy()));
         return detail;
     }
 
@@ -200,12 +218,13 @@ public class JdbcSupportService implements SupportService {
     private SupportViews.CaseDetail detail(SupportStore.CaseRow row) {
         List<SupportStore.MessageRow> messages = store.messages(row.id());
         Set<UUID> accounts = new LinkedHashSet<>();
+        accounts.add(row.openedBy());
         if (row.assigneeId() != null) {
             accounts.add(row.assigneeId());
         }
         messages.forEach(message -> accounts.add(message.authorId()));
         Map<UUID, String> names = directory.displayNames(accounts);
-        String pharmacyName = directory.pharmacyNames(Set.of(row.pharmacyId())).getOrDefault(row.pharmacyId(), "");
+        String pharmacyName = pharmacyName(row.pharmacyId());
         List<SupportViews.MessageView> views = messages.stream()
                 .map(message -> new SupportViews.MessageView(
                         message.id(),
@@ -214,12 +233,14 @@ public class JdbcSupportService implements SupportService {
                         message.body(),
                         message.createdAt()))
                 .toList();
-        SupportViews.CaseSummary summary = summary(row, pharmacyName, name(names, row.assigneeId()));
+        SupportViews.CaseSummary summary =
+                summary(row, pharmacyName, names.getOrDefault(row.openedBy(), ""), name(names, row.assigneeId()));
         return new SupportViews.CaseDetail(
                 summary.id(),
                 summary.ticketNumber(),
                 summary.pharmacyId(),
                 summary.pharmacyName(),
+                summary.openedByName(),
                 summary.subject(),
                 summary.category(),
                 summary.status(),
@@ -234,7 +255,10 @@ public class JdbcSupportService implements SupportService {
         Set<UUID> pharmacies = new LinkedHashSet<>();
         Set<UUID> accounts = new LinkedHashSet<>();
         for (SupportStore.CaseRow row : rows) {
-            pharmacies.add(row.pharmacyId());
+            if (row.pharmacyId() != null) {
+                pharmacies.add(row.pharmacyId());
+            }
+            accounts.add(row.openedBy());
             if (row.assigneeId() != null) {
                 accounts.add(row.assigneeId());
             }
@@ -242,18 +266,29 @@ public class JdbcSupportService implements SupportService {
         Map<UUID, String> pharmacyNames = directory.pharmacyNames(pharmacies);
         Map<UUID, String> names = directory.displayNames(accounts);
         return rows.stream()
-                .map(row ->
-                        summary(row, pharmacyNames.getOrDefault(row.pharmacyId(), ""), name(names, row.assigneeId())))
+                .map(row -> summary(
+                        row,
+                        row.pharmacyId() == null ? "" : pharmacyNames.getOrDefault(row.pharmacyId(), ""),
+                        names.getOrDefault(row.openedBy(), ""),
+                        name(names, row.assigneeId())))
                 .toList();
     }
 
+    private String pharmacyName(UUID pharmacyId) {
+        if (pharmacyId == null) {
+            return "";
+        }
+        return directory.pharmacyNames(Set.of(pharmacyId)).getOrDefault(pharmacyId, "");
+    }
+
     private static SupportViews.CaseSummary summary(
-            SupportStore.CaseRow row, String pharmacyName, String assigneeName) {
+            SupportStore.CaseRow row, String pharmacyName, String openedByName, String assigneeName) {
         return new SupportViews.CaseSummary(
                 row.id(),
                 "TKT-" + row.ticketNumber(),
                 row.pharmacyId(),
                 pharmacyName,
+                openedByName,
                 row.subject(),
                 row.category(),
                 row.status().wire(),

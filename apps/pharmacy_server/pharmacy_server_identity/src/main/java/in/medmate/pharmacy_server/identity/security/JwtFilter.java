@@ -42,6 +42,12 @@ public class JwtFilter extends OncePerRequestFilter {
         }
         UUID accountId = tokens.parse(header.substring("Bearer ".length()).trim(), clock.instant());
         if (accountId == null) {
+            // A stale access token must not block OTP, PIN, refresh, or sign-out.
+            // Those routes stay anonymous and still require their own credential.
+            if (anonymousCredential(request)) {
+                chain.doFilter(request, response);
+                return;
+            }
             ProblemResponses.write(
                     request, response, HttpStatus.UNAUTHORIZED, "Unauthorized", "Session was not accepted");
             return;
@@ -77,6 +83,14 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private static boolean isPost(HttpServletRequest request, String path) {
         return "POST".equals(request.getMethod()) && path.equals(request.getRequestURI());
+    }
+
+    private static boolean anonymousCredential(HttpServletRequest request) {
+        return isPost(request, "/auth/refresh")
+                || isPost(request, "/auth/sign-out")
+                || isPost(request, "/auth/otp/send")
+                || isPost(request, "/auth/otp/verify")
+                || isPost(request, "/auth/pin");
     }
 
     private static void authenticate(AccountPrincipal principal) {

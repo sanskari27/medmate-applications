@@ -62,6 +62,11 @@ public class StaffOrderController {
         return orders.adminOrder(Current.require(authentication), orderId);
     }
 
+    @GetMapping("/api/v1/admin/orders/{orderId}/parcel-photo")
+    public ResponseEntity<byte[]> adminParcelPhoto(Authentication authentication, @PathVariable UUID orderId) {
+        return file(orders.adminParcelPhoto(Current.require(authentication), orderId));
+    }
+
     @GetMapping("/api/v1/admin/order-prescriptions")
     public OrderViews.OrderList adminList(
             Authentication authentication, @RequestParam(required = false) String status) {

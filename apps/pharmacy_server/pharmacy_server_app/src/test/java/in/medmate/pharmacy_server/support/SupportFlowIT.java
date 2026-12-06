@@ -146,6 +146,55 @@ class SupportFlowIT {
         assertThat(get("/support/faqs", support).size()).isEqualTo(6);
     }
 
+    @Test
+    void aCustomerAndARiderOpenCasesThatAnAgentClaims() {
+        String admin = token(verify("9822000111", "admin", "login", true));
+        String support = tokenForStaff(admin, "9822000112");
+        String customer = token(verify("9822000113", "customer", "login", false));
+        String rider = token(verify("9822000114", "rider", "login", false));
+
+        ResponseEntity<JsonNode> pharmacyCategory = exchange(
+                "/support/cases",
+                customer,
+                java.util.Map.of("kind", "ticket", "subject", "Stock", "category", "Inventory"),
+                HttpMethod.POST);
+        assertThat(pharmacyCategory.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+
+        JsonNode created = post(
+                "/support/cases",
+                customer,
+                java.util.Map.of(
+                        "kind", "ticket", "subject", "Late order", "category", "Orders", "details", "Still waiting."));
+        assertThat(created.get("pharmacyId").isNull()).isTrue();
+        assertThat(created.get("category").asText()).isEqualTo("Orders");
+        assertThat(created.get("status").asText()).isEqualTo("waiting");
+        assertThat(created.get("openedByName").isTextual()).isTrue();
+        String caseId = created.get("id").asText();
+
+        JsonNode ride =
+                post("/support/cases", rider, java.util.Map.of("kind", "chat", "subject", "Cannot see the drop"));
+        assertThat(ride.get("category").asText()).isEqualTo("Live chat");
+        assertThat(ride.get("pharmacyId").isNull()).isTrue();
+
+        assertThat(get("/support/cases", customer).get("cases").findValuesAsText("id"))
+                .containsExactly(caseId);
+        assertThat(get("/support/cases", rider).get("cases").findValuesAsText("id"))
+                .containsExactly(ride.get("id").asText());
+        assertThat(get("/support/cases", support).get("cases").findValuesAsText("id"))
+                .contains(caseId, ride.get("id").asText());
+
+        ResponseEntity<JsonNode> stranger =
+                exchange("/support/cases/" + caseId, rider, java.util.Map.of(), HttpMethod.GET);
+        assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        JsonNode claimed = post("/support/cases/" + caseId + "/claim", support, java.util.Map.of());
+        assertThat(claimed.get("status").asText()).isEqualTo("open");
+        assertThat(claimed.get("assigneeName").asText()).isEqualTo("Nia");
+        JsonNode reply =
+                post("/support/cases/" + caseId + "/messages", customer, java.util.Map.of("text", "It arrived."));
+        assertThat(reply.get("body").asText()).isEqualTo("It arrived.");
+    }
+
     private void approve(String pharmacyId) {
         try (Connection connection = dataSource.getConnection();
                 Statement statement = connection.createStatement()) {

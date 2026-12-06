@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.orders.web;
 
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
+import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.ClaimFailure;
 import in.medmate.pharmacy_server.orders.OfferCopy;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
@@ -9,6 +10,7 @@ import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
+import in.medmate.pharmacy_server.riders.RiderRules;
 import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
@@ -36,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(prefix = "medmate.catalog", name = "url")
 public class RiderOrderService {
 
+    private static final int PARCEL_PHOTO_MAX = 5 * 1024 * 1024;
+    private static final Set<String> PARCEL_TYPES = Set.of("image/jpeg", "image/png");
+
     private final OrderStore orders;
     private final OrderOfferStore offers;
     private final RiderRideOfferStore rideOffers;
@@ -45,6 +51,7 @@ public class RiderOrderService {
     private final DispatchSettings dispatch;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final DocumentStore documents;
 
     public RiderOrderService(
             OrderStore orders,
@@ -55,7 +62,8 @@ public class RiderOrderService {
             RiderLive live,
             DispatchSettings dispatch,
             Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            DocumentStore documents) {
         this.orders = orders;
         this.offers = offers;
         this.rideOffers = rideOffers;
@@ -65,6 +73,7 @@ public class RiderOrderService {
         this.dispatch = dispatch;
         this.clock = clock;
         this.events = events;
+        this.documents = documents;
     }
 
     public OrderViews.OrderList list(AccountPrincipal actor) {
@@ -161,6 +170,31 @@ public class RiderOrderService {
     }
 
     @Transactional
+    public OrderViews.Order photograph(
+            AccountPrincipal actor, UUID orderId, String fileName, String contentType, byte[] body) {
+        requireRider(actor);
+        OrderStore.OrderRow current = orders.find(orderId).orElseThrow(RiderOrderService::missing);
+        if (!OrderRules.RIDER_ARRIVED_PHARMACY.equals(current.status())
+                || !actor.id().equals(current.riderAccountId())) {
+            throw conflict("Photograph the sealed parcel at the pharmacy");
+        }
+        if (body == null || body.length == 0) {
+            throw bad("Photo is required");
+        }
+        String type = RiderRules.media(contentType);
+        if (!PARCEL_TYPES.contains(type)) {
+            throw bad("File type is not allowed");
+        }
+        if (body.length > PARCEL_PHOTO_MAX) {
+            throw bad("File is too large");
+        }
+        String objectKey = "app-uploads/medmate-server/orders/" + orderId + "/parcel-photo";
+        documents.put(objectKey, type, body);
+        orders.saveParcelPhoto(orderId, objectKey, type, parcelName(fileName), clock.instant());
+        return customerOrders.read(orderId, orders.find(orderId).orElseThrow(RiderOrderService::missing));
+    }
+
+    @Transactional
     public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId) {
         requireRider(actor);
         return advance(actor, orderId, OrderRules.RIDER_ON_THE_WAY, OrderRules.DELIVERED);
@@ -204,6 +238,24 @@ public class RiderOrderService {
 
     private static ApiProblem forbidden() {
         return new ApiProblem(HttpStatus.FORBIDDEN, "Forbidden", "This action is not allowed.");
+    }
+
+    private static ApiProblem bad(String detail) {
+        return new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", detail);
+    }
+
+    private static String parcelName(String raw) {
+        String fallback = "parcel.jpg";
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String base = raw.replace('\\', '/');
+        int slash = base.lastIndexOf('/');
+        String name = (slash >= 0 ? base.substring(slash + 1) : base).trim();
+        if (name.isBlank()) {
+            return fallback;
+        }
+        return name.length() > 120 ? name.substring(0, 120) : name;
     }
 
     private static ApiProblem conflict(String detail) {

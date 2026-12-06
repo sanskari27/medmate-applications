@@ -38,5 +38,7 @@ public final class AdminOrderViews {
 
     public record LinkedBill(UUID pharmacyId, String number, String payable, Instant soldAt) {}
 
-    public record Detail(OrderViews.Order order, Rider rider, List<LinkedBill> bills) {}
+    public record ParcelPhoto(String fileName, String contentType) {}
+
+    public record Detail(OrderViews.Order order, Rider rider, List<LinkedBill> bills, ParcelPhoto parcelPhoto) {}
 }

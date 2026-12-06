@@ -172,8 +172,14 @@ export type LinkedBill = {
   soldAt: string;
 };
 
+export type ParcelPhoto = {
+  fileName: string;
+  contentType: string;
+};
+
 export type AdminOrderDetail = {
   order: OrderDetail;
   rider: OrderRider | null;
   bills: LinkedBill[];
+  parcelPhoto: ParcelPhoto | null;
 };

@@ -30,6 +30,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Profile({"local", "prod", "identity-it"})
@@ -154,6 +155,7 @@ public class AuthService {
         return SessionIssuer.AccountResponse.from(directory.load(principal.id()));
     }
 
+    @Transactional
     public SessionIssuer.SessionResponse refresh(String refreshToken) {
         IdentityStore.RefreshRow row = refreshRow(refreshToken);
         accounts.revokeRefresh(Secrets.sha256(refreshToken));

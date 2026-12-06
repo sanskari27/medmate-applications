@@ -21,37 +21,48 @@ public final class SupportAccess {
     }
 
     public static boolean listCases(AccountPrincipal principal) {
-        return faqs(principal);
+        return faqs(principal) || personal(principal);
     }
 
     public static boolean createCase(AccountPrincipal principal) {
-        return owner(principal);
+        return owner(principal) || personal(principal);
     }
 
-    public static boolean readCase(AccountPrincipal principal, UUID pharmacyId) {
+    public static boolean readCase(AccountPrincipal principal, UUID pharmacyId, UUID openedBy) {
         if (admin(principal) || support(principal)) {
             return true;
         }
-        return owner(principal) && pharmacyId != null && pharmacyId.equals(principal.pharmacyId());
+        if (owner(principal) && pharmacyId != null && pharmacyId.equals(principal.pharmacyId())) {
+            return true;
+        }
+        return personal(principal) && pharmacyId == null && openedBy != null && openedBy.equals(principal.id());
     }
 
-    public static boolean reply(AccountPrincipal principal, UUID pharmacyId) {
+    public static boolean reply(AccountPrincipal principal, UUID pharmacyId, UUID openedBy) {
         if (support(principal)) {
             return true;
         }
-        return owner(principal) && pharmacyId != null && pharmacyId.equals(principal.pharmacyId());
+        if (owner(principal) && pharmacyId != null && pharmacyId.equals(principal.pharmacyId())) {
+            return true;
+        }
+        return personal(principal) && pharmacyId == null && openedBy != null && openedBy.equals(principal.id());
     }
 
     public static boolean claim(AccountPrincipal principal) {
         return support(principal);
     }
 
-    public static boolean resolve(AccountPrincipal principal, UUID pharmacyId) {
-        return reply(principal, pharmacyId);
+    public static boolean resolve(AccountPrincipal principal, UUID pharmacyId, UUID openedBy) {
+        return reply(principal, pharmacyId, openedBy);
     }
 
     public static boolean connect(AccountPrincipal principal) {
-        return faqs(principal);
+        return listCases(principal);
+    }
+
+    private static boolean personal(AccountPrincipal principal) {
+        return active(principal)
+                && (principal.accountType() == AccountType.CUSTOMER || principal.accountType() == AccountType.RIDER);
     }
 
     private static boolean owner(AccountPrincipal principal) {

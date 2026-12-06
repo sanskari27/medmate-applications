@@ -120,7 +120,16 @@ public class StaffOrderService {
                 .map(bill -> new AdminOrderViews.LinkedBill(
                         bill.pharmacyId(), bill.number(), money(bill.payable()), bill.soldAt()))
                 .toList();
-        return new AdminOrderViews.Detail(order, rider, bills);
+        OrderStore.ParcelPhoto stored = orders.parcelPhoto(orderId).orElse(null);
+        AdminOrderViews.ParcelPhoto parcelPhoto =
+                stored == null ? null : new AdminOrderViews.ParcelPhoto(stored.fileName(), stored.contentType());
+        return new AdminOrderViews.Detail(order, rider, bills, parcelPhoto);
+    }
+
+    public DocumentStore.Stored adminParcelPhoto(AccountPrincipal actor, UUID orderId) {
+        requireAdminViewer(actor);
+        OrderStore.ParcelPhoto row = orders.parcelPhoto(orderId).orElseThrow(StaffOrderService::missingPhoto);
+        return documents.get(row.objectKey()).orElseThrow(StaffOrderService::missingPhoto);
     }
 
     @Transactional
@@ -467,6 +476,10 @@ public class StaffOrderService {
 
     private static ApiProblem missing() {
         return new ApiProblem(HttpStatus.NOT_FOUND, "Not found", "Order was not found");
+    }
+
+    private static ApiProblem missingPhoto() {
+        return new ApiProblem(HttpStatus.NOT_FOUND, "Not found", "Sealed parcel photo was not found");
     }
 
     private static ApiProblem forbidden() {

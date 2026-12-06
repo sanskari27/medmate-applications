@@ -46,8 +46,21 @@ export const ordersApi = createApi({
         },
       }),
     }),
+    readParcelPhoto: build.query<Blob, string>({
+      query: (id) => ({
+        url: `/api/v1/admin/orders/${id}/parcel-photo`,
+        responseHandler: (response) => {
+          if (!response.ok) throw new Error("Sealed parcel photo was not read");
+          return response.blob();
+        },
+      }),
+    }),
   }),
 });
 
-export const { useListOrdersQuery, useOrderDetailQuery, useReadOrderPrescriptionFileQuery } =
-  ordersApi;
+export const {
+  useListOrdersQuery,
+  useOrderDetailQuery,
+  useReadOrderPrescriptionFileQuery,
+  useReadParcelPhotoQuery,
+} = ordersApi;

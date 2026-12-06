@@ -81,6 +81,8 @@ public class OrderStore {
 
     public record PrescriptionFile(UUID uploadId, String objectKey, String contentType, String fileName) {}
 
+    public record ParcelPhoto(String objectKey, String contentType, String fileName) {}
+
     public record CustomerRef(UUID accountId, String phone, String displayName) {}
 
     public record AdminSummaryRow(
@@ -1004,5 +1006,38 @@ public class OrderStore {
                 row.getObject("order_id", UUID.class),
                 row.getString("status"),
                 row.getTimestamp("occurred_at").toInstant());
+    }
+
+    public Optional<ParcelPhoto> parcelPhoto(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT object_key, content_type, file_name
+                        FROM order_parcel_photo
+                        WHERE order_id = :id
+                        """)
+                .param("id", orderId)
+                .query((rs, number) -> new ParcelPhoto(
+                        rs.getString("object_key"), rs.getString("content_type"), rs.getString("file_name")))
+                .optional();
+    }
+
+    public void saveParcelPhoto(UUID orderId, String objectKey, String contentType, String fileName, Instant at) {
+        jdbc.sql(
+                        """
+                        INSERT INTO order_parcel_photo (
+                          order_id, object_key, content_type, file_name, created_at)
+                        VALUES (:id, :key, :type, :name, :at)
+                        ON CONFLICT (order_id) DO UPDATE
+                          SET object_key = EXCLUDED.object_key,
+                              content_type = EXCLUDED.content_type,
+                              file_name = EXCLUDED.file_name,
+                              created_at = EXCLUDED.created_at
+                        """)
+                .param("id", orderId)
+                .param("key", objectKey)
+                .param("type", contentType)
+                .param("name", fileName)
+                .param("at", Timestamp.from(at))
+                .update();
     }
 }

@@ -3,6 +3,7 @@ package in.medmate.pharmacy_server.support.access;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import in.medmate.pharmacy_server.identity.access.AccountType;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,8 @@ class SupportRulesTest {
 
     @Test
     void ticketKeepsTheCategoryAndTheFirstMessage() {
-        SupportRules.Opened opened = SupportRules.open("ticket", "  GST rate  ", "Billing", "  One line is wrong.  ");
+        SupportRules.Opened opened =
+                SupportRules.open(AccountType.PHARMACY, "ticket", "  GST rate  ", "Billing", "  One line is wrong.  ");
 
         assertThat(opened.subject()).isEqualTo("GST rate");
         assertThat(opened.category()).isEqualTo("Billing");
@@ -21,8 +23,9 @@ class SupportRulesTest {
 
     @Test
     void blankTicketDetailsDoNotCreateAMessageAndChatIgnoresTheCategory() {
-        SupportRules.Opened ticket = SupportRules.open("ticket", "Stock", "Inventory", "  ");
-        SupportRules.Opened chat = SupportRules.open("chat", "Need a person", "Billing", "ignore me");
+        SupportRules.Opened ticket = SupportRules.open(AccountType.PHARMACY, "ticket", "Stock", "Inventory", "  ");
+        SupportRules.Opened chat =
+                SupportRules.open(AccountType.PHARMACY, "chat", "Need a person", "Billing", "ignore me");
 
         assertThat(ticket.firstMessage()).isNull();
         assertThat(chat.category()).isEqualTo("Live chat");
@@ -31,12 +34,25 @@ class SupportRulesTest {
 
     @Test
     void unknownCategoryAndBlankSubjectAreRejected() {
-        assertThatThrownBy(() -> SupportRules.open("ticket", "GST", "Shipping", null))
+        assertThatThrownBy(() -> SupportRules.open(AccountType.PHARMACY, "ticket", "GST", "Shipping", null))
                 .isInstanceOf(SupportProblem.class)
                 .hasMessage("Category is not recognised.");
-        assertThatThrownBy(() -> SupportRules.open("chat", "  ", null, null))
+        assertThatThrownBy(() -> SupportRules.open(AccountType.CUSTOMER, "ticket", "Late", "Inventory", null))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Category is not recognised.");
+        assertThatThrownBy(() -> SupportRules.open(AccountType.PHARMACY, "chat", "  ", null, null))
                 .isInstanceOf(SupportProblem.class)
                 .hasMessage("Subject is required.");
+        assertThatThrownBy(() -> SupportRules.open(AccountType.RIDER, "note", "Pay", "Payout", null))
+                .isInstanceOf(SupportProblem.class)
+                .hasMessage("Support case kind is not recognised.");
+
+        SupportRules.Opened order = SupportRules.open(AccountType.CUSTOMER, "ticket", "Late order", "Orders", null);
+        SupportRules.Opened safety = SupportRules.open(AccountType.RIDER, "ticket", "Route", "Safety", "Dark lane");
+        assertThat(order.category()).isEqualTo("Orders");
+        assertThat(order.firstMessage()).isNull();
+        assertThat(safety.firstMessage()).isEqualTo("Dark lane");
+        assertThat(SupportRules.ticketCategories(null)).isEqualTo(SupportRules.TICKET_CATEGORIES);
     }
 
     @Test

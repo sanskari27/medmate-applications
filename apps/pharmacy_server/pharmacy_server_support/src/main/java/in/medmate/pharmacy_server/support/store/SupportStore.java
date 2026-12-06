@@ -164,6 +164,24 @@ public class SupportStore {
                 .single();
     }
 
+    public List<CaseRow> casesOpenedBy(UUID openedBy, int limit, int offset) {
+        return jdbc.sql(
+                        caseSql()
+                                + " WHERE opened_by = :opened AND pharmacy_id IS NULL ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset")
+                .param("opened", openedBy)
+                .param("limit", limit)
+                .param("offset", offset)
+                .query(this::caseRow)
+                .list();
+    }
+
+    public int caseCountOpenedBy(UUID openedBy) {
+        return jdbc.sql("SELECT COUNT(*) FROM support_case WHERE opened_by = :opened AND pharmacy_id IS NULL")
+                .param("opened", openedBy)
+                .query(Integer.class)
+                .single();
+    }
+
     public boolean claim(UUID id, UUID assignee) {
         return jdbc.sql(
                                 """

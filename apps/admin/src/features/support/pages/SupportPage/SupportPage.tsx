@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/Switch";
 import { Text } from "@/components/ui/Text";
 import { problemMessage } from "../../problemMessage";
 import {
+  caseParty,
   caseRows,
   caseTotal,
   statusLabel,
@@ -168,7 +169,7 @@ function CaseRow({ item }: { item: SupportCase }) {
       <span className="min-w-0">
         <Text className="truncate text-[15px] font-bold text-dark">{item.subject}</Text>
         <Text variant="muted" className="mt-0.5">
-          {item.ticketNumber} · {item.pharmacyName || "Pharmacy"} · {item.category}
+          {item.ticketNumber} · {caseParty(item)} · {item.category}
         </Text>
       </span>
       <span className="flex flex-wrap items-center gap-2 sm:justify-end">

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Heading } from "@/components/ui/Heading";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
-import { statusLabel } from "../../model";
+import { caseParty, statusLabel } from "../../model";
 import { problemMessage } from "../../problemMessage";
 import {
   useCaseDetailQuery,
@@ -54,8 +54,8 @@ export function SupportCasePage() {
       <Box className="rounded-md border border-line bg-paper p-5">
         <Heading level={3}>{item.subject}</Heading>
         <Text className="mt-1 text-[12.5px] text-muted">
-          {item.ticketNumber} · {item.pharmacyName || "Pharmacy"} · {item.category} ·{" "}
-          {statusLabel(item.status)} · {item.assigneeName || "Unassigned"}
+          {item.ticketNumber} · {caseParty(item)} · {item.category} · {statusLabel(item.status)} ·{" "}
+          {item.assigneeName || "Unassigned"}
         </Text>
         {failure ? (
           <Text className="mt-3 text-[13.5px] font-bold text-rose">

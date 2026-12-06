@@ -17,8 +17,9 @@ export type SupportMessage = {
 export type SupportCase = {
   id: string;
   ticketNumber: string;
-  pharmacyId: string;
+  pharmacyId: string | null;
   pharmacyName: string;
+  openedByName?: string | null;
   subject: string;
   category: string;
   status: "waiting" | "open" | "resolved";
@@ -35,6 +36,10 @@ export type CasePage = {
   size: number;
   total: number;
 };
+
+export function caseParty(item: { pharmacyName: string; openedByName?: string | null }): string {
+  return item.pharmacyName || item.openedByName || "Pharmacy";
+}
 
 export function caseRows(data: CasePage | SupportCase[] | undefined): SupportCase[] {
   if (!data) return [];

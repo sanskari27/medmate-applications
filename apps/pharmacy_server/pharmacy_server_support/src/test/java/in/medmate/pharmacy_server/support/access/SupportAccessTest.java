@@ -24,11 +24,12 @@ class SupportAccessTest {
         assertThat(SupportAccess.faqs(owner)).isTrue();
         assertThat(SupportAccess.editFaqs(owner)).isFalse();
         assertThat(SupportAccess.createCase(owner)).isTrue();
-        assertThat(SupportAccess.readCase(owner, pharmacyId)).isTrue();
-        assertThat(SupportAccess.readCase(owner, otherPharmacy)).isFalse();
-        assertThat(SupportAccess.reply(owner, pharmacyId)).isTrue();
+        assertThat(SupportAccess.readCase(owner, pharmacyId, owner.id())).isTrue();
+        assertThat(SupportAccess.readCase(owner, otherPharmacy, owner.id())).isFalse();
+        assertThat(SupportAccess.readCase(owner, null, owner.id())).isFalse();
+        assertThat(SupportAccess.reply(owner, pharmacyId, owner.id())).isTrue();
         assertThat(SupportAccess.claim(owner)).isFalse();
-        assertThat(SupportAccess.resolve(owner, pharmacyId)).isTrue();
+        assertThat(SupportAccess.resolve(owner, pharmacyId, owner.id())).isTrue();
         assertThat(SupportAccess.connect(owner)).isTrue();
     }
 
@@ -57,10 +58,10 @@ class SupportAccessTest {
         AccountPrincipal disabled = principal(AccountType.ADMIN, true, null, null, null, Set.of());
 
         assertThat(SupportAccess.editFaqs(admin)).isTrue();
-        assertThat(SupportAccess.readCase(admin, pharmacyId)).isTrue();
+        assertThat(SupportAccess.readCase(admin, pharmacyId, null)).isTrue();
         assertThat(SupportAccess.claim(admin)).isFalse();
-        assertThat(SupportAccess.reply(admin, pharmacyId)).isFalse();
-        assertThat(SupportAccess.resolve(admin, pharmacyId)).isFalse();
+        assertThat(SupportAccess.reply(admin, pharmacyId, null)).isFalse();
+        assertThat(SupportAccess.resolve(admin, pharmacyId, null)).isFalse();
         assertThat(SupportAccess.createCase(admin)).isFalse();
         assertThat(SupportAccess.faqs(disabled)).isFalse();
     }
@@ -72,12 +73,55 @@ class SupportAccessTest {
 
         assertThat(SupportAccess.editFaqs(support)).isTrue();
         assertThat(SupportAccess.claim(support)).isTrue();
-        assertThat(SupportAccess.reply(support, pharmacyId)).isTrue();
-        assertThat(SupportAccess.resolve(support, otherPharmacy)).isTrue();
+        assertThat(SupportAccess.reply(support, pharmacyId, null)).isTrue();
+        assertThat(SupportAccess.reply(support, null, UUID.randomUUID())).isTrue();
+        assertThat(SupportAccess.resolve(support, otherPharmacy, null)).isTrue();
         assertThat(SupportAccess.createCase(support)).isFalse();
         assertThat(SupportAccess.faqs(finance)).isFalse();
         assertThat(SupportAccess.claim(finance)).isFalse();
         assertThat(SupportAccess.connect(finance)).isFalse();
+    }
+
+    @Test
+    void aCustomerOrRiderOpensOnlyTheirOwnCase() {
+        UUID customerId = UUID.fromString("00000000-0000-4000-8000-000000000311");
+        UUID riderId = UUID.fromString("00000000-0000-4000-8000-000000000312");
+        AccountPrincipal customer = person(customerId, AccountType.CUSTOMER, false);
+        AccountPrincipal rider = person(riderId, AccountType.RIDER, false);
+        AccountPrincipal disabled = person(UUID.randomUUID(), AccountType.CUSTOMER, true);
+
+        assertThat(SupportAccess.createCase(customer)).isTrue();
+        assertThat(SupportAccess.createCase(rider)).isTrue();
+        assertThat(SupportAccess.createCase(disabled)).isFalse();
+        assertThat(SupportAccess.listCases(customer)).isTrue();
+        assertThat(SupportAccess.connect(rider)).isTrue();
+        assertThat(SupportAccess.readCase(customer, null, customerId)).isTrue();
+        assertThat(SupportAccess.readCase(customer, null, riderId)).isFalse();
+        assertThat(SupportAccess.readCase(customer, pharmacyId, customerId)).isFalse();
+        assertThat(SupportAccess.reply(rider, null, riderId)).isTrue();
+        assertThat(SupportAccess.reply(rider, null, customerId)).isFalse();
+        assertThat(SupportAccess.resolve(customer, null, customerId)).isTrue();
+        assertThat(SupportAccess.claim(customer)).isFalse();
+        assertThat(SupportAccess.faqs(customer)).isFalse();
+        assertThat(SupportAccess.faqs(rider)).isFalse();
+    }
+
+    private static AccountPrincipal person(UUID id, AccountType type, boolean disabled) {
+        return new AccountPrincipal(
+                id,
+                "919800000001",
+                type,
+                "Ada",
+                disabled,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Set.of(),
+                Set.of(),
+                true,
+                null);
     }
 
     private static AccountPrincipal principal(

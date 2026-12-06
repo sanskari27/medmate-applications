@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -119,6 +120,43 @@ class StaffOrderControllerTest {
                 .andExpect(jsonPath("$.rider.phone").value("919800000001"))
                 .andExpect(jsonPath("$.bills[0].number").value("ONL-1"))
                 .andExpect(jsonPath("$.order.payment.sessionId").doesNotExist());
+    }
+
+    @Test
+    void adminOrderIncludesTheSealedParcelPhoto() throws Exception {
+        OrderStore.OrderRow orderRow = orderRow();
+        when(store.find(ORDER)).thenReturn(Optional.of(orderRow));
+        when(customerOrders.read(eq(ORDER), eq(orderRow))).thenReturn(orderWithSession());
+        when(store.parcelPhoto(ORDER))
+                .thenReturn(Optional.of(new OrderStore.ParcelPhoto("orders/key", "image/jpeg", "parcel.jpg")));
+
+        mvc.perform(get("/api/v1/admin/orders/{orderId}", ORDER).principal(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parcelPhoto.fileName").value("parcel.jpg"))
+                .andExpect(jsonPath("$.parcelPhoto.contentType").value("image/jpeg"));
+    }
+
+    @Test
+    void adminParcelPhotoReturnsBytesOrNotFound() throws Exception {
+        mvc.perform(get("/api/v1/admin/orders/{orderId}/parcel-photo", ORDER).principal(support()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Sealed parcel photo was not found"));
+
+        when(store.parcelPhoto(ORDER))
+                .thenReturn(Optional.of(new OrderStore.ParcelPhoto("orders/key", "image/jpeg", "parcel.jpg")));
+        when(documents.get("orders/key")).thenReturn(Optional.empty());
+        mvc.perform(get("/api/v1/admin/orders/{orderId}/parcel-photo", ORDER).principal(admin()))
+                .andExpect(status().isNotFound());
+
+        when(documents.get("orders/key"))
+                .thenReturn(Optional.of(new DocumentStore.Stored("image/jpeg", new byte[] {9, 8})));
+        mvc.perform(get("/api/v1/admin/orders/{orderId}/parcel-photo", ORDER).principal(support()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(new byte[] {9, 8}));
+
+        mvc.perform(get("/api/v1/admin/orders/{orderId}/parcel-photo", ORDER).principal(compliance()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

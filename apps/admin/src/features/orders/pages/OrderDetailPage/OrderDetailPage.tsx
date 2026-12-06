@@ -9,7 +9,11 @@ import { cn } from "@/utils/className";
 import { StatusPill } from "../../StatusPill";
 import { deliveryLabel, formatWhen, money, paymentLabel, statusLabel } from "../../model";
 import { problemMessage } from "../../problemMessage";
-import { useOrderDetailQuery, useReadOrderPrescriptionFileQuery } from "../../services/orders.api";
+import {
+  useOrderDetailQuery,
+  useReadOrderPrescriptionFileQuery,
+  useReadParcelPhotoQuery,
+} from "../../services/orders.api";
 import type { OrderDetail } from "../../types";
 
 function Section({
@@ -87,6 +91,46 @@ function FilePreview({
       ) : (
         <Text className="px-4 text-center text-[13px] text-muted">
           This file cannot be previewed.
+        </Text>
+      )}
+    </Box>
+  );
+}
+
+function ParcelPreview({
+  id,
+  label,
+  contentType,
+}: {
+  id: string;
+  label: string;
+  contentType: string;
+}) {
+  const query = useReadParcelPhotoQuery(id);
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!query.data) {
+      setSrc(null);
+      return;
+    }
+    const next = URL.createObjectURL(query.data);
+    setSrc(next);
+    return () => URL.revokeObjectURL(next);
+  }, [query.data]);
+
+  return (
+    <Box className="grid min-h-[220px] place-items-center overflow-hidden rounded-md border border-line bg-wash-2">
+      {query.isError ? (
+        <Text className="px-4 text-center text-[13px] font-bold text-rose">
+          {problemMessage(query.error, "Could not open the sealed parcel photo")}
+        </Text>
+      ) : query.isLoading || !src ? (
+        <Text className="text-[13px] text-muted">Opening photo</Text>
+      ) : contentType.startsWith("image/") ? (
+        <img src={src} alt={label} className="max-h-[520px] w-full object-contain" />
+      ) : (
+        <Text className="px-4 text-center text-[13px] text-muted">
+          This photo cannot be previewed.
         </Text>
       )}
     </Box>
@@ -441,6 +485,23 @@ export function OrderDetailPage() {
               </dl>
             ) : (
               <Text className="text-[13.5px] text-muted">No rider assigned yet.</Text>
+            )}
+          </Section>
+
+          <Section title="Sealed parcel">
+            {detail.data.parcelPhoto ? (
+              <div className="grid gap-3">
+                <Text className="text-[13px] text-muted">{detail.data.parcelPhoto.fileName}</Text>
+                <ParcelPreview
+                  id={order.id}
+                  label={detail.data.parcelPhoto.fileName}
+                  contentType={detail.data.parcelPhoto.contentType}
+                />
+              </div>
+            ) : (
+              <Text className="text-[13.5px] text-muted">
+                No sealed parcel photo on this order.
+              </Text>
             )}
           </Section>
 

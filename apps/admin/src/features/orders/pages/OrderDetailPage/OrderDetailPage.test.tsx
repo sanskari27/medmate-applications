@@ -179,5 +179,6 @@ describe("OrderDetailPage", () => {
     expect(screen.getByText("ONL-1")).toBeTruthy();
     expect(screen.getByText("cf-1")).toBeTruthy();
     expect(screen.getByText("Call on arrival")).toBeTruthy();
+    expect(screen.getByText("No sealed parcel photo on this order.")).toBeTruthy();
   });
 });
