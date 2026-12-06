@@ -139,7 +139,9 @@ class RideOfferControllerTest {
         mvc.perform(post("/api/v1/rider/ride-offer/poll").principal(rider()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.offer.orderId").value(NEAR.toString()))
-                .andExpect(jsonPath("$.offer.distanceMeters").value(400));
+                .andExpect(jsonPath("$.offer.distanceMeters").value(400))
+                .andExpect(jsonPath("$.offer.pharmacyLatitude").value(nullValue()))
+                .andExpect(jsonPath("$.offer.cashOnDelivery").value(false));
         verify(offers)
                 .saveOffered(
                         eq(RIDER),
@@ -159,7 +161,8 @@ class RideOfferControllerTest {
         when(offers.openPins()).thenReturn(List.of(new RiderRideOfferStore.OpenPin(NEAR, 8.0, NEAR_LAT, LNG)));
         when(orders.offerStops(NEAR))
                 .thenReturn(List.of(
-                        new OrderStore.OfferStop(null, null, FAR_LAT, LNG, "  ", "Bengaluru", null, null, 2, false),
+                        new OrderStore.OfferStop(
+                                null, null, FAR_LAT, LNG, "  ", "Bengaluru", null, null, 2, false, "UPI"),
                         new OrderStore.OfferStop(
                                 "CityCare Chemists",
                                 "Bengaluru",
@@ -170,7 +173,8 @@ class RideOfferControllerTest {
                                 12.91,
                                 77.64,
                                 2,
-                                true),
+                                true,
+                                "COD"),
                         new OrderStore.OfferStop(
                                 "CityCare Chemists",
                                 "Bengaluru",
@@ -181,7 +185,8 @@ class RideOfferControllerTest {
                                 12.91,
                                 77.64,
                                 2,
-                                true)));
+                                true,
+                                "UPI")));
 
         mvc.perform(post("/api/v1/rider/ride-offer/poll").principal(rider()))
                 .andExpect(status().isOk())
@@ -192,7 +197,10 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.pharmacyName").value("CityCare Chemists"))
                 .andExpect(jsonPath("$.offer.pharmacyArea").value("Bengaluru"))
                 .andExpect(jsonPath("$.offer.dropArea").value("HSR Sector 4"))
-                .andExpect(jsonPath("$.offer.requiresPrescription").value(true));
+                .andExpect(jsonPath("$.offer.requiresPrescription").value(true))
+                .andExpect(jsonPath("$.offer.pharmacyLatitude").value(NEAR_LAT))
+                .andExpect(jsonPath("$.offer.pharmacyLongitude").value(LNG))
+                .andExpect(jsonPath("$.offer.cashOnDelivery").value(true));
         verify(offers).saveOffered(eq(RIDER), eq(NEAR), anyInt(), anyInt(), eq(3700), eq(900), eq(35), any(), eq(NOW));
     }
 

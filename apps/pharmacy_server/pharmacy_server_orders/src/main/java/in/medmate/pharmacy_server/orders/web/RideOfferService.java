@@ -271,7 +271,10 @@ public class RideOfferService {
                 area,
                 stop == null ? "" : RiderPay.dropArea(stop.dropLine2(), stop.dropCity()),
                 stop != null && stop.requiresPrescription(),
-                expiresAt);
+                expiresAt,
+                stop == null ? null : stop.pharmacyLat(),
+                stop == null ? null : stop.pharmacyLng(),
+                stop != null && "COD".equals(stop.paymentMethod()));
     }
 
     private static void requireRider(AccountPrincipal actor) {

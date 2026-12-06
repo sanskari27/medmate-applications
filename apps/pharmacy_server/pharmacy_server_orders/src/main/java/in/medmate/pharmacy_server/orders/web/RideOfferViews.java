@@ -19,7 +19,10 @@ public final class RideOfferViews {
             String pharmacyArea,
             String dropArea,
             boolean requiresPrescription,
-            Instant expiresAt) {}
+            Instant expiresAt,
+            Double pharmacyLatitude,
+            Double pharmacyLongitude,
+            boolean cashOnDelivery) {}
 
     /** `offer` is null when nothing nearby can be attached. The app polls again after `pollAfterSeconds`. */
     public record Poll(int pollAfterSeconds, Offer offer) {}

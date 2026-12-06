@@ -446,7 +446,8 @@ public class OrderStore {
             Double dropLat,
             Double dropLng,
             int pickupCount,
-            boolean requiresPrescription) {}
+            boolean requiresPrescription,
+            String paymentMethod) {}
 
     public record Pickup(UUID orderId, Double latitude, Double longitude) {}
 
@@ -482,7 +483,8 @@ public class OrderStore {
                                EXISTS (
                                  SELECT 1 FROM customer_order_line line
                                  WHERE line.order_id = o.id AND line.requires_prescription
-                               ) AS requires_prescription
+                               ) AS requires_prescription,
+                               o.payment_method
                         FROM customer_order o
                         JOIN customer_order_pharmacy link ON link.order_id = o.id
                         JOIN pharmacy p ON p.id = link.pharmacy_id
@@ -896,7 +898,8 @@ public class OrderStore {
                 (Double) rs.getObject("drop_lat"),
                 (Double) rs.getObject("drop_lng"),
                 rs.getInt("pickup_count"),
-                rs.getBoolean("requires_prescription"));
+                rs.getBoolean("requires_prescription"),
+                rs.getString("payment_method"));
     }
 
     private static Geo geo(ResultSet rs, int row) throws SQLException {
