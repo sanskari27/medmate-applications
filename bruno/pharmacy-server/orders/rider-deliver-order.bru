@@ -1,0 +1,27 @@
+meta {
+  name: Rider deliver order
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/00000000-0000-0000-0000-000000000000/deliver
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "otp": "1234"
+  }
+}
+
+docs {
+  Rider accounts only. Moves RIDER_ON_THE_WAY to DELIVERED when otp matches the 4-digit delivery OTP on the customer order. 400 when the code is missing, not four digits, incorrect, or locked after 5 wrong codes. The rider and pharmacy order payloads omit deliveryOtp.
+}

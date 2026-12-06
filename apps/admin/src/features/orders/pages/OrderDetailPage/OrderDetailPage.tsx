@@ -206,6 +206,10 @@ export function OrderDetailPage() {
             }
           />
           <Fact label="Delivery" value={deliveryLabel(order.deliveryType)} />
+          <Fact
+            label="Delivery OTP"
+            value={<span className="font-mono tracking-[0.18em]">{order.deliveryOtp}</span>}
+          />
           <Fact label="Coupon" value={order.couponCode ?? "—"} />
         </dl>
       </Box>

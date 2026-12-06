@@ -167,7 +167,7 @@ class OfferTrackingIT {
 
         post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/arrived");
         post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/on-the-way");
-        post(ready.nearToken(), "/api/v1/rider/orders/" + accepted + "/deliver");
+        deliver(ready.nearToken(), accepted);
         awaitIdle(ready.nearRider());
         JsonNode offline = post(ready.nearToken(), "/api/v1/rider/presence", java.util.Map.of("online", false));
         assertThat(offline.get("online").asBoolean()).isFalse();
@@ -198,9 +198,24 @@ class OfferTrackingIT {
         assertThat(tracking.get("latitude").asDouble()).isEqualTo(12.9802);
         post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/arrived");
         post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/on-the-way");
-        post(ready.nearToken(), "/api/v1/rider/orders/" + ready.orderId() + "/deliver");
+        deliver(ready.nearToken(), ready.orderId());
         assertThat(await(socket, "delivered", 5)).contains("delivered");
         socket.session.close();
+    }
+
+    private JsonNode deliver(String token, String orderId) throws SQLException {
+        return post(
+                token, "/api/v1/rider/orders/" + orderId + "/deliver", java.util.Map.of("otp", deliveryOtp(orderId)));
+    }
+
+    private String deliveryOtp(String orderId) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+                Statement statement = connection.createStatement();
+                ResultSet rows = statement.executeQuery(
+                        "SELECT delivery_otp FROM customer_order WHERE id = '" + orderId + "'")) {
+            assertThat(rows.next()).isTrue();
+            return rows.getString(1);
+        }
     }
 
     private String accept(Ready ready) {

@@ -102,8 +102,10 @@ class OrderIT {
 
         JsonNode order = post(customer, "/api/v1/customer/cart/checkout");
         assertThat(order.get("status").asText()).isEqualTo("PRESCRIPTION_PENDING");
+        assertThat(order.get("deliveryOtp").asText()).matches("\\d{4}");
         assertThat(order.get("customer").get("phone").asText()).endsWith("9822001922");
         String orderId = order.get("id").asText();
+        String deliveryOtp = order.get("deliveryOtp").asText();
 
         ResponseEntity<JsonNode> customerAdvance = rest.exchange(
                 "/api/v1/customer/orders/" + orderId + "/status",
@@ -123,6 +125,7 @@ class OrderIT {
         JsonNode accepted =
                 post(pharmacy, "/api/v1/pharmacy/online-orders/" + orderId + "/decision", Map.of("decision", "accept"));
         assertThat(accepted.get("status").asText()).isEqualTo("ASSIGNING_RIDER");
+        assertThat(accepted.hasNonNull("deliveryOtp")).isFalse();
 
         JsonNode sales = get(pharmacy, "/pharmacy/sales");
         assertThat(sales.get("sales")).isNotEmpty();
@@ -144,6 +147,7 @@ class OrderIT {
 
         JsonNode claimed = post(rider, "/api/v1/rider/orders/" + orderId + "/claim");
         assertThat(claimed.get("status").asText()).isEqualTo("RIDER_ASSIGNED");
+        assertThat(claimed.hasNonNull("deliveryOtp")).isFalse();
         assertThat(claimed.get("riderAccountId").asText())
                 .isEqualTo(riderSession.get("account").get("id").asText());
         String riderId = riderSession.get("account").get("id").asText();
@@ -166,7 +170,14 @@ class OrderIT {
         assertThat(arrived.get("status").asText()).isEqualTo("RIDER_ARRIVED_PHARMACY");
         JsonNode onTheWay = post(rider, "/api/v1/rider/orders/" + orderId + "/on-the-way");
         assertThat(onTheWay.get("status").asText()).isEqualTo("RIDER_ON_THE_WAY");
-        JsonNode delivered = post(rider, "/api/v1/rider/orders/" + orderId + "/deliver");
+        ResponseEntity<String> wrongOtp = rest.exchange(
+                "/api/v1/rider/orders/" + orderId + "/deliver",
+                HttpMethod.POST,
+                new HttpEntity<>(Map.of("otp", "0000".equals(deliveryOtp) ? "0001" : "0000"), bearer(rider)),
+                String.class);
+        assertThat(wrongOtp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(wrongOtp.getBody()).contains("Delivery OTP is incorrect");
+        JsonNode delivered = post(rider, "/api/v1/rider/orders/" + orderId + "/deliver", Map.of("otp", deliveryOtp));
         assertThat(delivered.get("status").asText()).isEqualTo("DELIVERED");
         assertThat(statuses(delivered))
                 .containsExactly(

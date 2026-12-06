@@ -9,6 +9,7 @@ import in.medmate.pharmacy_server.customer.store.AddressStore;
 import in.medmate.pharmacy_server.customer.web.WalletService;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.store.PharmacyStore;
+import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.OrderSplitRules;
@@ -143,7 +144,8 @@ public class OrderService {
                 "PENDING",
                 null,
                 null,
-                orderId));
+                orderId,
+                DeliveryOtp.issue()));
         for (Slice slice : slices) {
             writeSlice(orderId, slice);
         }
@@ -431,7 +433,8 @@ public class OrderService {
                 order.updatedAt(),
                 events,
                 payment(order),
-                checkoutOrderIds(order));
+                checkoutOrderIds(order),
+                order.deliveryOtp());
     }
 
     private List<UUID> checkoutOrderIds(OrderStore.OrderRow order) {
@@ -486,7 +489,8 @@ public class OrderService {
                 paymentStatus,
                 null,
                 null,
-                checkoutId));
+                checkoutId,
+                DeliveryOtp.issue()));
         writeSlice(orderId, slice);
     }
 
@@ -524,7 +528,8 @@ public class OrderService {
                 "PAID",
                 null,
                 null,
-                checkoutId));
+                checkoutId,
+                DeliveryOtp.issue()));
         for (OrderStore.LineRow line : slice.lines()) {
             orders.insertLine(new OrderStore.LineRow(
                     orderId,

@@ -106,6 +106,7 @@ const detail = {
       orderId: "cf-1",
       sessionId: null,
     },
+    deliveryOtp: "4821",
   },
   rider: {
     accountId: "00000000-0000-4000-8000-0000000000bb",
@@ -179,6 +180,8 @@ describe("OrderDetailPage", () => {
     expect(screen.getByText("ONL-1")).toBeTruthy();
     expect(screen.getByText("cf-1")).toBeTruthy();
     expect(screen.getByText("Call on arrival")).toBeTruthy();
+    expect(screen.getByText("Delivery OTP")).toBeTruthy();
+    expect(screen.getByText("4821")).toBeTruthy();
     expect(screen.getByText("No sealed parcel photo on this order.")).toBeTruthy();
   });
 });

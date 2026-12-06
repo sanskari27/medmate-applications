@@ -147,7 +147,9 @@ public class StaffOrderService {
     public OrderViews.OrderList onlineOrders(AccountPrincipal actor) {
         requirePharmacy(actor, OrderRules.ONLINE_ORDERS_READ);
         return OrderViews.OrderList.of(
-                views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.CONFIRMATION_PENDING))));
+                views(orders.listForPharmacy(actor.pharmacyId(), List.of(OrderRules.CONFIRMATION_PENDING))).stream()
+                        .map(OrderViews.Order::withoutDeliveryOtp)
+                        .toList());
     }
 
     public OrderViews.Order onlineOrderRead(AccountPrincipal actor, UUID orderId) {
@@ -190,7 +192,7 @@ public class StaffOrderService {
             notifyOrder(current, OrderRules.CANCELLED, decision.reason());
             events.publishEvent(new OrderAssignmentChanged(orderId));
         }
-        return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+        return customerOrders.read(orderId, orders.find(orderId).orElseThrow()).withoutDeliveryOtp();
     }
 
     private void openOffer(UUID pharmacyId, OrderStore.OrderRow current) {
@@ -267,7 +269,7 @@ public class StaffOrderService {
     private OrderViews.Order pharmacyRead(AccountPrincipal actor, UUID orderId) {
         requirePharmacyOwns(actor, orderId);
         OrderStore.OrderRow row = orders.find(orderId).orElseThrow(StaffOrderService::missing);
-        return customerOrders.read(orderId, row);
+        return customerOrders.read(orderId, row).withoutDeliveryOtp();
     }
 
     private OrderViews.Order decide(
@@ -450,7 +452,8 @@ public class StaffOrderService {
                 order.events(),
                 new OrderViews.Payment(
                         payment.provider(), payment.status(), payment.environment(), payment.orderId(), null),
-                order.checkoutOrderIds());
+                order.checkoutOrderIds(),
+                order.deliveryOtp());
     }
 
     private static String money(BigDecimal value) {

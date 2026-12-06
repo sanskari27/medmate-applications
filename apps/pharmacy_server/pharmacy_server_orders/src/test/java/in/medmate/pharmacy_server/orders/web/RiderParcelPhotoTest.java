@@ -55,6 +55,7 @@ class RiderParcelPhotoTest {
         OrderStore.OrderRow row = arrived();
         when(store.find(ORDER)).thenReturn(Optional.of(row));
         OrderViews.Order view = Mockito.mock(OrderViews.Order.class);
+        when(view.withoutDeliveryOtp()).thenReturn(view);
         when(customerOrders.read(eq(ORDER), eq(row))).thenReturn(view);
 
         assertThat(orders.photograph(rider(false), ORDER, "folder\\shot.jpg", "image/jpg", new byte[] {1, 2}))
@@ -204,6 +205,7 @@ class RiderParcelPhotoTest {
                 "PAID",
                 null,
                 null,
-                null);
+                null,
+                "4821");
     }
 }

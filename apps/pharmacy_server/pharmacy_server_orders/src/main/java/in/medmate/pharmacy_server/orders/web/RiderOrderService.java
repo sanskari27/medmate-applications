@@ -4,6 +4,7 @@ import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
 import in.medmate.pharmacy_server.identity.documents.DocumentStore;
 import in.medmate.pharmacy_server.orders.ClaimFailure;
+import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OfferCopy;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
 import in.medmate.pharmacy_server.orders.OrderRules;
@@ -89,12 +90,12 @@ public class RiderOrderService {
             }
             for (OrderStore.OrderRow row : orders.listAssignable()) {
                 if (visible(pickups.getOrDefault(row.id(), List.of()), fix)) {
-                    views.add(customerOrders.read(row.id(), row));
+                    views.add(shown(row));
                 }
             }
         }
         for (OrderStore.OrderRow row : orders.listForRider(actor.id())) {
-            views.add(customerOrders.read(row.id(), row));
+            views.add(shown(row));
         }
         return OrderViews.OrderList.of(views);
     }
@@ -119,10 +120,10 @@ public class RiderOrderService {
         requireRider(actor);
         OrderStore.OrderRow row = orders.find(orderId).orElseThrow(RiderOrderService::missing);
         if (OrderRules.ASSIGNING_RIDER.equals(row.status()) && row.riderAccountId() == null) {
-            return customerOrders.read(orderId, row);
+            return shown(row);
         }
         if (actor.id().equals(row.riderAccountId())) {
-            return customerOrders.read(orderId, row);
+            return shown(row);
         }
         throw missing();
     }
@@ -149,7 +150,7 @@ public class RiderOrderService {
         rideOffers.approveIfOffered(actor.id(), orderId, now);
         events.publishEvent(new OrderAssignmentChanged(orderId));
         notifyOrder(current, OrderRules.RIDER_ASSIGNED);
-        return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+        return shown(orders.find(orderId).orElseThrow());
     }
 
     @Transactional
@@ -191,12 +192,27 @@ public class RiderOrderService {
         String objectKey = "app-uploads/medmate-server/orders/" + orderId + "/parcel-photo";
         documents.put(objectKey, type, body);
         orders.saveParcelPhoto(orderId, objectKey, type, parcelName(fileName), clock.instant());
-        return customerOrders.read(orderId, orders.find(orderId).orElseThrow(RiderOrderService::missing));
+        return shown(orders.find(orderId).orElseThrow(RiderOrderService::missing));
     }
 
     @Transactional
-    public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId) {
+    public OrderViews.Order deliver(AccountPrincipal actor, UUID orderId, String otp) {
         requireRider(actor);
+        OrderStore.OrderRow current = orders.find(orderId).orElseThrow(RiderOrderService::missing);
+        if (!OrderRules.RIDER_ON_THE_WAY.equals(current.status()) || !actor.id().equals(current.riderAccountId())) {
+            throw conflict("Order cannot move from " + current.status());
+        }
+        String format = DeliveryOtp.problem(otp);
+        if (format != null) {
+            throw bad(format);
+        }
+        if (orders.deliveryOtpAttempts(orderId) >= DeliveryOtp.MAX_ATTEMPTS) {
+            throw bad(DeliveryOtp.LOCKED);
+        }
+        if (!DeliveryOtp.matches(current.deliveryOtp(), otp)) {
+            int attempts = orders.noteWrongDeliveryOtp(orderId);
+            throw bad(attempts >= DeliveryOtp.MAX_ATTEMPTS ? DeliveryOtp.LOCKED : DeliveryOtp.INCORRECT);
+        }
         return advance(actor, orderId, OrderRules.RIDER_ON_THE_WAY, OrderRules.DELIVERED);
     }
 
@@ -210,7 +226,11 @@ public class RiderOrderService {
         }
         notifyOrder(current, to);
         events.publishEvent(new OrderAssignmentChanged(orderId));
-        return customerOrders.read(orderId, orders.find(orderId).orElseThrow());
+        return shown(orders.find(orderId).orElseThrow());
+    }
+
+    private OrderViews.Order shown(OrderStore.OrderRow row) {
+        return customerOrders.read(row.id(), row).withoutDeliveryOtp();
     }
 
     private void requireNearPharmacy(AccountPrincipal actor, UUID orderId) {

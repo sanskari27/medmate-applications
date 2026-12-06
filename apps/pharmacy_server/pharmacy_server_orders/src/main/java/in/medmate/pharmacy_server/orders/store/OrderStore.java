@@ -17,6 +17,8 @@ import java.util.UUID;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 @Profile({"local", "prod", "identity-it"})
@@ -54,7 +56,8 @@ public class OrderStore {
             String paymentStatus,
             String cashfreeOrderId,
             String paymentSessionId,
-            UUID checkoutId) {}
+            UUID checkoutId,
+            String deliveryOtp) {}
 
     public record PharmacyRow(
             UUID orderId,
@@ -186,11 +189,11 @@ public class OrderStore {
                           prescription_upload_id, status, status_note, rider_account_id, currency,
                           merchandise, delivery, discount, tax_total, platform_fee, handling_fee,
                           cod_fee, instant_fee, payable, created_at, updated_at,
-                          payment_status, cashfree_order_id, payment_session_id, checkout_id)
+                          payment_status, cashfree_order_id, payment_session_id, checkout_id, delivery_otp)
                         VALUES (:id, :account, :address, :payment, :deliveryType, :coupon, :prescription,
                           :status, :note, :rider, :currency, :merchandise, :delivery, :discount, :tax,
                           :platform, :handling, :cod, :instant, :payable, :created, :updated,
-                          :paymentStatus, :cashfreeOrder, :paymentSession, :checkout)
+                          :paymentStatus, :cashfreeOrder, :paymentSession, :checkout, :deliveryOtp)
                         """)
                 .param("id", order.id())
                 .param("account", order.accountId())
@@ -218,6 +221,7 @@ public class OrderStore {
                 .param("cashfreeOrder", order.cashfreeOrderId(), Types.VARCHAR)
                 .param("paymentSession", order.paymentSessionId(), Types.VARCHAR)
                 .param("checkout", order.checkoutId())
+                .param("deliveryOtp", order.deliveryOtp())
                 .update();
         event(order.id(), order.status(), order.createdAt());
     }
@@ -938,7 +942,8 @@ public class OrderStore {
                        o.prescription_upload_id, o.status, o.status_note, o.rider_account_id, o.currency,
                        o.merchandise, o.delivery, o.discount, o.tax_total, o.platform_fee, o.handling_fee,
                        o.cod_fee, o.instant_fee, o.payable, o.created_at, o.updated_at,
-                       o.payment_status, o.cashfree_order_id, o.payment_session_id, o.checkout_id
+                       o.payment_status, o.cashfree_order_id, o.payment_session_id, o.checkout_id,
+                       o.delivery_otp
                 FROM customer_order o
                 """
                 + tail;
@@ -971,7 +976,8 @@ public class OrderStore {
                 row.getString("payment_status"),
                 row.getString("cashfree_order_id"),
                 row.getString("payment_session_id"),
-                row.getObject("checkout_id", UUID.class));
+                row.getObject("checkout_id", UUID.class),
+                row.getString("delivery_otp"));
     }
 
     private static PharmacyRow pharmacy(ResultSet row, int number) throws SQLException {
@@ -1006,6 +1012,26 @@ public class OrderStore {
                 row.getObject("order_id", UUID.class),
                 row.getString("status"),
                 row.getTimestamp("occurred_at").toInstant());
+    }
+
+    public int deliveryOtpAttempts(UUID orderId) {
+        return jdbc.sql("SELECT delivery_otp_attempts FROM customer_order WHERE id = :id")
+                .param("id", orderId)
+                .query(Integer.class)
+                .single();
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int noteWrongDeliveryOtp(UUID orderId) {
+        jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET delivery_otp_attempts = delivery_otp_attempts + 1
+                        WHERE id = :id
+                        """)
+                .param("id", orderId)
+                .update();
+        return deliveryOtpAttempts(orderId);
     }
 
     public Optional<ParcelPhoto> parcelPhoto(UUID orderId) {

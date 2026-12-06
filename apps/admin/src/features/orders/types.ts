@@ -157,6 +157,7 @@ export type OrderDetail = {
   updatedAt: string;
   events: OrderEvent[];
   payment: OrderPayment | null;
+  deliveryOtp: string;
 };
 
 export type OrderRider = {
