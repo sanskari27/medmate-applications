@@ -56,6 +56,51 @@ public class OrderOfferStore {
                 .update();
     }
 
+    /**
+     * Opens the search again for orders still waiting on a rider. A finished search, and an
+     * assigning order that never got an offer row, both start another wide pass immediately.
+     */
+    public int resumeAssigning(double radiusKm, Instant now) {
+        Timestamp stamp = Timestamp.from(now);
+        int reopened = jdbc.sql(
+                        """
+                        UPDATE order_offers AS offers
+                        SET closed_at = NULL,
+                            closed_reason = NULL,
+                            next_action = 'WIDE_RETRY',
+                            next_wave_at = :now,
+                            updated_at = :now
+                        FROM customer_order o
+                        WHERE offers.order_id = o.id
+                          AND offers.closed_reason = 'EXHAUSTED'
+                          AND o.status = 'ASSIGNING_RIDER'
+                          AND o.rider_account_id IS NULL
+                        """)
+                .param("now", stamp)
+                .update();
+        int inserted = jdbc.sql(
+                        """
+                        INSERT INTO order_offers (
+                          order_id, wave, next_action, radius_km, next_wave_at, created_at, updated_at)
+                        SELECT o.id, 3, 'WIDE_RETRY', :radius, :now, :now, :now
+                        FROM customer_order o
+                        WHERE o.status = 'ASSIGNING_RIDER'
+                          AND o.rider_account_id IS NULL
+                          AND EXISTS (
+                            SELECT 1
+                            FROM customer_order_pharmacy link
+                            JOIN pharmacy p ON p.id = link.pharmacy_id
+                            WHERE link.order_id = o.id
+                              AND p.latitude IS NOT NULL
+                              AND p.longitude IS NOT NULL)
+                          AND NOT EXISTS (SELECT 1 FROM order_offers existing WHERE existing.order_id = o.id)
+                        """)
+                .param("radius", radiusKm)
+                .param("now", stamp)
+                .update();
+        return reopened + inserted;
+    }
+
     public List<UUID> due(Instant now) {
         return jdbc.sql(
                         """

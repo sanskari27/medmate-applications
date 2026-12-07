@@ -12,7 +12,8 @@ class OfferWaveRulesTest {
 
     @Test
     void anEmptyNearWaveJumpsToTheWideWave() {
-        OfferWaveRules.Decision decision = OfferWaveRules.afterNotify("NEAR", 0, CREATED, CREATED.plusSeconds(1), 45);
+        OfferWaveRules.Decision decision =
+                OfferWaveRules.afterNotify("NEAR", 0, CREATED, CREATED.plusSeconds(1), 45, 10);
         assertThat(decision.close()).isFalse();
         assertThat(decision.nextAction()).isEqualTo("WIDE");
         assertThat(decision.nextAt()).isEqualTo(CREATED.plusSeconds(1));
@@ -20,32 +21,44 @@ class OfferWaveRulesTest {
     }
 
     @Test
-    void anAllEmptyOfferWaitsUntilFortyFiveSecondsThenRetries() {
-        OfferWaveRules.Decision early = OfferWaveRules.afterNotify("WIDE", 0, CREATED, CREATED.plusSeconds(2), 45);
+    void anAllEmptyOfferWaitsUntilFortyFiveSecondsThenKeepsRetrying() {
+        OfferWaveRules.Decision early = OfferWaveRules.afterNotify("WIDE", 0, CREATED, CREATED.plusSeconds(2), 45, 10);
         assertThat(early.close()).isFalse();
         assertThat(early.nextAction()).isEqualTo("WIDE_RETRY");
         assertThat(early.nextAt()).isEqualTo(CREATED.plusSeconds(45));
 
         OfferWaveRules.Decision again =
-                OfferWaveRules.afterNotify("WIDE_RETRY", 0, CREATED, CREATED.plusSeconds(45), 45);
-        assertThat(again.close()).isTrue();
+                OfferWaveRules.afterNotify("WIDE_RETRY", 0, CREATED, CREATED.plusSeconds(45), 45, 10);
+        assertThat(again.close()).isFalse();
+        assertThat(again.nextAction()).isEqualTo("WIDE_RETRY");
+        assertThat(again.nextAt()).isEqualTo(CREATED.plusSeconds(55));
         assertThat(again.zeroTag()).isEqualTo("wide_retry");
     }
 
     @Test
-    void aWideWaveWithNobodyAfterANotifiedNearWaveCloses() {
+    void aWideWaveWithNobodyAfterANotifiedNearWaveRetriesSoon() {
         Instant later = CREATED.plusSeconds(50);
-        OfferWaveRules.Decision decision = OfferWaveRules.afterNotify("WIDE", 0, CREATED, later, 45);
-        assertThat(decision.close()).isTrue();
+        OfferWaveRules.Decision decision = OfferWaveRules.afterNotify("WIDE", 0, CREATED, later, 45, 10);
+        assertThat(decision.close()).isFalse();
+        assertThat(decision.nextAction()).isEqualTo("WIDE_RETRY");
+        assertThat(decision.nextAt()).isEqualTo(later.plusSeconds(10));
         assertThat(decision.zeroTag()).isEqualTo("wide");
     }
 
     @Test
-    void aNotifiedWideWaveGetsAGraceWindow() {
-        OfferWaveRules.Decision decision = OfferWaveRules.afterNotify("WIDE", 2, CREATED, CREATED.plusSeconds(50), 45);
+    void aNotifiedWideWaveGetsAGraceWindowThenKeepsSearching() {
+        OfferWaveRules.Decision decision =
+                OfferWaveRules.afterNotify("WIDE", 2, CREATED, CREATED.plusSeconds(50), 45, 10);
         assertThat(decision.close()).isFalse();
         assertThat(decision.nextAction()).isEqualTo("GRACE");
         assertThat(decision.nextAt()).isEqualTo(CREATED.plusSeconds(95));
+
+        OfferWaveRules.Decision again =
+                OfferWaveRules.afterNotify("GRACE", 0, CREATED, CREATED.plusSeconds(95), 45, 10);
+        assertThat(again.close()).isFalse();
+        assertThat(again.nextAction()).isEqualTo("WIDE_RETRY");
+        assertThat(again.nextAt()).isEqualTo(CREATED.plusSeconds(105));
+        assertThat(again.wave()).isEqualTo(3);
     }
 
     @Test

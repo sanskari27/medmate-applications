@@ -1,6 +1,5 @@
 package in.medmate.pharmacy_server.orders.web;
 
-import in.medmate.pharmacy_server.orders.OfferCopy;
 import in.medmate.pharmacy_server.orders.OfferWaveRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.RiderPay;
@@ -87,19 +86,19 @@ public class OfferDispatch {
         if (offer == null || offer.nextAction() == null) {
             return;
         }
-        if ("GRACE".equals(offer.nextAction())) {
-            close(orderId, now);
-            return;
-        }
         Ranked ranked = rank(orderId, offer, now);
         OfferWaveRules.Decision decision = OfferWaveRules.afterNotify(
-                offer.nextAction(), ranked.notices().size(), offer.createdAt(), now, settings.windowSeconds());
+                offer.nextAction(),
+                ranked.notices().size(),
+                offer.createdAt(),
+                now,
+                settings.windowSeconds(),
+                settings.pollSeconds());
         if (decision.zeroTag() != null) {
             log.info("Offer wave notified nobody order={} wave={}", orderId, decision.zeroTag());
             metrics.zero(decision.zeroTag());
         }
-        if (decision.close()) {
-            close(orderId, now);
+        if (decision.close() || decision.nextAction() == null || decision.nextAt() == null) {
             return;
         }
         Boolean wrote = tx.execute(status -> offers.apply(
@@ -116,13 +115,6 @@ public class OfferDispatch {
         }
         for (PushNotice notice : ranked.notices()) {
             events.publishEvent(notice);
-        }
-    }
-
-    private void close(UUID orderId, Instant now) {
-        Optional<UUID> customer = tx.execute(status -> offers.closeExhausted(orderId, OfferCopy.LOOKING, now));
-        if (customer != null) {
-            customer.ifPresent(id -> events.publishEvent(OfferCopy.stillLooking(id, orderId)));
         }
     }
 

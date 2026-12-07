@@ -29,6 +29,7 @@ public class OfferScheduler {
     private final OrderStore orders;
     private final RiderLive live;
     private final OfferDispatch dispatch;
+    private final DispatchSettings settings;
     private final Executor executor;
     private final Clock clock;
     private Instant lastReconcile = Instant.EPOCH;
@@ -38,12 +39,14 @@ public class OfferScheduler {
             OrderStore orders,
             RiderLive live,
             OfferDispatch dispatch,
+            DispatchSettings settings,
             @Qualifier("dispatchExecutor") Executor executor,
             Clock clock) {
         this.offers = offers;
         this.orders = orders;
         this.live = live;
         this.dispatch = dispatch;
+        this.settings = settings;
         this.executor = executor;
         this.clock = clock;
     }
@@ -64,6 +67,10 @@ public class OfferScheduler {
                 loaded.put(row.riderId(), row.orderId());
             }
             live.finishReconcile(loaded, noted);
+        }
+        int resumed = offers.resumeAssigning(settings.widenKm(), now);
+        if (resumed > 0) {
+            log.info("Resumed rider search for {} assigning orders", resumed);
         }
         for (UUID orderId : offers.due(now)) {
             submit(orderId);
