@@ -274,6 +274,8 @@ public class RideOfferService {
                 expiresAt,
                 stop == null ? null : stop.pharmacyLat(),
                 stop == null ? null : stop.pharmacyLng(),
+                stop == null ? null : stop.dropLat(),
+                stop == null ? null : stop.dropLng(),
                 stop != null && "COD".equals(stop.paymentMethod()));
     }
 

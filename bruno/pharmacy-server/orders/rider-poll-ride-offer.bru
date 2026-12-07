@@ -16,5 +16,5 @@ headers {
 }
 
 docs {
-  Rider accounts only. Call about every pollAfterSeconds (10) when push is not arriving. The rider must already be online with a fresh location. When a nearby order is still looking for a rider, offer is that request (distance, duration, expiresAt). offer is null when nothing can be attached. The same offer is returned until the rider approves, denies, it expires, or another rider takes the order.
+  Rider accounts only. Call about every pollAfterSeconds (10) when push is not arriving. The rider must already be online with a fresh location. When a nearby order is still looking for a rider, offer is that request (distance, duration, expiresAt, pharmacyLatitude, pharmacyLongitude, dropLatitude, dropLongitude). Navigate the drop with dropLatitude and dropLongitude, not the pincode. offer is null when nothing can be attached. The same offer is returned until the rider approves, denies, it expires, or another rider takes the order.
 }

@@ -22,6 +22,8 @@ public final class RideOfferViews {
             Instant expiresAt,
             Double pharmacyLatitude,
             Double pharmacyLongitude,
+            Double dropLatitude,
+            Double dropLongitude,
             boolean cashOnDelivery) {}
 
     /** `offer` is null when nothing nearby can be attached. The app polls again after `pollAfterSeconds`. */

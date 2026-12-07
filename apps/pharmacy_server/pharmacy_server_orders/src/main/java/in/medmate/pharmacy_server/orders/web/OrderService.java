@@ -809,6 +809,8 @@ public class OrderService {
                 row.landmark(),
                 row.city(),
                 row.pincode(),
+                row.latitude(),
+                row.longitude(),
                 row.receiverName(),
                 row.receiverPhone());
     }

@@ -141,6 +141,7 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.orderId").value(NEAR.toString()))
                 .andExpect(jsonPath("$.offer.distanceMeters").value(400))
                 .andExpect(jsonPath("$.offer.pharmacyLatitude").value(nullValue()))
+                .andExpect(jsonPath("$.offer.dropLatitude").value(nullValue()))
                 .andExpect(jsonPath("$.offer.cashOnDelivery").value(false));
         verify(offers)
                 .saveOffered(
@@ -200,6 +201,8 @@ class RideOfferControllerTest {
                 .andExpect(jsonPath("$.offer.requiresPrescription").value(true))
                 .andExpect(jsonPath("$.offer.pharmacyLatitude").value(NEAR_LAT))
                 .andExpect(jsonPath("$.offer.pharmacyLongitude").value(LNG))
+                .andExpect(jsonPath("$.offer.dropLatitude").value(12.91))
+                .andExpect(jsonPath("$.offer.dropLongitude").value(77.64))
                 .andExpect(jsonPath("$.offer.cashOnDelivery").value(true));
         verify(offers).saveOffered(eq(RIDER), eq(NEAR), anyInt(), anyInt(), eq(3700), eq(900), eq(35), any(), eq(NOW));
     }

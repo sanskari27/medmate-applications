@@ -44,6 +44,8 @@ public final class OrderViews {
             String landmark,
             String city,
             String pincode,
+            Double latitude,
+            Double longitude,
             String receiverName,
             String receiverPhone) {}
 
