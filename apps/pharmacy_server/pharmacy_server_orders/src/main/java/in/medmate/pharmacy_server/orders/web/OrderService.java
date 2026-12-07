@@ -438,6 +438,7 @@ public class OrderService {
                 ? null
                 : orders.prescriptionFile(order.prescriptionUploadId()).orElse(null);
         OrderStore.Handover handover = orders.handover(order.id()).orElse(null);
+        OrderViews.Rider rider = riderView(order.riderAccountId());
         return new OrderViews.Order(
                 order.id(),
                 order.status(),
@@ -473,7 +474,24 @@ public class OrderService {
                 checkoutOrderIds(order),
                 order.deliveryOtp(),
                 handover == null ? null : handover.receiver(),
-                handover == null ? null : handover.name());
+                handover == null ? null : handover.name(),
+                rider);
+    }
+
+    private OrderViews.Rider riderView(UUID riderAccountId) {
+        if (riderAccountId == null) {
+            return null;
+        }
+        OrderStore.CustomerRef ref = orders.customer(riderAccountId).orElse(null);
+        if (ref == null) {
+            return null;
+        }
+        String phone = blankToNull(ref.phone());
+        String name = blankToNull(ref.displayName());
+        if (phone == null && name == null) {
+            return null;
+        }
+        return new OrderViews.Rider(phone, name);
     }
 
     private List<UUID> checkoutOrderIds(OrderStore.OrderRow order) {

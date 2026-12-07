@@ -457,7 +457,8 @@ public class StaffOrderService {
                 order.checkoutOrderIds(),
                 order.deliveryOtp(),
                 order.handedTo(),
-                order.handedToName());
+                order.handedToName(),
+                order.rider());
     }
 
     private static String money(BigDecimal value) {

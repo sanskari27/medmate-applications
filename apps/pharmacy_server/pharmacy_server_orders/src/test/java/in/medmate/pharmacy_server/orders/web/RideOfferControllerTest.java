@@ -345,6 +345,7 @@ class RideOfferControllerTest {
                 List.of(),
                 null,
                 null,
+                null,
                 null);
     }
 

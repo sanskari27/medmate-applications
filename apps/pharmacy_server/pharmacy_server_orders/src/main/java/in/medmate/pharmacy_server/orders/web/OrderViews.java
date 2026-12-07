@@ -90,7 +90,8 @@ public final class OrderViews {
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<UUID> checkoutOrderIds,
             @JsonInclude(JsonInclude.Include.NON_NULL) String deliveryOtp,
             @JsonInclude(JsonInclude.Include.NON_NULL) String handedTo,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String handedToName) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) String handedToName,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Rider rider) {
 
         public Order withoutDeliveryOtp() {
             if (deliveryOtp == null) {
@@ -131,9 +132,13 @@ public final class OrderViews {
                     checkoutOrderIds,
                     null,
                     handedTo,
-                    handedToName);
+                    handedToName,
+                    rider);
         }
     }
+
+    /** Delivery partner once a rider has claimed the order. Phone is what the customer calls. */
+    public record Rider(String phone, String displayName) {}
 
     /** Doorstep UPI collection. {@code qrcode} is a PNG data URI while the customer still owes the order. */
     public record Collection(String status, String qrcode) {}
