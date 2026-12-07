@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.orders.store;
 
+import in.medmate.pharmacy_server.orders.RideOfferRules;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -8,13 +9,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 @Profile({"local", "prod", "identity-it"})
 public class RiderRideOfferStore {
+
+    private static final Logger log = LoggerFactory.getLogger(RiderRideOfferStore.class);
 
     private final JdbcClient jdbc;
 
@@ -115,6 +121,8 @@ public class RiderRideOfferStore {
                             expires_at = EXCLUDED.expires_at,
                             updated_at = EXCLUDED.updated_at
                         WHERE rider_ride_offers.status IN ('OFFERED', 'EXPIRED')
+                           OR (rider_ride_offers.status = 'DENIED'
+                               AND rider_ride_offers.updated_at <= :now - (:holdSeconds * INTERVAL '1 second'))
                         """)
                 .param("rider", riderId)
                 .param("order", orderId)
@@ -125,7 +133,55 @@ public class RiderRideOfferStore {
                 .param("earn", earnRupees)
                 .param("expires", Timestamp.from(expiresAt))
                 .param("now", Timestamp.from(now))
+                .param("holdSeconds", RideOfferRules.DENIAL_HOLD_SECONDS)
                 .update();
+    }
+
+    /**
+     * Drops rejections older than {@code cutoff} and takes those riders back off the order's
+     * already-offered list, so the same ride can be offered again.
+     */
+    @Transactional
+    public int releaseExpiredDenials(Instant cutoff, Instant now) {
+        jdbc.sql(
+                        """
+                        UPDATE order_offers AS offers
+                        SET offered_rider_ids = ARRAY(
+                              SELECT rider
+                              FROM unnest(offers.offered_rider_ids) AS rider
+                              WHERE NOT EXISTS (
+                                SELECT 1
+                                FROM rider_ride_offers denied
+                                WHERE denied.order_id = offers.order_id
+                                  AND denied.rider_id = rider
+                                  AND denied.status = 'DENIED'
+                                  AND denied.updated_at <= :cutoff
+                              )
+                            ),
+                            updated_at = :now
+                        WHERE EXISTS (
+                          SELECT 1
+                          FROM rider_ride_offers denied
+                          WHERE denied.order_id = offers.order_id
+                            AND denied.status = 'DENIED'
+                            AND denied.updated_at <= :cutoff
+                            AND denied.rider_id = ANY (offers.offered_rider_ids)
+                        )
+                        """)
+                .param("cutoff", Timestamp.from(cutoff))
+                .param("now", Timestamp.from(now))
+                .update();
+        int removed = jdbc.sql(
+                        """
+                        DELETE FROM rider_ride_offers
+                        WHERE status = 'DENIED' AND updated_at <= :cutoff
+                        """)
+                .param("cutoff", Timestamp.from(cutoff))
+                .update();
+        if (removed > 0) {
+            log.info("Released {} denied ride offers so those riders can be offered again", removed);
+        }
+        return removed;
     }
 
     /** True when this call denied the offer, or it was already denied. */
@@ -169,24 +225,26 @@ public class RiderRideOfferStore {
                 .update();
     }
 
-    public Set<UUID> deniedOrders(UUID riderId) {
+    public Set<UUID> deniedOrders(UUID riderId, Instant deniedAfter) {
         return Set.copyOf(jdbc.sql(
                         """
                         SELECT order_id FROM rider_ride_offers
-                        WHERE rider_id = :rider AND status = 'DENIED'
+                        WHERE rider_id = :rider AND status = 'DENIED' AND updated_at > :after
                         """)
                 .param("rider", riderId)
+                .param("after", Timestamp.from(deniedAfter))
                 .query((rs, row) -> rs.getObject("order_id", UUID.class))
                 .list());
     }
 
-    public Set<UUID> deniedRiders(UUID orderId) {
+    public Set<UUID> deniedRiders(UUID orderId, Instant deniedAfter) {
         return Set.copyOf(jdbc.sql(
                         """
                         SELECT rider_id FROM rider_ride_offers
-                        WHERE order_id = :order AND status = 'DENIED'
+                        WHERE order_id = :order AND status = 'DENIED' AND updated_at > :after
                         """)
                 .param("order", orderId)
+                .param("after", Timestamp.from(deniedAfter))
                 .query((rs, row) -> rs.getObject("rider_id", UUID.class))
                 .list());
     }

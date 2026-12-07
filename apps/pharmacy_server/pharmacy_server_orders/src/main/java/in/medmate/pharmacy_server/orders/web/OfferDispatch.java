@@ -2,6 +2,7 @@ package in.medmate.pharmacy_server.orders.web;
 
 import in.medmate.pharmacy_server.orders.OfferWaveRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
+import in.medmate.pharmacy_server.orders.RideOfferRules;
 import in.medmate.pharmacy_server.orders.RiderPay;
 import in.medmate.pharmacy_server.orders.TripMeasure;
 import in.medmate.pharmacy_server.orders.maps.RoadMatrix;
@@ -81,6 +82,7 @@ public class OfferDispatch {
 
     public void advance(UUID orderId) {
         Instant now = clock.instant();
+        rideOffers.releaseExpiredDenials(now.minusSeconds(RideOfferRules.DENIAL_HOLD_SECONDS), now);
         OrderOfferStore.Offer offer = tx.execute(
                 status -> offers.lease(orderId, now, now.plusSeconds(30)).orElse(null));
         if (offer == null || offer.nextAction() == null) {
@@ -132,7 +134,9 @@ public class OfferDispatch {
         }
         TripMeasure.Trip trip = trip(orderId, pin);
         List<RiderFix> nearby = locations.nearby(pin.latitude(), pin.longitude(), radius, now);
-        Set<UUID> denied = nearby.isEmpty() ? Set.of() : rideOffers.deniedRiders(orderId);
+        Set<UUID> denied = nearby.isEmpty()
+                ? Set.of()
+                : rideOffers.deniedRiders(orderId, now.minusSeconds(RideOfferRules.DENIAL_HOLD_SECONDS));
         List<RiderFix> chosen = new ArrayList<>();
         for (RiderFix fix : nearby) {
             if (!live.online(fix.riderId())

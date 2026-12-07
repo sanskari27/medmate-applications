@@ -35,7 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Fallback when a push never arrives. An online rider polls, and the server attaches at most one
- * nearby order that is still looking for a rider. The rider approves or denies that request.
+ * nearby order that is still looking for a rider. The rider approves or denies that request. A
+ * denial is kept for five minutes, then dropped so the same order can be offered again.
  */
 @Service
 @Profile({"local", "prod", "identity-it"})
@@ -117,6 +118,8 @@ public class RideOfferService {
 
     private RideOfferViews.Poll attach(UUID riderId, Instant now) {
         offers.lockRider(riderId);
+        Instant denialCutoff = now.minusSeconds(RideOfferRules.DENIAL_HOLD_SECONDS);
+        offers.releaseExpiredDenials(denialCutoff, now);
         Optional<RiderRideOfferStore.RideOffer> held = offers.lockOffered(riderId);
         if (held.isPresent()) {
             RiderRideOfferStore.RideOffer offer = held.get();
@@ -125,7 +128,7 @@ public class RideOfferService {
             }
             offers.expire(riderId, offer.orderId(), now);
         }
-        Set<UUID> denied = offers.deniedOrders(riderId);
+        Set<UUID> denied = offers.deniedOrders(riderId, denialCutoff);
         List<RideOfferRules.Candidate> candidates = candidates(locations.get(riderId), denied);
         Optional<RideOfferRules.Attached> chosen = RideOfferRules.nearest(candidates, now, dispatch.windowSeconds());
         if (chosen.isEmpty()) {

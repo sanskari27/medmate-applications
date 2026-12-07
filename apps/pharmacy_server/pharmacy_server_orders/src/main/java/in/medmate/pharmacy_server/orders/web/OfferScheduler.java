@@ -1,8 +1,10 @@
 package in.medmate.pharmacy_server.orders.web;
 
 import in.medmate.pharmacy_server.orders.OfferDue;
+import in.medmate.pharmacy_server.orders.RideOfferRules;
 import in.medmate.pharmacy_server.orders.store.OrderOfferStore;
 import in.medmate.pharmacy_server.orders.store.OrderStore;
+import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +28,7 @@ public class OfferScheduler {
     private static final Logger log = LoggerFactory.getLogger(OfferScheduler.class);
 
     private final OrderOfferStore offers;
+    private final RiderRideOfferStore rideOffers;
     private final OrderStore orders;
     private final RiderLive live;
     private final OfferDispatch dispatch;
@@ -36,6 +39,7 @@ public class OfferScheduler {
 
     public OfferScheduler(
             OrderOfferStore offers,
+            RiderRideOfferStore rideOffers,
             OrderStore orders,
             RiderLive live,
             OfferDispatch dispatch,
@@ -43,6 +47,7 @@ public class OfferScheduler {
             @Qualifier("dispatchExecutor") Executor executor,
             Clock clock) {
         this.offers = offers;
+        this.rideOffers = rideOffers;
         this.orders = orders;
         this.live = live;
         this.dispatch = dispatch;
@@ -59,6 +64,7 @@ public class OfferScheduler {
     @Scheduled(fixedDelay = 2_000, initialDelay = 2_000)
     public void poke() {
         Instant now = clock.instant();
+        rideOffers.releaseExpiredDenials(now.minusSeconds(RideOfferRules.DENIAL_HOLD_SECONDS), now);
         if (lastReconcile.plusSeconds(60).isBefore(now)) {
             lastReconcile = now;
             long noted = live.startReconcile();

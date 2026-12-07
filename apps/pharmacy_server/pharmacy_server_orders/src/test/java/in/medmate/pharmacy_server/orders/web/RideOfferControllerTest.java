@@ -91,7 +91,7 @@ class RideOfferControllerTest {
         live.goOnline(RIDER);
         locations.put(new RiderFix(RIDER, LAT, LNG, null, null, null, NOW));
         when(offers.lockOffered(RIDER)).thenReturn(Optional.empty());
-        when(offers.deniedOrders(RIDER)).thenReturn(Set.of());
+        when(offers.deniedOrders(eq(RIDER), any())).thenReturn(Set.of());
         when(offers.openPins()).thenReturn(List.of());
         when(offers.saveOffered(any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), any()))
                 .thenReturn(1);
@@ -220,7 +220,7 @@ class RideOfferControllerTest {
 
     @Test
     void aDeniedOrderIsNotOfferedAgain() throws Exception {
-        when(offers.deniedOrders(RIDER)).thenReturn(Set.of(NEAR));
+        when(offers.deniedOrders(eq(RIDER), any())).thenReturn(Set.of(NEAR));
         when(offers.openPins())
                 .thenReturn(List.of(
                         new RiderRideOfferStore.OpenPin(NEAR, 8.0, NEAR_LAT, LNG),
@@ -260,7 +260,7 @@ class RideOfferControllerTest {
     @Test
     void denyDropsTheOrderAndAttachesTheNextOne() throws Exception {
         when(offers.deny(RIDER, NEAR, NOW)).thenReturn(true);
-        when(offers.deniedOrders(RIDER)).thenReturn(Set.of(NEAR));
+        when(offers.deniedOrders(eq(RIDER), any())).thenReturn(Set.of(NEAR));
         when(offers.openPins()).thenReturn(List.of(new RiderRideOfferStore.OpenPin(FAR, 15.0, FAR_LAT, LNG)));
 
         mvc.perform(post("/api/v1/rider/ride-offer/" + NEAR + "/deny").principal(rider()))

@@ -43,4 +43,14 @@ class RideOfferRulesTest {
         assertThat(attached).isPresent();
         assertThat(attached.get().orderId()).isEqualTo(NEAR);
     }
+
+    @Test
+    void aRejectionBlocksTheSameOrderForFiveMinutes() {
+        Instant deniedAt = NOW.minusSeconds(RideOfferRules.DENIAL_HOLD_SECONDS);
+
+        assertThat(RideOfferRules.denialStillBlocks(deniedAt.plusSeconds(1), NOW))
+                .isTrue();
+        assertThat(RideOfferRules.denialStillBlocks(deniedAt, NOW)).isFalse();
+        assertThat(RideOfferRules.denialStillBlocks(null, NOW)).isFalse();
+    }
 }
