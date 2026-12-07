@@ -17,6 +17,7 @@ import in.medmate.pharmacy_server.orders.store.OrderStore;
 import in.medmate.pharmacy_server.orders.store.RiderRideOfferStore;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
+import in.medmate.pharmacy_server.riders.web.RiderWalletService;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -50,7 +51,8 @@ class RiderParcelPhotoTest {
             Clock.fixed(NOW, ZoneOffset.UTC),
             Mockito.mock(ApplicationEventPublisher.class),
             documents,
-            Mockito.mock(CashfreePayments.class));
+            Mockito.mock(CashfreePayments.class),
+            Mockito.mock(RiderWalletService.class));
 
     @Test
     void savesAJpegAndKeepsTheFileNameTail() {

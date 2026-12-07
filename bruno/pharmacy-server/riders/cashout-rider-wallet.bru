@@ -1,0 +1,27 @@
+meta {
+  name: Cash out rider wallet
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/wallet/cashout
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+body:json {
+  {
+    "amount": 20
+  }
+}
+
+docs {
+  Rider accounts only. Debits the wallet and records a requested transfer to the confirmed bank account or UPI id saved on the rider profile. Omit amount to cash out the whole balance. The payout stays requested until it is sent to that account.
+}

@@ -19,6 +19,7 @@ import in.medmate.pharmacy_server.riders.live.RiderFix;
 import in.medmate.pharmacy_server.riders.live.RiderLive;
 import in.medmate.pharmacy_server.riders.live.RiderLocationIndex;
 import in.medmate.pharmacy_server.riders.live.RiderLocationRules;
+import in.medmate.pharmacy_server.riders.web.RiderWalletService;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
 import in.medmate.pharmacy_server.shared.push.PushCopy;
 import in.medmate.pharmacy_server.shared.push.PushNotice;
@@ -57,6 +58,7 @@ public class RiderOrderService {
     private final ApplicationEventPublisher events;
     private final DocumentStore documents;
     private final CashfreePayments cashfree;
+    private final RiderWalletService wallets;
 
     public RiderOrderService(
             OrderStore orders,
@@ -69,7 +71,8 @@ public class RiderOrderService {
             Clock clock,
             ApplicationEventPublisher events,
             DocumentStore documents,
-            CashfreePayments cashfree) {
+            CashfreePayments cashfree,
+            RiderWalletService wallets) {
         this.orders = orders;
         this.offers = offers;
         this.rideOffers = rideOffers;
@@ -81,6 +84,7 @@ public class RiderOrderService {
         this.events = events;
         this.documents = documents;
         this.cashfree = cashfree;
+        this.wallets = wallets;
     }
 
     public OrderViews.OrderList list(AccountPrincipal actor) {
@@ -328,6 +332,9 @@ public class RiderOrderService {
         }
         if (orders.advanceForRider(orderId, actor.id(), from, to, clock.instant()) != 1) {
             throw conflict("Order status has changed");
+        }
+        if (OrderRules.DELIVERED.equals(to)) {
+            orders.riderEarn(orderId).ifPresent(earn -> wallets.creditEarn(actor.id(), orderId, earn));
         }
         notifyOrder(current, to);
         events.publishEvent(new OrderAssignmentChanged(orderId));

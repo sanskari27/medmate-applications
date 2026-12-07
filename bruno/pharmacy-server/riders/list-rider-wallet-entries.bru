@@ -1,0 +1,20 @@
+meta {
+  name: List rider wallet entries
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/wallet/entries
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Newest entry first. Kinds are earn (the rider_earn_rupees locked on a delivered order) and cashout (a debit).
+}

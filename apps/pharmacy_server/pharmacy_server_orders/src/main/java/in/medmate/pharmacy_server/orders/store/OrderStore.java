@@ -589,6 +589,14 @@ public class OrderStore {
                 .list();
     }
 
+    public Optional<Integer> riderEarn(UUID orderId) {
+        return jdbc.sql("SELECT rider_earn_rupees FROM customer_order WHERE id = :id")
+                .param("id", orderId)
+                .query(OrderStore::earn)
+                .optional()
+                .filter(amount -> amount > 0);
+    }
+
     public void setRiderEarn(UUID orderId, int earnRupees) {
         jdbc.sql("UPDATE customer_order SET rider_earn_rupees = :earn WHERE id = :id")
                 .param("earn", earnRupees)
@@ -1076,6 +1084,11 @@ public class OrderStore {
                 row.getObject("order_id", UUID.class),
                 row.getString("status"),
                 row.getTimestamp("occurred_at").toInstant());
+    }
+
+    private static Integer earn(ResultSet row, int ignored) throws SQLException {
+        int value = row.getInt("rider_earn_rupees");
+        return row.wasNull() ? 0 : value;
     }
 
     public int deliveryOtpAttempts(UUID orderId) {

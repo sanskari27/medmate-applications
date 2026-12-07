@@ -1,0 +1,20 @@
+meta {
+  name: Get rider wallet
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/wallet
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  X-Request-Id: {{exampleRequestId}}
+}
+
+docs {
+  Rider accounts only. Opens a wallet with balance 0 on first read. One credit is one rupee earned on a delivered order.
+}
