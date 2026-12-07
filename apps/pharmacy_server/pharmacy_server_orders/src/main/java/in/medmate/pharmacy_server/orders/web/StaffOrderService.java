@@ -189,6 +189,7 @@ public class StaffOrderService {
                     != 1) {
                 throw conflict("Order status has changed");
             }
+            customerOrders.refundPrepaid(current);
             notifyOrder(current, OrderRules.CANCELLED, decision.reason());
             events.publishEvent(new OrderAssignmentChanged(orderId));
         }
@@ -291,6 +292,9 @@ public class StaffOrderService {
         String note = "approve".equals(decision.kind()) ? null : decision.reason();
         if (orders.advance(orderId, expectedFrom, target, note, clock.instant()) != 1) {
             throw conflict("Order status has changed");
+        }
+        if (OrderRules.CANCELLED.equals(target)) {
+            customerOrders.refundPrepaid(current);
         }
         notifyOrder(current, target, note);
         events.publishEvent(new OrderAssignmentChanged(orderId));

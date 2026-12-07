@@ -28,7 +28,7 @@ public final class AdminOrderRules {
             OrderRules.DELIVERED,
             OrderRules.CANCELLED);
 
-    private static final Set<String> PAYMENT_STATUSES = Set.of("NOT_REQUIRED", "PENDING", "PAID", "FAILED");
+    private static final Set<String> PAYMENT_STATUSES = Set.of("NOT_REQUIRED", "PENDING", "PAID", "FAILED", "REFUNDED");
 
     private static final Set<String> PAYMENT_METHODS = Set.of("COD", "CARD", "UPI");
 

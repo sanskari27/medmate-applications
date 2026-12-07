@@ -12,6 +12,7 @@ import in.medmate.pharmacy_server.identity.store.PharmacyStore;
 import in.medmate.pharmacy_server.orders.CodCollection;
 import in.medmate.pharmacy_server.orders.DeliveryOtp;
 import in.medmate.pharmacy_server.orders.OrderAssignmentChanged;
+import in.medmate.pharmacy_server.orders.OrderRefundRules;
 import in.medmate.pharmacy_server.orders.OrderRules;
 import in.medmate.pharmacy_server.orders.OrderSplitRules;
 import in.medmate.pharmacy_server.orders.cashfree.CashfreeNotices;
@@ -371,9 +372,62 @@ public class OrderService {
         if (orders.advance(orderId, current.status(), OrderRules.CANCELLED, clock.instant()) != 1) {
             throw conflict("Order status has changed");
         }
+        refundPrepaid(current);
         notifyOrder(current.status(), OrderRules.CANCELLED, actor.id(), orderId, null);
         events.publishEvent(new OrderAssignmentChanged(orderId));
         return read(orderId, orders.find(orderId).orElseThrow());
+    }
+
+    /**
+     * Refunds a captured card or UPI payment and keeps the platform fee. Cash on delivery is not
+     * refunded. An order still waiting for payment is refunded only when Cashfree has already
+     * captured it.
+     */
+    public void refundPrepaid(OrderStore.OrderRow order) {
+        if (!online(order.paymentMethod())) {
+            return;
+        }
+        BigDecimal captured = captured(order);
+        if (captured == null) {
+            return;
+        }
+        BigDecimal amount = OrderRefundRules.amount(captured, order.platformFee());
+        if (amount == null) {
+            return;
+        }
+        String cashfreeOrderId = cashfreeOrderId(order);
+        if (cashfreeOrderId == null) {
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Refund failed", "Order has no Cashfree payment");
+        }
+        cashfree.refund(cashfreeOrderId, OrderRefundRules.refundId(order.id()), amount);
+        orders.markRefunded(order.id(), clock.instant());
+    }
+
+    private BigDecimal captured(OrderStore.OrderRow order) {
+        if ("PAID".equals(order.paymentStatus())) {
+            return order.payable();
+        }
+        if (!"PENDING".equals(order.paymentStatus()) || order.cashfreeOrderId() == null) {
+            return null;
+        }
+        CashfreePayments.GatewayOrder gateway = cashfree.readOrder(order.cashfreeOrderId());
+        if (!gateway.paid()) {
+            return null;
+        }
+        if (gateway.amount() == null || order.payable() == null) {
+            return gateway.amount() == null ? order.payable() : gateway.amount();
+        }
+        return gateway.amount().min(order.payable());
+    }
+
+    private String cashfreeOrderId(OrderStore.OrderRow order) {
+        if (order.cashfreeOrderId() != null && !order.cashfreeOrderId().isBlank()) {
+            return order.cashfreeOrderId();
+        }
+        if (order.checkoutId() == null) {
+            return null;
+        }
+        return orders.cashfreeOrderIdForCheckout(order.checkoutId()).orElse(null);
     }
 
     OrderViews.Order read(UUID orderId, OrderStore.OrderRow order) {

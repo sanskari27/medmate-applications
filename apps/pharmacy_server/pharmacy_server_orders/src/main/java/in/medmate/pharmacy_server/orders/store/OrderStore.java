@@ -405,6 +405,31 @@ public class OrderStore {
                 .update();
     }
 
+    /** Cashfree order that captured a split checkout. The id lives on the first slice. */
+    public Optional<String> cashfreeOrderIdForCheckout(UUID checkoutId) {
+        return jdbc.sql(
+                        """
+                        SELECT cashfree_order_id FROM customer_order
+                        WHERE checkout_id = :checkout AND cashfree_order_id IS NOT NULL
+                        LIMIT 1
+                        """)
+                .param("checkout", checkoutId)
+                .query((rs, number) -> rs.getString("cashfree_order_id"))
+                .optional();
+    }
+
+    public int markRefunded(UUID orderId, Instant now) {
+        return jdbc.sql(
+                        """
+                        UPDATE customer_order
+                        SET payment_status = 'REFUNDED', payment_session_id = NULL, updated_at = :now
+                        WHERE id = :id AND payment_status IN ('PAID', 'PENDING')
+                        """)
+                .param("now", Timestamp.from(now))
+                .param("id", orderId)
+                .update();
+    }
+
     public List<UUID> checkoutOrderIds(UUID checkoutId) {
         return jdbc.sql(
                         """

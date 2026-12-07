@@ -204,6 +204,59 @@ public class CashfreePayments {
         }
     }
 
+    /** Sends back part of a captured order. The same refund id is safe to repeat. */
+    public void refund(String cashfreeOrderId, String refundId, BigDecimal amount) {
+        if (!configured() || client == null) {
+            throw new ApiProblem(HttpStatus.UNPROCESSABLE_ENTITY, "Payment method disabled", "PAYMENT_METHOD_DISABLED");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("refund_amount", amount);
+        body.put("refund_id", refundId);
+        body.put("refund_note", "Order cancelled");
+        body.put("refund_speed", "STANDARD");
+        try {
+            JsonNode response = client.post()
+                    .uri("/orders/{id}/refunds", cashfreeOrderId)
+                    .header("x-idempotency-key", refundId)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (!refundAccepted(response)) {
+                throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Refund failed", "Cashfree did not refund the payment");
+            }
+        } catch (ApiProblem problem) {
+            throw problem;
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 409 && refundAlreadyOpen(cashfreeOrderId, refundId)) {
+                return;
+            }
+            log.warn("Cashfree rejected the refund: {}", exception.getResponseBodyAsString());
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Refund failed", "Cashfree did not refund the payment");
+        } catch (RestClientException exception) {
+            log.warn("Cashfree did not refund the payment", exception);
+            throw new ApiProblem(HttpStatus.BAD_GATEWAY, "Refund failed", "Cashfree did not refund the payment");
+        }
+    }
+
+    static boolean refundAccepted(JsonNode response) {
+        String status = response == null ? "" : response.path("refund_status").asText("");
+        return "SUCCESS".equalsIgnoreCase(status)
+                || "PENDING".equalsIgnoreCase(status)
+                || "ONHOLD".equalsIgnoreCase(status);
+    }
+
+    private boolean refundAlreadyOpen(String cashfreeOrderId, String refundId) {
+        try {
+            JsonNode response = client.get()
+                    .uri("/orders/{id}/refunds/{refundId}", cashfreeOrderId, refundId)
+                    .retrieve()
+                    .body(JsonNode.class);
+            return refundAccepted(response);
+        } catch (RestClientException exception) {
+            return false;
+        }
+    }
+
     public record Session(String orderId, String paymentSessionId, String environment) {}
 
     public record GatewayOrder(String orderId, String status, BigDecimal amount) {

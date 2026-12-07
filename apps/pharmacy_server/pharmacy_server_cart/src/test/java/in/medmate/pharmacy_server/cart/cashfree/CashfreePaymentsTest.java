@@ -19,6 +19,19 @@ class CashfreePaymentsTest {
     }
 
     @Test
+    void aRefundIsAcceptedWhileCashfreeIsStillSettlingIt() throws Exception {
+        assertThat(CashfreePayments.refundAccepted(json.readTree("{\"refund_status\":\"SUCCESS\"}")))
+                .isTrue();
+        assertThat(CashfreePayments.refundAccepted(json.readTree("{\"refund_status\":\"PENDING\"}")))
+                .isTrue();
+        assertThat(CashfreePayments.refundAccepted(json.readTree("{\"refund_status\":\"ONHOLD\"}")))
+                .isTrue();
+        assertThat(CashfreePayments.refundAccepted(json.readTree("{\"refund_status\":\"FAILED\"}")))
+                .isFalse();
+        assertThat(CashfreePayments.refundAccepted(null)).isFalse();
+    }
+
+    @Test
     void aSessionWithoutAQrIsRejected() throws Exception {
         assertThatThrownBy(() -> CashfreePayments.qrCode(json.readTree("{\"data\":{}}")))
                 .isInstanceOf(ApiProblem.class)
