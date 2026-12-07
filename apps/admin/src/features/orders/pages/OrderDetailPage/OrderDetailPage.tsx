@@ -7,7 +7,7 @@ import { Text } from "@/components/ui/Text";
 import { canReviewPrescriptions, useAuthState } from "@/features/authentication";
 import { cn } from "@/utils/className";
 import { StatusPill } from "../../StatusPill";
-import { deliveryLabel, formatWhen, money, paymentLabel, statusLabel } from "../../model";
+import { deliveryLabel, formatWhen, money, paymentLabel, shortId, statusLabel } from "../../model";
 import { problemMessage } from "../../problemMessage";
 import {
   useOrderDetailQuery,
@@ -190,7 +190,9 @@ export function OrderDetailPage() {
           <Text className="font-display text-[22px] font-extrabold text-dark">{phone}</Text>
           <StatusPill status={order.status} />
         </Box>
-        <Text className="mt-1 font-mono text-[12px] text-muted">{order.id}</Text>
+        <Text className="mt-1 font-mono text-[12px] text-muted" title={order.id}>
+          {shortId(order.id)}
+        </Text>
         <Text className="mt-1 text-[13px] text-muted">
           {name ? `${name} · ` : ""}
           Placed {formatWhen(order.createdAt)} · Updated {formatWhen(order.updatedAt)}

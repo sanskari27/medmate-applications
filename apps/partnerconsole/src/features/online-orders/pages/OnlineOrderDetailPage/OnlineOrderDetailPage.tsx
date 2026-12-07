@@ -15,6 +15,7 @@ import {
   formatWhen,
   money,
   paymentLabel,
+  shortOrderId,
   statusLabel,
   statusTone,
 } from "../../model";
@@ -116,6 +117,10 @@ export function OnlineOrderDetailPage() {
         <StatusPill status={order.status} />
       </Box>
       <Text className="mb-5 text-[13px] text-muted">
+        <Text as="span" className="font-mono font-bold text-ink" title={order.id}>
+          {shortOrderId(order.id)}
+        </Text>
+        {" · "}
         {name ? `${name} · ` : ""}
         {deliveryLabel(order.deliveryType)} · {paymentLabel(order.paymentMethod)} ·{" "}
         {formatWhen(order.createdAt)}

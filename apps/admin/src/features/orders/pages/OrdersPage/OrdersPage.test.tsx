@@ -101,11 +101,11 @@ describe("OrdersPage", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
-    expect(await screen.findByRole("link", { name: "00000000" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "000000" })).toBeTruthy();
     expect(screen.getByText("919800000000")).toBeTruthy();
     expect(screen.getByText("Care Pharmacy")).toBeTruthy();
     expect(screen.getByText("₹90.00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "00000000" }));
+    fireEvent.click(screen.getByRole("link", { name: "000000" }));
     expect(await screen.findByText("Opened detail")).toBeTruthy();
   });
 

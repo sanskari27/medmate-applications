@@ -68,3 +68,9 @@ export function money(value: string | null | undefined): string {
   if (!value) return "—";
   return `₹${value}`;
 }
+
+/** Visible order reference: the first six characters, shared with customer and rider. */
+export function shortOrderId(id: string): string {
+  const compact = id.replace(/-/g, "").slice(0, 6).toUpperCase();
+  return compact.length > 0 ? `#${compact}` : "—";
+}

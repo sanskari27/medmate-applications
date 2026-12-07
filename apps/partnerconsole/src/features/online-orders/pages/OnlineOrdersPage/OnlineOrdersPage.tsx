@@ -11,6 +11,7 @@ import {
   formatWhen,
   money,
   paymentLabel,
+  shortOrderId,
   statusLabel,
   statusTone,
 } from "../../model";
@@ -80,19 +81,26 @@ export function OnlineOrdersPage() {
             <table className="w-full border-separate border-spacing-0 text-[13.5px]">
               <thead>
                 <tr>
-                  {["Customer", "Delivery", "Payment", "Items", "Payable", "Status", "Placed"].map(
-                    (heading) => (
-                      <th
-                        key={heading}
-                        className={cn(
-                          "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
-                          ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
-                        )}
-                      >
-                        {heading}
-                      </th>
-                    ),
-                  )}
+                  {[
+                    "Order",
+                    "Customer",
+                    "Delivery",
+                    "Payment",
+                    "Items",
+                    "Payable",
+                    "Status",
+                    "Placed",
+                  ].map((heading) => (
+                    <th
+                      key={heading}
+                      className={cn(
+                        "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
+                        ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
+                      )}
+                    >
+                      {heading}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -100,6 +108,13 @@ export function OnlineOrdersPage() {
                   const name = customerName(row);
                   return (
                     <tr key={row.id} className="hover:bg-wash-2/70">
+                      <td className="border-t border-line px-3.5 py-[11px] font-mono font-bold whitespace-nowrap text-ink">
+                        <Button variant="link" asChild>
+                          <Link to={`/online-orders/${row.id}`} title={row.id}>
+                            {shortOrderId(row.id)}
+                          </Link>
+                        </Button>
+                      </td>
                       <td className="border-t border-line px-3.5 py-[11px]">
                         <Button variant="link" asChild>
                           <Link to={`/online-orders/${row.id}`}>{customerLabel(row)}</Link>

@@ -100,7 +100,7 @@ export function money(value: string | null | undefined): string {
 }
 
 export function shortId(id: string): string {
-  return id.slice(0, 8);
+  return id.replace(/-/g, "").slice(0, 6).toUpperCase();
 }
 
 /** Convert a datetime-local value to an ISO instant for the API. */
