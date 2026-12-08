@@ -21,16 +21,16 @@ describe("Field", () => {
         <Text>control</Text>
       </Field>,
     );
-    expect(within(container).getByText("Phone").closest('[data-slot="field"]')?.className).toContain(
-      "gap-1",
-    );
+    expect(
+      within(container).getByText("Phone").closest('[data-slot="field"]')?.className,
+    ).toContain("gap-1");
     rerender(
       <Field label="Phone" gap="normal">
         <Text>control</Text>
       </Field>,
     );
-    expect(within(container).getByText("Phone").closest('[data-slot="field"]')?.className).toContain(
-      "gap-1.5",
-    );
+    expect(
+      within(container).getByText("Phone").closest('[data-slot="field"]')?.className,
+    ).toContain("gap-1.5");
   });
 });
