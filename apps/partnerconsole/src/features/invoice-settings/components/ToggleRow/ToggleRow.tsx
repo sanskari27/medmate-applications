@@ -18,12 +18,7 @@ export function ToggleRow({
       <Text as="span" className="text-[13px] font-semibold">
         {label}
       </Text>
-      <Toggle
-        checked={on}
-        disabled={disabled}
-        aria-label={label}
-        onChange={() => onClick()}
-      />
+      <Toggle checked={on} disabled={disabled} aria-label={label} onChange={() => onClick()} />
     </Box>
   );
 }
