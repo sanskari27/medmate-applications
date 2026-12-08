@@ -1,0 +1,14 @@
+---
+description: JUnit slices and integration test names
+globs: "**/*Test.java,**/*IT.java"
+alwaysApply: false
+---
+
+# Spring tests
+
+- Pure rules use JUnit and AssertJ, with no Spring context.
+- HTTP uses `@WebMvcTest` on the controller slice.
+- Database and full-process tests are named `*IT` and run in Failsafe. Unit tests and slices run in Surefire.
+- A new branch in money, stock, auth, or permissions has a test that fails when that branch is removed.
+- A test does not share mutable static state. Pass time and ids in from the test.
+- Read `springboot-tdd` before adding a test that boots Spring or a database.

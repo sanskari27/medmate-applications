@@ -1,0 +1,15 @@
+---
+description: Thin Spring MVC controllers and ProblemDetail errors
+globs: "**/*Controller.java"
+alwaysApply: false
+---
+
+# Spring HTTP
+
+Skip `apps/pharmacy_server`. That tree stays on `medmate-server-java.mdc`.
+
+- The controller validates input, calls one application type, and returns the result. No repository call and no business branch in the controller.
+- Request bodies use Bean Validation. A write that a client may retry takes an idempotency key the application type stores.
+- Failures throw that app's domain exception. The single exception handler turns it into `ProblemDetail`.
+- When `bruno/<app>/` already exists, add a request there and reuse that collection's example variables.
+- Read `spring-boot-rest-api-standards` before adding a route.

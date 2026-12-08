@@ -1,0 +1,15 @@
+---
+description: Java 21 style for every app
+globs: "**/*.java"
+alwaysApply: false
+---
+
+# Java 21
+
+- Language level is 21. Use a record for a new immutable value. Do not convert an existing type to a record unless that change already requires editing it.
+- Domain rules live in plain types a unit test can construct without Spring.
+- Inject dependencies through the constructor.
+- Do not catch an exception and drop it. Keep the cause when you wrap.
+- HTTP errors are `ProblemDetail` from that app's single exception handler. Do not add a second error JSON shape.
+- Format with the formatter that app's `format` quality gate already runs.
+- `apps/pharmacy_server` module layout stays in `medmate-server-java.mdc`.

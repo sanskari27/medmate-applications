@@ -1,0 +1,18 @@
+---
+description: Flyway migrations and JPA aggregates
+globs: "**/db/migration/**,**/*Entity.java,**/*Repository.java"
+alwaysApply: false
+---
+
+# Persistence
+
+Skip `apps/pharmacy_server`. That tree stays on `medmate-server-java.mdc`. Its migrations stay where they are.
+
+For every other Spring app:
+
+- A schema change is a new Flyway script in that app's single `db/migration` directory. Do not edit a table from a runner, a test, or `ddl-auto`. Hibernate `ddl-auto` stays `validate`.
+- One migration per change. Add a column in one script. Remove the old column in a later script, after nothing reads it.
+- Name the file `V<next>__<what>.sql`. `<next>` is one higher than the highest `V` already in that directory.
+- An entity is one aggregate. Another package does not map the same table.
+- A repository returns that aggregate or a read model declared for that query.
+- Read `313-frameworks-spring-db-migrations-flyway` and `jpa-patterns` before writing the script or the entity.

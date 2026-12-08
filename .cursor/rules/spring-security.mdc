@@ -1,0 +1,18 @@
+---
+description: Authenticated by default, with a named permission per action
+globs: "**/*Security*.java,**/*Permission*.java"
+alwaysApply: false
+---
+
+# Spring Security
+
+Skip `apps/pharmacy_server`. That tree stays on `medmate-server-java.mdc`.
+
+For every other Spring app:
+
+- Routes are authenticated unless the security config already lists them as public. Do not add `permitAll` so a test can pass.
+- A new action gets a named permission in that app's single permission catalog. The application type checks it. A role string written only in the controller is not the check.
+- A staff user acts inside one pharmacy. Take the pharmacy from the principal, not from an id in the body that was not checked.
+- Secrets and signing keys come from the environment. Do not commit a key, a password, or a long-lived token.
+- Error bodies do not include stack traces, SQL, or token contents.
+- Read `springboot-security` before changing the filter chain or the permission catalog.

@@ -1,0 +1,17 @@
+---
+description: One business area per package in maintained Spring apps
+globs: apps/**/src/main/java/**/*.java
+alwaysApply: false
+---
+
+# Spring module boundaries
+
+Skip `apps/pharmacy_server`. That tree stays on `medmate-server-java.mdc`.
+
+For every other Spring app:
+
+- One business area is one package under the app's base package. Do not add a Maven module unless that app is already a reactor and the area must deploy on its own.
+- A package does not read another package's tables. Call that package's public type.
+- Controllers delegate. Business rules are not written in controllers or repositories.
+- A new area ships with its public types, its Flyway scripts, and its permission keys in that app's single permission catalog.
+- Read `305-frameworks-spring-boot-modulith` before drawing a new boundary.
