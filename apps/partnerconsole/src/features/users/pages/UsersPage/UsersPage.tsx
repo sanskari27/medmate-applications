@@ -1,14 +1,15 @@
 import { useState } from "react";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { LoadingState } from "@/components/feedback/LoadingState";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
-import { Heading } from "@/components/ui/Heading";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
+import { Toggle } from "@/components/ui/Toggle";
 import { problemMessage } from "@/features/authentication";
-import { cn } from "@/utils/className";
 import { UserDialog } from "../../components/UserDialog";
-import { accessLabel, type StaffDraft, type StaffMember } from "../../catalog";
+import { accessLabel, nationalPhone, type StaffDraft, type StaffMember } from "../../catalog";
 import { useCreateStaffMutation, useListStaffQuery, useUpdateStaffMutation } from "../../users.api";
 
 export function UsersPage() {
@@ -58,13 +59,9 @@ export function UsersPage() {
     <Box className="mx-auto max-w-[1680px]">
       <Box className="mb-[22px] grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-4">
         <StatCard label="Team members" value={String(rows.length)} hint={`${active} active`} />
-        <StatCard label="Login enabled" value={String(withPin)} hint="have a PIN" />
+        <StatCard label="Login enabled" value={String(withPin)} hint="with a PIN set" />
       </Box>
-      <Stack direction="row" align="center" className="mb-4 gap-2">
-        <Heading level={2} className="text-[16px]">
-          Staff & access control
-        </Heading>
-        <Box className="flex-1" />
+      <Stack direction="row" align="center" justify="end" className="mb-4 gap-2">
         <Button
           type="button"
           onClick={() => {
@@ -81,73 +78,85 @@ export function UsersPage() {
           {problemMessage(staff.error, "Could not load staff")}
         </Text>
       ) : null}
-      <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
-            <thead>
-              <tr>
-                {["Member", "Login", "Access", "Status", ""].map((label) => (
-                  <th
-                    key={label || "actions"}
-                    className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
-                  >
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((member) => (
-                <tr key={member.id} className="border-t border-line">
-                  <td className="px-3.5 py-3 font-bold text-ink">{member.displayName}</td>
-                  <td className="px-3.5 py-3 text-ink-2">{member.phone}</td>
-                  <td className="px-3.5 py-3 text-ink-2">{accessLabel(member.permissions)}</td>
-                  <td className="px-3.5 py-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={!member.disabled}
-                      aria-label={`Status for ${member.displayName}`}
-                      onClick={() => void setDisabled(member, !member.disabled)}
-                      className={cn(
-                        "relative h-[22px] w-[38px] shrink-0 rounded-[11px] border-0 p-0 after:absolute after:top-0.5 after:left-0.5 after:h-[18px] after:w-[18px] after:rounded-full after:bg-paper after:shadow-[0_1px_3px_rgba(0,0,0,0.22)] after:transition after:content-['']",
-                        member.disabled ? "bg-[#cddcd3]" : "bg-mid after:translate-x-4",
-                      )}
-                    />
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <Stack direction="row" className="justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Edit ${member.displayName}`}
-                        onClick={() => {
-                          setError(null);
-                          setRevealedPin(null);
-                          setEditing(member);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Disable ${member.displayName}`}
-                        disabled={member.disabled || updated.isLoading}
-                        onClick={() => void setDisabled(member, true)}
-                      >
-                        Disable
-                      </Button>
-                    </Stack>
-                  </td>
+      {staff.isLoading ? <LoadingState label="Loading staff" /> : null}
+      {!staff.isLoading && !staff.isError && rows.length === 0 ? (
+        <EmptyState
+          title="No staff users yet"
+          body="Add a user to grant counter or back-office access."
+        />
+      ) : null}
+      {rows.length > 0 ? (
+        <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
+          <Box className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-[13px]">
+              <thead>
+                <tr>
+                  {["Member", "Login", "Access", "Status", "Actions"].map((label) => (
+                    <th
+                      key={label}
+                      className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase ${label === "Actions" ? "text-right" : "text-left"}`}
+                    >
+                      {label}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((member) => (
+                  <tr key={member.id} className="border-t border-line">
+                    <td className="px-3.5 py-3 font-bold text-ink">{member.displayName}</td>
+                    <td className="px-3.5 py-3">
+                      <Text className="text-ink-2">{nationalPhone(member.phone)}</Text>
+                      <Text className="text-[11px] text-muted">
+                        {member.pinSet ? "PIN set" : "No PIN"}
+                      </Text>
+                    </td>
+                    <td className="px-3.5 py-3 text-ink-2">
+                      <span title={`Permissions enabled: ${accessLabel(member.permissions)}`}>
+                        {accessLabel(member.permissions)}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-3">
+                      <Toggle
+                        checked={!member.disabled}
+                        aria-label={`Status for ${member.displayName}`}
+                        onChange={(active) => void setDisabled(member, !active)}
+                      />
+                    </td>
+                    <td className="px-3.5 py-3">
+                      <Stack direction="row" className="justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Edit ${member.displayName}`}
+                          onClick={() => {
+                            setError(null);
+                            setRevealedPin(null);
+                            setEditing(member);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Disable ${member.displayName}`}
+                          disabled={member.disabled || updated.isLoading}
+                          onClick={() => void setDisabled(member, true)}
+                        >
+                          Disable
+                        </Button>
+                      </Stack>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Box>
         </Box>
-      </Box>
+      ) : null}
       {editing ? (
         <UserDialog
           member={editing === "new" ? null : editing}

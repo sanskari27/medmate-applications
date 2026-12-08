@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateExpense,
   canOpenExpenses,
+  displayPartyName,
   expenseCsv,
   expensePdf,
   expenseRange,
@@ -63,5 +64,14 @@ describe("expense register", () => {
     expect(expenseCsv([row])).toContain("TOTAL,,,,,118.00");
     expect(expensePdf([row]).startsWith("%PDF-1.4")).toBe(true);
     expect(expensePdf([row])).toContain("TOTAL");
+  });
+});
+
+describe("displayPartyName", () => {
+  it("title-cases mixed casing and keeps short acronyms", () => {
+    expect(displayPartyName("owner")).toBe("Owner");
+    expect(displayPartyName("QA TEST")).toBe("QA Test");
+    expect(displayPartyName("BESCOM")).toBe("Bescom");
+    expect(displayPartyName("city printers")).toBe("City Printers");
   });
 });

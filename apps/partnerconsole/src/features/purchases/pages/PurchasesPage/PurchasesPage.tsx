@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
 import { DateFields } from "@/components/ui/DateFields";
 import { FilterField } from "@/components/ui/FilterField";
-import { Heading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
 import { PageBar } from "@/components/ui/PageBar";
 import { Stack } from "@/components/ui/Stack";
@@ -134,23 +133,11 @@ export function PurchasesPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4 flex items-start justify-between gap-4">
-        <Box>
-          <Heading level={2}>Goods inward / purchase bills</Heading>
-          <Text className="text-[13px] text-muted">Distributor bills and returns</Text>
-        </Box>
-        {access.create ? (
-          <Button
-            type="button"
-            onClick={() => {
-              setIssues([]);
-              setForm({ distributorId: "", invoiceNo: "", invoiceDate: "", lines: [] });
-            }}
-          >
-            New purchase entry
-          </Button>
-        ) : null}
-      </Box>
+      {list.isError ? (
+        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+          {problemMessage(list.error, "Could not load purchases")}
+        </Text>
+      ) : null}
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
         <DateFields
           from={register.from}
@@ -168,6 +155,18 @@ export function PurchasesPage() {
             }
           />
         </FilterField>
+        <Box className="flex-1" />
+        {access.create ? (
+          <Button
+            type="button"
+            onClick={() => {
+              setIssues([]);
+              setForm({ distributorId: "", invoiceNo: "", invoiceDate: "", lines: [] });
+            }}
+          >
+            New purchase entry
+          </Button>
+        ) : null}
       </Stack>
       {stats ? (
         <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
@@ -205,7 +204,7 @@ export function PurchasesPage() {
               ].map((heading) => (
                 <th
                   key={heading}
-                  className={`bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Taxable", "GST", "Total"].includes(heading) ? "text-right" : "text-left"}`}
+                  className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Taxable", "GST", "Total"].includes(heading) ? "text-right" : "text-left"}`}
                 >
                   {heading}
                 </th>

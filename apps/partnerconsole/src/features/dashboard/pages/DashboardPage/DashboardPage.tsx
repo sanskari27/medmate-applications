@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Box, Button, Heading, Text } from "@/components/ui";
 import { IconBox, IconCash, IconCheck, IconReceipt, IconStar } from "@/components/ui/Icon";
-import { useAuthState } from "@/features/authentication";
+import { problemMessage, useAuthState } from "@/features/authentication";
 import { HBar, PurchaseChart, SalesChart, Spark } from "../../components/Charts";
 import { useReadDashboardQuery } from "../../dashboard.api";
 import {
@@ -29,6 +29,13 @@ export function DashboardPage() {
   const now = new Date();
 
   if (query.isLoading) return <Text className="text-[13.5px] text-muted">Loading dashboard</Text>;
+  if (query.isError) {
+    return (
+      <Text className="text-[13.5px] font-bold text-rose" role="alert">
+        {problemMessage(query.error, "Could not load dashboard")}
+      </Text>
+    );
+  }
   if (!query.data)
     return <Text className="text-[13.5px] text-muted">The dashboard could not be loaded.</Text>;
 
@@ -75,9 +82,9 @@ export function DashboardPage() {
         <Rail label="Avg bill today" value={inr(view.today.averageBill)} />
         <Rail label="Items sold today" value={String(view.today.units)} />
         <Rail
-          label="Dues to collect"
-          value={String(view.dues.bills)}
-          hint={inr(view.dues.outstanding)}
+          label="Bills with dues"
+          value={inr(view.dues.outstanding)}
+          hint={`${view.dues.bills} ${view.dues.bills === 1 ? "bill" : "bills"}`}
         />
       </Box>
 
@@ -144,6 +151,15 @@ export function DashboardPage() {
               style={{ width: `${alertTotal ? (view.stock.expiring / alertTotal) * 100 : 0}%` }}
             />
           </Box>
+          <Text className="mt-2 text-[10px] text-muted">
+            <Text as="span" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-gold" />
+            Low stock
+            <Text as="span" className="mx-2 text-line-2">
+              ·
+            </Text>
+            <Text as="span" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-rose" />
+            Expiring
+          </Text>
           <Box className="mt-3 grid grid-cols-3 gap-2.5 border-t border-line pt-[9px]">
             <Split label="Low stock" value={String(view.stock.low)} />
             <Split label="Out" value={String(view.stock.out)} />
@@ -256,7 +272,7 @@ export function DashboardPage() {
                   {["Invoice", "Patient", "Status", "Amount"].map((heading) => (
                     <th
                       key={heading}
-                      className="border-b border-line bg-wash-2 px-3 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
                     >
                       {heading}
                     </th>

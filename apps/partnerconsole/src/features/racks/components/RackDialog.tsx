@@ -43,7 +43,7 @@ export function RackDialog({
 
   return (
     <Box
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-6 backdrop-blur-[3px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-6 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <Box

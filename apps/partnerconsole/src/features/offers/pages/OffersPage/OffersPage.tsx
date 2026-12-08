@@ -3,6 +3,7 @@ import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { FilterField } from "@/components/ui/FilterField";
 import { Heading } from "@/components/ui/Heading";
+import { Toggle } from "@/components/ui/Toggle";
 import { IconOffer, IconPlus, IconTag } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -79,9 +80,6 @@ export function OffersPage() {
   return (
     <Box className="mx-auto max-w-[1680px]">
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <Heading level={2} className="text-[16px]">
-          Active & scheduled offers
-        </Heading>
         <Box className="flex-1" />
         <FilterField label="Search" className="w-[240px]">
           <Input
@@ -224,16 +222,10 @@ function OfferCard({
             <IconOffer size={22} />
           </Box>
           {canUpdate ? (
-            <Button
-              type="button"
-              aria-label="Toggle offer"
-              className={cn(
-                "relative h-[22px] w-[38px] shrink-0 rounded-full border-0 p-0 shadow-none after:absolute after:top-0.5 after:left-0.5 after:h-[18px] after:w-[18px] after:rounded-full after:bg-white after:shadow-[0_1px_3px_rgba(0,0,0,0.22)] after:transition after:content-['']",
-                offer.active
-                  ? "bg-mid after:translate-x-4 hover:bg-mid"
-                  : "bg-[#cddcd3] hover:bg-[#cddcd3]",
-              )}
-              onClick={onToggle}
+            <Toggle
+              checked={offer.active}
+              aria-label={`Toggle ${offer.title}`}
+              onChange={() => onToggle()}
             />
           ) : null}
         </Stack>
@@ -276,7 +268,7 @@ function OfferCard({
           )}
         >
           <Box className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-          {offer.active ? "Running" : "Paused"}
+          {offer.active ? "Active" : "Paused"}
         </Text>
         <Stack direction="row" className="gap-2">
           {canUpdate ? (

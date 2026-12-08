@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 
-const MIN_PX = 12;
+const MIN_PX = 10;
 
 export type FitTextProps = {
   children: ReactNode;

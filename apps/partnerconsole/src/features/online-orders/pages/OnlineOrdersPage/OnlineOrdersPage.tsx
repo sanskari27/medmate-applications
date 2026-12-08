@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
 import { IconTruck } from "@/components/ui/Icon";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
@@ -52,13 +51,6 @@ export function OnlineOrdersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4">
-        <Heading level={2}>Waiting for confirmation</Heading>
-        <Text className="text-[13px] text-muted">
-          Accept or reject customer orders before fulfillment
-        </Text>
-      </Box>
-
       {list.isError ? (
         <Text className="mb-3 text-[12.5px] font-bold text-rose">
           {problemMessage(list.error, "Could not load online orders")}
@@ -94,7 +86,7 @@ export function OnlineOrdersPage() {
                     <th
                       key={heading}
                       className={cn(
-                        "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
+                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
                         ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
                       )}
                     >

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PatientRow } from "./model";
-import { collectHref, exportCsv } from "./patientsView";
+import { collectHref, exportCsv, rupee } from "./patientsView";
 
 const ada: PatientRow = {
   phone: "9886012345",
@@ -24,5 +24,12 @@ describe("patient export", () => {
     expect(link.startsWith("https://wa.me/919886012345?text=")).toBe(true);
     expect(decodeURIComponent(link)).toContain("Ada");
     expect(decodeURIComponent(link)).toContain("₹24.00");
+  });
+});
+
+describe("rupee", () => {
+  it("formats amounts with Indian grouping", () => {
+    expect(rupee("8581708.45")).toBe("₹85,81,708.45");
+    expect(rupee(null)).toBe("—");
   });
 });

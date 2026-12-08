@@ -1,6 +1,7 @@
 import { Box } from "@/components/ui/Box";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
+import { Toggle } from "@/components/ui/Toggle";
 import { cn } from "@/utils/className";
 
 export function CardTitle({ children }: { children: string }) {
@@ -77,17 +78,7 @@ export function ToggleRow({
           </Text>
         ) : null}
       </Text>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={onToggle}
-        className={cn(
-          "relative h-[22px] w-[38px] shrink-0 rounded-[11px] border-0 p-0 after:absolute after:top-0.5 after:left-0.5 after:h-[18px] after:w-[18px] after:rounded-full after:bg-paper after:shadow-[0_1px_3px_rgba(0,0,0,0.22)] after:transition after:content-['']",
-          on ? "bg-mid after:translate-x-4" : "bg-[#cddcd3]",
-        )}
-      />
+      <Toggle checked={on} aria-label={label} onChange={() => onToggle()} />
     </Stack>
   );
 }

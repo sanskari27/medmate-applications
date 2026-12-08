@@ -58,7 +58,7 @@ function FaqRow({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: ()
         </Text>
       </Button>
       {open ? (
-        <Text className="pb-3 text-[13px] leading-[1.55] text-muted">{faq.answer}</Text>
+        <Text className="pb-3 text-[13px] leading-[1.55] text-ink-2">{faq.answer}</Text>
       ) : null}
     </Box>
   );

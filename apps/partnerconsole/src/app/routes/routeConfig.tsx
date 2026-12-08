@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
 import {
+  IconBox,
   IconCash,
+  IconCredit,
   IconDashboard,
+  IconDoc,
+  IconHistory,
   IconReports,
   IconHelp,
   IconTruck,
   IconOffer,
   IconReceipt,
+  IconRx,
+  IconSettings,
   IconStore,
+  IconTag,
   IconUser,
   IconUsers,
 } from "@/components/ui/Icon";
@@ -66,7 +73,7 @@ export const appRoutes: AppRoute[] = [
     label: "Sales",
     title: "Sales",
     sub: "Every sale, day one to date",
-    icon: <IconReceipt size={19} />,
+    icon: <IconHistory size={19} />,
     element: <SalesPage />,
   },
   {
@@ -74,7 +81,7 @@ export const appRoutes: AppRoute[] = [
     label: "CRM - Patients",
     title: "CRM - Patients",
     sub: "Customers and khata",
-    icon: <IconUsers size={19} />,
+    icon: <IconCredit size={19} />,
     element: <PatientsPage />,
   },
   {
@@ -83,7 +90,7 @@ export const appRoutes: AppRoute[] = [
     title: "Doctors",
     sub: "Registration, consultation and documents",
     group: "Hospital",
-    icon: <IconUsers size={19} />,
+    icon: <IconRx size={19} />,
     element: <DoctorsPage />,
   },
   {
@@ -91,7 +98,7 @@ export const appRoutes: AppRoute[] = [
     label: "Departments",
     title: "Departments",
     sub: "Names, codes and hierarchy",
-    icon: <IconUsers size={19} />,
+    icon: <IconDoc size={19} />,
     element: <DepartmentsPage />,
   },
   {
@@ -116,7 +123,7 @@ export const appRoutes: AppRoute[] = [
     label: "Purchases",
     title: "Purchases",
     sub: "Distributor bills and returns",
-    icon: <IconReceipt size={19} />,
+    icon: <IconBox size={19} />,
     element: <PurchasesPage />,
   },
   {
@@ -132,7 +139,7 @@ export const appRoutes: AppRoute[] = [
     label: "Rack & Locations",
     title: "Rack & Locations",
     sub: "Where each medicine is stored on the shelves",
-    icon: <IconStore size={19} />,
+    icon: <IconTag size={19} />,
     element: <RacksPage />,
   },
   {
@@ -173,7 +180,7 @@ export const appRoutes: AppRoute[] = [
     label: "Invoice Settings",
     title: "Invoice Settings",
     sub: "Customise your GST invoice",
-    icon: <IconReceipt size={19} />,
+    icon: <IconSettings size={19} />,
     element: <InvoiceSettingsPage />,
   },
   {

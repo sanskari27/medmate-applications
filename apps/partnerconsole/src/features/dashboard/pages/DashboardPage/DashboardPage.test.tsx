@@ -151,7 +151,7 @@ describe("DashboardPage", () => {
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getAllByText("₹60.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Bills today")).toBeTruthy();
-    expect(screen.getByText("Dues to collect")).toBeTruthy();
+    expect(screen.getByText("Bills with dues")).toBeTruthy();
     expect(screen.getByText("Purchases this month")).toBeTruthy();
     expect(screen.getByText("₹80.00")).toBeTruthy();
     expect(screen.getByText("Expenses this month")).toBeTruthy();

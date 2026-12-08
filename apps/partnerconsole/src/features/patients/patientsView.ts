@@ -2,7 +2,12 @@ import type { PatientRow } from "./model";
 
 export function rupee(amount: string | null | undefined) {
   if (!amount) return "—";
-  return `₹${amount}`;
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return `₹${amount}`;
+  return `₹${value.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function visitDate(iso: string) {

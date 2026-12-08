@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { usePageChrome } from "@/components/layout/PageChromeContext";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -63,6 +64,10 @@ export function OnlineOrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const order = detail.data;
   const pending = order?.status === "CONFIRMATION_PENDING";
+  usePageChrome(
+    order ? `Order ${shortOrderId(order.id)}` : undefined,
+    order ? "Online order detail" : undefined,
+  );
 
   async function accept() {
     setError(null);

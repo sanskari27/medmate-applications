@@ -112,7 +112,7 @@ export function RackMap({
                   {group.code}
                 </Text>
                 <Text className="text-[11.5px] font-normal text-muted">
-                  {group.items.length} item{group.items.length === 1 ? "" : "s"} · manage
+                  {group.items.length} item{group.items.length === 1 ? "" : "s"} · Manage
                 </Text>
               </Button>
               <Box className="flex max-h-[210px] flex-col overflow-y-auto">

@@ -91,12 +91,12 @@ function TrustRow({ icon: Icon, label }: { icon: Glyph; label: string }) {
     <Stack
       direction="row"
       align="center"
-      className="gap-2.5 text-[13.5px] font-semibold text-[#ffffffeb]"
+      className="gap-2.5 text-[13.5px] font-semibold text-white/92"
     >
-      <Box className="grid h-7 w-7 place-items-center rounded-sm bg-[#ffffff1f] text-mint">
+      <Box className="grid h-7 w-7 place-items-center rounded-sm bg-white/12 text-mint">
         <Icon size={16} />
       </Box>
-      <Text as="span" className="text-[13.5px] font-semibold text-[#ffffffeb]">
+      <Text as="span" className="text-[13.5px] font-semibold text-white/92">
         {label}
       </Text>
     </Stack>
@@ -114,7 +114,7 @@ function Aside() {
       <Stack className="relative z-[1] mt-auto">
         <Heading
           level={1}
-          className="text-[34px] [line-height:1.12]! tracking-[-0.02em] text-white"
+          className="font-display text-[2rem] [line-height:1.15]! tracking-[-0.02em] text-white"
         >
           Run your pharmacy
           <br />
@@ -128,7 +128,7 @@ function Aside() {
         <TrustRow icon={IconRx} label="Rx-aware billing" />
         <TrustRow icon={IconReports} label="GST returns & CA-ready" />
       </Stack>
-      <Text className="relative z-[1] mt-7 text-[11px] leading-normal text-[#ffffff73]">
+      <Text className="relative z-[1] mt-7 text-[11px] leading-normal text-white/45">
         © 2026 Medmate India Technology Private Limited · All rights reserved.
       </Text>
     </Stack>
@@ -189,7 +189,7 @@ function IntroPhase({
         <Box className="inline-grid place-items-center">
           <GlyphView glyph={current.icon} size={40} />
         </Box>
-        <Heading level={2} className="mt-[18px] max-w-[360px] text-[23px]">
+        <Heading level={2} className="mt-[18px] max-w-[360px] font-display text-[1.375rem]">
           {current.title}
         </Heading>
         <Text variant="muted" className="mt-3 max-w-[380px] text-[14px] leading-normal">

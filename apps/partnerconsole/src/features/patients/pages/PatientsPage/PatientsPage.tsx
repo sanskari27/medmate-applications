@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
-import { useAuthState } from "@/features/authentication";
+import { problemMessage, useAuthState } from "@/features/authentication";
 import { patientSet } from "@/features/billing";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { LoadingState } from "@/components/feedback/LoadingState";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
@@ -104,8 +106,6 @@ export function PatientsPage() {
           hint="Visited in 30 days"
         />
         <Stat label="At-risk" value={String(summary?.atRisk ?? 0)} hint="Quiet for 60 days" />
-      </Box>
-      <Box className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
         {(list.data?.aging ?? []).map((bucket) => (
           <Stat
             key={bucket.key}
@@ -154,19 +154,27 @@ export function PatientsPage() {
         {canUpdate ? (
           <>
             <Button type="button" variant="secondary" onClick={() => void downloadExport("csv")}>
-              Excel
+              CSV
             </Button>
             <Button type="button" variant="secondary" onClick={() => void downloadExport("pdf")}>
-              PDF
+              Text
             </Button>
           </>
         ) : null}
       </Stack>
+      {list.isError ? (
+        <Text className="text-[12.5px] font-bold text-rose" role="alert">
+          {problemMessage(list.error, "Could not load patients")}
+        </Text>
+      ) : null}
       {list.isLoading || (list.isFetching && rows.length === 0) ? (
-        <Text>Loading patients</Text>
-      ) : rows.length === 0 ? (
+        <LoadingState label="Loading patients" />
+      ) : list.isError ? null : rows.length === 0 ? (
         <Stack gap={2}>
-          <Text>{register.q.trim() ? "No patients match your search." : "No patients yet."}</Text>
+          <EmptyState
+            compact
+            title={register.q.trim() ? "No patients match your search." : "No patients yet."}
+          />
           {register.q.replace(/\D/g, "").length === 10 ? (
             <Button variant="link" asChild>
               <Link to={`/sales?q=${encodeURIComponent(register.q.replace(/\D/g, ""))}`}>
@@ -188,11 +196,11 @@ export function PatientsPage() {
                   "Last visit",
                   "Segment",
                   "Credit due",
-                  "",
+                  "Actions",
                 ].map((heading) => (
                   <th
-                    key={heading || "actions"}
-                    className="border-b border-line px-3 py-2 text-left text-[11px] font-bold uppercase text-muted"
+                    key={heading}
+                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-2 text-[11px] font-bold uppercase text-muted ${["Lifetime", "Credit due", "Actions"].includes(heading) ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>
@@ -274,7 +282,9 @@ function Stat({ label, value, hint }: { label: string; value: string; hint: stri
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
       <CardLine className="text-[11px] font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="text-[22px] font-bold text-dark">{value}</FitText>
+      <FitText className="text-[20px] leading-tight font-bold text-dark" title={value}>
+        {value}
+      </FitText>
       <CardLine className="text-[12px] text-muted">{hint}</CardLine>
     </Box>
   );
