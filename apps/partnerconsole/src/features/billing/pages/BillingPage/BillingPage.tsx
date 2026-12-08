@@ -6,6 +6,8 @@ import { useDebounced } from "@/hooks/useDebounced";
 import { invoiceSettingsApi } from "@/features/invoice-settings";
 import { offersApi } from "@/features/offers";
 import { Box } from "@/components/ui/Box";
+import { Heading } from "@/components/ui/Heading";
+import { Text } from "@/components/ui/Text";
 import {
   billFailed,
   billPosted,
@@ -319,7 +321,13 @@ export function BillingPage() {
   const balance = tendered <= 0 ? totals.payable : Math.max(0, round2(totals.payable - tendered));
 
   return (
-    <Box className="flex h-auto min-h-[32rem] flex-col gap-2 min-[1100px]:h-[calc(100dvh-122px)] min-[1100px]:min-h-0">
+    <Box className="flex h-auto min-h-[32rem] flex-col gap-3 min-[1100px]:h-[calc(100dvh-122px)] min-[1100px]:min-h-0">
+      <Box className="shrink-0">
+        <Heading level={2}>Billing</Heading>
+        <Text className="text-[13px] text-muted">
+          Scan products, settle the bill at the counter
+        </Text>
+      </Box>
       <BillingSearch
         query={query}
         highlight={highlight}
