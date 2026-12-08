@@ -3,11 +3,14 @@ import type { ReactNode } from "react";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { FitText } from "@/components/ui/FitText";
+import { Heading } from "@/components/ui/Heading";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import { Select } from "@/components/ui/Select";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import type { DiscountKind } from "../../../../model";
 import { rupee, type BillTotals } from "../../billingView";
-import { smallCell } from "../BillingCart";
 
 export function BillingSettlement({
   patientName,
@@ -59,17 +62,14 @@ export function BillingSettlement({
   onPayMode: (mode: "cash" | "credit") => void;
 }) {
   return (
-    <Box className="shrink-0 rounded-md border border-line bg-paper p-2 shadow-sm">
-      <Box className="grid items-start gap-3 lg:grid-cols-12">
-        <Box className="grid min-w-0 gap-1.5 border-line sm:grid-cols-2 lg:col-span-4 lg:border-r lg:pr-3">
-          <Text
-            as="span"
-            className="sm:col-span-2 text-[10px] font-bold tracking-wide text-faint uppercase"
-          >
+    <Box className="shrink-0 rounded-md border border-line bg-paper p-3 shadow-sm">
+      <Box className="grid items-start gap-4 lg:grid-cols-12">
+        <Box className="grid min-w-0 gap-2 border-line sm:grid-cols-2 lg:col-span-4 lg:border-r lg:pr-4">
+          <Heading level={3} className="sm:col-span-2 text-[13.5px] font-extrabold text-mid">
             Customer
-          </Text>
+          </Heading>
           <Field id="patient-phone" label="Phone">
-            <input
+            <Input
               id="patient-phone"
               inputMode="numeric"
               value={patientPhone}
@@ -77,19 +77,19 @@ export function BillingSettlement({
               onChange={(event) =>
                 onPatient(patientName, event.target.value.replace(/\D/g, "").slice(0, 10))
               }
-              className={smallCell}
+              controlSize="sm"
             />
           </Field>
           <Field id="patient-name" label="Patient name">
-            <input
+            <Input
               id="patient-name"
               value={patientName}
               placeholder="Walk-in customer"
               onChange={(event) => onPatient(event.target.value, patientPhone)}
-              className={smallCell}
+              controlSize="sm"
             />
           </Field>
-          <Text as="span" className="text-[10px] text-muted sm:col-span-2">
+          <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
             {patientPhone.length}/10 digits
             {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
             {patientPhone.length === 10 ? (
@@ -107,34 +107,34 @@ export function BillingSettlement({
           {needsRx ? (
             <>
               <Field id="prescribed-by" label="Prescribed by">
-                <input
+                <Input
                   id="prescribed-by"
                   value={prescribedBy}
                   onChange={(event) => onPrescription(event.target.value, prescriptionNumber)}
-                  className={smallCell}
+                  controlSize="sm"
                 />
               </Field>
               <Field id="prescription-number" label="Prescription number">
-                <input
+                <Input
                   id="prescription-number"
                   value={prescriptionNumber}
                   onChange={(event) => onPrescription(prescribedBy, event.target.value)}
-                  className={smallCell}
+                  controlSize="sm"
                 />
               </Field>
             </>
           ) : (
-            <Text as="span" className="text-[10px] text-faint sm:col-span-2">
+            <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
               No prescription on this bill
             </Text>
           )}
         </Box>
 
-        <Box className="grid min-w-0 content-start gap-1.5 border-line lg:col-span-4 lg:border-r lg:pr-3">
-          <Text as="span" className="text-[10px] font-bold tracking-wide text-faint uppercase">
+        <Box className="grid min-w-0 content-start gap-2 border-line lg:col-span-4 lg:border-r lg:pr-4">
+          <Heading level={3} className="text-[13.5px] font-extrabold text-mid">
             Settlement
-          </Text>
-          <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-0.5">
+          </Heading>
+          <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-1">
             <PayOption
               label="Cash"
               selected={payMode === "cash"}
@@ -148,24 +148,24 @@ export function BillingSettlement({
               onSelect={() => onPayMode("credit")}
             />
           </Stack>
-          <Text as="span" className="text-[10px] text-muted">
+          <Text as="span" className="text-[12.5px] text-muted">
             {payMode === "credit"
               ? "On the customer's khata. Settled later."
               : "Cash is collected at the counter. UPI and card are not taken on this bill."}
           </Text>
-          <Box className="grid grid-cols-2 gap-1.5">
+          <Box className="grid grid-cols-2 gap-2">
             <Field id="bill-extra" label="Bill discount">
-              <select
+              <Select
                 id="bill-extra"
                 aria-label="Extra discount"
                 value={discountType}
                 onChange={(event) => onDiscountType(event.target.value as DiscountKind)}
-                className={smallCell}
+                className="h-8 py-0 text-[13px]"
               >
                 <option value="none">None</option>
                 <option value="percent">Percent off the bill</option>
                 <option value="flat">Rupees off the bill</option>
-              </select>
+              </Select>
             </Field>
             {discountType === "none" ? (
               <Readout label="Bill discount" value={rupee(0)} />
@@ -174,23 +174,23 @@ export function BillingSettlement({
                 id="bill-extra-value"
                 label={discountType === "percent" ? "Percent" : "Rupees"}
               >
-                <input
+                <Input
                   id="bill-extra-value"
                   inputMode="decimal"
                   value={discountValue}
                   onChange={(event) => onDiscountValue(Number(event.target.value))}
-                  className={smallCell}
+                  controlSize="sm"
                 />
               </Field>
             )}
             <Field id="cash-received" label="Cash received">
-              <input
+              <Input
                 id="cash-received"
                 inputMode="decimal"
                 value={cashReceived}
                 placeholder="0.00"
                 onChange={(event) => onCash(event.target.value.replace(/[^\d.]/g, ""))}
-                className={smallCell}
+                controlSize="sm"
               />
             </Field>
             <Readout label="Change to return" value={rupee(change)} strong />
@@ -199,16 +199,16 @@ export function BillingSettlement({
           </Box>
         </Box>
 
-        <Box className="min-w-0 rounded-sm bg-canvas px-2.5 py-1.5 lg:col-span-4">
-          <Box className="mb-1 flex items-center justify-between">
-            <Text as="span" className="text-[10px] font-bold tracking-wide text-faint uppercase">
+        <Box className="min-w-0 rounded-sm bg-canvas px-3 py-2.5 lg:col-span-4">
+          <Box className="mb-2 flex items-center justify-between gap-2">
+            <Heading level={3} className="text-[13.5px] font-extrabold text-mid">
               Bill summary
-            </Text>
-            <Text as="span" className="font-mono text-[10px] text-muted tabular-nums">
+            </Heading>
+            <Text as="span" className="font-display text-[12px] text-muted tabular-nums">
               {totals.lines} items · {totals.units} units
             </Text>
           </Box>
-          <Box className="grid grid-cols-2 gap-x-3">
+          <Box className="grid grid-cols-2 gap-x-3 gap-y-0.5">
             <Money label="Gross MRP" value={totals.subtotal} />
             <Money label="Offer discount" value={totals.offers} signed />
             <Money label="Row special" value={totals.lineExtra} signed />
@@ -220,12 +220,15 @@ export function BillingSettlement({
             <Money label="GST included" value={totals.gst} muted />
             <Money label="You save" value={totals.savings} signed />
           </Box>
-          <Box className="mt-1 flex items-end justify-between gap-2 border-t border-line pt-1">
+          <Box className="mt-2 flex items-end justify-between gap-2 border-t border-line pt-2">
             <Box className="min-w-0 flex-1">
-              <Text as="span" className="block text-[10px] font-bold tracking-wide uppercase">
+              <Text
+                as="span"
+                className="mb-1 block text-[11px] font-bold tracking-[0.06em] text-muted uppercase"
+              >
                 Amount payable
               </Text>
-              <FitText className="font-mono text-[18px] leading-none font-extrabold">
+              <FitText className="text-[22px] leading-none font-extrabold">
                 {rupee(totals.payable)}
               </FitText>
             </Box>
@@ -235,11 +238,11 @@ export function BillingSettlement({
                 variant="primary"
                 aria-label="Charge"
                 disabled={!ready || charging}
-                className="h-auto min-w-[96px] flex-col px-3 py-2 text-[13px]"
+                className="h-auto min-w-[104px] flex-col px-3 py-2.5 text-[13.5px]"
                 onClick={onCharge}
               >
                 Charge
-                <Text as="span" aria-hidden className="text-[10px] font-medium text-mint">
+                <Text as="span" aria-hidden className="text-[11px] font-medium text-mint">
                   Ctrl+Enter
                 </Text>
               </Button>
@@ -248,7 +251,7 @@ export function BillingSettlement({
         </Box>
       </Box>
       {error ? (
-        <Text variant="caption" className="mt-1 text-rose" role="alert">
+        <Text variant="caption" className="mt-2 text-rose" role="alert">
           {error}
         </Text>
       ) : null}
@@ -269,12 +272,12 @@ function Money({
 }) {
   const text = signed && value > 0 ? `-${rupee(value)}` : rupee(value);
   return (
-    <Box className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-baseline gap-2">
-      <Text as="span" className={`truncate text-[11px] ${muted ? "text-faint" : "text-muted"}`}>
+    <Box className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-baseline gap-2 py-0.5">
+      <Text as="span" className={`truncate text-[12.5px] ${muted ? "text-faint" : "text-muted"}`}>
         {label}
       </Text>
       <FitText
-        className={`text-right font-mono text-[11px] ${signed && value > 0 ? "text-dark" : "text-ink"}`}
+        className={`text-right text-[12.5px] ${signed && value > 0 ? "text-dark" : "text-ink"}`}
       >
         {text}
       </FitText>
@@ -284,12 +287,12 @@ function Money({
 
 function Readout({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <Box className="grid min-w-0 gap-0.5">
-      <Text as="span" className="truncate text-[10px] font-bold tracking-wide text-faint uppercase">
+    <Box className="grid min-w-0 gap-1">
+      <Label size="sm" className="tracking-[0.06em] text-muted uppercase">
         {label}
-      </Text>
+      </Label>
       <FitText
-        className={`h-6 font-mono text-[11px] leading-6 ${strong ? "font-bold text-dark" : "text-ink"}`}
+        className={`h-8 text-[13px] leading-8 ${strong ? "font-bold text-dark" : "text-ink"}`}
       >
         {value}
       </FitText>
@@ -299,12 +302,12 @@ function Readout({ label, value, strong }: { label: string; value: string; stron
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <label htmlFor={id} className="grid gap-0.5">
-      <Text as="span" className="text-[10px] font-bold tracking-wide text-faint uppercase">
+    <Box className="grid min-w-0 gap-1">
+      <Label htmlFor={id} size="sm" className="tracking-[0.06em] text-muted uppercase">
         {label}
-      </Text>
+      </Label>
       {children}
-    </label>
+    </Box>
   );
 }
 
@@ -320,7 +323,7 @@ function PayOption({
   const enabled = Boolean(onSelect);
   return (
     <label
-      className={`flex-1 rounded-xs px-2 py-1 text-center text-[12px] font-semibold ${selected ? "bg-dark text-white" : "text-faint"} ${enabled ? "cursor-pointer" : ""}`}
+      className={`flex-1 rounded-sm px-2 py-1.5 text-center text-[13px] font-semibold ${selected ? "bg-dark text-white" : "text-muted"} ${enabled ? "cursor-pointer" : ""}`}
     >
       <input
         type="radio"

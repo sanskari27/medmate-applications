@@ -54,6 +54,8 @@
   --font-sans: Inter, system-ui, -apple-system, sans-serif;
   --font-display: Manrope, Inter, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* ₹ + figures: Manrope matches bold rupee glyph better than Inter */
+  --font-money: Manrope, Inter, system-ui, sans-serif;
 }
 
 body {
@@ -72,6 +74,15 @@ body {
   line-height: 1.5;
   color: #16241c;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Money cells and FitText amounts use Manrope so ₹ and digits share one face */
+.tabular-nums {
+  font-family: var(--font-money);
+}
+
+.font-mono.tabular-nums {
+  font-family: var(--font-money);
 }
 
 ::-webkit-scrollbar {

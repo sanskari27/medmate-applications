@@ -53,7 +53,7 @@ export function FitText({ children, className, title }: FitTextProps) {
       ref={ref}
       title={label}
       className={cn(
-        "block w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap tabular-nums",
+        "block w-full min-w-0 overflow-hidden font-display text-ellipsis whitespace-nowrap tabular-nums",
         className,
       )}
     >
