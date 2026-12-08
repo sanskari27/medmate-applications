@@ -32,6 +32,8 @@ public class OfferStore {
             BigDecimal value,
             String scope,
             String productId,
+            Instant startsAt,
+            Instant endsAt,
             boolean active) {}
 
     public boolean lockPharmacy(UUID pharmacyId) {
@@ -65,7 +67,8 @@ public class OfferStore {
     public List<OfferRow> list(UUID pharmacyId) {
         return jdbc.sql(
                         """
-                        SELECT code, title, coupon, discount_type, discount_value, scope, product_id, active
+                        SELECT code, title, coupon, discount_type, discount_value, scope, product_id,
+                               starts_at, ends_at, active
                         FROM offer
                         WHERE pharmacy_id = :id
                         ORDER BY created_at DESC, code DESC
@@ -78,7 +81,8 @@ public class OfferStore {
     public Optional<OfferRow> find(UUID pharmacyId, String code) {
         return jdbc.sql(
                         """
-                        SELECT code, title, coupon, discount_type, discount_value, scope, product_id, active
+                        SELECT code, title, coupon, discount_type, discount_value, scope, product_id,
+                               starts_at, ends_at, active
                         FROM offer
                         WHERE pharmacy_id = :id AND code = :code
                         """)
@@ -93,10 +97,10 @@ public class OfferStore {
                         """
                         INSERT INTO offer (
                           pharmacy_id, code, title, coupon, discount_type, discount_value, scope, product_id,
-                          active, created_at)
+                          starts_at, ends_at, active, created_at)
                         VALUES (
                           :pharmacy, :code, :title, :coupon, :type, :value, :scope, :product,
-                          :active, :created)
+                          :startsAt, :endsAt, :active, :created)
                         """)
                 .param("pharmacy", pharmacyId)
                 .param("code", code)
@@ -106,6 +110,8 @@ public class OfferStore {
                 .param("value", draft.value())
                 .param("scope", draft.scope())
                 .param("product", draft.target(), Types.VARCHAR)
+                .param("startsAt", Timestamp.from(draft.startsAt()))
+                .param("endsAt", Timestamp.from(draft.endsAt()))
                 .param("active", draft.active())
                 .param("created", Timestamp.from(createdAt))
                 .update();
@@ -116,7 +122,8 @@ public class OfferStore {
                         """
                         UPDATE offer SET
                           title = :title, coupon = :coupon, discount_type = :type, discount_value = :value,
-                          scope = :scope, product_id = :product, active = :active
+                          scope = :scope, product_id = :product, starts_at = :startsAt, ends_at = :endsAt,
+                          active = :active
                         WHERE pharmacy_id = :pharmacy AND code = :code
                         """)
                 .param("pharmacy", pharmacyId)
@@ -127,6 +134,8 @@ public class OfferStore {
                 .param("value", draft.value())
                 .param("scope", draft.scope())
                 .param("product", draft.target(), Types.VARCHAR)
+                .param("startsAt", Timestamp.from(draft.startsAt()))
+                .param("endsAt", Timestamp.from(draft.endsAt()))
                 .param("active", draft.active())
                 .update();
     }
@@ -147,6 +156,8 @@ public class OfferStore {
                 row.getBigDecimal("discount_value"),
                 row.getString("scope"),
                 row.getString("product_id"),
+                row.getTimestamp("starts_at").toInstant(),
+                row.getTimestamp("ends_at").toInstant(),
                 row.getBoolean("active"));
     }
 }

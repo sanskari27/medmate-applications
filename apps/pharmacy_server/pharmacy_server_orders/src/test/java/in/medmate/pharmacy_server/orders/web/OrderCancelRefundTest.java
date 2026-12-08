@@ -39,6 +39,7 @@ class OrderCancelRefundTest {
             Mockito.mock(PharmacyStore.class),
             Mockito.mock(WalletService.class),
             cashfree,
+            Mockito.mock(in.medmate.pharmacy_server.billing.web.OnlineInvoiceService.class),
             Clock.fixed(NOW, ZoneOffset.UTC),
             Mockito.mock(ApplicationEventPublisher.class));
 

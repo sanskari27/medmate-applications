@@ -54,7 +54,8 @@ class RiderCollectionTest {
             Mockito.mock(ApplicationEventPublisher.class),
             Mockito.mock(DocumentStore.class),
             cashfree,
-            Mockito.mock(RiderWalletService.class));
+            Mockito.mock(RiderWalletService.class),
+            Mockito.mock(in.medmate.pharmacy_server.billing.web.OnlineInvoiceService.class));
 
     @Test
     void deliverRefusesAnUnpaidCashOrder() {

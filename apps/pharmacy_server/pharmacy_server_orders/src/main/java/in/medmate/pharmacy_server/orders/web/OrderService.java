@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.orders.web;
 
+import in.medmate.pharmacy_server.billing.web.OnlineInvoiceService;
 import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.cart.store.CartStore;
 import in.medmate.pharmacy_server.cart.web.CartService;
@@ -49,6 +50,7 @@ public class OrderService {
     private final PharmacyStore pharmacies;
     private final WalletService wallets;
     private final CashfreePayments cashfree;
+    private final OnlineInvoiceService invoices;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
@@ -60,6 +62,7 @@ public class OrderService {
             PharmacyStore pharmacies,
             WalletService wallets,
             CashfreePayments cashfree,
+            OnlineInvoiceService invoices,
             Clock clock,
             ApplicationEventPublisher events) {
         this.orders = orders;
@@ -69,6 +72,7 @@ public class OrderService {
         this.pharmacies = pharmacies;
         this.wallets = wallets;
         this.cashfree = cashfree;
+        this.invoices = invoices;
         this.clock = clock;
         this.events = events;
     }
@@ -372,6 +376,7 @@ public class OrderService {
         if (orders.advance(orderId, current.status(), OrderRules.CANCELLED, clock.instant()) != 1) {
             throw conflict("Order status has changed");
         }
+        invoices.cancelForOrder(orderId);
         refundPrepaid(current);
         notifyOrder(current.status(), OrderRules.CANCELLED, actor.id(), orderId, null);
         events.publishEvent(new OrderAssignmentChanged(orderId));

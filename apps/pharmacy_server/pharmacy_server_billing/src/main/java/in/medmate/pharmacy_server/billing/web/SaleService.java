@@ -60,6 +60,7 @@ public class SaleService {
                     row.patientName(),
                     row.patientPhone(),
                     row.payMode(),
+                    row.paymentStatus(),
                     row.channel(),
                     row.recordedAt(),
                     row.items(),
@@ -91,11 +92,11 @@ public class SaleService {
         return bills.bill(pharmacyId, id, false)
                 .map(bill -> new SaleViews.OneResponse(saleDocument(bill, bills.lines(pharmacyId, bill.number()))))
                 .or(() -> bills.returned(pharmacyId, id).map(row -> {
-                    String channel = bills.bill(pharmacyId, row.billNumber(), false)
-                            .map(BillStore.BillRow::channel)
-                            .orElse("counter");
-                    return new SaleViews.OneResponse(
-                            returnDocument(row, bills.returnLines(pharmacyId, row.code()), channel));
+                    BillStore.BillRow source = bills.bill(pharmacyId, row.billNumber(), false).orElse(null);
+                    String channel = source == null ? "counter" : source.channel();
+                    String paymentStatus = source == null ? "paid" : source.paymentStatus();
+                    return new SaleViews.OneResponse(returnDocument(
+                            row, bills.returnLines(pharmacyId, row.code()), channel, paymentStatus));
                 }))
                 .orElseThrow(() -> missing("Sale was not found"));
     }
@@ -109,6 +110,12 @@ public class SaleService {
         }
         BillStore.BillRow bill =
                 bills.bill(pharmacyId, invoiceNumber, true).orElseThrow(() -> missing("Sale was not found"));
+        if ("cancelled".equals(bill.paymentStatus())) {
+            throw problem("Cancelled invoice cannot be returned");
+        }
+        if ("unpaid".equals(bill.paymentStatus())) {
+            throw problem("Unpaid invoice cannot be returned");
+        }
         SaleReturnRules.Prepared prepared = SaleReturnRules.prepare(body);
         if (prepared.problem() != null) {
             throw problem(prepared.problem());
@@ -170,6 +177,7 @@ public class SaleService {
                 null,
                 null,
                 null,
+                bill.paymentStatus(),
                 bill.channel(),
                 recordedAt,
                 null,
@@ -214,6 +222,7 @@ public class SaleService {
                 bill.prescribedBy(),
                 bill.prescriptionNumber(),
                 bill.payMode(),
+                bill.paymentStatus(),
                 bill.channel(),
                 bill.soldAt(),
                 money(bill.subtotal()).toPlainString(),
@@ -227,7 +236,7 @@ public class SaleService {
     }
 
     private static SaleViews.DocumentView returnDocument(
-            BillStore.ReturnRow row, List<BillStore.ReturnLineRow> lines, String channel) {
+            BillStore.ReturnRow row, List<BillStore.ReturnLineRow> lines, String channel, String paymentStatus) {
         List<SaleViews.LineView> views = new ArrayList<>();
         for (BillStore.ReturnLineRow line : lines) {
             views.add(new SaleViews.LineView(
@@ -253,6 +262,7 @@ public class SaleService {
                 null,
                 null,
                 null,
+                paymentStatus,
                 channel,
                 row.recordedAt(),
                 null,

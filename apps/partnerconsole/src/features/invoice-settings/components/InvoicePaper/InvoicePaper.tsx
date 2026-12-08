@@ -53,6 +53,7 @@ export type InvoiceSale = {
   patientPhone: string;
   prescribedBy: string | null;
   payMode?: string | null;
+  paymentStatus?: string | null;
   billDiscount?: number;
   charges?: number;
   payable?: number;
@@ -74,11 +75,12 @@ type PaperSale = {
   payable?: number;
 };
 
-function paymentLabel(mode: string | null | undefined) {
-  if (mode === "credit") return "Credit";
-  if (mode === "upi") return "UPI";
-  if (mode === "card") return "Card";
-  return "Cash";
+function paymentLabel(mode: string | null | undefined, status: string | null | undefined) {
+  if (status === "cancelled") return "Cancelled";
+  const method =
+    mode === "credit" ? "Credit" : mode === "upi" ? "UPI" : mode === "card" ? "Card" : "Cash";
+  if (status === "unpaid") return `${method} – Unpaid`;
+  return `${method} – Paid`;
 }
 
 function paperSale(props: InvoicePaperProps, fallbackSoldAt: number): PaperSale {
@@ -105,7 +107,7 @@ function paperSale(props: InvoicePaperProps, fallbackSoldAt: number): PaperSale 
     phone: props.bill.patientPhone,
     doctor: props.bill.prescribedBy ?? "—",
     address: null,
-    payment: paymentLabel(props.bill.payMode),
+    payment: paymentLabel(props.bill.payMode, props.bill.paymentStatus),
     who: props.bill.patientName,
     billDiscount: props.bill.billDiscount ?? 0,
     charges: props.bill.charges ?? 0,

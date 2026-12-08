@@ -1,6 +1,7 @@
 package in.medmate.pharmacy_server.offers;
 
 import in.medmate.pharmacy_server.offers.store.OfferStore;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -19,9 +20,10 @@ public class JdbcActiveOffers implements ActiveOffers {
 
     @Override
     public List<Discount> list(UUID pharmacyId) {
+        Instant now = Instant.now();
         List<Discount> discounts = new ArrayList<>();
         for (OfferStore.OfferRow row : offers.list(pharmacyId)) {
-            if (!row.active()) {
+            if (!OfferRules.live(row.active(), row.startsAt(), row.endsAt(), now)) {
                 continue;
             }
             discounts.add(new Discount(row.code(), row.title(), row.type(), row.value(), row.scope(), row.productId()));

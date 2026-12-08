@@ -99,6 +99,8 @@ public class OfferService {
                 row.value(),
                 row.scope(),
                 row.productId(),
+                row.startsAt(),
+                row.endsAt(),
                 row.active(),
                 OfferRules.itemCount(row.scope(), present, ids.size()));
     }
@@ -117,7 +119,15 @@ public class OfferService {
 
     private static OfferRules.Draft draft(OfferStore.OfferRow row) {
         return new OfferRules.Draft(
-                row.title(), row.coupon(), row.type(), row.value(), row.scope(), row.productId(), row.active());
+                row.title(),
+                row.coupon(),
+                row.type(),
+                row.value(),
+                row.scope(),
+                row.productId(),
+                row.startsAt(),
+                row.endsAt(),
+                row.active());
     }
 
     private boolean allowed(AccountPrincipal actor, String key) {

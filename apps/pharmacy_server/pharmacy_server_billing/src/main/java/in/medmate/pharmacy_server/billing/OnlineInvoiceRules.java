@@ -37,12 +37,27 @@ public final class OnlineInvoiceRules {
         }
     }
 
+    public static final String PAID = "paid";
+    public static final String UNPAID = "unpaid";
+    public static final String CANCELLED = "cancelled";
+
     public static String payMode(String paymentMethod) {
         if ("COD".equals(paymentMethod)) {
             return "cash";
         }
         if ("CARD".equals(paymentMethod) || "UPI".equals(paymentMethod)) {
             return "credit";
+        }
+        return null;
+    }
+
+    /** COD is collected at the door, so the invoice stays unpaid until delivery is confirmed. */
+    public static String paymentStatus(String paymentMethod) {
+        if ("COD".equals(paymentMethod)) {
+            return UNPAID;
+        }
+        if ("CARD".equals(paymentMethod) || "UPI".equals(paymentMethod)) {
+            return PAID;
         }
         return null;
     }

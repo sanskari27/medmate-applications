@@ -34,7 +34,10 @@ export type OnlineDraft = {
 
 const IMAGES = ["image/jpeg", "image/png", "image/webp"];
 
-export function blankOnlineDraft(): OnlineDraft {
+export function blankOnlineDraft(now = new Date()): OnlineDraft {
+  const start = new Date(now);
+  start.setSeconds(0, 0);
+  const end = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
   return {
     code: "",
     title: "",
@@ -42,8 +45,8 @@ export function blankOnlineDraft(): OnlineDraft {
     discountValue: "10",
     maxDiscount: "",
     minOrder: "",
-    startsAt: "",
-    endsAt: "",
+    startsAt: toLocalInput(start.toISOString()),
+    endsAt: toLocalInput(end.toISOString()),
     maxRedemptions: "",
     maxPerCustomer: "",
     active: true,
@@ -97,13 +100,15 @@ export function onlineProblem(
   if (draft.maxPerCustomer.trim() && countOrNull(draft.maxPerCustomer) == null) {
     return { id: "online-per-customer", message: "Per-customer limit is invalid" };
   }
-  if (draft.startsAt && Number.isNaN(new Date(draft.startsAt).getTime())) {
+  if (!draft.startsAt) return { id: "online-starts", message: "Start is required" };
+  if (!draft.endsAt) return { id: "online-ends", message: "End is required" };
+  if (Number.isNaN(new Date(draft.startsAt).getTime())) {
     return { id: "online-starts", message: "Start is invalid" };
   }
-  if (draft.endsAt && Number.isNaN(new Date(draft.endsAt).getTime())) {
+  if (Number.isNaN(new Date(draft.endsAt).getTime())) {
     return { id: "online-ends", message: "End is invalid" };
   }
-  if (draft.startsAt && draft.endsAt && new Date(draft.endsAt) <= new Date(draft.startsAt)) {
+  if (new Date(draft.endsAt) <= new Date(draft.startsAt)) {
     return { id: "online-ends", message: "End must be after the start" };
   }
   if (creating && !draft.banner) return { id: "online-banner", message: "Banner is required" };

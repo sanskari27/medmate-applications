@@ -294,6 +294,7 @@ public class StaffOrderService {
             throw conflict("Order status has changed");
         }
         if (OrderRules.CANCELLED.equals(target)) {
+            invoices.cancelForOrder(orderId);
             customerOrders.refundPrepaid(current);
         }
         notifyOrder(current, target, note);

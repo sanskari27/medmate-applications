@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterSales, refundAmount, type SaleRow } from "./model";
+import { filterSales, payLabel, refundAmount, type SaleRow } from "./model";
 
 const line = (position: number, qty: number, unitPrice: string, returnedQty = 0) => ({
   position,
@@ -42,6 +42,15 @@ const rows: SaleRow[] = [
     amount: "24.00",
   },
 ];
+
+describe("sale payment label", () => {
+  it("shows unpaid COD and paid cash distinctly", () => {
+    expect(payLabel("cash", "unpaid")).toBe("Cash – Unpaid");
+    expect(payLabel("cash", "paid")).toBe("Cash – Paid");
+    expect(payLabel("credit", "paid")).toBe("Credit – Paid");
+    expect(payLabel("cash", "cancelled")).toBe("Cancelled");
+  });
+});
 
 describe("sale search", () => {
   it("matches invoice, patient, return number, and type", () => {

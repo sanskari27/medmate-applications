@@ -62,8 +62,8 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
     }
   }
 
-  async function toggle(offer: OnlineOffer) {
-    const draft = { ...draftFromOnline(offer), active: !offer.active };
+  async function setActive(offer: OnlineOffer, active: boolean) {
+    const draft = { ...draftFromOnline(offer), active };
     try {
       await updateOffer({ id: offer.id, body: toOnlineFormData(draft) }).unwrap();
     } catch {
@@ -149,7 +149,7 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
               key={offer.id}
               offer={offer}
               canUpdate={access.update}
-              onToggle={() => void toggle(offer)}
+              onToggle={(next) => void setActive(offer, next)}
               onEdit={() => setDialog(offer)}
             />
           ))}
@@ -176,7 +176,7 @@ function OnlineOfferCard({
 }: {
   offer: OnlineOffer;
   canUpdate: boolean;
-  onToggle: () => void;
+  onToggle: (next: boolean) => void;
   onEdit: () => void;
 }) {
   return (
@@ -202,7 +202,7 @@ function OnlineOfferCard({
             <Toggle
               checked={offer.active}
               aria-label={`Toggle ${offer.title}`}
-              onChange={() => onToggle()}
+              onChange={onToggle}
             />
           ) : null}
         </Stack>
