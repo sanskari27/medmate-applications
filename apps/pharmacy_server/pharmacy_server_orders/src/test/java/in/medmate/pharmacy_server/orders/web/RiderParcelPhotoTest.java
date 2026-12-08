@@ -52,7 +52,8 @@ class RiderParcelPhotoTest {
             Mockito.mock(ApplicationEventPublisher.class),
             documents,
             Mockito.mock(CashfreePayments.class),
-            Mockito.mock(RiderWalletService.class));
+            Mockito.mock(RiderWalletService.class),
+            Mockito.mock(in.medmate.pharmacy_server.billing.web.OnlineInvoiceService.class));
 
     @Test
     void savesAJpegAndKeepsTheFileNameTail() {

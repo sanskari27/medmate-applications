@@ -3,6 +3,8 @@ package in.medmate.pharmacy_server.offers;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 public final class OfferRules {
@@ -12,6 +14,8 @@ public final class OfferRules {
     public static final String UPDATE = "offers:update";
     public static final String DELETE = "offers:delete";
 
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
     private OfferRules() {}
 
     @FunctionalInterface
@@ -20,7 +24,15 @@ public final class OfferRules {
     }
 
     public record Draft(
-            String title, String code, String type, BigDecimal value, String scope, String target, boolean active) {}
+            String title,
+            String code,
+            String type,
+            BigDecimal value,
+            String scope,
+            String target,
+            Instant startsAt,
+            Instant endsAt,
+            boolean active) {}
 
     public record Prepared(Draft draft, String problem) {
 
@@ -43,6 +55,19 @@ public final class OfferRules {
         return targetPresent ? 1 : 0;
     }
 
+    public static boolean live(boolean active, Instant startsAt, Instant endsAt, Instant now) {
+        if (!active) {
+            return false;
+        }
+        if (startsAt != null && now.isBefore(startsAt)) {
+            return false;
+        }
+        if (endsAt != null && !now.isBefore(endsAt)) {
+            return false;
+        }
+        return true;
+    }
+
     public static Prepared prepareCreate(JsonNode body, Products products) {
         if (body == null || !body.isObject()) {
             return Prepared.problem("Title is required");
@@ -63,6 +88,10 @@ public final class OfferRules {
         if (value == null) {
             return Prepared.problem(moneyProblem(body));
         }
+        String percentProblem = percentProblem(type, value);
+        if (percentProblem != null) {
+            return Prepared.problem(percentProblem);
+        }
         String scope = scope(body, "all");
         if (scope == null) {
             return Prepared.problem("Scope is not recognised");
@@ -72,8 +101,33 @@ public final class OfferRules {
         if (targetProblem != null) {
             return Prepared.problem(targetProblem);
         }
+        Instant startsAt = requiredInstant(body, "startsAt");
+        if (startsAt == null) {
+            return Prepared.problem(instantProblem(body, "startsAt", "Start"));
+        }
+        Instant endsAt = requiredInstant(body, "endsAt");
+        if (endsAt == null) {
+            return Prepared.problem(instantProblem(body, "endsAt", "End"));
+        }
+        if (!endsAt.isAfter(startsAt)) {
+            return Prepared.problem("End must be after the start");
+        }
+        Boolean active = flag(body, "active");
+        if (present(body, "active") && active == null) {
+            return Prepared.problem("Status is not recognised");
+        }
         return new Prepared(
-                new Draft(title, code, type, value, scope, "product".equals(scope) ? target : null, true), null);
+                new Draft(
+                        title,
+                        code,
+                        type,
+                        value,
+                        scope,
+                        "product".equals(scope) ? target : null,
+                        startsAt,
+                        endsAt,
+                        active == null || active),
+                null);
     }
 
     public static Prepared prepareUpdate(JsonNode body, Draft current, Products products) {
@@ -108,6 +162,10 @@ public final class OfferRules {
                 return Prepared.problem(moneyProblem(body));
             }
         }
+        String percentProblem = percentProblem(type, value);
+        if (percentProblem != null) {
+            return Prepared.problem(percentProblem);
+        }
         String scope = current.scope();
         if (present(body, "scope")) {
             scope = scope(body, null);
@@ -120,12 +178,49 @@ public final class OfferRules {
         if (targetProblem != null) {
             return Prepared.problem(targetProblem);
         }
+        Instant startsAt = current.startsAt();
+        if (present(body, "startsAt")) {
+            startsAt = requiredInstant(body, "startsAt");
+            if (startsAt == null) {
+                return Prepared.problem(instantProblem(body, "startsAt", "Start"));
+            }
+        }
+        Instant endsAt = current.endsAt();
+        if (present(body, "endsAt")) {
+            endsAt = requiredInstant(body, "endsAt");
+            if (endsAt == null) {
+                return Prepared.problem(instantProblem(body, "endsAt", "End"));
+            }
+        }
+        if (startsAt == null || endsAt == null) {
+            return Prepared.problem("Start and end are required");
+        }
+        if (!endsAt.isAfter(startsAt)) {
+            return Prepared.problem("End must be after the start");
+        }
         Boolean active = flag(body, "active");
         if (present(body, "active") && active == null) {
             return Prepared.problem("Status is not recognised");
         }
         return new Prepared(
-                new Draft(title, code, type, value, scope, target, active == null ? current.active() : active), null);
+                new Draft(
+                        title,
+                        code,
+                        type,
+                        value,
+                        scope,
+                        target,
+                        startsAt,
+                        endsAt,
+                        active == null ? current.active() : active),
+                null);
+    }
+
+    private static String percentProblem(String type, BigDecimal value) {
+        if ("pct".equals(type) && value.compareTo(HUNDRED) > 0) {
+            return "Percent discount cannot exceed 100";
+        }
+        return null;
     }
 
     private static String targetProblem(String scope, String target, Draft current, JsonNode body, Products products) {
@@ -213,6 +308,32 @@ public final class OfferRules {
             return "Discount is invalid";
         }
         return null;
+    }
+
+    private static Instant requiredInstant(JsonNode body, String field) {
+        if (!present(body, field)) {
+            return null;
+        }
+        return instant(body.get(field));
+    }
+
+    private static String instantProblem(JsonNode body, String field, String label) {
+        if (!present(body, field)) {
+            return label + " is required";
+        }
+        return label + " is invalid";
+    }
+
+    private static Instant instant(JsonNode node) {
+        try {
+            String text = node.asText("").trim();
+            if (text.isEmpty()) {
+                return null;
+            }
+            return Instant.parse(text);
+        } catch (DateTimeParseException exception) {
+            return null;
+        }
     }
 
     private static BigDecimal decimal(JsonNode node) {

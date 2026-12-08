@@ -222,6 +222,7 @@ export function OnlineOfferDialog({
                 id="online-starts"
                 name="startsAt"
                 type="datetime-local"
+                required
                 aria-invalid={invalidId === "online-starts"}
                 value={draft.startsAt}
                 onChange={(event) => patch({ startsAt: event.target.value })}
@@ -233,6 +234,7 @@ export function OnlineOfferDialog({
                 id="online-ends"
                 name="endsAt"
                 type="datetime-local"
+                required
                 aria-invalid={invalidId === "online-ends"}
                 value={draft.endsAt}
                 onChange={(event) => patch({ endsAt: event.target.value })}

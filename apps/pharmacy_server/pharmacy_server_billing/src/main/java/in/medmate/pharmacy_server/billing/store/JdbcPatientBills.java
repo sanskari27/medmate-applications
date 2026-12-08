@@ -29,7 +29,7 @@ public class JdbcPatientBills implements PatientBills {
                                COALESCE(SUM(l.qty), 0) AS units, b.prescribed_by IS NOT NULL AS rx
                         FROM bill b
                         LEFT JOIN bill_line l ON l.pharmacy_id = b.pharmacy_id AND l.bill_number = b.number
-                        WHERE b.pharmacy_id = :pharmacy
+                        WHERE b.pharmacy_id = :pharmacy AND b.payment_status <> 'cancelled'
                         GROUP BY b.pharmacy_id, b.number
                         """)
                 .param("pharmacy", pharmacyId)

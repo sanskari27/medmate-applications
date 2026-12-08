@@ -78,7 +78,8 @@ public class BillStore {
                 extraAmount,
                 payMode,
                 "counter",
-                null);
+                null,
+                "paid");
     }
 
     public void insert(
@@ -98,16 +99,54 @@ public class BillStore {
             String payMode,
             String channel,
             UUID orderId) {
+        insert(
+                pharmacyId,
+                number,
+                patientName,
+                patientPhone,
+                prescribedBy,
+                prescriptionNumber,
+                soldAt,
+                subtotal,
+                discount,
+                payable,
+                extraType,
+                extraValue,
+                extraAmount,
+                payMode,
+                channel,
+                orderId,
+                "paid");
+    }
+
+    public void insert(
+            UUID pharmacyId,
+            String number,
+            String patientName,
+            String patientPhone,
+            String prescribedBy,
+            String prescriptionNumber,
+            Instant soldAt,
+            BigDecimal subtotal,
+            BigDecimal discount,
+            BigDecimal payable,
+            String extraType,
+            BigDecimal extraValue,
+            BigDecimal extraAmount,
+            String payMode,
+            String channel,
+            UUID orderId,
+            String paymentStatus) {
         jdbc.sql(
                         """
                         INSERT INTO bill (
                           pharmacy_id, number, patient_name, patient_phone, prescribed_by, prescription_number,
                           pay_mode, sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount,
-                          channel, order_id)
+                          channel, order_id, payment_status)
                         VALUES (
                           :pharmacy, :number, :name, :phone, :doctor, :prescription,
                           :payMode, :sold, :subtotal, :discount, :payable, :extraType, :extraValue, :extraAmount,
-                          :channel, :order)
+                          :channel, :order, :paymentStatus)
                         """)
                 .param("pharmacy", pharmacyId)
                 .param("number", number)
@@ -125,6 +164,33 @@ public class BillStore {
                 .param("extraAmount", extraAmount)
                 .param("channel", channel)
                 .param("order", orderId)
+                .param("paymentStatus", paymentStatus)
+                .update();
+    }
+
+    public List<BillRow> billsForOrder(UUID orderId) {
+        return jdbc.sql(
+                        """
+                        SELECT number, patient_name, patient_phone, prescribed_by, prescription_number, pay_mode,
+                          sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel,
+                          order_id, payment_status, pharmacy_id
+                        FROM bill WHERE order_id = :order
+                        """)
+                .param("order", orderId)
+                .query(this::billWithPharmacy)
+                .list();
+    }
+
+    public int markPaymentStatus(UUID orderId, String fromStatus, String toStatus) {
+        return jdbc.sql(
+                        """
+                        UPDATE bill
+                        SET payment_status = :toStatus
+                        WHERE order_id = :order AND payment_status = :fromStatus
+                        """)
+                .param("order", orderId)
+                .param("fromStatus", fromStatus)
+                .param("toStatus", toStatus)
                 .update();
     }
 
@@ -160,7 +226,8 @@ public class BillStore {
         return jdbc.sql(
                         """
                         SELECT number, patient_name, patient_phone, prescribed_by, prescription_number, pay_mode,
-                          sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel, order_id
+                          sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel,
+                          order_id, payment_status
                         FROM bill WHERE pharmacy_id = :pharmacy
                         """)
                 .param("pharmacy", pharmacyId)
@@ -172,12 +239,14 @@ public class BillStore {
         String sql = lock
                 ? """
                 SELECT number, patient_name, patient_phone, prescribed_by, prescription_number, pay_mode,
-                  sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel, order_id
+                  sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel,
+                  order_id, payment_status
                 FROM bill WHERE pharmacy_id = :pharmacy AND number = :number FOR UPDATE
                 """
                 : """
                 SELECT number, patient_name, patient_phone, prescribed_by, prescription_number, pay_mode,
-                  sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel, order_id
+                  sold_at, subtotal, discount, payable, extra_type, extra_value, extra_amount, channel,
+                  order_id, payment_status
                 FROM bill WHERE pharmacy_id = :pharmacy AND number = :number
                 """;
         return jdbc.sql(sql)
@@ -267,6 +336,7 @@ public class BillStore {
             String patientName,
             String patientPhone,
             String payMode,
+            String paymentStatus,
             String channel,
             Instant recordedAt,
             int items,
@@ -283,7 +353,7 @@ public class BillStore {
                 .query(Integer.class)
                 .single();
         String listed =
-                "SELECT id, type, invoice_number, patient_name, patient_phone, pay_mode, channel, recorded_at, items, amount FROM ("
+                "SELECT id, type, invoice_number, patient_name, patient_phone, pay_mode, payment_status, channel, recorded_at, items, amount FROM ("
                         + saleUnion()
                         + ") rows "
                         + saleMatch()
@@ -312,6 +382,7 @@ public class BillStore {
                 SELECT COALESCE(SUM(payable), 0) AS amount, COUNT(*) AS counted
                 FROM bill
                 WHERE pharmacy_id = :pharmacy AND sold_at >= :start AND sold_at < :end
+                  AND payment_status <> 'cancelled'
                 """,
                 pharmacyId,
                 start,
@@ -393,15 +464,15 @@ public class BillStore {
     private static String saleUnion() {
         return """
                 SELECT b.number AS id, 'sale' AS type, b.number AS invoice_number, b.patient_name,
-                       b.patient_phone, b.pay_mode, b.channel, b.sold_at AS recorded_at,
+                       b.patient_phone, b.pay_mode, b.payment_status, b.channel, b.sold_at AS recorded_at,
                        COALESCE((SELECT SUM(qty) FROM bill_line l
                                  WHERE l.pharmacy_id = b.pharmacy_id AND l.bill_number = b.number), 0) AS items,
                        b.payable AS amount
                 FROM bill b
                 WHERE b.pharmacy_id = :pharmacy
                 UNION ALL
-                SELECT r.code, 'return', r.bill_number, b.patient_name, b.patient_phone, b.pay_mode, b.channel,
-                       r.recorded_at,
+                SELECT r.code, 'return', r.bill_number, b.patient_name, b.patient_phone, b.pay_mode,
+                       b.payment_status, b.channel, r.recorded_at,
                        COALESCE((SELECT SUM(qty) FROM sale_return_line l
                                  WHERE l.pharmacy_id = r.pharmacy_id AND l.return_code = r.code), 0),
                        r.amount
@@ -445,6 +516,7 @@ public class BillStore {
                 row.getString("patient_name"),
                 row.getString("patient_phone"),
                 row.getString("pay_mode"),
+                row.getString("payment_status"),
                 row.getString("channel"),
                 row.getTimestamp("recorded_at").toInstant(),
                 row.getInt("items"),
@@ -478,7 +550,30 @@ public class BillStore {
                 row.getBigDecimal("extra_value"),
                 row.getBigDecimal("extra_amount"),
                 row.getString("channel"),
-                row.getObject("order_id", UUID.class));
+                row.getObject("order_id", UUID.class),
+                row.getString("payment_status"),
+                null);
+    }
+
+    private BillRow billWithPharmacy(ResultSet row, int number) throws SQLException {
+        return new BillRow(
+                row.getString("number"),
+                row.getString("patient_name"),
+                row.getString("patient_phone"),
+                row.getString("prescribed_by"),
+                row.getString("prescription_number"),
+                row.getString("pay_mode"),
+                row.getTimestamp("sold_at").toInstant(),
+                row.getBigDecimal("subtotal"),
+                row.getBigDecimal("discount"),
+                row.getBigDecimal("payable"),
+                row.getString("extra_type"),
+                row.getBigDecimal("extra_value"),
+                row.getBigDecimal("extra_amount"),
+                row.getString("channel"),
+                row.getObject("order_id", UUID.class),
+                row.getString("payment_status"),
+                row.getObject("pharmacy_id", UUID.class));
     }
 
     private BillLineRow line(ResultSet row, int number) throws SQLException {
@@ -535,7 +630,9 @@ public class BillStore {
             BigDecimal extraValue,
             BigDecimal extraAmount,
             String channel,
-            UUID orderId) {}
+            UUID orderId,
+            String paymentStatus,
+            UUID pharmacyId) {}
 
     public record BillLineRow(
             int position,

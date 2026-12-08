@@ -57,6 +57,10 @@ public class OnlineInvoiceService {
         if (!phone.matches("[0-9]{10}")) {
             throw bad("Phone is not valid");
         }
+        String paymentStatus = OnlineInvoiceRules.paymentStatus(request.paymentMethod());
+        if (paymentStatus == null) {
+            throw bad("Payment type is not available");
+        }
         List<OnlineInvoiceRules.OrderLine> orderLines = new ArrayList<>();
         for (Line line : request.lines()) {
             orderLines.add(
@@ -101,13 +105,44 @@ public class OnlineInvoiceService {
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
                 quote.payMode(),
                 "online",
-                request.orderId());
+                request.orderId(),
+                paymentStatus);
         int position = 0;
         for (BillRules.PricedLine line : quote.lines()) {
             bills.insertLine(request.pharmacyId(), number, position, line);
             position++;
         }
         return number;
+    }
+
+    @Transactional
+    public void markPaidForOrder(UUID orderId) {
+        bills.markPaymentStatus(orderId, OnlineInvoiceRules.UNPAID, OnlineInvoiceRules.PAID);
+    }
+
+    @Transactional
+    public void cancelForOrder(UUID orderId) {
+        List<BillStore.BillRow> rows = bills.billsForOrder(orderId);
+        if (rows.isEmpty()) {
+            return;
+        }
+        for (BillStore.BillRow bill : rows) {
+            if (OnlineInvoiceRules.CANCELLED.equals(bill.paymentStatus())) {
+                continue;
+            }
+            UUID pharmacyId = bill.pharmacyId();
+            if (pharmacyId == null || !stock.lockPharmacy(pharmacyId)) {
+                throw missing("Pharmacy was not found");
+            }
+            for (BillStore.BillLineRow line : bills.lines(pharmacyId, bill.number())) {
+                int restore = line.qty() - line.returnedQty();
+                if (restore > 0 && !stock.increment(pharmacyId, line.productId(), line.batchNo(), restore)) {
+                    throw missing("Batch was not found");
+                }
+            }
+        }
+        bills.markPaymentStatus(orderId, OnlineInvoiceRules.UNPAID, OnlineInvoiceRules.CANCELLED);
+        bills.markPaymentStatus(orderId, OnlineInvoiceRules.PAID, OnlineInvoiceRules.CANCELLED);
     }
 
     private static BigDecimal money(BigDecimal value) {

@@ -63,7 +63,7 @@ class OfferControllerTest {
                                 .principal(staff("offers:read"))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(
-                                        "{\"title\":\"Monsoon Health Sale\",\"code\":\"NAMMA25\",\"type\":\"pct\",\"value\":10,\"scope\":\"all\"}"))
+                                        "{\"title\":\"Monsoon Health Sale\",\"code\":\"NAMMA25\",\"type\":\"pct\",\"value\":10,\"scope\":\"all\",\"startsAt\":\"2026-12-08T00:00:00Z\",\"endsAt\":\"2026-12-15T00:00:00Z\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("Offers cannot be created"));
         verify(store, never()).insert(any(), any(), any(), any());

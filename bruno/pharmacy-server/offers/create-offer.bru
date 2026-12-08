@@ -22,7 +22,9 @@ body:json {
     "code": "NAMMA25",
     "type": "pct",
     "value": 10,
-    "scope": "all"
+    "scope": "all",
+    "startsAt": "2026-12-08T00:00:00Z",
+    "endsAt": "2026-12-15T00:00:00Z"
   }
 }
 
@@ -35,5 +37,5 @@ tests {
 }
 
 docs {
-  An approved owner, or staff with offers:create, launches an offer. The server assigns OFR-001 for the first offer in that pharmacy.
+  An approved owner, or staff with offers:create, launches an offer after start/end are set. Percent discounts cannot exceed 100. The server assigns OFR-001 for the first offer in that pharmacy.
 }

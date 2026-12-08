@@ -1,5 +1,6 @@
 package in.medmate.pharmacy_server.orders.web;
 
+import in.medmate.pharmacy_server.billing.web.OnlineInvoiceService;
 import in.medmate.pharmacy_server.cart.cashfree.CashfreePayments;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
 import in.medmate.pharmacy_server.identity.access.AccountType;
@@ -59,6 +60,7 @@ public class RiderOrderService {
     private final DocumentStore documents;
     private final CashfreePayments cashfree;
     private final RiderWalletService wallets;
+    private final OnlineInvoiceService invoices;
 
     public RiderOrderService(
             OrderStore orders,
@@ -72,7 +74,8 @@ public class RiderOrderService {
             ApplicationEventPublisher events,
             DocumentStore documents,
             CashfreePayments cashfree,
-            RiderWalletService wallets) {
+            RiderWalletService wallets,
+            OnlineInvoiceService invoices) {
         this.orders = orders;
         this.offers = offers;
         this.rideOffers = rideOffers;
@@ -85,6 +88,7 @@ public class RiderOrderService {
         this.documents = documents;
         this.cashfree = cashfree;
         this.wallets = wallets;
+        this.invoices = invoices;
     }
 
     public OrderViews.OrderList list(AccountPrincipal actor) {
@@ -334,6 +338,7 @@ public class RiderOrderService {
             throw conflict("Order status has changed");
         }
         if (OrderRules.DELIVERED.equals(to)) {
+            invoices.markPaidForOrder(orderId);
             orders.riderEarn(orderId).ifPresent(earn -> wallets.creditEarn(actor.id(), orderId, earn));
         }
         notifyOrder(current, to);

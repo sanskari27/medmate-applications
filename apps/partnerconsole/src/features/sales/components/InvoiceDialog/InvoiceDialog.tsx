@@ -26,7 +26,9 @@ export function InvoiceDialog({
   onReturn: () => void;
 }) {
   const paper = toPaper(sale);
-  const remaining = sale.lines.some((line) => line.qty - (line.returnedQty ?? 0) > 0);
+  const returnable = sale.paymentStatus !== "unpaid" && sale.paymentStatus !== "cancelled";
+  const remaining =
+    returnable && sale.lines.some((line) => line.qty - (line.returnedQty ?? 0) > 0);
   const sheet = settings
     ? {
         template: settings.template,
@@ -139,6 +141,7 @@ function toPaper(sale: SaleDocument): InvoiceSale {
     patientPhone: sale.patientPhone,
     prescribedBy: sale.prescribedBy,
     payMode: sale.payMode,
+    paymentStatus: sale.paymentStatus,
     ...billAdjustments(sale),
     lines: sale.lines.map((line) => ({
       name: line.name,

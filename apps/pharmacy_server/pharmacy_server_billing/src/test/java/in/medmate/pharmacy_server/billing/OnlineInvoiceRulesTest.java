@@ -62,6 +62,14 @@ class OnlineInvoiceRulesTest {
         assertThat(OnlineInvoiceRules.phoneDigits("+919886012345")).isEqualTo("9886012345");
     }
 
+    @Test
+    void codStaysUnpaidUntilDelivery() {
+        assertThat(OnlineInvoiceRules.paymentStatus("COD")).isEqualTo("unpaid");
+        assertThat(OnlineInvoiceRules.paymentStatus("UPI")).isEqualTo("paid");
+        assertThat(OnlineInvoiceRules.paymentStatus("CARD")).isEqualTo("paid");
+        assertThat(OnlineInvoiceRules.payMode("COD")).isEqualTo("cash");
+    }
+
     private static OnlineInvoiceRules.StockBatch batch(
             String productId, String batchNo, String expiry, int qty, String mrp, int gst) {
         return new OnlineInvoiceRules.StockBatch(

@@ -47,7 +47,8 @@ class RiderDeliveryWalletTest {
             Mockito.mock(ApplicationEventPublisher.class),
             Mockito.mock(DocumentStore.class),
             Mockito.mock(CashfreePayments.class),
-            wallets);
+            wallets,
+            Mockito.mock(in.medmate.pharmacy_server.billing.web.OnlineInvoiceService.class));
 
     @Test
     void aDeliveredOrderCreditsTheLockedEarn() {

@@ -22,6 +22,7 @@ import {
   appliesLabel,
   discountLabel,
   offerAccess,
+  offerWindowLabel,
   payload,
   type Offer,
   type OfferDraft,
@@ -36,6 +37,7 @@ export function OffersPage() {
   const [removeOffer, removeState] = useDeleteOfferMutation();
   const [dialog, setDialog] = useState<Offer | "create" | null>(null);
   const [removing, setRemoving] = useState<Offer | null>(null);
+  const [activating, setActivating] = useState<Offer | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "paused">("all");
   const offers = list.data?.offers ?? [];
@@ -51,6 +53,10 @@ export function OffersPage() {
   const dialogError = saveError.isError
     ? problemMessage(saveError.error, "Could not save the offer")
     : null;
+  const toggleError =
+    dialog == null && activating == null && updateState.isError
+      ? problemMessage(updateState.error, "Could not update the offer")
+      : null;
 
   async function save(draft: OfferDraft) {
     const body = payload(draft);
@@ -62,6 +68,23 @@ export function OffersPage() {
     } catch {
       return;
     }
+  }
+
+  async function setActive(offer: Offer, active: boolean) {
+    try {
+      await updateOffer({ id: offer.id, body: { active } }).unwrap();
+      setActivating(null);
+    } catch {
+      return;
+    }
+  }
+
+  function requestToggle(offer: Offer, next: boolean) {
+    if (next) {
+      setActivating(offer);
+      return;
+    }
+    void setActive(offer, false);
   }
 
   async function confirmDelete() {
@@ -114,6 +137,11 @@ export function OffersPage() {
           {problemMessage(list.error, "Could not load offers")}
         </Text>
       ) : null}
+      {toggleError ? (
+        <Text role="alert" className="mb-3 text-[12.5px] font-bold text-rose">
+          {toggleError}
+        </Text>
+      ) : null}
       {!list.isError && offers.length === 0 ? (
         <Box className="flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm">
           <Box className="px-5 py-9 text-center text-muted">
@@ -138,7 +166,8 @@ export function OffersPage() {
               offer={offer}
               canUpdate={access.update}
               canDelete={access.delete}
-              onToggle={() => void updateOffer({ id: offer.id, body: { active: !offer.active } })}
+              toggling={updateState.isLoading}
+              onToggle={(next) => requestToggle(offer, next)}
               onEdit={() => setDialog(offer)}
               onDelete={() => setRemoving(offer)}
             />
@@ -154,6 +183,47 @@ export function OffersPage() {
           onClose={() => setDialog(null)}
           onSave={(draft) => void save(draft)}
         />
+      ) : null}
+      {activating ? (
+        <Box
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-6 backdrop-blur-[3px]"
+          onClick={() => setActivating(null)}
+        >
+          <Box
+            role="dialog"
+            aria-modal="true"
+            aria-label="Turn this offer on?"
+            className="w-full max-w-[420px] rounded-lg bg-paper p-5 shadow-pop"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Heading level={3} className="text-[17px]">
+              Turn this offer on?
+            </Heading>
+            <Text className="mt-2 text-[13.5px] text-ink-2">
+              {activating.title} · {discountLabel(activating.type, activating.value)}
+            </Text>
+            <Text className="mt-1.5 text-[12.5px] text-muted">
+              {offerWindowLabel(activating.startsAt, activating.endsAt)}
+            </Text>
+            {updateState.isError ? (
+              <Text role="alert" className="mt-3 text-[12.5px] font-bold text-rose">
+                {problemMessage(updateState.error, "Could not update the offer")}
+              </Text>
+            ) : null}
+            <Stack direction="row" justify="end" className="mt-5 gap-2.5">
+              <Button type="button" variant="ghost" onClick={() => setActivating(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={updateState.isLoading}
+                onClick={() => void setActive(activating, true)}
+              >
+                Go live
+              </Button>
+            </Stack>
+          </Box>
+        </Box>
       ) : null}
       {removing ? (
         <Box
@@ -200,6 +270,7 @@ function OfferCard({
   offer,
   canUpdate,
   canDelete,
+  toggling,
   onToggle,
   onEdit,
   onDelete,
@@ -207,7 +278,8 @@ function OfferCard({
   offer: Offer;
   canUpdate: boolean;
   canDelete: boolean;
-  onToggle: () => void;
+  toggling: boolean;
+  onToggle: (next: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -226,14 +298,15 @@ function OfferCard({
           {canUpdate ? (
             <Button
               type="button"
-              aria-label="Toggle offer"
+              aria-label={`Toggle ${offer.title}`}
+              disabled={toggling}
               className={cn(
-                "relative h-[22px] w-[38px] shrink-0 rounded-full border-0 p-0 shadow-none after:absolute after:top-0.5 after:left-0.5 after:h-[18px] after:w-[18px] after:rounded-full after:bg-white after:shadow-[0_1px_3px_rgba(0,0,0,0.22)] after:transition after:content-['']",
+                "relative h-[22px] w-[38px] shrink-0 rounded-full border-0 p-0 shadow-none after:absolute after:top-0.5 after:left-0.5 after:h-[18px] after:w-[18px] after:rounded-full after:bg-white after:shadow-[0_1px_3px_rgba(0,0,0,0.22)] after:transition after:content-[''] disabled:opacity-50",
                 offer.active
                   ? "bg-mid after:translate-x-4 hover:bg-mid"
                   : "bg-[#cddcd3] hover:bg-[#cddcd3]",
               )}
-              onClick={onToggle}
+              onClick={() => onToggle(!offer.active)}
             />
           ) : null}
         </Stack>
@@ -260,6 +333,9 @@ function OfferCard({
             {appliesLabel(offer.scope)}
           </Text>{" "}
           · {offer.itemCount} items
+        </Text>
+        <Text className="mt-1.5 text-[12.5px] text-muted">
+          {offerWindowLabel(offer.startsAt, offer.endsAt)}
         </Text>
       </Box>
       <Stack

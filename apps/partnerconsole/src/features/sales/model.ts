@@ -1,5 +1,7 @@
 export type SaleChannel = "counter" | "online";
 
+export type SalePaymentStatus = "paid" | "unpaid" | "cancelled";
+
 export type SaleRow = {
   id: string;
   type: "sale" | "return";
@@ -7,6 +9,7 @@ export type SaleRow = {
   patientName: string;
   patientPhone?: string;
   payMode?: string | null;
+  paymentStatus?: SalePaymentStatus | null;
   channel?: SaleChannel | null;
   recordedAt: string;
   items: number;
@@ -37,6 +40,7 @@ export type SaleDocument = {
   prescribedBy: string | null;
   prescriptionNumber: string | null;
   payMode: string | null;
+  paymentStatus?: SalePaymentStatus | null;
   channel?: SaleChannel | null;
   recordedAt: string;
   subtotal: string | null;
@@ -89,10 +93,15 @@ export function channelTone(channel: SaleChannel | null | undefined) {
   return channel === "online" ? "bg-wash text-mid" : "bg-gray-pill text-muted";
 }
 
-export function payLabel(mode: string | null | undefined) {
-  if (mode === "cash") return "Cash";
-  if (mode === "credit") return "Credit";
-  return "—";
+export function payLabel(
+  mode: string | null | undefined,
+  status: SalePaymentStatus | null | undefined = "paid",
+) {
+  if (status === "cancelled") return "Cancelled";
+  const method = mode === "cash" ? "Cash" : mode === "credit" ? "Credit" : null;
+  if (!method) return "—";
+  if (status === "unpaid") return `${method} – Unpaid`;
+  return `${method} – Paid`;
 }
 
 export function filterSales(rows: SaleRow[], query: string): SaleRow[] {
