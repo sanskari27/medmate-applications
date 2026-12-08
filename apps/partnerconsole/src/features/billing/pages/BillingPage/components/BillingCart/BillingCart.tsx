@@ -1,21 +1,21 @@
-import type { KeyboardEvent } from "react";
-import type { InventoryProduct } from "@/features/inventory";
-import type { Offer } from "@/features/offers";
-import { EmptyState } from "@/components/feedback/EmptyState";
 import { Box } from "@/components/ui/Box";
+import { Button } from "@/components/ui/Button";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
+import type { InventoryProduct } from "@/features/inventory";
+import type { Offer } from "@/features/offers";
+import type { KeyboardEvent } from "react";
 import { sellableBatches, type CartLine, type DiscountKind } from "../../../../model";
 import { batchLabel, lineFigures, rupee } from "../../billingView";
 
+/** Compact cell control — still uses shared border/focus tokens. */
 export const smallCell =
-  "h-6 w-full rounded-xs border border-line bg-paper px-1.5 text-[11px] text-ink outline-none focus:border-dark focus:shadow-[0_0_0_2px_#1b3d29,0_0_0_4px_rgba(27,61,41,0.16)]";
+  "h-8 w-full rounded-sm border border-line-2 bg-paper px-2 text-[13px] text-ink outline-none focus:border-mid focus:shadow-focus";
 
-const headCell = "px-2 py-1.5 font-bold whitespace-nowrap";
-const bodyCell = "px-2 py-1 align-middle";
-const moneyCell = `${bodyCell} text-right font-mono text-[12px] leading-4 whitespace-nowrap tabular-nums`;
 const stickyHead = "sticky z-20 bg-canvas";
-const stickyBody = "sticky z-[1] bg-paper";
+const headCell = "border-b border-line px-3 py-2 font-bold whitespace-nowrap";
+const bodyCell = "px-3 py-2 align-middle";
+const moneyCell = `${bodyCell} text-right font-display text-[13px] leading-4 whitespace-nowrap tabular-nums`;
 
 export function BillingCart({
   lines,
@@ -51,10 +51,15 @@ export function BillingCart({
   return (
     <Box className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper shadow-sm">
       <Box className="min-h-0 flex-1 overflow-auto">
-        <table aria-label="Cart" className="w-full min-w-[1080px] border-collapse text-left">
-          <thead className="sticky top-0 z-10 bg-canvas text-[10px] font-bold tracking-wide text-faint uppercase">
+        <table
+          aria-label="Cart"
+          className="w-full min-w-[1080px] border-collapse text-left text-[13px]"
+        >
+          <thead className="sticky top-0 z-10 bg-canvas text-[11px] font-bold tracking-wide text-muted uppercase">
             <tr>
-              <th className={`${headCell} ${stickyHead} left-0 w-9 min-w-9 shadow-[1px_0_0_var(--color-line)]`}>
+              <th
+                className={`${headCell} ${stickyHead} left-0 w-9 min-w-9 shadow-[1px_0_0_var(--color-line)]`}
+              >
                 #
               </th>
               <th
@@ -72,7 +77,7 @@ export function BillingCart({
               <th className={`${headCell} text-right`}>GST</th>
               <th className={`${headCell} text-right`}>Discount</th>
               <th className={`${headCell} text-right`}>Amount</th>
-              <th className={`${headCell} w-9 text-center`} />
+              <th className={`${headCell} w-10 text-center`} />
             </tr>
           </thead>
           <tbody>
@@ -89,17 +94,13 @@ export function BillingCart({
                   data-line-key={line.key}
                   className="group border-t border-line align-middle focus-within:bg-wash-2"
                 >
-                  <td
-                    className={`${bodyCell} ${stickyBody} left-0 w-9 min-w-9 text-center font-mono text-[11px] text-faint shadow-[1px_0_0_var(--color-line)] group-focus-within:bg-wash-2`}
-                  >
+                  <td className={`${bodyCell} text-center font-mono text-[12px] text-muted`}>
                     {index + 1}
                   </td>
-                  <td
-                    className={`${bodyCell} ${stickyBody} left-9 min-w-[180px] shadow-[1px_0_0_var(--color-line)] group-focus-within:bg-wash-2`}
-                  >
-                    <Text as="span" className="block truncate text-[12px] leading-4 font-bold">
+                  <td className={bodyCell}>
+                    <Text as="span" className="block truncate text-[13px] leading-4 font-bold">
                       {name}{" "}
-                      <Text as="span" className="font-medium text-faint">
+                      <Text as="span" className="font-medium text-muted">
                         {line.productId}
                       </Text>
                     </Text>
@@ -131,22 +132,22 @@ export function BillingCart({
                       onChange={(event) => onQtyChange(line, event.target.value, max)}
                       onBlur={() => onQtyBlur(line.key)}
                       onKeyDown={(event) => onQtyKey(event, line, max)}
-                      className={`${smallCell} !w-12 text-center font-mono font-bold tabular-nums`}
+                      className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
                     />
                   </td>
                   <td className={moneyCell}>{view ? rupee(view.gross) : "—"}</td>
                   <td className={`${moneyCell} text-dark`}>
                     {view?.offer ? (
                       <>
-                        <span className="block truncate text-[11px] leading-4 font-bold text-ink">
+                        <span className="block truncate text-[12px] leading-4 font-bold text-ink">
                           {view.offer.title}
                         </span>
-                        <span className="block text-[11px] leading-4">
+                        <span className="block text-[12px] leading-4">
                           -{rupee(view.offerDiscount)}
                         </span>
                       </>
                     ) : (
-                      <span className="text-faint">—</span>
+                      <span className="text-muted">—</span>
                     )}
                   </td>
                   <td className={bodyCell}>
@@ -159,7 +160,7 @@ export function BillingCart({
                         onChange={(event) =>
                           onDiscountType(line, event.target.value as DiscountKind)
                         }
-                        className={`${smallCell} !w-14`}
+                        className={`${smallCell} !w-16`}
                       >
                         <option value="none">None</option>
                         <option value="percent">%</option>
@@ -172,7 +173,7 @@ export function BillingCart({
                         inputMode="decimal"
                         value={line.discountValue}
                         onChange={(event) => onDiscountValue(line, Number(event.target.value))}
-                        className={`${smallCell} !w-12 font-mono tabular-nums`}
+                        className={`${smallCell} !w-14 font-mono tabular-nums`}
                         disabled={line.discountType === "none"}
                       />
                     </Stack>
@@ -183,7 +184,7 @@ export function BillingCart({
                     {view ? (
                       <>
                         <span className="block leading-4">{rupee(view.gst)}</span>
-                        <span className="block text-[10px] leading-4 text-faint">{view.rate}%</span>
+                        <span className="block text-[11px] leading-4 text-muted">{view.rate}%</span>
                       </>
                     ) : (
                       "—"
@@ -195,18 +196,20 @@ export function BillingCart({
                   <td className={`${moneyCell} font-bold text-ink`}>
                     {view ? rupee(view.net) : "—"}
                   </td>
-                  <td className="px-1 py-1 text-center">
-                    <button
+                  <td className="px-1 py-2 text-center">
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       aria-label={`Remove ${name}`}
                       data-line-key={line.key}
                       data-col="delete"
                       title="Remove row (Alt+Backspace)"
-                      className="grid h-7 w-7 place-items-center rounded-xs text-[16px] leading-none text-faint outline-none hover:bg-rose-bg hover:text-rose focus:shadow-[0_0_0_2px_#1b3d29]"
+                      className="h-8 w-8 px-0 text-[16px] leading-none text-muted hover:bg-rose-bg hover:text-rose"
                       onClick={() => onRemove(line.key)}
                     >
                       ×
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               );
@@ -214,18 +217,18 @@ export function BillingCart({
           </tbody>
         </table>
         {lines.length === 0 ? (
-          <Box className="p-3">
-            <EmptyState
-              compact
-              title="No items in this bill"
-              body="Search for a product and press Enter. F3 jumps back to search."
-              className="border-line bg-canvas"
-            />
+          <Box className="px-3 py-10 text-center">
+            <Text as="span" className="block text-[13.5px] font-semibold">
+              No items in this bill
+            </Text>
+            <Text as="span" className="mt-1 block text-[12.5px] text-muted">
+              Type in search and press Enter. F3 jumps back to search.
+            </Text>
           </Box>
         ) : null}
       </Box>
-      <Box className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-canvas px-2.5 py-1 text-[10px] text-muted">
-        <Text as="span" className="font-mono text-[10px] tabular-nums">
+      <Box className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-canvas px-3 py-2 text-[12px] text-muted">
+        <Text as="span" className="font-mono text-[12px] tabular-nums">
           Rows {lines.length} · Units {units}
           {loading ? " · Loading stock…" : ""}
         </Text>
@@ -235,7 +238,7 @@ export function BillingCart({
         <Text
           as="span"
           role="status"
-          className={`text-[10px] ${notice ? "text-rose" : "text-dark"}`}
+          className={`text-[12px] ${notice ? "text-rose" : "text-dark"}`}
         >
           {notice ?? "F3 search · Tab next cell · +/− quantity"}
         </Text>
