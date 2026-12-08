@@ -170,7 +170,7 @@ describe("InvoiceSettingsPage", () => {
     const roll = document.querySelector("[data-template='thermal']");
     expect(roll?.className).toContain("w-[80mm]");
     expect(roll?.className).not.toContain("min-h-[297mm]");
-    fireEvent.click(screen.getByRole("button", { name: "Show logo on invoice" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show logo on invoice" }));
     expect(screen.queryByRole("img", { name: "logo" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Print sample" }));
     expect(print).toHaveBeenCalledOnce();
