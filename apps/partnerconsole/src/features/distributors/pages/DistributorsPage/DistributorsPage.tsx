@@ -174,7 +174,7 @@ export function DistributorsPage() {
                 ].map((heading) => (
                   <th
                     key={heading || "actions"}
-                    className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
                   >
                     {heading}
                   </th>
@@ -202,9 +202,11 @@ export function DistributorsPage() {
                   </td>
                   <td className="border-t border-line px-3.5 py-3">
                     <Text className="font-semibold">{distributor.contactPerson || "—"}</Text>
-                    <Text className="flex items-center gap-1 text-[11.5px] text-muted">
-                      <IconPhone size={12} /> {distributor.phone}
-                    </Text>
+                    {distributor.phone ? (
+                      <Text className="flex items-center gap-1 text-[11.5px] text-muted">
+                        <IconPhone size={12} /> {distributor.phone}
+                      </Text>
+                    ) : null}
                     {distributor.email ? (
                       <Text className="flex items-center gap-1 text-[11.5px] text-muted">
                         <IconMail size={12} /> {distributor.email}
@@ -226,7 +228,7 @@ export function DistributorsPage() {
                   <td className="border-t border-line px-3.5 py-3">
                     <Text
                       as="span"
-                      className={`inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-[11px] font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
                     >
                       <Box className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
                       {distributor.active ? "Active" : "Inactive"}

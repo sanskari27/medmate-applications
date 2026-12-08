@@ -22,7 +22,10 @@ export function Header({ title, sub, onMenu }: HeaderProps) {
         <IconMenu size={18} />
       </Button>
       <Stack className="min-w-0">
-        <Heading level={1} className="truncate text-[19px] font-bold max-[767px]:text-[17px]">
+        <Heading
+          level={1}
+          className="truncate text-[22px] font-bold tracking-[-0.01em] max-[767px]:text-[18px]"
+        >
           {title}
         </Heading>
         <Text

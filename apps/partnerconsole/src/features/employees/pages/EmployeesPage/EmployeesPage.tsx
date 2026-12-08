@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
 import { Heading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { problemMessage, useAuthState } from "@/features/authentication";
@@ -112,9 +113,9 @@ export function EmployeesPage() {
         </Text>
       ) : null}
       <Stack direction="row" align="center" wrap className="mb-4 gap-2">
-        <select
+        <Select
           aria-label="Position"
-          className="w-[170px] rounded-sm border border-line-2 bg-paper px-3 py-[10.5px] text-[13px]"
+          className="w-[170px] text-[13px]"
           value={position}
           onChange={(event: ChangeEvent<HTMLSelectElement>) => setPosition(event.target.value)}
         >
@@ -124,17 +125,17 @@ export function EmployeesPage() {
               {item}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
           aria-label="Status"
-          className="w-[130px] rounded-sm border border-line-2 bg-paper px-3 py-[10.5px] text-[13px]"
+          className="w-[130px] text-[13px]"
           value={status}
           onChange={(event: ChangeEvent<HTMLSelectElement>) => setStatus(event.target.value)}
         >
           <option value="all">All status</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-        </select>
+        </Select>
         <Stack
           direction="row"
           align="center"
@@ -235,7 +236,7 @@ export function EmployeesPage() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
                   >
                     {heading}
                   </th>

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
 import { DateFields } from "@/components/ui/DateFields";
 import { FilterField } from "@/components/ui/FilterField";
-import { Heading } from "@/components/ui/Heading";
+import { usePageChrome } from "@/components/layout/PageChromeContext";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { PageBar } from "@/components/ui/PageBar";
@@ -64,6 +64,13 @@ export function SalesPage() {
   const stats = list.data?.stats ?? statsCache.current;
   const loaded = detail.data?.sale;
   const sale = selectedId && loaded?.id === selectedId ? loaded : null;
+  const chromeTitle =
+    sale?.type === "sale"
+      ? `Invoice ${sale.invoiceNumber}`
+      : sale?.type === "return"
+        ? `Return ${sale.id}`
+        : undefined;
+  usePageChrome(chromeTitle, chromeTitle ? "Sale detail" : undefined);
 
   function close() {
     setReturning(false);
@@ -78,10 +85,11 @@ export function SalesPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4">
-        <Heading level={2}>Billed invoices</Heading>
-        <Text className="text-[13px] text-muted">Every sale, day one to date</Text>
-      </Box>
+      {list.isError ? (
+        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+          {problemMessage(list.error, "Could not load sales")}
+        </Text>
+      ) : null}
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
         <DateFields
           from={register.from}
@@ -149,7 +157,7 @@ export function SalesPage() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className={`bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
+                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>
@@ -170,7 +178,14 @@ export function SalesPage() {
               ) : null}
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td className="border-t border-line px-3.5 py-[11px]">{typeLabel(row.type)}</td>
+                  <td className="border-t border-line px-3.5 py-[11px]">
+                    <Text
+                      as="span"
+                      className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+                    >
+                      {typeLabel(row.type)}
+                    </Text>
+                  </td>
                   <td className="border-t border-line px-3.5 py-[11px]">
                     <Text
                       as="span"
@@ -203,11 +218,12 @@ export function SalesPage() {
                   <td className="border-t border-line px-3.5 py-[11px]">{row.patientName}</td>
                   <td className="border-t border-line px-3.5 py-[11px]">
                     {row.patientPhone ? (
-                      <Button variant="link" asChild>
-                        <Link to={`/patients?q=${encodeURIComponent(row.patientPhone)}`}>
-                          {row.patientPhone}
-                        </Link>
-                      </Button>
+                      <Link
+                        to={`/patients?q=${encodeURIComponent(row.patientPhone)}`}
+                        className="font-semibold text-ink-2 hover:text-ink hover:underline"
+                      >
+                        {row.patientPhone}
+                      </Link>
                     ) : (
                       "—"
                     )}

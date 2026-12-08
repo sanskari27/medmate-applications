@@ -178,7 +178,7 @@ describe("AppRouter", () => {
     expect(await screen.findByText("Loading dashboard")).toBeTruthy();
     expect(screen.getByText("Pharmacy owner")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Manage Users" }));
-    expect(screen.getByText("Staff & access control")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add user" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
   });
@@ -387,17 +387,21 @@ describe("AppRouter", () => {
       .map((button) => button.textContent?.trim());
     expect(names).toEqual([
       "Dashboard",
+      "Counter▾",
       "Billing",
       "Online Orders",
       "Sales",
       "CRM - Patients",
+      "Catalogue▾",
       "Distributors",
       "Purchases",
       "Inventory",
       "Rack & Locations",
       "Offers",
+      "Business▾",
       "Expenses",
       "Reports",
+      "Management▾",
       "Employees",
       "Invoice Settings",
       "Manage Users",
@@ -422,10 +426,10 @@ describe("AppRouter", () => {
     const names = within(nav as HTMLElement)
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
-    expect(names.indexOf("Doctors")).toBe(names.indexOf("CRM - Patients") + 1);
+    expect(names.indexOf("Doctors")).toBe(names.indexOf("CRM - Patients") + 2);
     expect(names.indexOf("Departments")).toBe(names.indexOf("Doctors") + 1);
     expect(names.indexOf("IPD · Wards")).toBe(names.indexOf("Departments") + 1);
-    expect(names.indexOf("Distributors")).toBe(names.indexOf("IPD · Wards") + 1);
+    expect(names.indexOf("Distributors")).toBe(names.indexOf("IPD · Wards") + 2);
     expect(screen.getByText("Hospital")).toBeTruthy();
   });
 
@@ -671,7 +675,8 @@ describe("AppRouter", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("Billing");
+    expect(names[1]).toBe("Counter▾");
+    expect(names[2]).toBe("Billing");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
@@ -686,7 +691,8 @@ describe("AppRouter", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("Sales");
+    expect(names[1]).toBe("Counter▾");
+    expect(names[2]).toBe("Sales");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
@@ -701,7 +707,8 @@ describe("AppRouter", () => {
       .getAllByRole("button")
       .map((button) => button.textContent?.trim());
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("CRM - Patients");
+    expect(names[1]).toBe("Counter▾");
+    expect(names[2]).toBe("CRM - Patients");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 

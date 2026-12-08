@@ -26,12 +26,9 @@ export function ContactCard({
         <Text className="text-[12.5px] text-muted">{detail}</Text>
       </Box>
       {href ? (
-        <a
-          href={href}
-          className="inline-flex h-9 items-center justify-center rounded-sm border border-line-2 bg-paper px-3 text-[13px] font-bold text-ink-2 hover:bg-wash"
-        >
-          {action}
-        </a>
+        <Button variant="secondary" asChild>
+          <a href={href}>{action}</a>
+        </Button>
       ) : (
         <Button variant="secondary" onClick={onClick}>
           {action}

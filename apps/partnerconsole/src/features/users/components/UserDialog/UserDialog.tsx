@@ -68,6 +68,7 @@ export function UserDialog({
     >
       <Box
         role="dialog"
+        aria-modal="true"
         aria-label={title}
         className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
         onClick={(event) => event.stopPropagation()}

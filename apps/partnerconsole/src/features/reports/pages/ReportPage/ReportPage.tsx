@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { usePageChrome } from "@/components/layout/PageChromeContext";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { IconChart, IconDoc, IconPrint } from "@/components/ui/Icon";
@@ -28,6 +29,7 @@ import { useLazyExportReportQuery, useReadReportQuery } from "../../reports.api"
 export function ReportPage() {
   const { reportId = "" } = useParams();
   const meta = REPORT_CATALOG.find((report) => report.id === reportId);
+  usePageChrome(meta?.name, meta ? "Report" : undefined);
   const { session } = useAuthState();
   const canExport = canExportReports(session?.account.pharmacyRole, session?.account.permissions);
   const snapshot = SNAPSHOT_REPORTS.has(reportId);

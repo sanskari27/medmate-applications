@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { FilterChip } from "@/components/ui/FilterChip";
 import {
   IconBox,
   IconDoc,
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
-import { cn } from "@/utils/className";
 import {
   COLUMN_LABEL,
   REPORT_COLUMNS,
@@ -53,19 +52,14 @@ export function ReportsPage() {
             Filter by
           </Text>
           {REPORT_FILTERS.map((name) => (
-            <Button
+            <FilterChip
               key={name}
-              type="button"
-              variant="ghost"
-              aria-pressed={filter === name}
-              className={cn(
-                "h-auto rounded-full px-3.5 py-[7px] text-[12.5px] max-[767px]:min-h-10",
-                filter === name && "border-dark bg-dark text-white hover:bg-dark hover:text-white",
-              )}
+              pressed={filter === name}
+              className="h-auto px-3.5 py-[7px] max-[767px]:min-h-10"
               onClick={() => chooseFilter(name)}
             >
               {name}
-            </Button>
+            </FilterChip>
           ))}
         </Box>
         <Box className="flex-1" />

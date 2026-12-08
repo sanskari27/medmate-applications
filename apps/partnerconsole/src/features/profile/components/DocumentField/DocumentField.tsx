@@ -51,8 +51,8 @@ export function DocumentField({
             {preview ? (
               <img src={preview} alt="" className="h-9 max-w-[72px] object-contain" />
             ) : (
-              <Text as="span" className="truncate text-[12.5px] font-bold">
-                {pdf || stored ? "Attached" : file?.name}
+              <Text as="span" className="truncate text-[12.5px] font-bold text-mid">
+                {pdf || stored ? "File attached" : file?.name}
               </Text>
             )}
             <Button type="button" variant="ghost" size="sm" onClick={open}>
@@ -110,8 +110,8 @@ export function DocumentField({
           {preview ? (
             <img src={preview} alt="" className="max-h-[90px] max-w-[220px] object-contain" />
           ) : (
-            <Text as="span" className="text-[12.5px] font-bold">
-              {pdf || stored ? "Attached" : file?.name}
+            <Text as="span" className="max-w-[220px] truncate text-[12.5px] font-bold text-mid">
+              {pdf || stored ? "File attached" : file?.name}
             </Text>
           )}
           <Button type="button" variant="ghost" size="sm" onClick={open}>

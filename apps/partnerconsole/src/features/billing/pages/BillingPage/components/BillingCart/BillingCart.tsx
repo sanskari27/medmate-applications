@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from "react";
 import type { InventoryProduct } from "@/features/inventory";
 import type { Offer } from "@/features/offers";
+import { EmptyState } from "@/components/feedback/EmptyState";
 import { Box } from "@/components/ui/Box";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
@@ -13,6 +14,8 @@ export const smallCell =
 const headCell = "px-2 py-1.5 font-bold whitespace-nowrap";
 const bodyCell = "px-2 py-1 align-middle";
 const moneyCell = `${bodyCell} text-right font-mono text-[12px] leading-4 whitespace-nowrap tabular-nums`;
+const stickyHead = "sticky z-20 bg-canvas";
+const stickyBody = "sticky z-[1] bg-paper";
 
 export function BillingCart({
   lines,
@@ -51,8 +54,14 @@ export function BillingCart({
         <table aria-label="Cart" className="w-full min-w-[1080px] border-collapse text-left">
           <thead className="sticky top-0 z-10 bg-canvas text-[10px] font-bold tracking-wide text-faint uppercase">
             <tr>
-              <th className={headCell}>#</th>
-              <th className={`${headCell} min-w-[180px]`}>Product</th>
+              <th className={`${headCell} ${stickyHead} left-0 w-9 min-w-9 shadow-[1px_0_0_var(--color-line)]`}>
+                #
+              </th>
+              <th
+                className={`${headCell} ${stickyHead} left-9 min-w-[180px] shadow-[1px_0_0_var(--color-line)]`}
+              >
+                Product
+              </th>
               <th className={`${headCell} min-w-[200px]`}>Batch</th>
               <th className={headCell}>Qty</th>
               <th className={`${headCell} text-right`}>MRP</th>
@@ -78,12 +87,16 @@ export function BillingCart({
                 <tr
                   key={line.key}
                   data-line-key={line.key}
-                  className="border-t border-line align-middle focus-within:bg-wash-2"
+                  className="group border-t border-line align-middle focus-within:bg-wash-2"
                 >
-                  <td className={`${bodyCell} text-center font-mono text-[11px] text-faint`}>
+                  <td
+                    className={`${bodyCell} ${stickyBody} left-0 w-9 min-w-9 text-center font-mono text-[11px] text-faint shadow-[1px_0_0_var(--color-line)] group-focus-within:bg-wash-2`}
+                  >
                     {index + 1}
                   </td>
-                  <td className={bodyCell}>
+                  <td
+                    className={`${bodyCell} ${stickyBody} left-9 min-w-[180px] shadow-[1px_0_0_var(--color-line)] group-focus-within:bg-wash-2`}
+                  >
                     <Text as="span" className="block truncate text-[12px] leading-4 font-bold">
                       {name}{" "}
                       <Text as="span" className="font-medium text-faint">
@@ -201,13 +214,13 @@ export function BillingCart({
           </tbody>
         </table>
         {lines.length === 0 ? (
-          <Box className="px-3 py-8 text-center">
-            <Text as="span" className="block text-[13px] font-semibold">
-              No items in this bill
-            </Text>
-            <Text as="span" className="mt-0.5 block text-[11px] text-muted">
-              Type in search and press Enter. F3 jumps back to search.
-            </Text>
+          <Box className="p-3">
+            <EmptyState
+              compact
+              title="No items in this bill"
+              body="Search for a product and press Enter. F3 jumps back to search."
+              className="border-line bg-canvas"
+            />
           </Box>
         ) : null}
       </Box>
@@ -215,6 +228,9 @@ export function BillingCart({
         <Text as="span" className="font-mono text-[10px] tabular-nums">
           Rows {lines.length} · Units {units}
           {loading ? " · Loading stock…" : ""}
+        </Text>
+        <Text as="span" className="hidden text-[10px] text-faint sm:inline">
+          Scroll sideways for tax columns →
         </Text>
         <Text
           as="span"

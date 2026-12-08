@@ -143,7 +143,7 @@ export function LoginPhase({
 
   return (
     <Stack className="animate-[pd-ob-in_0.25s_ease] motion-reduce:animate-none">
-      <Heading level={2} className="text-[24px]">
+      <Heading level={2} className="font-display text-[1.5rem]">
         {heading}
       </Heading>
       <Text className="mt-1.5 mb-[22px] text-[13.5px] text-muted">{subtitle}</Text>

@@ -203,10 +203,10 @@ describe("PatientsPage", () => {
     });
   });
 
-  it("hides Excel and Collect without patients:update", async () => {
+  it("hides CSV and Collect without patients:update", async () => {
     renderPage(["patients:read"]);
     expect(await screen.findByText("Ada")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Excel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "CSV" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Credit for Ada" }));
     expect(await screen.findByRole("dialog", { name: "Credit for Ada" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();

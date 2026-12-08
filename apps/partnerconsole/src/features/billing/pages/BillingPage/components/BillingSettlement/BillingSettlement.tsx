@@ -140,8 +140,16 @@ export function BillingSettlement({
               selected={payMode === "cash"}
               onSelect={() => onPayMode("cash")}
             />
-            <PayOption label="UPI" />
-            <PayOption label="Card" />
+            <PayOption
+              label="UPI"
+              title="UPI payment is not available on counter billing yet"
+              aria-label="UPI — not available yet"
+            />
+            <PayOption
+              label="Card"
+              title="Card payment is not available on counter billing yet"
+              aria-label="Card — not available yet"
+            />
             <PayOption
               label="Credit"
               selected={payMode === "credit"}
@@ -233,9 +241,10 @@ export function BillingSettlement({
               <Button
                 type="button"
                 variant="primary"
+                size="lg"
                 aria-label="Charge"
                 disabled={!ready || charging}
-                className="h-auto min-w-[96px] flex-col px-3 py-2 text-[13px]"
+                className="h-auto min-w-[96px] flex-col px-3 py-2"
                 onClick={onCharge}
               >
                 Charge
@@ -269,8 +278,12 @@ function Money({
 }) {
   const text = signed && value > 0 ? `-${rupee(value)}` : rupee(value);
   return (
-    <Box className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-baseline gap-2">
-      <Text as="span" className={`truncate text-[11px] ${muted ? "text-faint" : "text-muted"}`}>
+    <Box className="grid min-w-0 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-baseline gap-2">
+      <Text
+        as="span"
+        className={`text-[11px] leading-snug whitespace-normal ${muted ? "text-faint" : "text-muted"}`}
+        title={label}
+      >
         {label}
       </Text>
       <FitText
@@ -285,7 +298,11 @@ function Money({
 function Readout({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <Box className="grid min-w-0 gap-0.5">
-      <Text as="span" className="truncate text-[10px] font-bold tracking-wide text-faint uppercase">
+      <Text
+        as="span"
+        className="text-[10px] leading-snug font-bold tracking-wide text-faint uppercase whitespace-normal"
+        title={label}
+      >
         {label}
       </Text>
       <FitText
@@ -312,14 +329,19 @@ function PayOption({
   label,
   selected,
   onSelect,
+  title,
+  "aria-label": ariaLabel,
 }: {
   label: string;
   selected?: boolean;
   onSelect?: () => void;
+  title?: string;
+  "aria-label"?: string;
 }) {
   const enabled = Boolean(onSelect);
   return (
     <label
+      title={title}
       className={`flex-1 rounded-xs px-2 py-1 text-center text-[12px] font-semibold ${selected ? "bg-dark text-white" : "text-faint"} ${enabled ? "cursor-pointer" : ""}`}
     >
       <input
@@ -328,6 +350,7 @@ function PayOption({
         value={label.toLowerCase()}
         checked={selected === true}
         disabled={!enabled}
+        aria-label={ariaLabel ?? label}
         onChange={() => onSelect?.()}
         className="sr-only"
       />

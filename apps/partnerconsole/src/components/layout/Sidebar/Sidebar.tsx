@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { IconLogout } from "@/components/ui/Icon";
@@ -6,7 +6,7 @@ import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { isNavActive } from "../navMatch";
-import type { SidebarProps } from "./Sidebar.types";
+import type { NavEntry, SidebarProps } from "./Sidebar.types";
 
 function BrandMark() {
   const gradientId = useId().replace(/:/g, "");
@@ -38,6 +38,25 @@ function BrandMark() {
   );
 }
 
+type NavSection = { key: string; label?: string; items: NavEntry[] };
+
+function groupNav(items: NavEntry[]): NavSection[] {
+  const sections: NavSection[] = [];
+  for (const item of items) {
+    if (item.group) {
+      sections.push({ key: item.group, label: item.group, items: [item] });
+      continue;
+    }
+    const last = sections[sections.length - 1];
+    if (!last || !last.label) {
+      sections.push({ key: item.path, label: undefined, items: [item] });
+    } else {
+      last.items.push(item);
+    }
+  }
+  return sections;
+}
+
 export function Sidebar({
   items,
   currentPath,
@@ -48,6 +67,23 @@ export function Sidebar({
   onSignOut,
 }: SidebarProps) {
   const initial = (displayName.trim()[0] || "P").toUpperCase();
+  const sections = useMemo(() => groupNav(items), [items]);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const activeSection = sections.find((section) =>
+      section.items.some((item) => isNavActive(item.path, currentPath)),
+    );
+    if (!activeSection?.label) return;
+    setCollapsed((current) =>
+      current[activeSection.label!] ? { ...current, [activeSection.label!]: false } : current,
+    );
+  }, [currentPath, sections]);
+
+  function toggleGroup(label: string) {
+    setCollapsed((current) => ({ ...current, [label]: !current[label] }));
+  }
+
   return (
     <Stack
       data-slot="app-sidebar"
@@ -71,39 +107,68 @@ export function Sidebar({
         </span>
       </Stack>
       <Stack data-slot="nav" className="min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5">
-        {items.map((item) => {
-          const active = isNavActive(item.path, currentPath);
+        {sections.map((section) => {
+          const isCollapsed = Boolean(section.label && collapsed[section.label]);
+          const hasActive = section.items.some((item) => isNavActive(item.path, currentPath));
           return (
-            <span key={item.path} className="block">
-              {item.group ? (
-                <Text
-                  as="span"
-                  data-slot="nav-section-label"
-                  className="block px-2.5 pt-4 pb-1.5 text-[10px] font-extrabold tracking-[0.14em] text-[#8fd4a87a] uppercase"
+            <span key={section.key} className="block">
+              {section.label ? (
+                <button
+                  type="button"
+                  aria-expanded={!isCollapsed}
+                  onClick={() => toggleGroup(section.label!)}
+                  className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 pt-4 pb-1.5 text-left hover:bg-[#ffffff0a]"
                 >
-                  {item.group}
-                </Text>
+                  <Text
+                    as="span"
+                    data-slot="nav-section-label"
+                    className="block text-[10px] font-extrabold tracking-[0.14em] text-mint/55 uppercase"
+                  >
+                    {section.label}
+                  </Text>
+                  <Text
+                    as="span"
+                    aria-hidden
+                    className={cn(
+                      "text-[10px] font-bold text-mint/50 transition-transform",
+                      isCollapsed ? "-rotate-90" : "rotate-0",
+                      hasActive && isCollapsed && "text-mint",
+                    )}
+                  >
+                    ▾
+                  </Text>
+                </button>
               ) : null}
-              <Button
-                variant="ghost"
-                aria-current={active ? "page" : undefined}
-                onClick={() => onNavigate(item.path)}
-                className={cn(
-                  "relative h-auto w-full justify-start gap-[11px] rounded-sm border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
-                  active &&
-                    "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
-                )}
-              >
-                <Box
-                  className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center",
-                    active ? "opacity-100" : "opacity-80",
-                  )}
-                >
-                  {item.icon}
-                </Box>
-                {item.label}
-              </Button>
+              {isCollapsed ? null : (
+                <span className="block">
+                  {section.items.map((item) => {
+                    const active = isNavActive(item.path, currentPath);
+                    return (
+                      <Button
+                        key={item.path}
+                        variant="ghost"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => onNavigate(item.path)}
+                        className={cn(
+                          "relative h-auto w-full justify-start gap-[11px] rounded-sm border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
+                          active &&
+                            "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
+                        )}
+                      >
+                        <Box
+                          className={cn(
+                            "grid h-5 w-5 shrink-0 place-items-center",
+                            active ? "opacity-100" : "opacity-80",
+                          )}
+                        >
+                          {item.icon}
+                        </Box>
+                        {item.label}
+                      </Button>
+                    );
+                  })}
+                </span>
+              )}
             </span>
           );
         })}
@@ -136,7 +201,7 @@ export function Sidebar({
         </Stack>
         <Text
           as="span"
-          className="block w-full px-3 pt-2 pb-3 text-center text-[10px] leading-[1.5] tracking-[0.01em] text-white/40"
+          className="block w-full px-2 pt-2.5 pb-3.5 text-center text-[10.5px] leading-[1.5] tracking-[0.01em] text-white/45"
         >
           © 2026 Medmate India Technology Private Limited
         </Text>

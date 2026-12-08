@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -106,8 +106,8 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("Expenses")).toBeTruthy();
     expect(screen.getByText("Total spend")).toBeTruthy();
     expect(screen.getByText("GST (ITC eligible)")).toBeTruthy();
-    expect(screen.getAllByText("Last 365 Days")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Create Expense" })).toBeNull();
+    expect(screen.getAllByText("Last 365 Days")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Create expense" })).toBeNull();
     await waitFor(() => expect(requested.some((url) => url.includes("size=25"))).toBe(true));
   });
 
@@ -128,12 +128,13 @@ describe("ExpensesPage", () => {
 
   it("closes the dialog after an expense is saved", async () => {
     renderPage(["expenses:create", "expenses:read"], listed);
-    fireEvent.click(await screen.findByRole("button", { name: "Create Expense" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create expense" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create expense" });
     fireEvent.change(screen.getByLabelText("Paid to (party)"), { target: { value: "Landlord" } });
     fireEvent.change(screen.getByLabelText("Amount ₹ (incl. GST)"), { target: { value: "118" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save expense" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create expense" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Create Expense" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Create expense" })).toBeNull(),
     );
   });
 });

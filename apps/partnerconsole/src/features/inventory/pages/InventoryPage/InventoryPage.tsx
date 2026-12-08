@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { CardLine, FitText } from "@/components/ui/FitText";
+import { FilterChip } from "@/components/ui/FilterChip";
 import { FilterField } from "@/components/ui/FilterField";
 import { Heading } from "@/components/ui/Heading";
 import { Input } from "@/components/ui/Input";
@@ -132,11 +133,12 @@ export function InventoryPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4 flex items-start justify-between gap-4">
-        <Box>
-          <Heading level={2}>Inventory</Heading>
-          <Text className="text-[13px] text-muted">Stock, batches and expiry</Text>
-        </Box>
+      {list.isError ? (
+        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+          {problemMessage(list.error, "Could not load inventory")}
+        </Text>
+      ) : null}
+      <Box className="mb-4 flex items-center justify-end gap-2">
         <Box className="flex gap-2">
           {access.export ? (
             <Button
@@ -176,14 +178,13 @@ export function InventoryPage() {
         <FilterField label="Stock">
           <Stack direction="row" wrap className="gap-2">
             {FILTERS.map((item) => (
-              <Button
+              <FilterChip
                 key={item.id}
-                type="button"
-                variant={filter === item.id ? "primary" : "ghost"}
+                pressed={filter === item.id}
                 onClick={() => register.setQuery({ filter: item.id === "all" ? null : item.id })}
               >
                 {item.label}
-              </Button>
+              </FilterChip>
             ))}
           </Stack>
         </FilterField>
@@ -247,14 +248,25 @@ export function InventoryPage() {
                       >
                         {product.name}
                       </Button>
-                      <Text className="text-[12px] leading-normal text-muted">
+                      <Text className="text-[12px] leading-normal text-ink-2">
                         {subtitle || "—"}
                       </Text>
                     </td>
                     <td className={cn(bodyCell, "font-mono whitespace-nowrap")}>
                       {locationLabel(product)}
                     </td>
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>{product.type ?? "—"}</td>
+                    <td className={cn(bodyCell, "whitespace-nowrap")}>
+                      {product.type ? (
+                        <Text
+                          as="span"
+                          className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+                        >
+                          {product.type}
+                        </Text>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className={cn(bodyCell, "text-right font-semibold")}>{shown.length}</td>
                     <td className={bodyCell}>{expiry ? <ExpiryPill expiry={expiry} /> : "—"}</td>
                     <td

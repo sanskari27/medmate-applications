@@ -97,7 +97,7 @@ export function OnlineOfferDialog({
         justify="between"
         className="border-b border-line px-5 py-4"
       >
-        <Heading id={titleId} level={1} className="text-[17px]">
+        <Heading id={titleId} level={3} className="text-[17px]">
           {creating ? "Create coupon" : "Edit coupon"}
         </Heading>
         <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>

@@ -9,12 +9,12 @@ import { formatDayText, idCardValidThrough, type Employee, type Workplace } from
 import { code128Bars } from "../../barcode";
 
 const ACCENTS = [
-  { key: "Forest", className: "!bg-[linear-gradient(135deg,#1B3D29,#2F7D52)]" },
-  { key: "Teal", className: "!bg-[linear-gradient(135deg,#0f3a3f,#1f7d8c)]" },
-  { key: "Blue", className: "!bg-[linear-gradient(135deg,#16305e,#2563EB)]" },
+  { key: "Forest", className: "!bg-[linear-gradient(135deg,var(--color-dark),var(--color-mid))]" },
+  { key: "Teal", className: "!bg-[linear-gradient(135deg,#0f3a3f,var(--color-teal))]" },
+  { key: "Blue", className: "!bg-[linear-gradient(135deg,#16305e,var(--color-blue))]" },
   { key: "Violet", className: "!bg-[linear-gradient(135deg,#3a2d6e,#6d4fc4)]" },
   { key: "Slate", className: "!bg-[linear-gradient(135deg,#1f2937,#475569)]" },
-  { key: "Gold", className: "!bg-[linear-gradient(135deg,#6a4a10,#c9922f)]" },
+  { key: "Gold", className: "!bg-[linear-gradient(135deg,#6a4a10,var(--color-gold-d))]" },
 ] as const;
 
 const PRINT_CSS = `@media print {
@@ -47,8 +47,8 @@ export function EmployeeIdCard({
     .slice(0, 2)
     .toUpperCase();
   const cardClass = portrait
-    ? "idc-card relative flex h-[340px] w-[214px] flex-col overflow-hidden rounded-[14px] border border-[#e1ece5] bg-white text-ink shadow-[0_8px_22px_rgba(27,61,41,.16)] print:h-[85.6mm] print:w-[53.98mm] print:border print:border-[#ccc] print:shadow-none"
-    : "idc-card relative flex h-[214px] w-[340px] flex-col overflow-hidden rounded-[14px] border border-[#e1ece5] bg-white text-ink shadow-[0_8px_22px_rgba(27,61,41,.16)] print:h-[53.98mm] print:w-[85.6mm] print:border print:border-[#ccc] print:shadow-none";
+    ? "idc-card relative flex h-[340px] w-[214px] flex-col overflow-hidden rounded-[14px] border border-line bg-paper text-ink shadow-pop print:h-[85.6mm] print:w-[53.98mm] print:border print:border-line-2 print:shadow-none"
+    : "idc-card relative flex h-[214px] w-[340px] flex-col overflow-hidden rounded-[14px] border border-line bg-paper text-ink shadow-pop print:h-[53.98mm] print:w-[85.6mm] print:border print:border-line-2 print:shadow-none";
 
   function chooseLogo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -63,20 +63,20 @@ export function EmployeeIdCard({
 
   return (
     <Box
-      className="fixed inset-0 z-[200] flex items-center justify-center overflow-auto bg-[rgba(15,30,22,.55)] p-5"
+      className="fixed inset-0 z-[200] flex items-center justify-center overflow-auto bg-deep/55 p-5"
       onClick={onClose}
     >
       <style>{PRINT_CSS}</style>
       <Box
         role="dialog"
         aria-label={`Digital Employee ID — ${employee.name}`}
-        className="max-h-[94vh] w-full max-w-[780px] overflow-auto rounded-2xl bg-[#f3f7f4] shadow-[0_24px_60px_rgba(0,0,0,.3)]"
+        className="max-h-[94vh] w-full max-w-[780px] overflow-auto rounded-2xl bg-canvas shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
         <Stack
           direction="row"
           align="center"
-          className="sticky top-0 z-[3] gap-2 border-b border-[#dce7e0] bg-[#f3f7f4] px-4 py-3.5"
+          className="sticky top-0 z-[3] gap-2 border-b border-line bg-canvas px-4 py-3.5"
         >
           <Text className="font-display text-sm font-extrabold text-dark">
             Digital Employee ID — {employee.name}
@@ -93,15 +93,15 @@ export function EmployeeIdCard({
           direction="row"
           align="center"
           wrap
-          className="gap-4 border-b border-[#dce7e0] bg-[#eef4f0] px-4 py-[11px]"
+          className="gap-4 border-b border-line bg-wash px-4 py-[11px]"
         >
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-[#6a8a78] uppercase">
+            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Orientation
             </Label>
             <Stack
               direction="row"
-              className="overflow-hidden rounded-sm border border-[#cfe0d6] bg-white"
+              className="overflow-hidden rounded-sm border border-line-2 bg-paper"
             >
               <Button
                 type="button"
@@ -120,7 +120,7 @@ export function EmployeeIdCard({
             </Stack>
           </Stack>
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-[#6a8a78] uppercase">
+            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Theme
             </Label>
             <Stack direction="row" className="gap-1.5">
@@ -130,9 +130,9 @@ export function EmployeeIdCard({
                   type="button"
                   aria-label={item.key}
                   title={item.key}
-                  className={`!h-6 !w-6 !min-w-6 !rounded-[7px] !border-2 !p-0 !shadow-[0_1px_3px_rgba(0,0,0,.15)] ${item.className} ${
+                  className={`!h-6 !w-6 !min-w-6 !rounded-[7px] !border-2 !p-0 !shadow-sm ${item.className} ${
                     accent.key === item.key
-                      ? "!border-dark !shadow-[0_0_0_2px_#fff,0_0_0_4px_#1B3D29]"
+                      ? "!border-dark !shadow-[0_0_0_2px_var(--color-paper),0_0_0_4px_var(--color-dark)]"
                       : "!border-transparent"
                   }`}
                   onClick={() => setAccent(item)}
@@ -141,7 +141,7 @@ export function EmployeeIdCard({
             </Stack>
           </Stack>
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-[#6a8a78] uppercase">
+            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Logo
             </Label>
             <input
@@ -210,7 +210,7 @@ export function EmployeeIdCard({
                 }
               >
                 <Box
-                  className={`relative grid shrink-0 place-items-center overflow-hidden rounded-sm border border-[#cfe0d6] bg-wash font-display text-[26px] font-extrabold text-mid ${portrait ? "h-[88px] w-[74px]" : "h-[76px] w-[64px]"}`}
+                  className={`relative grid shrink-0 place-items-center overflow-hidden rounded-sm border border-line-2 bg-wash font-display text-[26px] font-extrabold text-mid ${portrait ? "h-[88px] w-[74px]" : "h-[76px] w-[64px]"}`}
                 >
                   {photoSrc ? (
                     <img
@@ -248,7 +248,7 @@ export function EmployeeIdCard({
               <Stack
                 direction="row"
                 justify="between"
-                className="mt-auto border-t border-[#e1ece5] bg-[#F0FAF4] px-3.5 py-[7px]"
+                className="mt-auto border-t border-line bg-wash-2 px-3.5 py-[7px]"
               >
                 <Text as="span" className="!text-[9px] !leading-none !text-muted">
                   Joined {formatDayText(employee.joinedOn || "")}
@@ -297,7 +297,7 @@ export function EmployeeIdCard({
                 />
                 <BackRow compact={portrait} label="Contact" value={workplace.phone || "—"} />
               </Box>
-              <Box className="shrink-0 border-t border-[#e1ece5] bg-white px-3 py-1">
+              <Box className="shrink-0 border-t border-line bg-paper px-3 py-1">
                 <Box className="mb-0.5 flex flex-col items-end !text-[8px] !leading-none !text-muted">
                   <Box className="mb-0.5 block w-[110px] border-t border-faint" />
                   Authorised signatory

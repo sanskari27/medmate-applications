@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
+import { LoadingState } from "@/components/feedback/LoadingState";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Stack } from "@/components/ui/Stack";
@@ -72,8 +73,14 @@ export function InvoiceSettingsPage() {
     }
   }
 
-  if (settings.isError) return <Text>Could not load invoice settings</Text>;
-  if (!draft || !baseline || !settings.data) return <Text>Loading invoice settings</Text>;
+  if (settings.isError) {
+    return (
+      <Text className="text-[12.5px] font-bold text-rose">Could not load invoice settings</Text>
+    );
+  }
+  if (!draft || !baseline || !settings.data) {
+    return <LoadingState label="Loading invoice settings" />;
+  }
   const dirty = isDirty(baseline, draft);
   const review = signatureChanged(draft);
   return (

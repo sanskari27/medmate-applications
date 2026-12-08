@@ -17,6 +17,7 @@ import { ExpenseDialog } from "../../components/ExpenseDialog";
 import {
   EXPENSE_PRESETS,
   canCreateExpense,
+  displayPartyName,
   downloadFile,
   expenseCsv,
   expenseDate,
@@ -160,7 +161,7 @@ export function ExpensesPage() {
         <Box className="flex-1" />
         {canCreate ? (
           <Button type="button" onClick={() => setCreating(true)}>
-            <IconPlus size={16} /> Create Expense
+            <IconPlus size={16} /> Create expense
           </Button>
         ) : null}
       </Stack>
@@ -168,7 +169,6 @@ export function ExpensesPage() {
         <Card label="Expenses" value={String(summary?.count ?? 0)} />
         <Card label="Total spend" value={inr(summary?.total ?? "0.00")} />
         <Card label="GST (ITC eligible)" value={inr(summary?.gst ?? "0.00")} />
-        <Card label="Period" value={range.label} />
       </Box>
       {list.isError ? (
         <Text className="mb-3 text-[13px] text-rose">
@@ -184,7 +184,7 @@ export function ExpensesPage() {
                   (heading) => (
                     <th
                       key={heading}
-                      className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
                     >
                       {heading}
                     </th>
@@ -280,7 +280,7 @@ function ExpenseLine({ row }: { row: ExpenseRow }) {
         {expenseDate(row.spentOn)}
       </td>
       <td className="border-t border-line px-3.5 py-[11px] font-mono font-bold">{row.number}</td>
-      <td className="border-t border-line px-3.5 py-[11px]">{row.party}</td>
+      <td className="border-t border-line px-3.5 py-[11px]">{displayPartyName(row.party)}</td>
       <td className="border-t border-line px-3.5 py-[11px]">
         <Text
           as="span"

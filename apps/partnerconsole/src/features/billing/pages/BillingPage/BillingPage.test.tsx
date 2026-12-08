@@ -198,8 +198,13 @@ describe("BillingPage", () => {
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect((screen.getByRole("radio", { name: "UPI" }) as HTMLInputElement).disabled).toBe(true);
-    expect((screen.getByRole("radio", { name: "Card" }) as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("radio", { name: "UPI — not available yet" }) as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("radio", { name: "Card — not available yet" }) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
     expect((screen.getByRole("radio", { name: "Cash" }) as HTMLInputElement).checked).toBe(true);
   });
 

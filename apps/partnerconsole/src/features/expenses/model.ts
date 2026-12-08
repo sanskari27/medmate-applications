@@ -88,6 +88,19 @@ export function payLabel(mode: PaymentMode) {
   return PAYMENT_MODES.find((item) => item.value === mode)?.label ?? mode;
 }
 
+/** Display-only title case for party names; keeps short acronyms (QA, GST) and digit tokens. */
+export function displayPartyName(value: string) {
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  if (!trimmed) return trimmed;
+  return trimmed
+    .split(" ")
+    .map((word) => {
+      if (/^[A-Z0-9]+$/.test(word) && (word.length <= 3 || /\d/.test(word))) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
 export function kolkataDate(now: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
