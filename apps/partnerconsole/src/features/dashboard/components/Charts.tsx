@@ -184,33 +184,33 @@ function GroupedBars({
   const max = Math.max(...buckets.flatMap((bucket) => [bucket.cash, bucket.credit]), 1);
   const yTicks = [max, max / 2, 0];
   return (
-    <Box className="pt-2">
-      <Box className="mb-2 flex flex-wrap justify-center gap-4">
-        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+    <Box>
+      <Box className="mb-1.5 flex flex-wrap justify-center gap-3">
+        <Text className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-gold" />
           Cash
         </Text>
-        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+        <Text className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
           Credit
         </Text>
       </Box>
-      <Box className="flex gap-1">
-        <Box className="relative h-[140px] w-12 shrink-0">
+      <Box className="flex items-stretch gap-2">
+        <Box className="relative h-[120px] w-[4.25rem] shrink-0 self-start">
           {yTicks.map((tick) => (
             <Text
               key={tick}
-              className="absolute right-0 -translate-y-1/2 text-xs font-bold text-muted"
+              className="absolute right-0 -translate-y-1/2 text-right text-[10px] font-bold text-muted tabular-nums"
               style={{ bottom: `${(tick / max) * 100}%` }}
             >
               {format(tick)}
             </Text>
           ))}
         </Box>
-        <Box className="flex h-[140px] min-w-0 flex-1 items-end gap-2 overflow-x-auto">
+        <Box className="flex min-w-0 flex-1 items-end gap-1.5 overflow-x-auto pb-0">
           {buckets.map((bucket) => (
-            <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
-              <Box className="flex h-full w-full items-end gap-1">
+            <Box key={bucket.label} className="flex min-w-7 flex-1 flex-col items-center gap-1">
+              <Box className="flex h-[120px] items-end justify-center gap-0.5">
                 <Box
                   className="w-2.5 rounded-t-[3px] bg-gold"
                   style={{ height: `${(bucket.cash / max) * 100}%` }}
@@ -222,7 +222,7 @@ function GroupedBars({
                   title={`Credit: ${format(bucket.credit)}`}
                 />
               </Box>
-              <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
+              <Text className="text-[11px] font-bold text-muted">{bucket.label}</Text>
             </Box>
           ))}
         </Box>
