@@ -72,7 +72,8 @@ public class OnlineInvoiceService {
                     batch.expiry(),
                     batch.qty(),
                     batch.mrp(),
-                    batch.gst()));
+                    batch.gst(),
+                    batch.hsn()));
         }
         OnlineInvoiceRules.Quote quote = OnlineInvoiceRules.quote(orderLines, batches, request.paymentMethod());
         if (quote.problem() != null) {

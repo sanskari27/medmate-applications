@@ -5,6 +5,7 @@ import in.medmate.pharmacy_server.billing.BillRules;
 import in.medmate.pharmacy_server.billing.store.BillStore;
 import in.medmate.pharmacy_server.identity.access.Access;
 import in.medmate.pharmacy_server.identity.access.AccountPrincipal;
+import in.medmate.pharmacy_server.identity.access.PharmacyRole;
 import in.medmate.pharmacy_server.identity.pharmacy.InvoiceNumbers;
 import in.medmate.pharmacy_server.offers.ActiveOffers;
 import in.medmate.pharmacy_server.shared.error.ApiProblem;
@@ -47,12 +48,13 @@ public class BillService {
         if (!stock.lockPharmacy(pharmacyId)) {
             throw missingPharmacy();
         }
-        BillRules.Prepared prepared = BillRules.prepare(body);
+        BigDecimal cap = BillRules.discountCap(actor.pharmacyRole() == PharmacyRole.OWNER);
+        BillRules.Prepared prepared = BillRules.prepare(body, cap);
         if (prepared.problem() != null) {
             throw problem(prepared.problem());
         }
         BillRules.Priced priced = BillRules.price(
-                prepared.request(), stockLines(pharmacyId), offerLines(pharmacyId), YearMonth.now(ZONE));
+                prepared.request(), stockLines(pharmacyId), offerLines(pharmacyId), YearMonth.now(ZONE), cap);
         if (priced.problem() != null) {
             throw problem(priced.problem());
         }
@@ -114,7 +116,9 @@ public class BillService {
                     batch.expiry(),
                     batch.qty(),
                     batch.mrp(),
-                    batch.gst()));
+                    batch.gst(),
+                    batch.hsn(),
+                    batch.rate()));
         }
         return lines;
     }
@@ -146,7 +150,8 @@ public class BillService {
                 line.gst(),
                 line.offerId(),
                 line.offerTitle(),
-                money(line.discount()));
+                money(line.discount()),
+                line.hsn());
     }
 
     private static String money(BigDecimal value) {

@@ -83,6 +83,7 @@ class SaleControllerTest {
                         any(),
                         anyString(),
                         anyString(),
+                        anyString(),
                         nullable(LocalDate.class),
                         nullable(LocalDate.class),
                         anyInt(),
@@ -93,6 +94,7 @@ class SaleControllerTest {
     void theListKeepsWholeMonthStatsBesideThePage() throws Exception {
         when(store.salePage(
                         any(),
+                        anyString(),
                         anyString(),
                         anyString(),
                         nullable(LocalDate.class),
@@ -116,6 +118,7 @@ class SaleControllerTest {
                         any(),
                         anyString(),
                         anyString(),
+                        anyString(),
                         nullable(LocalDate.class),
                         nullable(LocalDate.class),
                         anyInt(),
@@ -127,6 +130,7 @@ class SaleControllerTest {
                         .param("from", "2025-05-13")
                         .param("to", "2025-05-13")
                         .param("type", "sale")
+                        .param("channel", "online")
                         .param("q", "BATCH001")
                         .principal(staff("sales:read")))
                 .andExpect(status().isOk());
@@ -135,10 +139,28 @@ class SaleControllerTest {
                         eq(PHARMACY),
                         eq("%batch001%"),
                         eq("sale"),
+                        eq("online"),
                         eq(LocalDate.parse("2025-05-13")),
                         eq(LocalDate.parse("2025-05-13")),
                         eq(25),
                         eq(0));
+    }
+
+    @Test
+    void anUnknownChannelIsRejected() throws Exception {
+        mvc.perform(get("/pharmacy/sales").param("channel", "whatsapp").principal(staff("sales:read")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Channel is not valid."));
+        verify(store, never())
+                .salePage(
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        nullable(LocalDate.class),
+                        nullable(LocalDate.class),
+                        anyInt(),
+                        anyInt());
     }
 
     @Test
@@ -152,6 +174,7 @@ class SaleControllerTest {
         verify(store, never())
                 .salePage(
                         any(),
+                        anyString(),
                         anyString(),
                         anyString(),
                         nullable(LocalDate.class),

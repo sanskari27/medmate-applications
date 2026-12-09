@@ -9,9 +9,17 @@ export const salesApi = createApi({
   endpoints: (build) => ({
     listSales: build.query<
       SaleList,
-      { page: number; size: number; q?: string; from?: string; to?: string; type?: string }
+      {
+        page: number;
+        size: number;
+        q?: string;
+        from?: string;
+        to?: string;
+        type?: string;
+        channel?: string;
+      }
     >({
-      query: ({ page, size, q, from, to, type }) => ({
+      query: ({ page, size, q, from, to, type, channel }) => ({
         url: "/pharmacy/sales",
         params: {
           page,
@@ -20,6 +28,7 @@ export const salesApi = createApi({
           ...(from ? { from } : {}),
           ...(to ? { to } : {}),
           ...(type ? { type } : {}),
+          ...(channel ? { channel } : {}),
         },
       }),
       providesTags: ["Sales"],

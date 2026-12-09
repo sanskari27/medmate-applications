@@ -11,6 +11,7 @@ export type PostedLine = {
   mrp: string;
   unitPrice: string;
   gst: number;
+  hsn?: string | null;
   offerId: string | null;
   offerTitle: string | null;
   discount: string;

@@ -42,7 +42,7 @@ function customerName(row: OnlineOrder) {
 }
 
 export function OnlineOrdersPage() {
-  const list = useListOnlineOrdersQuery();
+  const list = useListOnlineOrdersQuery(undefined, { pollingInterval: 10_000 });
   const orders = list.data?.orders ?? [];
 
   if (list.isLoading && !list.data) {

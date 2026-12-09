@@ -13,7 +13,18 @@ describe("computeInvoice", () => {
   it("keeps the customer payable, including the coupon and delivery fees", () => {
     const adjustments = onlineAdjustments("270.00", "20.00", "265.40");
     const totals = computeInvoice(
-      [{ name: "Crocin", batchNo: "B1", expiry: "2099-01", qty: 3, mrp: 100, price: 90, gst: 12 }],
+      [
+        {
+          name: "Crocin",
+          hsn: "300490",
+          batchNo: "B1",
+          expiry: "2099-01",
+          qty: 3,
+          mrp: 100,
+          price: 90,
+          gst: 12,
+        },
+      ],
       adjustments.discount,
       adjustments,
     );

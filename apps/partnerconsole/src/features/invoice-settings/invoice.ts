@@ -1,5 +1,6 @@
 export type InvoiceLine = {
   name: string;
+  hsn: string;
   batchNo: string;
   expiry: string;
   qty: number;
@@ -44,6 +45,7 @@ export const FOOTER_NOTE = "Thank you — get well soon! Powered by Namma MedMat
 export const SAMPLE_LINES: InvoiceLine[] = [
   {
     name: "Paracetamol 500mg",
+    hsn: "300490",
     batchNo: "PRE-12",
     expiry: "12/2027",
     qty: 2,
@@ -53,6 +55,7 @@ export const SAMPLE_LINES: InvoiceLine[] = [
   },
   {
     name: "Cetirizine 10mg",
+    hsn: "300450",
     batchNo: "PRE-7",
     expiry: "06/2027",
     qty: 1,

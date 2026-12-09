@@ -160,11 +160,9 @@ export function chooseBatch(
     (line) => line.key !== key && line.productId === current.productId && line.batchNo === batchNo,
   );
   if (!other) {
-    return lines.map((line) =>
-      line.key === key ? { ...line, batchNo, qty: Math.min(line.qty, batch.qty) } : line,
-    );
+    return lines.map((line) => (line.key === key ? { ...line, batchNo } : line));
   }
-  const qty = Math.min(other.qty + current.qty, batch.qty);
+  const qty = other.qty + current.qty;
   return lines
     .filter((line) => line.key !== key)
     .map((line) => (line.key === other.key ? { ...line, qty } : line));
@@ -188,13 +186,91 @@ export function cleanDiscount(type: DiscountKind, value: number): Discount {
   if (type === "none" || !Number.isFinite(value) || value <= 0) {
     return { type, value: 0 };
   }
-  const capped = type === "percent" ? Math.min(value, 100) : value;
-  return { type, value: round2(capped) };
+  return { type, value: round2(value) };
 }
 
-export function setQuantity(lines: CartLine[], key: string, qty: number, max: number): CartLine[] {
-  const next = Math.min(Math.max(1, Math.floor(qty)), Math.max(1, max));
-  return lines.map((line) => (line.key === key ? { ...line, qty: next } : line));
+export function discountCap(role: string | null | undefined): number {
+  return role === "owner" ? 100 : 10;
+}
+
+export function priceAfterOffer(offers: Offer[], productId: string, mrp: number): number {
+  const offer = winningOffer(offers, productId, mrp);
+  const unitOff = offer ? unitSaving(offer, mrp) : 0;
+  return round2(mrp - unitOff);
+}
+
+export function lineDiscountProblem(
+  role: string | null | undefined,
+  type: DiscountKind,
+  value: number,
+  afterOffer: number,
+  rate: number,
+): string | null {
+  const cap = discountOverCap(role, type, value, afterOffer);
+  if (cap) return cap;
+  const extra = discountAmount({ type, value }, afterOffer);
+  const unit = round2(afterOffer - extra);
+  if (extra > 0 && (unit <= 0 || (rate > 0 && unit < rate))) return "Discount is below cost";
+  return null;
+}
+
+export function billDiscountProblem(
+  role: string | null | undefined,
+  type: DiscountKind,
+  value: number,
+  net: number,
+  costFloor: number,
+): string | null {
+  const cap = discountOverCap(role, type, value, net);
+  if (cap) return cap;
+  const off = discountAmount({ type, value }, net);
+  const payable = round2(net - off);
+  if (off > 0 && (payable <= 0 || (costFloor > 0 && payable < costFloor))) {
+    return "Discount is below cost";
+  }
+  return null;
+}
+
+function discountOverCap(
+  role: string | null | undefined,
+  type: DiscountKind,
+  value: number,
+  base: number,
+): string | null {
+  if (type === "none" || !Number.isFinite(value) || value <= 0) return null;
+  const cap = discountCap(role);
+  const limit = round2((base * cap) / 100);
+  const asked = type === "percent" ? round2((base * value) / 100) : round2(value);
+  if (type === "percent" && value > cap) return `Discount cannot exceed ${cap}%`;
+  if (asked > limit) return `Discount cannot exceed ${cap}%`;
+  return null;
+}
+
+export function setQuantity(lines: CartLine[], key: string, qty: number): CartLine[] {
+  const next = Math.floor(qty);
+  if (!Number.isFinite(next)) return lines;
+  const stored = Math.max(1, next);
+  return lines.map((line) => (line.key === key ? { ...line, qty: stored } : line));
+}
+
+export type StockWarning = {
+  key: string;
+  message: string;
+  lines: CartLine[] | null;
+};
+
+export function stockWarning(
+  lines: CartLine[],
+  products: InventoryProduct[],
+  today = new Date(),
+): StockWarning | null {
+  for (const line of lines) {
+    const product = products.find((item) => item.productId === line.productId);
+    if (!product) continue;
+    const warning = lineStockWarning(lines, line, product, today);
+    if (warning) return warning;
+  }
+  return null;
 }
 
 export function round2(value: number): number {
@@ -251,7 +327,7 @@ export function includedGst(amount: number, rate: number): GstSplit {
 }
 
 export function discountAmount(discount: Discount, base: number): number {
-  if (discount.type === "percent") return round2((base * Math.min(discount.value, 100)) / 100);
+  if (discount.type === "percent") return round2((base * Math.max(discount.value, 0)) / 100);
   if (discount.type === "flat") return round2(Math.min(Math.max(discount.value, 0), base));
   return 0;
 }
@@ -310,6 +386,84 @@ function unitSaving(offer: Offer, mrp: number): number {
 }
 
 const NO_DISCOUNT_LINE = { discountType: "none" as const, discountValue: 0 };
+
+function lineStockWarning(
+  lines: CartLine[],
+  line: CartLine,
+  product: InventoryProduct,
+  today: Date,
+): StockWarning | null {
+  if (!line.batchNo) return null;
+  const batches = sellableBatches(product, today);
+  const batch = batches.find((item) => item.batchNo === line.batchNo);
+  if (!batch) return null;
+  const room = Math.max(0, batch.qty - reserved(lines, line.productId, line.batchNo, line.key));
+  if (line.qty <= room) return null;
+  let need = line.qty - room;
+  const allocations: { batchNo: string; qty: number }[] = [];
+  for (const other of batches) {
+    if (other.batchNo === line.batchNo) continue;
+    const free = other.qty - reserved(lines, line.productId, other.batchNo, line.key);
+    if (free <= 0) continue;
+    const take = Math.min(free, need);
+    allocations.push({ batchNo: other.batchNo, qty: take });
+    need -= take;
+    if (need === 0) break;
+  }
+  if (need > 0 || allocations.length === 0) {
+    const total = batches.reduce(
+      (sum, item) =>
+        sum + Math.max(0, item.qty - reserved(lines, line.productId, item.batchNo, line.key)),
+      0,
+    );
+    return { key: line.key, message: `Only ${total} in stock`, lines: null };
+  }
+  const add = allocations.map((item) => `${item.qty} from ${item.batchNo}`).join(" and ");
+  return {
+    key: line.key,
+    message: `Only ${room} in this batch — add ${add}?`,
+    lines: applySplit(lines, line, room, allocations),
+  };
+}
+
+function applySplit(
+  lines: CartLine[],
+  line: CartLine,
+  room: number,
+  allocations: { batchNo: string; qty: number }[],
+): CartLine[] {
+  const [first, ...rest] = allocations;
+  if (!first) return lines;
+  const pending = room >= 1 ? allocations : rest;
+  let next =
+    room >= 1
+      ? lines.map((item) => (item.key === line.key ? { ...item, qty: room } : item))
+      : lines.map((item) =>
+          item.key === line.key ? { ...item, batchNo: first.batchNo, qty: first.qty } : item,
+        );
+  for (const allocation of pending) {
+    next = [
+      ...next,
+      {
+        key: nextKey(next),
+        productId: line.productId,
+        batchNo: allocation.batchNo,
+        qty: allocation.qty,
+        ...NO_DISCOUNT_LINE,
+      },
+    ];
+  }
+  return next;
+}
+
+function reserved(lines: CartLine[], productId: string, batchNo: string, exceptKey: string) {
+  return lines.reduce((sum, line) => {
+    if (line.key === exceptKey || line.productId !== productId || line.batchNo !== batchNo) {
+      return sum;
+    }
+    return sum + line.qty;
+  }, 0);
+}
 
 function nextKey(lines: CartLine[]): string {
   const used = lines.reduce((max, line) => {

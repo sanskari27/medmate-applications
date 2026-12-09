@@ -17,6 +17,8 @@ import in.medmate.pharmacy_server.identity.pharmacy.InvoiceNumbers;
 import in.medmate.pharmacy_server.offers.ActiveOffers;
 import in.medmate.pharmacy_server.shared.error.ApiExceptionHandler;
 import in.medmate.pharmacy_server.stock.CounterStock;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -41,7 +43,7 @@ class BillControllerTest {
     @Test
     void readDoesNotPost() throws Exception {
         mvc.perform(post("/pharmacy/bills")
-                        .principal(staff("billing:read"))
+                        .principal(account(PharmacyRole.STAFF, "billing:read"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body()))
                 .andExpect(status().isForbidden())
@@ -54,12 +56,70 @@ class BillControllerTest {
     void createReachesThePharmacy() throws Exception {
         when(stock.lockPharmacy(PHARMACY)).thenReturn(false);
         mvc.perform(post("/pharmacy/bills")
-                        .principal(staff("billing:create"))
+                        .principal(account(PharmacyRole.STAFF, "billing:create"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Pharmacy was not found"));
         verify(store, never()).allocate(PHARMACY);
+    }
+
+    @Test
+    void staffCannotExceedTheDiscountCap() throws Exception {
+        when(stock.lockPharmacy(PHARMACY)).thenReturn(true);
+        when(stock.batches(PHARMACY)).thenReturn(List.of(batch()));
+        when(offers.list(PHARMACY)).thenReturn(List.of());
+        mvc.perform(post("/pharmacy/bills")
+                        .principal(account(PharmacyRole.STAFF, "billing:create"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(discountBody(15)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Discount cannot exceed 10%"));
+        verify(stock, never()).decrement(PHARMACY, "med-a", "B1", 1);
+    }
+
+    @Test
+    void ownerCanDiscountAboveTheStaffCapUntilCost() throws Exception {
+        when(stock.lockPharmacy(PHARMACY)).thenReturn(true);
+        when(stock.batches(PHARMACY)).thenReturn(List.of(batch()));
+        when(offers.list(PHARMACY)).thenReturn(List.of());
+        when(stock.decrement(PHARMACY, "med-a", "B1", 1)).thenReturn(false);
+        mvc.perform(post("/pharmacy/bills")
+                        .principal(account(PharmacyRole.OWNER, "billing:create"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(discountBody(15)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Not enough stock"));
+        mvc.perform(post("/pharmacy/bills")
+                        .principal(account(PharmacyRole.OWNER, "billing:create"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(discountBody(100)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Discount is below cost"));
+    }
+
+    private static CounterStock.Batch batch() {
+        return new CounterStock.Batch(
+                "med-a",
+                "Crocin",
+                "Paracetamol",
+                false,
+                "B1",
+                "2027-06",
+                5,
+                new BigDecimal("30.00"),
+                12,
+                "300490",
+                new BigDecimal("10.00"));
+    }
+
+    private static String discountBody(int percent) {
+        return """
+                {"patientName":"Ada","patientPhone":"9886012345","payMode":"cash",
+                 "discount":{"type":"percent","value":%d},
+                 "lines":[{"productId":"med-a","batchNo":"B1","qty":1}]}
+                """
+                .formatted(percent);
     }
 
     private static String body() {
@@ -69,7 +129,7 @@ class BillControllerTest {
                 """;
     }
 
-    private static AccountAuthentication staff(String... keys) {
+    private static AccountAuthentication account(PharmacyRole role, String... keys) {
         AccountPrincipal principal = new AccountPrincipal(
                 UUID.randomUUID(),
                 "919800000000",
@@ -77,7 +137,7 @@ class BillControllerTest {
                 "Ada",
                 false,
                 PHARMACY,
-                PharmacyRole.STAFF,
+                role,
                 VerificationStatus.APPROVED,
                 null,
                 null,

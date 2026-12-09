@@ -52,7 +52,7 @@ class ReportControllerTest {
         mvc.perform(get("/pharmacy/reports/gstr1/export").principal(staff("reports:export")))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"gstr1.csv\""))
-                .andExpect(content().string(org.hamcrest.Matchers.startsWith("GST slab,Qty,Taxable")));
+                .andExpect(content().string(org.hamcrest.Matchers.startsWith("HSN,GST slab,Qty,Taxable")));
         mvc.perform(get("/pharmacy/reports/gstr1").principal(staff("reports:export")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("Reports cannot be read"));

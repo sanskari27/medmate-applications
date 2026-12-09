@@ -35,6 +35,7 @@ class BillRulesTest {
         assertThat(priced.problem()).isNull();
         assertThat(priced.lines().get(0).offerId()).isEqualTo("OFR-002");
         assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("24.00");
+        assertThat(priced.lines().get(0).hsn()).isEqualTo("300490");
         assertThat(priced.discount()).isEqualByComparingTo("12.00");
         assertThat(priced.payable()).isEqualByComparingTo("48.00");
         assertThat(priced.prescribedBy()).isNull();
@@ -178,28 +179,94 @@ class BillRulesTest {
                                 JSON.readTree(
                                         "{\"patientName\":\"Ada\",\"patientPhone\":\"9886012345\",\"payMode\":\"cash\",\"discount\":{\"type\":\"percent\",\"value\":110},\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}"))
                         .problem())
-                .isEqualTo("Discount is not valid");
+                .isEqualTo("Discount cannot exceed 100%");
     }
 
     @Test
-    void aLinePercentAndABillFlatCannotTakeThePriceBelowZero() throws Exception {
-        BillRules.Prepared prepared = BillRules.prepare(
+    void staffDiscountStopsAtTenPercentAndTheOwnerStopsAtCost() throws Exception {
+        BigDecimal staff = BillRules.discountCap(false);
+        BigDecimal owner = BillRules.discountCap(true);
+        assertThat(staff).isEqualByComparingTo("10");
+        assertThat(owner).isEqualByComparingTo("100");
+
+        assertThat(BillRules.prepare(
+                                JSON.readTree(
+                                        "{\"patientName\":\"Ada\",\"patientPhone\":\"9886012345\",\"payMode\":\"cash\",\"discount\":{\"type\":\"percent\",\"value\":150},\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}"),
+                                staff)
+                        .problem())
+                .isEqualTo("Discount cannot exceed 10%");
+        assertThat(BillRules.prepare(
+                                JSON.readTree(
+                                        "{\"patientName\":\"Ada\",\"patientPhone\":\"9886012345\",\"payMode\":\"cash\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1,\"discount\":{\"type\":\"percent\",\"value\":100}}]}"),
+                                staff)
+                        .problem())
+                .isEqualTo("Discount cannot exceed 10%");
+
+        BillRules.Prepared within = BillRules.prepare(
                 JSON.readTree(
                         """
                 {"patientName":"Ada","patientPhone":"9886012345","payMode":"cash",
-                 "discount":{"type":"flat","value":100},
                  "lines":[{"productId":"med-a","batchNo":"B1","qty":1,"discount":{"type":"percent","value":10}}]}
-                """));
-        BillRules.Priced priced = BillRules.price(
-                prepared.request(),
-                List.of(stock("med-a", "B1", "2027-06", 5, "30.00", 12, false)),
-                List.of(offer("OFR-001", "Ten percent", "pct", "10", "all", null)),
-                MONTH);
-        assertThat(priced.problem()).isNull();
-        assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("24.30");
-        assertThat(priced.extraAmount()).isEqualByComparingTo("24.30");
-        assertThat(priced.payable()).isEqualByComparingTo("0.00");
-        assertThat(priced.discount()).isEqualByComparingTo("30.00");
+                """),
+                staff);
+        BillRules.Priced allowed = BillRules.price(
+                within.request(),
+                List.of(stock("med-a", "B1", "2027-06", 5, "30.00", 12, false, "10.00")),
+                List.of(),
+                MONTH,
+                staff);
+        assertThat(allowed.problem()).isNull();
+        assertThat(allowed.lines().get(0).unitPrice()).isEqualByComparingTo("27.00");
+
+        BillRules.Prepared flat = BillRules.prepare(
+                JSON.readTree(
+                        """
+                {"patientName":"Ada","patientPhone":"9886012345","payMode":"cash",
+                 "lines":[{"productId":"med-a","batchNo":"B1","qty":1,"discount":{"type":"flat","value":5}}]}
+                """),
+                staff);
+        assertThat(BillRules.price(
+                                flat.request(),
+                                List.of(stock("med-a", "B1", "2027-06", 5, "30.00", 12, false, "10.00")),
+                                List.of(),
+                                MONTH,
+                                staff)
+                        .problem())
+                .isEqualTo("Discount cannot exceed 10%");
+
+        BillRules.Prepared hundred = BillRules.prepare(
+                JSON.readTree(
+                        """
+                {"patientName":"Ada","patientPhone":"9886012345","payMode":"cash",
+                 "discount":{"type":"percent","value":100},
+                 "lines":[{"productId":"med-a","batchNo":"B1","qty":1}]}
+                """),
+                owner);
+        assertThat(hundred.problem()).isNull();
+        assertThat(BillRules.price(
+                                hundred.request(),
+                                List.of(stock("med-a", "B1", "2027-06", 5, "30.00", 12, false, "10.00")),
+                                List.of(),
+                                MONTH,
+                                owner)
+                        .problem())
+                .isEqualTo("Discount is below cost");
+
+        BillRules.Prepared ownerLine = BillRules.prepare(
+                JSON.readTree(
+                        """
+                {"patientName":"Ada","patientPhone":"9886012345","payMode":"cash",
+                 "lines":[{"productId":"med-a","batchNo":"B1","qty":1,"discount":{"type":"percent","value":50}}]}
+                """),
+                owner);
+        assertThat(BillRules.price(
+                                ownerLine.request(),
+                                List.of(stock("med-a", "B1", "2027-06", 5, "30.00", 12, false, "20.00")),
+                                List.of(),
+                                MONTH,
+                                owner)
+                        .problem())
+                .isEqualTo("Discount is below cost");
     }
 
     private static BillRules.Adjustment none() {
@@ -216,6 +283,18 @@ class BillRulesTest {
 
     private static BillRules.StockLine stock(
             String productId, String batchNo, String expiry, int qty, String mrp, Integer gst, Boolean prescription) {
+        return stock(productId, batchNo, expiry, qty, mrp, gst, prescription, "0");
+    }
+
+    private static BillRules.StockLine stock(
+            String productId,
+            String batchNo,
+            String expiry,
+            int qty,
+            String mrp,
+            Integer gst,
+            Boolean prescription,
+            String rate) {
         return new BillRules.StockLine(
                 productId,
                 "Crocin Advance",
@@ -225,7 +304,9 @@ class BillRulesTest {
                 expiry,
                 qty,
                 new BigDecimal(mrp),
-                gst);
+                gst,
+                "300490",
+                new BigDecimal(rate));
     }
 
     private static BillRules.Offer offer(

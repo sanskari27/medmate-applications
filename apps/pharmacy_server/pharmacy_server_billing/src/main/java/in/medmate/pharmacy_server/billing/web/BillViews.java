@@ -19,7 +19,8 @@ public final class BillViews {
             int gst,
             String offerId,
             String offerTitle,
-            String discount) {}
+            String discount,
+            String hsn) {}
 
     public record BillView(
             String number,

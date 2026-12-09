@@ -63,4 +63,20 @@ class InventoryRulesTest {
         body.remove("onlineMrp");
         assertThat(InventoryRules.onlinePrice(body).problem()).isEqualTo("Online MRP is not valid");
     }
+
+    @Test
+    void hsnIsFourOrSixDigits() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode body = json.createObjectNode();
+        body.put("hsn", "3004");
+        assertThat(InventoryRules.hsn(body).code()).isEqualTo("3004");
+        body.put("hsn", " 300490 ");
+        assertThat(InventoryRules.hsn(body).code()).isEqualTo("300490");
+        body.put("hsn", "");
+        assertThat(InventoryRules.hsn(body).code()).isNull();
+        assertThat(InventoryRules.hsn(body).problem()).isNull();
+        body.put("hsn", "30049");
+        assertThat(InventoryRules.hsn(body).problem()).isEqualTo("HSN must be 4 or 6 digits");
+        assertThat(InventoryRules.hsn(json.createObjectNode()).problem()).isEqualTo("HSN is required");
+    }
 }

@@ -33,9 +33,15 @@ public class SaleController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String channel) {
         return sales.list(
-                Current.require(authentication), PageQuery.parse(page, size), q, DayRange.parse(from, to), type);
+                Current.require(authentication),
+                PageQuery.parse(page, size),
+                q,
+                DayRange.parse(from, to),
+                type,
+                channel);
     }
 
     @GetMapping("/pharmacy/sales/{id}")

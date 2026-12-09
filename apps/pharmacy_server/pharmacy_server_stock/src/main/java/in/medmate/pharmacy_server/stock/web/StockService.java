@@ -263,6 +263,19 @@ public class StockService {
     }
 
     @Transactional
+    public StockViews.InventoryOne hsn(AccountPrincipal actor, String productId, JsonNode body) {
+        require(actor, InventoryRules.UPDATE, "Inventory cannot be updated");
+        InventoryRules.Hsn code = InventoryRules.hsn(body);
+        if (code.problem() != null) {
+            throw bad(code.problem());
+        }
+        if (stock.updateHsn(actor.pharmacyId(), productId, code.code()) == 0) {
+            throw missingProduct();
+        }
+        return loadedProduct(actor.pharmacyId(), productId);
+    }
+
+    @Transactional
     public StockViews.InventoryOne reorder(AccountPrincipal actor, String productId, JsonNode body) {
         require(actor, InventoryRules.UPDATE, "Inventory cannot be updated");
         Integer level = PurchaseRules.reorder(body);
@@ -764,6 +777,7 @@ public class StockService {
                 product.prescriptionRequired(),
                 money(product.onlineMrp()),
                 money(product.onlinePrice()),
+                product.hsn(),
                 views);
     }
 

@@ -326,7 +326,7 @@ class StockControllerTest {
 
     private static StockStore.ProductRow product(String rack, String rackAlt) {
         return new StockStore.ProductRow(
-                "DR100", "Crocin", null, null, null, null, null, 20, rack, rackAlt, false, null, null);
+                "DR100", "Crocin", null, null, null, null, null, 20, rack, rackAlt, false, null, null, null);
     }
 
     private static StockStore.ProductRow priced(String onlineMrp, String onlinePrice) {
@@ -343,7 +343,8 @@ class StockControllerTest {
                 null,
                 false,
                 new BigDecimal(onlineMrp),
-                new BigDecimal(onlinePrice));
+                new BigDecimal(onlinePrice),
+                null);
     }
 
     private static AccountAuthentication staff(String... keys) {

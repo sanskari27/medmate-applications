@@ -14,7 +14,7 @@ export const REPORT_CATALOG: ReportMeta[] = [
     name: "GSTR-1 (Sales)",
     cat: "favourite",
     fav: true,
-    desc: "Outward supplies, slab-wise",
+    desc: "Outward supplies by HSN, slab-wise",
   },
   {
     id: "pnl",

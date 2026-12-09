@@ -22,6 +22,7 @@ class OnlineInvoiceRulesTest {
         assertThat(quote.lines().get(0).batchNo()).isEqualTo("B-early");
         assertThat(quote.lines().get(0).qty()).isEqualTo(3);
         assertThat(quote.lines().get(0).unitPrice()).isEqualByComparingTo("18.00");
+        assertThat(quote.lines().get(0).hsn()).isEqualTo("300490");
         assertThat(quote.lines().get(1).batchNo()).isEqualTo("B-late");
         assertThat(quote.lines().get(1).qty()).isEqualTo(2);
     }
@@ -65,6 +66,6 @@ class OnlineInvoiceRulesTest {
     private static OnlineInvoiceRules.StockBatch batch(
             String productId, String batchNo, String expiry, int qty, String mrp, int gst) {
         return new OnlineInvoiceRules.StockBatch(
-                productId, "Crocin", null, batchNo, expiry, qty, new BigDecimal(mrp), gst);
+                productId, "Crocin", null, batchNo, expiry, qty, new BigDecimal(mrp), gst, "300490");
     }
 }

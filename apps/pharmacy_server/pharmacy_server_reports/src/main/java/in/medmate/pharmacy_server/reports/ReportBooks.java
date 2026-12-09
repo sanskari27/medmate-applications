@@ -41,7 +41,8 @@ public record ReportBooks(
             int returnedQty,
             BigDecimal unitPrice,
             int gst,
-            BigDecimal batchRate) {}
+            BigDecimal batchRate,
+            String hsn) {}
 
     public record SaleReturn(
             String code, String billNumber, Instant at, LocalDate on, BigDecimal amount, List<SaleReturnLine> lines) {}

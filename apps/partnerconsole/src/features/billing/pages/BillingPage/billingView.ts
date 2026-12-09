@@ -59,6 +59,7 @@ export function billTotals(
   let sgst = 0;
   let gst = 0;
   let units = 0;
+  let floor = 0;
   for (const line of lines) {
     const product = products.find((item) => item.productId === line.productId);
     const batch =
@@ -75,6 +76,9 @@ export function billTotals(
     sgst += view.sgst;
     gst += view.gst;
     units += line.qty;
+    const rate = Number(batch?.rate);
+    const cost = round2((Number.isFinite(rate) ? Math.max(0, rate) : 0) * line.qty);
+    floor += Math.min(view.net, cost);
   }
   const netRounded = round2(net);
   const billOff = discountAmount(billDiscount, netRounded);
@@ -93,6 +97,7 @@ export function billTotals(
     sgst: round2(sgst),
     gst: gstRounded,
     payable,
+    costFloor: round2(floor),
   };
 }
 

@@ -178,8 +178,10 @@ function renderPage(permissions: string[], path = "/") {
         const parsed = new URL(url, "http://localhost");
         const q = (parsed.searchParams.get("q") ?? "").toLowerCase();
         const type = parsed.searchParams.get("type") ?? "";
+        const channel = parsed.searchParams.get("channel") ?? "";
         const sales = list.sales.filter((row) => {
           if (type && row.type !== type) return false;
+          if (channel && row.channel !== channel) return false;
           if (!q) return true;
           return [row.id, row.invoiceNumber, row.patientName, row.type]
             .join(" ")
@@ -191,7 +193,7 @@ function renderPage(permissions: string[], path = "/") {
           sales,
           page: Number(parsed.searchParams.get("page") ?? 1),
           size: 25,
-          total: q || type ? sales.length : 50,
+          total: q || type || channel ? sales.length : 50,
         });
       }
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
@@ -221,8 +223,8 @@ describe("SalesPage", () => {
     expect(screen.getByText("Returns this month")).toBeTruthy();
     expect(screen.getByText("Net this month")).toBeTruthy();
     expect(screen.getByText("Sales minus returns")).toBeTruthy();
-    expect(screen.getByText("Counter")).toBeTruthy();
-    expect(screen.getByText("Online")).toBeTruthy();
+    expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
+    expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
     fireEvent.click(invoices[0]!);
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
@@ -263,6 +265,25 @@ describe("SalesPage", () => {
       expect(requested.some((url) => url.includes("q=nobody") && url.includes("page=1"))).toBe(
         true,
       );
+    });
+  });
+
+  it("asks the server to filter by channel", async () => {
+    renderPage(["sales:read"]);
+    expect((await screen.findAllByText("Online")).some((node) => node.tagName !== "OPTION")).toBe(
+      true,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Sale channel" }), {
+      target: { value: "counter" },
+    });
+    await waitFor(() => {
+      expect(screen.queryAllByText("Online").every((node) => node.tagName === "OPTION")).toBe(true);
+    });
+    expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
+    await waitFor(() => {
+      expect(
+        requested.some((url) => url.includes("channel=counter") && url.includes("page=1")),
+      ).toBe(true);
     });
   });
 

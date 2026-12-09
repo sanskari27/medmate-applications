@@ -81,9 +81,17 @@ export function draftFromOffer(offer: Offer): OfferDraft {
   };
 }
 
+export function percentProblem(draft: OfferDraft): string | null {
+  if (draft.type !== "pct") return null;
+  const value = Number(draft.value);
+  if (!Number.isFinite(value) || value <= 100) return null;
+  return "Percent discount cannot exceed 100";
+}
+
 export function draftIsValid(draft: OfferDraft): boolean {
   if (!draft.title.trim() || !draft.code.trim()) return false;
   if (!money(draft.value)) return false;
+  if (percentProblem(draft)) return false;
   return draft.scope === "all" || draft.target.trim().length > 0;
 }
 

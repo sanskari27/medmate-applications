@@ -24,10 +24,15 @@ import {
   canCharge,
   chargeReady,
   chooseBatch,
+  billDiscountProblem,
   cleanDiscount,
+  lineDiscountProblem,
+  priceAfterOffer,
   round2,
+  sellableBatches,
   setLineDiscount,
   setQuantity,
+  stockWarning,
   type CartLine,
 } from "../../model";
 import { billTotals } from "./billingView";
@@ -60,6 +65,10 @@ export function BillingPage() {
   const linesRef = useRef(cart.lines);
   linesRef.current = cart.lines;
   const seen = useRef(new Map<string, InventoryProduct>());
+  const [restored, setRestored] = useState<InventoryProduct[]>([]);
+  const [restoring, setRestoring] = useState(false);
+  const [loadInventory] = inventoryApi.useLazyListInventoryQuery();
+  for (const item of restored) seen.current.set(item.productId, item);
   for (const item of inventory.data?.products ?? []) seen.current.set(item.productId, item);
   const products = [...seen.current.values()];
   const results = needle.length === 0 ? [] : (inventory.data?.products ?? []);
@@ -85,6 +94,41 @@ export function BillingPage() {
     type: cart.discountType,
     value: cart.discountValue,
   });
+  const role = session?.account.pharmacyRole;
+
+  function refuseLineDiscount(line: CartLine, type: CartLine["discountType"], value: number) {
+    const product = products.find((item) => item.productId === line.productId);
+    const batch =
+      product && line.batchNo
+        ? sellableBatches(product).find((item) => item.batchNo === line.batchNo)
+        : null;
+    const mrp = Number(batch?.mrp);
+    const rate = Number(batch?.rate);
+    const problem = lineDiscountProblem(
+      role,
+      type,
+      value,
+      priceAfterOffer(activeOffers, line.productId, Number.isFinite(mrp) ? mrp : 0),
+      Number.isFinite(rate) ? rate : 0,
+    );
+    if (!problem) return false;
+    setNotice(problem);
+    return true;
+  }
+
+  function refuseBillDiscount(type: CartLine["discountType"], value: number) {
+    const problem = billDiscountProblem(
+      role,
+      type,
+      value,
+      round2(totals.payable + totals.billOff),
+      totals.costFloor,
+    );
+    if (!problem) return false;
+    setNotice(problem);
+    return true;
+  }
+
   const received = Number(cashReceived);
   const change =
     Number.isFinite(received) && received > totals.payable ? round2(received - totals.payable) : 0;
@@ -103,13 +147,13 @@ export function BillingPage() {
     });
   }
 
-  function writeQty(line: CartLine, raw: string, max: number) {
+  function writeQty(line: CartLine, raw: string) {
     const digits = raw.replace(/\D/g, "");
     if (digits === "") {
       setQtyDraft((current) => ({ ...current, [line.key]: "" }));
       return;
     }
-    const next = setQuantity(cart.lines, line.key, Number(digits), max);
+    const next = setQuantity(cart.lines, line.key, Number(digits));
     const stored = next.find((item) => item.key === line.key)?.qty;
     setQtyDraft((current) => ({
       ...current,
@@ -122,6 +166,38 @@ export function BillingPage() {
     focusTarget.current = { key, col };
     setFocusTick((tick) => tick + 1);
   }
+
+  useEffect(() => {
+    const ids = [...new Set(linesRef.current.map((line) => line.productId))].filter(
+      (id) => !seen.current.has(id),
+    );
+    if (ids.length === 0) return;
+    let cancelled = false;
+    setRestoring(true);
+    void Promise.all(
+      ids.map((id) =>
+        loadInventory({ page: 1, size: 8, q: id })
+          .unwrap()
+          .then(
+            (list) =>
+              list.products.find((item) => item.productId.toLowerCase() === id.toLowerCase()) ??
+              null,
+          )
+          .catch(() => null),
+      ),
+    ).then((found) => {
+      if (cancelled) return;
+      const productsFound = found.filter((item): item is InventoryProduct => item != null);
+      if (productsFound.length > 0) setRestored((current) => mergeProducts(current, productsFound));
+      if (productsFound.length < ids.length) {
+        setNotice("A saved item could not be restored. Search for it again, or remove the row.");
+      }
+      setRestoring(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cart.lines, loadInventory]);
 
   useEffect(() => {
     if (cart.posted) return;
@@ -253,7 +329,7 @@ export function BillingPage() {
     if (picked) add(picked);
   }
 
-  function onQtyKey(event: KeyboardEvent<HTMLInputElement>, line: CartLine, max: number) {
+  function onQtyKey(event: KeyboardEvent<HTMLInputElement>, line: CartLine) {
     if (event.key === "Enter" && event.shiftKey) {
       event.preventDefault();
       focusScan();
@@ -267,13 +343,13 @@ export function BillingPage() {
     if (event.key === "+" || event.key === "=") {
       event.preventDefault();
       clearQtyDraft(line.key);
-      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty + 1, max)));
+      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty + 1)));
       return;
     }
     if (event.key === "-" || event.key === "_") {
       event.preventDefault();
       clearQtyDraft(line.key);
-      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty - 1, max)));
+      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty - 1)));
       return;
     }
     if (event.key === "ArrowUp") {
@@ -295,6 +371,10 @@ export function BillingPage() {
 
   async function charge() {
     if (!ready) return;
+    for (const line of cart.lines) {
+      if (refuseLineDiscount(line, line.discountType, line.discountValue)) return;
+    }
+    if (refuseBillDiscount(cart.discountType, cart.discountValue)) return;
     try {
       const response = await createBill({
         patientName: cart.patientName.trim(),
@@ -319,6 +399,13 @@ export function BillingPage() {
 
   const tendered = cashReceived.trim() === "" ? 0 : received;
   const balance = tendered <= 0 ? totals.payable : Math.max(0, round2(totals.payable - tendered));
+  const stock = stockWarning(cart.lines, products);
+
+  function applySplit() {
+    if (!stock?.lines) return;
+    dispatch(linesReplaced(stock.lines));
+    setQtyDraft({});
+  }
 
   return (
     <Box className="flex h-auto min-h-[32rem] flex-col gap-3 min-[1100px]:h-[calc(100dvh-122px)] min-[1100px]:min-h-0">
@@ -351,8 +438,10 @@ export function BillingPage() {
         offers={activeOffers}
         qtyDraft={qtyDraft}
         units={totals.units}
-        loading={inventory.isLoading}
+        loading={inventory.isLoading || restoring}
         notice={notice}
+        stock={stock}
+        onSplit={applySplit}
         onChooseBatch={(line, batchNo) => {
           const product = products.find((item) => item.productId === line.productId);
           if (!product) return;
@@ -362,10 +451,14 @@ export function BillingPage() {
         onQtyBlur={clearQtyDraft}
         onQtyKey={onQtyKey}
         onDiscountType={(line, type) => {
+          if (refuseLineDiscount(line, type, line.discountValue)) return;
+          setNotice(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, type, line.discountValue)));
           if (type !== "none") focusCell(line.key, "special-value");
         }}
         onDiscountValue={(line, value) => {
+          if (refuseLineDiscount(line, line.discountType, value)) return;
+          setNotice(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, line.discountType, value)));
         }}
         onRemove={removeLine}
@@ -388,8 +481,16 @@ export function BillingPage() {
         error={cart.error}
         onPatient={(name, phone) => dispatch(patientSet({ name, phone }))}
         onPrescription={(doctor, number) => dispatch(prescriptionSet({ doctor, number }))}
-        onDiscountType={(type) => dispatch(discountSet(cleanDiscount(type, cart.discountValue)))}
-        onDiscountValue={(value) => dispatch(discountSet(cleanDiscount(cart.discountType, value)))}
+        onDiscountType={(type) => {
+          if (refuseBillDiscount(type, cart.discountValue)) return;
+          setNotice(null);
+          dispatch(discountSet(cleanDiscount(type, cart.discountValue)));
+        }}
+        onDiscountValue={(value) => {
+          if (refuseBillDiscount(cart.discountType, value)) return;
+          setNotice(null);
+          dispatch(discountSet(cleanDiscount(cart.discountType, value)));
+        }}
         onCash={setCashReceived}
         payMode={payMode}
         onPayMode={setPayMode}
@@ -404,6 +505,16 @@ export function BillingPage() {
       ) : null}
     </Box>
   );
+}
+
+function mergeProducts(current: InventoryProduct[], incoming: InventoryProduct[]) {
+  const next = [...current];
+  for (const product of incoming) {
+    const index = next.findIndex((item) => item.productId === product.productId);
+    if (index >= 0) next[index] = product;
+    else next.push(product);
+  }
+  return next;
 }
 
 function cartPosted() {

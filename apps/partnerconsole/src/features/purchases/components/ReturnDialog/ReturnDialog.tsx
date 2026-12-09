@@ -44,9 +44,8 @@ export function ReturnDialog({
   onClose: () => void;
   onReturn: (lines: { position: number; qty: number; freeQty: number }[]) => void;
 }) {
-  const starting = prefill(document.lines);
-  const [qty, setQty] = useState<Record<number, string>>(starting.qty);
-  const [free, setFree] = useState<Record<number, string>>(starting.free);
+  const [qty, setQty] = useState<Record<number, string>>({});
+  const [free, setFree] = useState<Record<number, string>>({});
   const draft = review(document.lines, qty, free);
 
   return (
@@ -119,7 +118,7 @@ export function ReturnDialog({
               Items on this bill
             </Heading>
             <Text variant="caption">
-              Return qty and free start from what is still on this bill and in stock
+              Enter return qty and free. They cannot exceed what is still on this bill and in stock
             </Text>
           </Stack>
           <Box className="min-h-0 flex-1 overflow-auto px-5 pb-3">
@@ -287,28 +286,6 @@ function whole(value: string): number | null {
   if (text === "") return 0;
   if (!/^\d+$/.test(text)) return null;
   return Number(text);
-}
-
-function prefill(lines: PurchaseLine[]): {
-  qty: Record<number, string>;
-  free: Record<number, string>;
-} {
-  const handLeft = new Map<string, number>();
-  const qty: Record<number, string> = {};
-  const free: Record<number, string> = {};
-  for (const line of lines) {
-    const key = `${line.productId}\n${line.batchNo}`;
-    if (!handLeft.has(key)) handLeft.set(key, Math.max(0, line.onHand));
-    let hand = handLeft.get(key) ?? 0;
-    const billed = Math.min(Math.max(0, line.qty - line.returnedQty), hand);
-    hand -= billed;
-    const freeUnits = Math.min(Math.max(0, line.freeQty - line.returnedFree), hand);
-    hand -= freeUnits;
-    handLeft.set(key, hand);
-    qty[line.position] = String(billed);
-    free[line.position] = String(freeUnits);
-  }
-  return { qty, free };
 }
 
 function review(

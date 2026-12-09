@@ -3,11 +3,17 @@ import type { InventoryProduct } from "@/features/inventory";
 import type { Offer } from "@/features/offers";
 import {
   addProduct,
+  chooseBatch,
+  billDiscountProblem,
   discountAmount,
   includedGst,
+  lineDiscountProblem,
   priceLine,
   searchResults,
+  setQuantity,
+  stockWarning,
   winningOffer,
+  type CartLine,
 } from "./model";
 
 const today = new Date("2026-11-12T10:00:00+05:30");
@@ -150,5 +156,78 @@ describe("billing counter math", () => {
     expect(priceLine([], "med-a", 30, 1, { type: "flat", value: 40 }).unitPrice).toBe(0);
     expect(includedGst(27, 12)).toEqual({ gst: 2.89, cgst: 1.45, sgst: 1.44 });
     expect(includedGst(0, 12)).toEqual({ gst: 0, cgst: 0, sgst: 0 });
+  });
+
+  it("rejects a discount above the role cap or below the batch cost", () => {
+    expect(lineDiscountProblem("staff", "percent", 150, 30, 10)).toBe("Discount cannot exceed 10%");
+    expect(lineDiscountProblem("staff", "percent", 100, 30, 10)).toBe("Discount cannot exceed 10%");
+    expect(lineDiscountProblem("staff", "flat", 5, 30, 10)).toBe("Discount cannot exceed 10%");
+    expect(lineDiscountProblem("staff", "percent", 10, 30, 10)).toBeNull();
+    expect(lineDiscountProblem("owner", "percent", 100, 30, 10)).toBe("Discount is below cost");
+    expect(lineDiscountProblem("owner", "percent", 50, 30, 20)).toBe("Discount is below cost");
+    expect(lineDiscountProblem("owner", "percent", 20, 30, 10)).toBeNull();
+    expect(billDiscountProblem("staff", "percent", 100, 27, 10)).toBe("Discount cannot exceed 10%");
+    expect(billDiscountProblem("owner", "percent", 100, 27, 10)).toBe("Discount is below cost");
+    expect(billDiscountProblem("owner", "percent", 10, 27, 10)).toBeNull();
+  });
+
+  it("keeps a quantity past the batch and offers the rest from the next batch", () => {
+    const dolo = product({
+      productId: "dolo",
+      name: "Dolo 650",
+      batches: [
+        { batchNo: "UI-TODAY", expiry: "2027-06", qty: 22, rate: "10.00", mrp: "30.00", gst: 12 },
+        {
+          batchNo: "MLB24D0650",
+          expiry: "2027-01",
+          qty: 18,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+        },
+      ],
+    });
+    const line: CartLine = {
+      key: "line-1",
+      productId: "dolo",
+      batchNo: "MLB24D0650",
+      qty: 1,
+      discountType: "none",
+      discountValue: 0,
+    };
+    const typed = setQuantity([line], "line-1", 25);
+    expect(typed[0]?.qty).toBe(25);
+    expect(setQuantity([line], "line-1", 0)[0]?.qty).toBe(1);
+    expect(stockWarning(typed, [dolo], today)).toEqual({
+      key: "line-1",
+      message: "Only 18 in this batch — add 7 from UI-TODAY?",
+      lines: [
+        { ...line, qty: 18 },
+        {
+          key: "line-2",
+          productId: "dolo",
+          batchNo: "UI-TODAY",
+          qty: 7,
+          discountType: "none",
+          discountValue: 0,
+        },
+      ],
+    });
+    const over = setQuantity([line], "line-1", 100);
+    expect(stockWarning(over, [dolo], today)).toEqual({
+      key: "line-1",
+      message: "Only 40 in stock",
+      lines: null,
+    });
+    expect(chooseBatch(over, "line-1", "UI-TODAY", dolo, today)[0]?.qty).toBe(100);
+    const held: CartLine = {
+      key: "line-2",
+      productId: "dolo",
+      batchNo: "UI-TODAY",
+      qty: 20,
+      discountType: "none",
+      discountValue: 0,
+    };
+    expect(stockWarning([...typed, held], [dolo], today)?.message).toBe("Only 20 in stock");
   });
 });

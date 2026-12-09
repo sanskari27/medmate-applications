@@ -133,10 +133,10 @@ public class BillStore {
                         """
                         INSERT INTO bill_line (
                           pharmacy_id, bill_number, position, product_id, name, composition, batch_no, expiry,
-                          qty, mrp, unit_price, gst, offer_id, offer_title, discount)
+                          qty, mrp, unit_price, gst, offer_id, offer_title, discount, hsn)
                         VALUES (
                           :pharmacy, :number, :position, :product, :name, :composition, :batch, :expiry,
-                          :qty, :mrp, :price, :gst, :offer, :title, :discount)
+                          :qty, :mrp, :price, :gst, :offer, :title, :discount, :hsn)
                         """)
                 .param("pharmacy", pharmacyId)
                 .param("number", number)
@@ -153,6 +153,7 @@ public class BillStore {
                 .param("offer", line.offerId(), Types.VARCHAR)
                 .param("title", line.offerTitle(), Types.VARCHAR)
                 .param("discount", line.discount())
+                .param("hsn", line.hsn(), Types.VARCHAR)
                 .update();
     }
 
@@ -191,7 +192,7 @@ public class BillStore {
         return jdbc.sql(
                         """
                         SELECT position, product_id, name, composition, batch_no, expiry, qty, returned_qty,
-                          mrp, unit_price, gst
+                          mrp, unit_price, gst, hsn
                         FROM bill_line
                         WHERE pharmacy_id = :pharmacy AND bill_number = :number
                         ORDER BY position
@@ -277,9 +278,16 @@ public class BillStore {
     public record SaleMonth(BigDecimal sales, int saleCount, BigDecimal returned, int returnCount) {}
 
     public SalePage salePage(
-            UUID pharmacyId, String pattern, String type, LocalDate from, LocalDate to, int limit, int offset) {
+            UUID pharmacyId,
+            String pattern,
+            String type,
+            String channel,
+            LocalDate from,
+            LocalDate to,
+            int limit,
+            int offset) {
         String counted = "SELECT COUNT(*) FROM (" + saleUnion() + ") rows " + saleMatch();
-        int total = saleQuery(counted, pharmacyId, pattern, type, from, to)
+        int total = saleQuery(counted, pharmacyId, pattern, type, channel, from, to)
                 .query(Integer.class)
                 .single();
         String listed =
@@ -288,7 +296,7 @@ public class BillStore {
                         + ") rows "
                         + saleMatch()
                         + " ORDER BY recorded_at DESC, id DESC LIMIT :limit OFFSET :offset";
-        List<SaleListRow> rows = saleQuery(listed, pharmacyId, pattern, type, from, to)
+        List<SaleListRow> rows = saleQuery(listed, pharmacyId, pattern, type, channel, from, to)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query(this::saleListRow)
@@ -297,11 +305,12 @@ public class BillStore {
     }
 
     private JdbcClient.StatementSpec saleQuery(
-            String sql, UUID pharmacyId, String pattern, String type, LocalDate from, LocalDate to) {
+            String sql, UUID pharmacyId, String pattern, String type, String channel, LocalDate from, LocalDate to) {
         return jdbc.sql(sql)
                 .param("pharmacy", pharmacyId)
                 .param("pattern", pattern)
                 .param("type", type == null ? "" : type)
+                .param("channel", channel == null ? "" : channel)
                 .param("from", from == null ? null : Date.valueOf(from), Types.DATE)
                 .param("to", to == null ? null : Date.valueOf(to), Types.DATE);
     }
@@ -432,6 +441,7 @@ public class BillStore {
                   )
                 )
                 AND (CAST(:type AS text) = '' OR type = :type)
+                AND (CAST(:channel AS text) = '' OR channel = :channel)
                 AND (CAST(:from AS date) IS NULL OR (recorded_at AT TIME ZONE 'Asia/Kolkata')::date >= CAST(:from AS date))
                 AND (CAST(:to AS date) IS NULL OR (recorded_at AT TIME ZONE 'Asia/Kolkata')::date <= CAST(:to AS date))
                 """;
@@ -493,7 +503,8 @@ public class BillStore {
                 row.getInt("returned_qty"),
                 row.getBigDecimal("mrp"),
                 row.getBigDecimal("unit_price"),
-                row.getInt("gst"));
+                row.getInt("gst"),
+                row.getString("hsn"));
     }
 
     private ReturnRow returned(ResultSet row, int number) throws SQLException {
@@ -548,7 +559,8 @@ public class BillStore {
             int returnedQty,
             BigDecimal mrp,
             BigDecimal unitPrice,
-            int gst) {}
+            int gst,
+            String hsn) {}
 
     public record ReturnRow(
             String code,

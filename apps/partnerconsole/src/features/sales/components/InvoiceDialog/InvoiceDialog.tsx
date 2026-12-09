@@ -142,6 +142,7 @@ function toPaper(sale: SaleDocument): InvoiceSale {
     ...billAdjustments(sale),
     lines: sale.lines.map((line) => ({
       name: line.name,
+      hsn: line.hsn ?? "",
       batchNo: line.batchNo,
       expiry: line.expiry,
       qty: line.qty,

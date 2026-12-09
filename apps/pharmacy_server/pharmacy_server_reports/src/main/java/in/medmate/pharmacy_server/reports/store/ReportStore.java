@@ -125,7 +125,7 @@ public class ReportStore {
         Map<String, List<ReportBooks.BillLine>> lines = new LinkedHashMap<>();
         jdbc.sql(
                         """
-                        SELECT bill_number, position, product_id, name, batch_no, qty, returned_qty, unit_price, gst
+                        SELECT bill_number, position, product_id, name, batch_no, qty, returned_qty, unit_price, gst, hsn
                         FROM bill_line WHERE pharmacy_id = :id
                         ORDER BY bill_number, position
                         """)
@@ -141,7 +141,8 @@ public class ReportStore {
                                     row.getInt("returned_qty"),
                                     row.getBigDecimal("unit_price"),
                                     row.getInt("gst"),
-                                    null));
+                                    null,
+                                    row.getString("hsn")));
                     return 1;
                 })
                 .list();
@@ -180,7 +181,8 @@ public class ReportStore {
                     line.returnedQty(),
                     line.unitPrice(),
                     line.gst(),
-                    rates.get(line.productId() + "\n" + line.batchNo())));
+                    rates.get(line.productId() + "\n" + line.batchNo()),
+                    line.hsn()));
         }
         Instant soldAt = instant(row, "sold_at");
         return new ReportBooks.Bill(

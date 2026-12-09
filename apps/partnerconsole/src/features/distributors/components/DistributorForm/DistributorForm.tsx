@@ -9,9 +9,10 @@ import { Text } from "@/components/ui/Text";
 import {
   PAYMENT_TERMS,
   blankDraft,
+  draftErrors,
   draftFromDistributor,
   draftIsValid,
-  isValidGstin,
+  draftProblem,
   type Distributor,
   type DistributorAccess,
   type DistributorDraft,
@@ -40,11 +41,11 @@ export function DistributorForm({
   const [form, setForm] = useState<DistributorDraft>(
     distributor ? draftFromDistributor(distributor) : blankDraft(),
   );
-  const [localError, setLocalError] = useState<string | null>(null);
   const locked = Boolean(distributor) && !access.update;
   const balanceLocked = Boolean(
     distributor && (hasLedger || (distributor.transactions?.length ?? 0) > 0),
   );
+  const errors = draftErrors(form);
   const canSave = draftIsValid(form);
   const showSave = distributor
     ? access.update || (access.inactivate && !form.active && distributor.active)
@@ -56,11 +57,7 @@ export function DistributorForm({
   }
 
   function save() {
-    if (form.gstin.trim() && !isValidGstin(form.gstin)) {
-      setLocalError("Enter a valid GSTIN");
-      return;
-    }
-    setLocalError(null);
+    if (draftProblem(form)) return;
     onSave(form);
   }
 
@@ -91,7 +88,11 @@ export function DistributorForm({
           <Stack className="gap-4">
             <Section title="Basic information" />
             <Box className="grid gap-3 md:grid-cols-2">
-              <Field label="Distributor / firm name *" className="md:col-span-2">
+              <Field
+                label="Distributor / firm name *"
+                error={errors.name}
+                className="md:col-span-2"
+              >
                 <Input
                   aria-label="Distributor / firm name"
                   value={form.name}
@@ -100,7 +101,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ name: event.target.value })}
                 />
               </Field>
-              <Field label="Contact person">
+              <Field label="Contact person" error={errors.contactPerson}>
                 <Input
                   aria-label="Contact person"
                   value={form.contactPerson}
@@ -108,7 +109,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ contactPerson: event.target.value })}
                 />
               </Field>
-              <Field label="Phone number *">
+              <Field label="Phone number *" error={errors.phone}>
                 <Input
                   aria-label="Phone number"
                   value={form.phone}
@@ -117,7 +118,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ phone: event.target.value })}
                 />
               </Field>
-              <Field label="Email address" className="md:col-span-2">
+              <Field label="Email address" error={errors.email} className="md:col-span-2">
                 <Input
                   aria-label="Email address"
                   value={form.email}
@@ -128,7 +129,7 @@ export function DistributorForm({
             </Box>
             <Section title="Legal & registration" />
             <Box className="grid gap-3 md:grid-cols-2">
-              <Field label="GSTIN">
+              <Field label="GSTIN" error={errors.gstin}>
                 <Input
                   aria-label="GSTIN"
                   className="font-mono"
@@ -138,7 +139,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ gstin: event.target.value.toUpperCase() })}
                 />
               </Field>
-              <Field label="Drug licence number">
+              <Field label="Drug licence number" error={errors.drugLicenceNumber}>
                 <Input
                   aria-label="Drug licence number"
                   className="font-mono"
@@ -153,7 +154,7 @@ export function DistributorForm({
             </Box>
             <Section title="Address" />
             <Box className="grid gap-3 md:grid-cols-2">
-              <Field label="Address" className="md:col-span-2">
+              <Field label="Address" error={errors.address} className="md:col-span-2">
                 <Input
                   aria-label="Address"
                   value={form.address}
@@ -161,7 +162,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ address: event.target.value })}
                 />
               </Field>
-              <Field label="City">
+              <Field label="City" error={errors.city}>
                 <Input
                   aria-label="City"
                   value={form.city}
@@ -169,7 +170,7 @@ export function DistributorForm({
                   onChange={(event) => patch({ city: event.target.value })}
                 />
               </Field>
-              <Field label="State">
+              <Field label="State" error={errors.state}>
                 <Input
                   aria-label="State"
                   value={form.state}
@@ -197,7 +198,7 @@ export function DistributorForm({
                   ))}
                 </select>
               </Field>
-              <Field label="Outstanding payable (₹)">
+              <Field label="Outstanding payable (₹)" error={errors.openingBalance}>
                 <Input
                   aria-label="Outstanding payable"
                   type="number"
@@ -240,9 +241,7 @@ export function DistributorForm({
               </Stack>
             </Box>
           </Stack>
-          {localError || error ? (
-            <Text className="mt-3 text-[12.5px] font-bold text-rose">{localError || error}</Text>
-          ) : null}
+          {error ? <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text> : null}
         </Box>
         <Stack direction="row" justify="end" className="gap-2 border-t border-line px-5 py-4">
           <Button type="button" variant="ghost" onClick={onClose}>

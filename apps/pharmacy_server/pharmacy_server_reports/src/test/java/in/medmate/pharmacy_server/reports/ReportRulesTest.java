@@ -17,10 +17,11 @@ class ReportRulesTest {
     @Test
     void slabGstReturnAndNetGst() {
         ReportRules.Result november = report("gstr1", FROM, TO);
-        assertThat(november.rows()).containsExactly(List.of("18%", 3, "300.00", "27.00", "27.00", "54.00", "354.00"));
+        assertThat(november.rows())
+                .containsExactly(List.of("300490", "18%", 3, "300.00", "27.00", "27.00", "54.00", "354.00"));
         ReportRules.Result december = report("gstr1", LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-31"));
         assertThat(december.rows())
-                .containsExactly(List.of("18%", -1, "-100.00", "-9.00", "-9.00", "-18.00", "-118.00"));
+                .containsExactly(List.of("300490", "18%", -1, "-100.00", "-9.00", "-9.00", "-18.00", "-118.00"));
 
         ReportRules.Result inward = report("gstr2", FROM, TO);
         assertThat(inward.rows()).containsExactly(List.of("12%", 10, "100.00", "6.00", "6.00", "12.00", "112.00"));
@@ -110,7 +111,7 @@ class ReportRulesTest {
                 .isEqualTo("The date range is not valid.");
         assertThat(ReportRules.known("balance-sheet")).isFalse();
         assertThat(ReportRules.csv(report("gstr1", FROM, TO)))
-                .startsWith("GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
+                .startsWith("HSN,GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
     }
 
     private static ReportRules.Result report(String id, LocalDate from, LocalDate to) {
@@ -221,7 +222,16 @@ class ReportRulesTest {
                 BigDecimal.ZERO,
                 new BigDecimal(payable),
                 List.of(new ReportBooks.BillLine(
-                        0, "med-a", "Crocin", "B1", qty, returned, new BigDecimal(price), gst, new BigDecimal(rate))));
+                        0,
+                        "med-a",
+                        "Crocin",
+                        "B1",
+                        qty,
+                        returned,
+                        new BigDecimal(price),
+                        gst,
+                        new BigDecimal(rate),
+                        "300490")));
     }
 
     private static ReportBooks.Product product(

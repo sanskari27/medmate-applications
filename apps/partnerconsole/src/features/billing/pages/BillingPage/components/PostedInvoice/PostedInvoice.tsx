@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { invoiceSettingsApi, InvoicePaper, type InvoiceSale } from "@/features/invoice-settings";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
+import { IconX } from "@/components/ui/Icon";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import type { PostedBill } from "../../../../billing.slice";
@@ -25,6 +26,7 @@ export function PostedInvoice({
     billDiscount: Number(posted.extraAmount ?? 0),
     lines: posted.lines.map((line) => ({
       name: line.name,
+      hsn: line.hsn ?? "",
       batchNo: line.batchNo,
       expiry: line.expiry,
       qty: line.qty,
@@ -69,6 +71,16 @@ export function PostedInvoice({
             </Button>
             <Button type="button" variant="primary" onClick={onNew}>
               New bill
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label="Close"
+              className="grid h-8 w-8 place-items-center p-0"
+              onClick={onNew}
+            >
+              <IconX size={18} />
             </Button>
           </Stack>
         </Stack>

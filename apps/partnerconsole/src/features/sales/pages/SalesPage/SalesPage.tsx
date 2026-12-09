@@ -40,6 +40,7 @@ export function SalesPage() {
   const navigate = useNavigate();
   const needle = useDebounced(register.q.trim());
   const kind = register.get("type");
+  const channel = register.get("channel");
   const list = useListSalesQuery({
     page: register.page,
     size: 25,
@@ -47,6 +48,7 @@ export function SalesPage() {
     from: register.from || undefined,
     to: register.to || undefined,
     type: kind === "sale" || kind === "return" ? kind : undefined,
+    channel: channel === "counter" || channel === "online" ? channel : undefined,
   });
   const salesCache = useRef<SaleRow[]>([]);
   const statsCache = useRef<SaleStats | undefined>(undefined);
@@ -109,6 +111,18 @@ export function SalesPage() {
             <option value="return">Returns</option>
           </Select>
         </FilterField>
+        <FilterField label="Channel">
+          <Select
+            aria-label="Sale channel"
+            value={channel === "online" ? "online" : channel === "counter" ? "counter" : ""}
+            onChange={(event) => register.setQuery({ channel: event.target.value || null })}
+            className="min-w-[140px]"
+          >
+            <option value="">All</option>
+            <option value="counter">Counter</option>
+            <option value="online">Online</option>
+          </Select>
+        </FilterField>
         <FilterField label="Search" className="w-[260px]">
           <Input
             aria-label="Search sales"
@@ -169,7 +183,7 @@ export function SalesPage() {
                 <tr>
                   <td colSpan={9} className="border-t border-line px-3 py-6 text-center text-muted">
                     <Text className="text-[13px] text-muted">
-                      {register.q.trim() || register.from || register.to || kind
+                      {register.q.trim() || register.from || register.to || kind || channel
                         ? "No sales match your search."
                         : "No sales yet."}
                     </Text>

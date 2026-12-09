@@ -25,6 +25,7 @@ export type SaleLine = {
   mrp: string | null;
   unitPrice: string | null;
   gst: number | null;
+  hsn?: string | null;
   amount: string;
 };
 

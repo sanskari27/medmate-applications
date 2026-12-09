@@ -5,7 +5,12 @@ import { Text } from "@/components/ui/Text";
 import type { InventoryProduct } from "@/features/inventory";
 import type { Offer } from "@/features/offers";
 import type { KeyboardEvent } from "react";
-import { sellableBatches, type CartLine, type DiscountKind } from "../../../../model";
+import {
+  sellableBatches,
+  type CartLine,
+  type DiscountKind,
+  type StockWarning,
+} from "../../../../model";
 import { batchLabel, lineFigures, rupee } from "../../billingView";
 
 /** Compact cell control — still uses shared border/focus tokens. */
@@ -25,6 +30,8 @@ export function BillingCart({
   units,
   loading,
   notice,
+  stock,
+  onSplit,
   onChooseBatch,
   onQtyChange,
   onQtyBlur,
@@ -40,10 +47,12 @@ export function BillingCart({
   units: number;
   loading: boolean;
   notice: string | null;
+  stock: StockWarning | null;
+  onSplit: () => void;
   onChooseBatch: (line: CartLine, batchNo: string) => void;
-  onQtyChange: (line: CartLine, raw: string, max: number) => void;
+  onQtyChange: (line: CartLine, raw: string) => void;
   onQtyBlur: (key: string) => void;
-  onQtyKey: (event: KeyboardEvent<HTMLInputElement>, line: CartLine, max: number) => void;
+  onQtyKey: (event: KeyboardEvent<HTMLInputElement>, line: CartLine) => void;
   onDiscountType: (line: CartLine, type: DiscountKind) => void;
   onDiscountValue: (line: CartLine, value: number) => void;
   onRemove: (key: string) => void;
@@ -87,7 +96,6 @@ export function BillingCart({
               const batch = batches.find((item) => item.batchNo === line.batchNo) ?? null;
               const view = lineFigures(line, product, batch, offers);
               const name = product?.name ?? line.productId;
-              const max = batch?.qty ?? line.qty;
               return (
                 <tr
                   key={line.key}
@@ -129,9 +137,9 @@ export function BillingCart({
                       data-col="qty"
                       inputMode="numeric"
                       value={qtyDraft[line.key] ?? String(line.qty)}
-                      onChange={(event) => onQtyChange(line, event.target.value, max)}
+                      onChange={(event) => onQtyChange(line, event.target.value)}
                       onBlur={() => onQtyBlur(line.key)}
-                      onKeyDown={(event) => onQtyKey(event, line, max)}
+                      onKeyDown={(event) => onQtyKey(event, line)}
                       className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
                     />
                   </td>
@@ -238,9 +246,20 @@ export function BillingCart({
         <Text
           as="span"
           role="status"
-          className={`text-[12px] ${notice ? "text-rose" : "text-dark"}`}
+          className={`inline-flex items-center gap-2 text-[12px] ${stock || notice ? "text-rose" : "text-dark"}`}
         >
-          {notice ?? "F3 search · Tab next cell · +/− quantity"}
+          {stock ? (
+            <>
+              {stock.message}
+              {stock.lines ? (
+                <Button type="button" variant="line" size="sm" onClick={onSplit}>
+                  Split
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            (notice ?? "F3 search · Tab next cell · +/− quantity")
+          )}
         </Text>
       </Box>
     </Box>

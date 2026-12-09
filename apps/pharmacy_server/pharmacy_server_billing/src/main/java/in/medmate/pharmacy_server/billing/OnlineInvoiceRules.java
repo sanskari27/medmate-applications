@@ -28,7 +28,8 @@ public final class OnlineInvoiceRules {
             String expiry,
             int qty,
             BigDecimal mrp,
-            Integer gst) {}
+            Integer gst,
+            String hsn) {}
 
     public record Quote(List<BillRules.PricedLine> lines, String payMode, String problem) {
 
@@ -139,7 +140,8 @@ public final class OnlineInvoiceRules {
                         gst,
                         null,
                         null,
-                        ZERO));
+                        ZERO,
+                        batch.source.hsn()));
                 batch.remaining -= take;
                 remaining -= take;
             }

@@ -48,6 +48,14 @@ export const inventoryApi = createApi({
       }),
       invalidatesTags: ["Inventory"],
     }),
+    setHsn: build.mutation<{ product: InventoryProduct }, { productId: string; hsn: string }>({
+      query: ({ productId, hsn }) => ({
+        url: `/pharmacy/inventory/${encodeURIComponent(productId)}/hsn`,
+        method: "PUT",
+        body: { hsn },
+      }),
+      invalidatesTags: ["Inventory"],
+    }),
     setOnlinePrice: build.mutation<
       { product: InventoryProduct },
       { productId: string; onlineMrp: string; onlinePrice: string }
@@ -74,6 +82,7 @@ export const {
   useLazyListInventoryQuery,
   useUpdateReorderMutation,
   useSetLocationMutation,
+  useSetHsnMutation,
   useSetOnlinePriceMutation,
   useClearOnlinePriceMutation,
 } = inventoryApi;

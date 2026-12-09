@@ -191,7 +191,7 @@ class DashboardRulesTest {
                 BigDecimal.ZERO,
                 new BigDecimal(payable),
                 List.of(new ReportBooks.BillLine(
-                        0, "med-a", "Crocin", "B1", qty, 0, new BigDecimal(price), gst, new BigDecimal(rate))));
+                        0, "med-a", "Crocin", "B1", qty, 0, new BigDecimal(price), gst, new BigDecimal(rate), null)));
     }
 
     private static ReportBooks.Product product(String id, String name, int reorder, ReportBooks.Batch... batches) {

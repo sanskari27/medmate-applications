@@ -44,7 +44,9 @@ public class JdbcCounterStock implements CounterStock {
                         batch.expiry(),
                         batch.qty(),
                         batch.mrp(),
-                        batch.gst()));
+                        batch.gst(),
+                        product.hsn(),
+                        batch.rate()));
             }
         }
         return batches;

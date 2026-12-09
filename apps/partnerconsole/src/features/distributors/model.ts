@@ -15,6 +15,16 @@ export const PAYMENT_MODES = [
 ] as const;
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PHONE = /^(\+91|0)?[0-9]{10,12}$/;
+const NAME_MAX = 120;
+const CONTACT_MAX = 100;
+const PHONE_MAX = 20;
+const EMAIL_MAX = 160;
+const LICENCE_MAX = 40;
+const ADDRESS_MAX = 300;
+const PLACE_MAX = 80;
+const OPENING_MAX = 2147483647;
 
 export type PaymentMode = (typeof PAYMENT_MODES)[number]["value"];
 export type TransactionType = "purchase" | "payment" | "return";
@@ -131,6 +141,49 @@ export function isValidGstin(value: string): boolean {
   return GSTIN.test(value.trim().toUpperCase());
 }
 
+export function isValidPhone(value: string): boolean {
+  const trimmed = value.trim();
+  const compact = trimmed.replace(/[\s()-]/g, "");
+  return trimmed.length <= PHONE_MAX && PHONE.test(compact);
+}
+
+export function isValidEmail(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length <= EMAIL_MAX && EMAIL.test(trimmed);
+}
+
+export type DistributorField = keyof DistributorDraft;
+
+export function draftErrors(draft: DistributorDraft): Partial<Record<DistributorField, string>> {
+  const errors: Partial<Record<DistributorField, string>> = {};
+  const name = draft.name.trim();
+  if (name.length > NAME_MAX) errors.name = "Name is too long";
+  if (draft.phone.trim().length > PHONE_MAX) errors.phone = "Phone is too long";
+  else if (draft.phone.trim() && !isValidPhone(draft.phone)) errors.phone = "Phone is invalid";
+  if (draft.email.trim() && !isValidEmail(draft.email)) errors.email = "Email is invalid";
+  if (draft.gstin.trim() && !isValidGstin(draft.gstin)) errors.gstin = "GSTIN is invalid";
+  if (draft.contactPerson.trim().length > CONTACT_MAX) {
+    errors.contactPerson = "Contact person is too long";
+  }
+  if (draft.drugLicenceNumber.trim().length > LICENCE_MAX) {
+    errors.drugLicenceNumber = "Drug licence is too long";
+  }
+  if (draft.address.trim().length > ADDRESS_MAX) errors.address = "Address is too long";
+  if (draft.city.trim().length > PLACE_MAX) errors.city = "City is too long";
+  if (draft.state.trim().length > PLACE_MAX) errors.state = "State is too long";
+  const opening = draft.openingBalance.trim();
+  if (opening && (!/^\d+$/.test(opening) || Number(opening) > OPENING_MAX)) {
+    errors.openingBalance = "Outstanding must be zero or more";
+  }
+  return errors;
+}
+
+export function draftProblem(draft: DistributorDraft): string | null {
+  if (!draft.name.trim()) return "Name is required";
+  if (!draft.phone.trim()) return "Phone is required";
+  return Object.values(draftErrors(draft))[0] ?? null;
+}
+
 export function blankDraft(): DistributorDraft {
   return {
     name: "",
@@ -168,7 +221,7 @@ export function draftFromDistributor(distributor: Distributor): DistributorDraft
 }
 
 export function draftIsValid(draft: DistributorDraft): boolean {
-  return draft.name.trim().length > 0 && draft.phone.trim().length > 0;
+  return draftProblem(draft) === null;
 }
 
 function emptyToNull(value: string): string | null {

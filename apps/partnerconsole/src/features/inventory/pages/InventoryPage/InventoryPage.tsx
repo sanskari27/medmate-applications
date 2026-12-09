@@ -22,6 +22,7 @@ import {
   expiryTone,
   inr,
   inventoryAccess,
+  hsnProblem,
   inventoryCsv,
   onlineAmounts,
   onlinePriceProblem,
@@ -41,6 +42,7 @@ import {
   useClearOnlinePriceMutation,
   useLazyListInventoryQuery,
   useListInventoryQuery,
+  useSetHsnMutation,
   useSetLocationMutation,
   useSetOnlinePriceMutation,
 } from "../../inventory.api";
@@ -388,7 +390,10 @@ export function ProductDialog({
   const [onlineMrp, setOnlineMrp] = useState(product?.onlineMrp ?? "");
   const [onlinePrice, setOnlinePrice] = useState(product?.onlinePrice ?? "");
   const [priceTouched, setPriceTouched] = useState(false);
+  const [hsn, setHsnCode] = useState(product?.hsn ?? "");
+  const [hsnTouched, setHsnTouched] = useState(false);
   const [setLocation, locationState] = useSetLocationMutation();
+  const [saveHsn, hsnState] = useSetHsnMutation();
   const [saveOnlinePrice, onlineState] = useSetOnlinePriceMutation();
   const [clearOnlinePrice, clearState] = useClearOnlinePriceMutation();
   const history = useListPurchasesQuery(
@@ -405,11 +410,15 @@ export function ProductDialog({
     setOnlineMrp(product?.onlineMrp ?? "");
     setOnlinePrice(product?.onlinePrice ?? "");
     setPriceTouched(false);
+    setHsnCode(product?.hsn ?? "");
+    setHsnTouched(false);
     setHistoryPage(1);
   }, [product]);
   if (!product) return null;
   const priceProblem = onlinePriceProblem(onlineMrp, onlinePrice);
   const priceError = priceTouched ? priceProblem : null;
+  const hsnError = hsnTouched ? hsnProblem(hsn) : null;
+  const hsnDirty = hsn.trim() !== (product.hsn ?? "");
   const listed = Boolean(product.onlineMrp && product.onlinePrice);
   const stock = units(product);
   const purchases = history.data?.purchases ?? [];
@@ -492,6 +501,50 @@ export function ProductDialog({
                     <td className={cn(bodyCell, "font-semibold text-ink")}>{value}</td>
                   </tr>
                 ))}
+                <tr className="transition-colors duration-100 hover:bg-wash-2">
+                  <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>HSN</td>
+                  <td className={cn(bodyCell, "font-semibold text-ink")}>
+                    {canPrice ? (
+                      <Box className="flex flex-wrap items-center gap-2">
+                        <Input
+                          aria-label="HSN"
+                          inputMode="numeric"
+                          value={hsn}
+                          onChange={(event) => setHsnCode(event.target.value)}
+                          onBlur={() => setHsnTouched(true)}
+                          placeholder="300490"
+                          className="w-[110px] font-mono"
+                        />
+                        <Button
+                          type="button"
+                          size="md"
+                          disabled={!hsnDirty || hsnProblem(hsn) !== null || hsnState.isLoading}
+                          onClick={() => {
+                            setHsnTouched(true);
+                            if (hsnProblem(hsn)) return;
+                            void saveHsn({ productId: product.productId, hsn: hsn.trim() }).catch(
+                              () => undefined,
+                            );
+                          }}
+                        >
+                          Save HSN
+                        </Button>
+                        {hsnError ? (
+                          <Text role="alert" className="text-[12.5px] text-rose">
+                            {hsnError}
+                          </Text>
+                        ) : null}
+                        {hsnState.isError ? (
+                          <Text className="text-[12.5px] text-rose">
+                            {problemMessage(hsnState.error, "Could not save the HSN")}
+                          </Text>
+                        ) : null}
+                      </Box>
+                    ) : (
+                      (product.hsn ?? "—")
+                    )}
+                  </td>
+                </tr>
                 <tr className="transition-colors duration-100 hover:bg-wash-2">
                   <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>
                     Rack location

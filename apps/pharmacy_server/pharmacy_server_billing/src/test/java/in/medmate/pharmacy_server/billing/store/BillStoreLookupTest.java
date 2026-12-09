@@ -14,5 +14,6 @@ class BillStoreLookupTest {
         assertThat(match).contains("l.name");
         assertThat(match).contains("Asia/Kolkata");
         assertThat(match).contains("CASE WHEN type = 'sale' THEN id ELSE invoice_number END");
+        assertThat(match).contains("channel = :channel");
     }
 }

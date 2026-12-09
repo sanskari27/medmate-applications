@@ -67,7 +67,8 @@ public class StockStore {
             String rackAlt,
             Boolean prescriptionRequired,
             BigDecimal onlineMrp,
-            BigDecimal onlinePrice) {}
+            BigDecimal onlinePrice,
+            String hsn) {}
 
     public record BatchRow(
             String productId, String batchNo, String expiry, int qty, BigDecimal rate, BigDecimal mrp, Integer gst) {}
@@ -285,7 +286,7 @@ public class StockStore {
         return jdbc.sql(
                         """
                         SELECT product_id, name, marketer, composition, form, pack, product_type, reorder_level,
-                               rack, rack_alt, prescription_required, online_mrp, online_price
+                               rack, rack_alt, prescription_required, online_mrp, online_price, hsn
                         FROM inventory_product
                         WHERE pharmacy_id = :id
                         ORDER BY name, product_id
@@ -302,7 +303,7 @@ public class StockStore {
         return jdbc.sql(
                         """
                         SELECT product_id, name, marketer, composition, form, pack, product_type, reorder_level,
-                               rack, rack_alt, prescription_required, online_mrp, online_price
+                               rack, rack_alt, prescription_required, online_mrp, online_price, hsn
                         FROM inventory_product
                         WHERE pharmacy_id = :id AND product_id IN (:products)
                         """)
@@ -316,7 +317,7 @@ public class StockStore {
         return jdbc.sql(
                         """
                         SELECT product_id, name, marketer, composition, form, pack, product_type, reorder_level,
-                               rack, rack_alt, prescription_required, online_mrp, online_price
+                               rack, rack_alt, prescription_required, online_mrp, online_price, hsn
                         FROM inventory_product
                         WHERE pharmacy_id = :id AND product_id = :product
                         """)
@@ -461,6 +462,19 @@ public class StockStore {
                 .param("product", productId)
                 .param("rack", rack, Types.VARCHAR)
                 .param("alt", rackAlt, Types.VARCHAR)
+                .update();
+    }
+
+    public int updateHsn(UUID pharmacyId, String productId, String hsn) {
+        return jdbc.sql(
+                        """
+                        UPDATE inventory_product
+                        SET hsn = :hsn
+                        WHERE pharmacy_id = :pharmacy AND product_id = :product
+                        """)
+                .param("pharmacy", pharmacyId)
+                .param("product", productId)
+                .param("hsn", hsn, Types.VARCHAR)
                 .update();
     }
 
@@ -774,7 +788,7 @@ public class StockStore {
                 .query(Integer.class)
                 .single();
         List<ProductRow> products = jdbc.sql(
-                        "SELECT product_id, name, marketer, composition, form, pack, product_type, reorder_level, rack, rack_alt, prescription_required, online_mrp, online_price FROM ("
+                        "SELECT product_id, name, marketer, composition, form, pack, product_type, reorder_level, rack, rack_alt, prescription_required, online_mrp, online_price, hsn FROM ("
                                 + inventoryFacts(true)
                                 + ") facts "
                                 + inventoryMatch()
@@ -901,7 +915,7 @@ public class StockStore {
                 : "";
         return """
                 SELECT p.product_id, p.name, p.marketer, p.composition, p.form, p.pack, p.product_type,
-                       p.reorder_level, p.rack, p.rack_alt, p.prescription_required, p.online_mrp, p.online_price,
+                       p.reorder_level, p.rack, p.rack_alt, p.prescription_required, p.online_mrp, p.online_price, p.hsn,
                        COALESCE(SUM(CASE WHEN b.qty > 0 THEN b.qty ELSE 0 END), 0) AS units,
                        COALESCE(SUM(CASE WHEN b.qty > 0 THEN b.rate * b.qty ELSE 0 END), 0) AS cost,
                        COALESCE(SUM(CASE WHEN b.qty > 0 THEN b.mrp * b.qty ELSE 0 END), 0) AS retail,
@@ -916,7 +930,7 @@ public class StockStore {
                 + search
                 + """
                 GROUP BY p.product_id, p.name, p.marketer, p.composition, p.form, p.pack, p.product_type,
-                         p.reorder_level, p.rack, p.rack_alt, p.prescription_required, p.online_mrp, p.online_price
+                         p.reorder_level, p.rack, p.rack_alt, p.prescription_required, p.online_mrp, p.online_price, p.hsn
                 """;
     }
 
@@ -992,7 +1006,8 @@ public class StockStore {
                 row.getString("rack_alt"),
                 flag(row, "prescription_required"),
                 row.getBigDecimal("online_mrp"),
-                row.getBigDecimal("online_price"));
+                row.getBigDecimal("online_price"),
+                row.getString("hsn"));
     }
 
     private BatchRow batch(ResultSet row, int number) throws SQLException {

@@ -40,13 +40,14 @@ public class SaleService {
 
     @Transactional(readOnly = true)
     public SaleViews.ListResponse list(
-            AccountPrincipal actor, PageQuery page, String query, DayRange range, String type) {
+            AccountPrincipal actor, PageQuery page, String query, DayRange range, String type, String channel) {
         require(actor, SaleReturnRules.READ, "Sales cannot be read");
         UUID pharmacyId = actor.pharmacyId();
         BillStore.SalePage slice = bills.salePage(
                 pharmacyId,
                 PageQuery.like(query),
                 saleType(type),
+                saleChannel(channel),
                 range.from(),
                 range.to(),
                 page.size(),
@@ -158,6 +159,7 @@ public class SaleService {
                     null,
                     null,
                     null,
+                    source.hsn(),
                     money(line.amount()).toPlainString()));
             position++;
         }
@@ -203,6 +205,7 @@ public class SaleService {
                     money(line.mrp()).toPlainString(),
                     money(line.unitPrice()).toPlainString(),
                     line.gst(),
+                    line.hsn(),
                     money(nets.get(index).subtract(shares.get(index))).toPlainString()));
         }
         return new SaleViews.DocumentView(
@@ -238,6 +241,7 @@ public class SaleService {
                     line.batchNo(),
                     line.expiry(),
                     line.qty(),
+                    null,
                     null,
                     null,
                     null,
@@ -290,6 +294,17 @@ public class SaleService {
             return value;
         }
         throw new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", "Type is not valid.");
+    }
+
+    private static String saleChannel(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String value = raw.trim();
+        if (value.equals("counter") || value.equals("online")) {
+            return value;
+        }
+        throw new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", "Channel is not valid.");
     }
 
     private void require(AccountPrincipal actor, String key, String detail) {

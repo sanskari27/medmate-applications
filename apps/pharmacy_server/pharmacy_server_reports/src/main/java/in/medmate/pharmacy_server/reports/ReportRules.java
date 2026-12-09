@@ -86,8 +86,8 @@ public final class ReportRules {
                 : from.equals(to) ? from.format(DAY) : from.format(DAY) + " – " + to.format(DAY);
         Built built =
                 switch (id) {
-                    case "gstr1" -> gstr(true, books, from, to);
-                    case "gstr2" -> gstr(false, books, from, to);
+                    case "gstr1" -> hsnOutward(books, from, to);
+                    case "gstr2" -> gstr(books, from, to);
                     case "gstr3b" -> gstr3b(books, from, to);
                     case "pnl" -> pnl(books, from, to);
                     case "sales-summary" -> salesSummary(books, from, to);
@@ -141,20 +141,42 @@ public final class ReportRules {
         return out.toString();
     }
 
-    private static Built gstr(boolean sales, ReportBooks books, LocalDate from, LocalDate to) {
-        Map<Integer, Slab> slabs = new TreeMap<>();
-        if (sales) {
-            for (SaleMove move : saleMoves(books)) {
-                if (inRange(move.day, from, to)) {
-                    slabs.computeIfAbsent(move.gst, ignored -> new Slab()).add(move.qty, move.inclusive, move.gst);
-                }
+    private static Built hsnOutward(ReportBooks books, LocalDate from, LocalDate to) {
+        Map<String, Slab> groups = new TreeMap<>();
+        for (SaleMove move : saleMoves(books)) {
+            if (!inRange(move.day, from, to)) {
+                continue;
             }
-        } else {
-            for (PurchaseMove move : purchaseMoves(books)) {
-                if (inRange(move.day, from, to)) {
-                    slabs.computeIfAbsent(move.gst, ignored -> new Slab())
-                            .add(move.qty, move.taxable, move.tax, move.total);
-                }
+            String hsn = move.hsn == null || move.hsn.isBlank() ? "—" : move.hsn;
+            groups.computeIfAbsent(hsn + "\n" + move.gst, ignored -> new Slab())
+                    .add(move.qty, move.inclusive, move.gst);
+        }
+        List<List<Object>> rows = new ArrayList<>();
+        Slab total = new Slab();
+        for (Map.Entry<String, Slab> entry : groups.entrySet()) {
+            Slab slab = entry.getValue();
+            if (slab.qty == 0 && slab.total.signum() == 0) {
+                continue;
+            }
+            int split = entry.getKey().indexOf('\n');
+            String hsn = entry.getKey().substring(0, split);
+            int gst = Integer.parseInt(entry.getKey().substring(split + 1));
+            rows.add(hsnRow(hsn, gst, slab));
+            total.add(slab);
+        }
+        return table(
+                hsnColumns(),
+                rows,
+                rows.isEmpty() ? null : hsnTotal(total),
+                rows.isEmpty() ? "No outward supplies in this period." : null);
+    }
+
+    private static Built gstr(ReportBooks books, LocalDate from, LocalDate to) {
+        Map<Integer, Slab> slabs = new TreeMap<>();
+        for (PurchaseMove move : purchaseMoves(books)) {
+            if (inRange(move.day, from, to)) {
+                slabs.computeIfAbsent(move.gst, ignored -> new Slab())
+                        .add(move.qty, move.taxable, move.tax, move.total);
             }
         }
         List<List<Object>> rows = new ArrayList<>();
@@ -167,7 +189,7 @@ public final class ReportRules {
             rows.add(slabRow(entry.getKey() + "%", slab));
             total.add(slab);
         }
-        String empty = sales ? "No outward supplies in this period." : "No inward supplies in this period.";
+        String empty = "No inward supplies in this period.";
         return table(
                 gstColumns(), rows, rows.isEmpty() ? null : slabRow("TOTAL", total), rows.isEmpty() ? empty : null);
     }
@@ -1100,7 +1122,8 @@ public final class ReportRules {
                         line.qty(),
                         inclusive,
                         line.gst(),
-                        money(nz(line.batchRate()).multiply(BigDecimal.valueOf(line.qty())))));
+                        money(nz(line.batchRate()).multiply(BigDecimal.valueOf(line.qty()))),
+                        line.hsn()));
             }
         }
         for (ReportBooks.SaleReturn returned : books.saleReturns()) {
@@ -1117,7 +1140,8 @@ public final class ReportRules {
                         0,
                         returned.amount().negate(),
                         0,
-                        ZERO));
+                        ZERO,
+                        ""));
                 continue;
             }
             Map<Integer, ReportBooks.BillLine> lines = new LinkedHashMap<>();
@@ -1140,7 +1164,8 @@ public final class ReportRules {
                         -line.qty(),
                         line.amount().negate(),
                         sold == null ? 0 : sold.gst(),
-                        money(rate.multiply(BigDecimal.valueOf(line.qty()))).negate()));
+                        money(rate.multiply(BigDecimal.valueOf(line.qty()))).negate(),
+                        sold == null || sold.hsn() == null ? "" : sold.hsn()));
             }
         }
         return moves;
@@ -1356,6 +1381,27 @@ public final class ReportRules {
         BigDecimal cgst = money(slab.tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
         BigDecimal sgst = money(slab.tax.subtract(cgst));
         return List.of(label, slab.qty, txt(slab.taxable), txt(cgst), txt(sgst), txt(slab.tax), txt(slab.total));
+    }
+
+    private static List<Object> hsnRow(String hsn, int gst, Slab slab) {
+        List<Object> row = new ArrayList<>();
+        row.add(hsn);
+        row.addAll(slabRow(gst + "%", slab));
+        return row;
+    }
+
+    private static List<Object> hsnTotal(Slab slab) {
+        List<Object> row = new ArrayList<>(slabRow("", slab));
+        row.set(0, "TOTAL");
+        row.add(1, "");
+        return row;
+    }
+
+    private static List<Column> hsnColumns() {
+        List<Column> columns = new ArrayList<>();
+        columns.add(col("hsn", "HSN", false, false));
+        columns.addAll(gstColumns());
+        return columns;
     }
 
     private static List<Column> gstColumns() {
@@ -1582,7 +1628,7 @@ public final class ReportRules {
 
     private static Map<String, Meta> catalog() {
         Map<String, Meta> catalog = new LinkedHashMap<>();
-        add(catalog, "gstr1", "GSTR-1 (Sales)", "Outward supplies, slab-wise", false);
+        add(catalog, "gstr1", "GSTR-1 (Sales)", "Outward supplies by HSN, slab-wise", false);
         add(catalog, "pnl", "Profit And Loss Report", "Income, COGS & gross profit", false);
         add(catalog, "sales-summary", "Sales Summary", "Sales dashboard & trends", false);
         add(catalog, "gstr2", "GSTR-2 (Purchase)", "Inward supplies, slab-wise", false);
@@ -1651,7 +1697,8 @@ public final class ReportRules {
             int qty,
             BigDecimal inclusive,
             int gst,
-            BigDecimal cogs) {}
+            BigDecimal cogs,
+            String hsn) {}
 
     private record PurchaseMove(
             LocalDate day,

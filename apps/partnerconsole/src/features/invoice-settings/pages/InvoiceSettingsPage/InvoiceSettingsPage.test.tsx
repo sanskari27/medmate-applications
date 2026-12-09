@@ -155,7 +155,9 @@ describe("InvoiceSettingsPage", () => {
       "min-h-[297mm]",
     );
     expect(screen.queryByText("Footer note")).toBeNull();
-    expect(screen.queryByText("HSN")).toBeNull();
+    expect(screen.getByText("HSN")).toBeTruthy();
+    expect(screen.getByText("300490")).toBeTruthy();
+    expect(screen.getByText("300450")).toBeTruthy();
     expect(screen.queryByText("Show HSN column")).toBeNull();
   });
 

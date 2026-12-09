@@ -21,6 +21,22 @@ public final class InventoryRules {
 
     public record OnlinePrice(BigDecimal onlineMrp, BigDecimal onlinePrice, String problem) {}
 
+    public record Hsn(String code, String problem) {}
+
+    public static Hsn hsn(JsonNode body) {
+        if (body == null || !body.isObject() || !body.hasNonNull("hsn")) {
+            return new Hsn(null, "HSN is required");
+        }
+        String raw = body.get("hsn").asText("").trim();
+        if (raw.isEmpty()) {
+            return new Hsn(null, null);
+        }
+        if (!raw.matches("\\d{4}|\\d{6}")) {
+            return new Hsn(null, "HSN must be 4 or 6 digits");
+        }
+        return new Hsn(raw, null);
+    }
+
     public static OnlinePrice onlinePrice(JsonNode body) {
         if (body == null || !body.isObject()) {
             return new OnlinePrice(null, null, "Online MRP is required");

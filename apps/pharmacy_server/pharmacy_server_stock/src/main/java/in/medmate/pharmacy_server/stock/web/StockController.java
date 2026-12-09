@@ -85,6 +85,12 @@ public class StockController {
         return stock.reorder(Current.require(authentication), productId, body);
     }
 
+    @PutMapping("/pharmacy/inventory/{productId}/hsn")
+    public StockViews.InventoryOne hsn(
+            Authentication authentication, @PathVariable String productId, @RequestBody JsonNode body) {
+        return stock.hsn(Current.require(authentication), productId, body);
+    }
+
     @PutMapping("/pharmacy/inventory/{productId}/online-price")
     public StockViews.InventoryOne onlinePrice(
             Authentication authentication, @PathVariable String productId, @RequestBody JsonNode body) {

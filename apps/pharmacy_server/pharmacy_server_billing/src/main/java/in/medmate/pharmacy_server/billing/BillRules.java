@@ -48,7 +48,9 @@ public final class BillRules {
             String expiry,
             int qty,
             BigDecimal mrp,
-            Integer gst) {}
+            Integer gst,
+            String hsn,
+            BigDecimal rate) {}
 
     public record Offer(String id, String title, String type, BigDecimal value, String scope, String target) {}
 
@@ -64,7 +66,8 @@ public final class BillRules {
             int gst,
             String offerId,
             String offerTitle,
-            BigDecimal discount) {}
+            BigDecimal discount,
+            String hsn) {}
 
     public record Priced(
             List<PricedLine> lines,
@@ -88,7 +91,15 @@ public final class BillRules {
         return head + String.format(Locale.ROOT, "%04d", counter);
     }
 
+    public static BigDecimal discountCap(boolean owner) {
+        return owner ? HUNDRED : new BigDecimal("10");
+    }
+
     public static Prepared prepare(JsonNode body) {
+        return prepare(body, HUNDRED);
+    }
+
+    public static Prepared prepare(JsonNode body, BigDecimal maxPercent) {
         if (body == null || !body.isObject()) {
             return Prepared.problem("Patient name is required");
         }
@@ -132,11 +143,19 @@ public final class BillRules {
             if (lineDiscount == null) {
                 return Prepared.problem("Discount is not valid");
             }
+            String overLine = percentCap(lineDiscount, maxPercent);
+            if (overLine != null) {
+                return Prepared.problem(overLine);
+            }
             parsed.add(new RequestLine(productId, batchNo, qty.intValue(), lineDiscount));
         }
         Adjustment discount = adjustment(body.get("discount"));
         if (discount == null) {
             return Prepared.problem("Discount is not valid");
+        }
+        String overBill = percentCap(discount, maxPercent);
+        if (overBill != null) {
+            return Prepared.problem(overBill);
         }
         return new Prepared(
                 new Request(
@@ -151,6 +170,11 @@ public final class BillRules {
     }
 
     public static Priced price(Request request, List<StockLine> stock, List<Offer> offers, YearMonth month) {
+        return price(request, stock, offers, month, HUNDRED);
+    }
+
+    public static Priced price(
+            Request request, List<StockLine> stock, List<Offer> offers, YearMonth month, BigDecimal maxPercent) {
         Map<String, RequestLine> merged = new LinkedHashMap<>();
         for (RequestLine line : request.lines()) {
             String key = line.productId() + "\n" + line.batchNo();
@@ -164,6 +188,7 @@ public final class BillRules {
         BigDecimal subtotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal discount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal payable = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal costFloor = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         for (RequestLine line : merged.values()) {
             StockLine match = find(stock, line.productId(), line.batchNo());
             if (match == null) {
@@ -187,8 +212,17 @@ public final class BillRules {
             Offer winner = winner(offers, line.productId(), match.mrp());
             BigDecimal unitOff = winner == null ? money(BigDecimal.ZERO) : unitSaving(winner, match.mrp());
             BigDecimal afterOffer = money(match.mrp().subtract(unitOff));
+            String overLine = overCap(line.discount(), afterOffer, maxPercent);
+            if (overLine != null) {
+                return Priced.problem(overLine);
+            }
             BigDecimal extraUnit = adjust(line.discount(), afterOffer);
             BigDecimal unitPrice = money(afterOffer.subtract(extraUnit));
+            BigDecimal rate = match.rate() == null ? BigDecimal.ZERO : match.rate();
+            if (extraUnit.signum() > 0
+                    && (unitPrice.signum() <= 0 || (rate.signum() > 0 && unitPrice.compareTo(rate) < 0))) {
+                return Priced.problem("Discount is below cost");
+            }
             BigDecimal lineOff = money(unitOff.add(extraUnit).multiply(BigDecimal.valueOf(line.qty())));
             BigDecimal lineMrp = money(match.mrp().multiply(BigDecimal.valueOf(line.qty())));
             BigDecimal lineNet = money(unitPrice.multiply(BigDecimal.valueOf(line.qty())));
@@ -204,10 +238,13 @@ public final class BillRules {
                     match.gst(),
                     winner == null ? null : winner.id(),
                     winner == null ? null : winner.title(),
-                    lineOff));
+                    lineOff,
+                    match.hsn()));
             subtotal = subtotal.add(lineMrp);
             discount = discount.add(lineOff);
             payable = payable.add(lineNet);
+            BigDecimal lineCost = money(rate.max(BigDecimal.ZERO).multiply(BigDecimal.valueOf(line.qty())));
+            costFloor = costFloor.add(lineNet.min(lineCost));
         }
         String doctor = null;
         String prescriptionNumber = null;
@@ -221,8 +258,16 @@ public final class BillRules {
             doctor = request.prescribedBy();
             prescriptionNumber = request.prescriptionNumber();
         }
+        String overBill = overCap(request.discount(), payable, maxPercent);
+        if (overBill != null) {
+            return Priced.problem(overBill);
+        }
         BigDecimal extraAmount = adjust(request.discount(), payable);
         payable = money(payable.subtract(extraAmount));
+        if (extraAmount.signum() > 0
+                && (payable.signum() <= 0 || (costFloor.signum() > 0 && payable.compareTo(costFloor) < 0))) {
+            return Priced.problem("Discount is below cost");
+        }
         discount = money(discount.add(extraAmount));
         Adjustment extra = request.discount();
         return new Priced(
@@ -263,13 +308,35 @@ public final class BillRules {
         if (amount.signum() < 0) {
             return null;
         }
-        if ("percent".equals(type) && amount.compareTo(HUNDRED) > 0) {
-            return null;
-        }
         if ("none".equals(type)) {
             amount = BigDecimal.ZERO;
         }
         return new Adjustment(type, amount);
+    }
+
+    private static String percentCap(Adjustment extra, BigDecimal maxPercent) {
+        if (extra != null && "percent".equals(extra.type()) && extra.value().compareTo(maxPercent) > 0) {
+            return capMessage(maxPercent);
+        }
+        return null;
+    }
+
+    private static String overCap(Adjustment extra, BigDecimal base, BigDecimal maxPercent) {
+        if (extra == null || "none".equals(extra.type()) || extra.value().signum() <= 0 || maxPercent == null) {
+            return null;
+        }
+        BigDecimal limit = money(base.multiply(maxPercent).divide(HUNDRED, 2, RoundingMode.HALF_UP));
+        BigDecimal asked = "percent".equals(extra.type())
+                ? money(base.multiply(extra.value()).divide(HUNDRED, 2, RoundingMode.HALF_UP))
+                : money(extra.value());
+        if (asked.compareTo(limit) > 0) {
+            return capMessage(maxPercent);
+        }
+        return null;
+    }
+
+    private static String capMessage(BigDecimal maxPercent) {
+        return "Discount cannot exceed " + maxPercent.stripTrailingZeros().toPlainString() + "%";
     }
 
     private static BigDecimal adjust(Adjustment extra, BigDecimal base) {

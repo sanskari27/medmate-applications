@@ -52,5 +52,6 @@ describe("billing view", () => {
     expect(totals.cgst).toBe(1.45);
     expect(totals.sgst).toBe(1.44);
     expect(totals.payable).toBe(25);
+    expect(totals.costFloor).toBe(10);
   });
 });

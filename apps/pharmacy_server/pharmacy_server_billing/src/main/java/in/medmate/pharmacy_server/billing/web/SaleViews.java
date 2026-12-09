@@ -36,6 +36,7 @@ public final class SaleViews {
             String mrp,
             String unitPrice,
             Integer gst,
+            String hsn,
             String amount) {}
 
     public record DocumentView(

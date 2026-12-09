@@ -27,6 +27,7 @@ export type InventoryProduct = {
   prescriptionRequired?: boolean | null;
   onlineMrp?: string | null;
   onlinePrice?: string | null;
+  hsn?: string | null;
   batches: InventoryBatch[];
 };
 
@@ -171,6 +172,13 @@ export function matches(
 
 export function inr(amount: number): string {
   return "₹" + Math.round(amount).toLocaleString("en-IN");
+}
+
+export function hsnProblem(value: string): string | null {
+  const code = value.trim();
+  if (!code) return null;
+  if (!/^\d{4}$|^\d{6}$/.test(code)) return "HSN must be 4 or 6 digits";
+  return null;
 }
 
 export function onlinePriceProblem(onlineMrp: string, onlinePrice: string): string | null {

@@ -218,7 +218,7 @@ The timestamp depends on `Instant.now()`. The prefix depends on `invoice_prefix`
 
 ### GET /pharmacy/sales
 
-`SaleController.list` (`SaleController.java:28-39`). Status 200. Key `sales:read`.
+`SaleController.list` (`SaleController.java:28-45`). Status 200. Key `sales:read`.
 
 Query parameters, all optional:
 
@@ -229,6 +229,7 @@ Query parameters, all optional:
 | `q` | string | Trimmed, lower-cased, `%` and `_` escaped, wrapped as a contains pattern. Empty means no text filter | no filter |
 | `from`, `to` | `YYYY-MM-DD` | Inclusive on the `Asia/Kolkata` calendar date of `recorded_at`. If both are set, `from` must not be after `to` | open ended |
 | `type` | string | Blank means both. Otherwise exactly `sale` or `return` | both |
+| `channel` | string | Blank means both. Otherwise exactly `counter` or `online` | both |
 
 `PageQuery.java:7-22` and `:32-37`. `DayRange.java:13-19`. `SaleService.java:284-293`. `BillStore.java:414-437`.
 
@@ -248,13 +249,13 @@ Success body:
 | `stats.saleCount`, `returnCount` | numbers |
 | `page`, `size`, `total` | numbers. `total` is the filtered count, not the page length |
 
-Month stats ignore `page`, `q`, `from`, `to`, and `type`. They cover the current Kolkata calendar month, half-open from the first instant of the month to the first instant of the next (`SaleService.java:68-81`, `BillStore.java:309-328`). Net is sales minus returns and can be negative. `SaleIT` backdates a bill out of the current month and expects `salesThisMonth` `0.00` with a negative net after a return posted now (`SaleIT.java:86-97`).
+Month stats ignore `page`, `q`, `from`, `to`, `type`, and `channel`. They cover the current Kolkata calendar month, half-open from the first instant of the month to the first instant of the next (`SaleService.java:69-85`, `BillStore.java:318-337`). Net is sales minus returns and can be negative. `SaleIT` backdates a bill out of the current month and expects `salesThisMonth` `0.00` with a negative net after a return posted now (`SaleIT.java:86-97`).
 
-Errors: 401 and 403 as in the auth section, with detail `Sales cannot be read` for a missing `sales:read` (`SaleService.java:44`). 400 `Page is not valid` (`PageQuery.java:55-56`). 400 `The date range is not valid.` (`DayRange.java:33-34`). 400 `Type is not valid.` (`SaleService.java:292`).
+Errors: 401 and 403 as in the auth section, with detail `Sales cannot be read` for a missing `sales:read` (`SaleService.java:44`). 400 `Page is not valid` (`PageQuery.java:55-56`). 400 `The date range is not valid.` (`DayRange.java:33-34`). 400 `Type is not valid.` (`SaleService.java:296`). 400 `Channel is not valid.` (`SaleService.java:307`).
 
 No client sort parameter. No idempotency. No rate limit.
 
-Example: `GET /pharmacy/sales?page=2&size=25&q=batch001&from=2025-05-13&to=2025-05-13&type=sale` reaches the store as pattern `%batch001%`, type `sale`, those dates, limit 25, offset 0 (`SaleControllerTest.java:126-141`). Page 2 with no size is page 2, size 25 (`SaleControllerTest.java:105-110`).
+Example: `GET /pharmacy/sales?page=2&size=25&q=batch001&from=2025-05-13&to=2025-05-13&type=sale&channel=online` reaches the store as pattern `%batch001%`, type `sale`, channel `online`, those dates, limit 25, offset 0 (`SaleControllerTest.java:129-146`). Page 2 with no size is page 2, size 25 (`SaleControllerTest.java:105-110`).
 
 ### GET /pharmacy/sales/{id}
 
@@ -408,7 +409,7 @@ List rules are in section 4. Authorization rules are in section 4. Database chec
 | BR-BILLING-024 | The next return code is one past the highest `RET-` number. Gaps are not reused | default | `SaleReturnRules.java:40-51`, `:166-187`; `BillStore.java:342-347` | Insert collision would be a database error. The pharmacy row lock makes same-pharmacy writers queue |
 | BR-BILLING-025 | A return restores stock before it records `returned_qty`. A missing batch fails the whole transaction | state transition | `SaleService.java:103-143` | 404 `Batch was not found` |
 | BR-BILLING-026 | List and read require `sales:read`. Return requires `sales:return`. Owner bypasses both | authorization | `SaleService.java:44`, `:89`, `:105`; `SaleReturnRules.java:14-15` | 403 `Sales cannot be read` or `Sales cannot be returned` |
-| BR-BILLING-027 | Page defaults to 1 and size to 25, maximum 100. Text search is a case-insensitive contains on id, invoice, patient, type, and line name, product, and batch. Type is `sale`, `return`, or blank. Dates are inclusive Kolkata dates and must be ordered | validation | `PageQuery.java:7-37`; `DayRange.java:13-19`; `SaleService.java:284-293`; `BillStore.java:414-437` | 400 as in section 4 |
+| BR-BILLING-027 | Page defaults to 1 and size to 25, maximum 100. Text search is a case-insensitive contains on id, invoice, patient, type, and line name, product, and batch. Type is `sale`, `return`, or blank. Channel is `counter`, `online`, or blank. Dates are inclusive Kolkata dates and must be ordered | validation | `PageQuery.java:7-37`; `DayRange.java:13-19`; `SaleService.java:288-307`; `BillStore.java:423-447` | 400 as in section 4 |
 | BR-BILLING-028 | The list is newest first. Month stats are the current Kolkata month and ignore the list filters. Net is sales minus returns | calculation | `BillStore.java:285-290`, `:309-328`; `SaleService.java:68-81` | Net may be negative |
 | BR-BILLING-029 | A sale id is a bill number first, then a return code, only inside the caller's pharmacy | constraint | `SaleService.java:91-100` | 404 `Sale was not found` |
 | BR-BILLING-030 | HTTP beans and stores are created only on `local`, `prod`, and `identity-it` | constraint | `BillController.java:14`; `BillStore.java:21`; `IdentityConfiguration.java:33-34` | Other profiles do not map these routes |

@@ -64,6 +64,7 @@ public final class StockViews {
             Boolean prescriptionRequired,
             String onlineMrp,
             String onlinePrice,
+            String hsn,
             List<BatchView> batches) {}
 
     public record InventorySummary(

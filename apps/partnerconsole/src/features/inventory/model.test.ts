@@ -3,6 +3,7 @@ import {
   inventoryCsv,
   isLow,
   isOut,
+  hsnProblem,
   onlinePriceProblem,
   tableComposition,
   type InventoryProduct,
@@ -58,6 +59,13 @@ describe("inventory stock rules", () => {
     expect(tableComposition(full)?.endsWith("…")).toBe(false);
     expect(tableComposition("Paracetamol 500 mg")).toBe("Paracetamol 500 mg");
     expect(tableComposition(null)).toBeNull();
+  });
+
+  it("accepts a 4 or 6 digit HSN and a blank clear", () => {
+    expect(hsnProblem("3004")).toBeNull();
+    expect(hsnProblem("300490")).toBeNull();
+    expect(hsnProblem("")).toBeNull();
+    expect(hsnProblem("30049")).toBe("HSN must be 4 or 6 digits");
   });
 
   it("accepts an online price at or under the online MRP", () => {

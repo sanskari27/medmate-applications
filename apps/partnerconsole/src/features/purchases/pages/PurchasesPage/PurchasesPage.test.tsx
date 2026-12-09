@@ -224,7 +224,7 @@ NOPE,B2,2027-06,1,0,5,10,99
     expect(screen.queryByRole("button", { name: "Create return" })).toBeNull();
   });
 
-  it("opens a return dialog prefilled from the purchase", async () => {
+  it("opens a return dialog with empty return quantities", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "PUR-001" }));
     fireEvent.click(screen.getByRole("button", { name: "Create return" }));
@@ -241,10 +241,10 @@ NOPE,B2,2027-06,1,0,5,10,99
     expect(screen.getByText("2027-06")).toBeTruthy();
     expect(screen.getByText("₹10.50")).toBeTruthy();
     expect((screen.getByLabelText("Return billed Crocin Advance") as HTMLInputElement).value).toBe(
-      "2",
+      "",
     );
     expect((screen.getByLabelText("Return free Crocin Advance") as HTMLInputElement).value).toBe(
-      "0",
+      "",
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("dialog", { name: "PUR-001 receipt" })).toBeTruthy();

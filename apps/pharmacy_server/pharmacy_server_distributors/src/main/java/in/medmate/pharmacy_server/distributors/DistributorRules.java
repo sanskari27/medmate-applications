@@ -18,7 +18,16 @@ public final class DistributorRules {
 
     public static final List<String> MODES = List.of("cash", "upi", "card", "bank_transfer");
 
+    private static final int NAME_MAX = 120;
+    private static final int CONTACT_MAX = 100;
+    private static final int PHONE_MAX = 20;
+    private static final int EMAIL_MAX = 160;
+    private static final int LICENCE_MAX = 40;
+    private static final int ADDRESS_MAX = 300;
+    private static final int PLACE_MAX = 80;
     private static final Pattern GSTIN = Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
+    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern PHONE = Pattern.compile("^(\\+91|0)?[0-9]{10,12}$");
 
     private DistributorRules() {}
 
@@ -109,13 +118,17 @@ public final class DistributorRules {
         if (body == null || !body.isObject()) {
             return Prepared.problem("Name is required");
         }
-        String name = required(body, "name");
-        if (name == null) {
-            return Prepared.problem("Name is required");
+        String nameProblem = nameProblem(body, true);
+        if (nameProblem != null) {
+            return Prepared.problem(nameProblem);
         }
-        String phone = required(body, "phone");
-        if (phone == null) {
-            return Prepared.problem("Phone is required");
+        String phoneProblem = phoneProblem(body, true);
+        if (phoneProblem != null) {
+            return Prepared.problem(phoneProblem);
+        }
+        String textProblem = optionalTextProblem(body);
+        if (textProblem != null) {
+            return Prepared.problem(textProblem);
         }
         String terms = terms(body, false);
         if (terms == null) {
@@ -146,7 +159,7 @@ public final class DistributorRules {
         if (gstinProblem(body)) {
             return Prepared.problem("GSTIN is invalid");
         }
-        Values values = values(body, name, phone, terms, opening, active, listed, gstin);
+        Values values = values(body, text(body, "name"), text(body, "phone"), terms, opening, active, listed, gstin);
         return new Prepared(values, null, false, !active);
     }
 
@@ -156,17 +169,23 @@ public final class DistributorRules {
         }
         String name = current.name();
         if (present(body, "name")) {
-            name = text(body, "name");
-            if (name.isEmpty()) {
-                return Prepared.problem("Name is required");
+            String nameProblem = nameProblem(body, true);
+            if (nameProblem != null) {
+                return Prepared.problem(nameProblem);
             }
+            name = text(body, "name");
         }
         String phone = current.phone();
         if (present(body, "phone")) {
-            phone = text(body, "phone");
-            if (phone.isEmpty()) {
-                return Prepared.problem("Phone is required");
+            String phoneProblem = phoneProblem(body, true);
+            if (phoneProblem != null) {
+                return Prepared.problem(phoneProblem);
             }
+            phone = text(body, "phone");
+        }
+        String textProblem = optionalTextProblem(body);
+        if (textProblem != null) {
+            return Prepared.problem(textProblem);
         }
         String terms = current.paymentTerms();
         if (present(body, "paymentTerms")) {
@@ -305,9 +324,88 @@ public final class DistributorRules {
         return value;
     }
 
+    private static String nameProblem(JsonNode body, boolean required) {
+        return fieldProblem(
+                body, "name", required, NAME_MAX, "Name is required", "Name is invalid", "Name is too long");
+    }
+
+    private static String phoneProblem(JsonNode body, boolean required) {
+        String problem = fieldProblem(
+                body, "phone", required, PHONE_MAX, "Phone is required", "Phone is invalid", "Phone is too long");
+        if (problem != null || !present(body, "phone") || text(body, "phone").isEmpty()) {
+            return problem;
+        }
+        String compact = text(body, "phone").replaceAll("[\\s()-]", "");
+        return PHONE.matcher(compact).matches() ? null : "Phone is invalid";
+    }
+
+    private static String optionalTextProblem(JsonNode body) {
+        String email = fieldProblem(body, "email", false, EMAIL_MAX, null, "Email is invalid", "Email is invalid");
+        if (email != null) {
+            return email;
+        }
+        if (present(body, "email") && body.get("email").isTextual()) {
+            String value = text(body, "email");
+            if (!value.isEmpty() && !EMAIL.matcher(value).matches()) {
+                return "Email is invalid";
+            }
+        }
+        String contact = fieldProblem(
+                body,
+                "contactPerson",
+                false,
+                CONTACT_MAX,
+                null,
+                "Contact person is invalid",
+                "Contact person is too long");
+        if (contact != null) {
+            return contact;
+        }
+        String licence = fieldProblem(
+                body,
+                "drugLicenceNumber",
+                false,
+                LICENCE_MAX,
+                null,
+                "Drug licence is invalid",
+                "Drug licence is too long");
+        if (licence != null) {
+            return licence;
+        }
+        String address =
+                fieldProblem(body, "address", false, ADDRESS_MAX, null, "Address is invalid", "Address is too long");
+        if (address != null) {
+            return address;
+        }
+        String city = fieldProblem(body, "city", false, PLACE_MAX, null, "City is invalid", "City is too long");
+        if (city != null) {
+            return city;
+        }
+        return fieldProblem(body, "state", false, PLACE_MAX, null, "State is invalid", "State is too long");
+    }
+
+    private static String fieldProblem(
+            JsonNode body, String field, boolean required, int max, String missing, String invalid, String tooLong) {
+        if (!present(body, field)) {
+            return required ? missing : null;
+        }
+        JsonNode node = body.get(field);
+        if (!node.isTextual()) {
+            return invalid;
+        }
+        String value = node.asText().trim();
+        if (value.isEmpty()) {
+            return required ? missing : null;
+        }
+        return value.length() > max ? tooLong : null;
+    }
+
     private static boolean gstinProblem(JsonNode body) {
         if (!present(body, "gstin")) {
             return false;
+        }
+        if (!body.get("gstin").isTextual()) {
+            return true;
         }
         String value = text(body, "gstin").toUpperCase(Locale.ROOT);
         return !value.isEmpty() && !GSTIN.matcher(value).matches();
@@ -346,13 +444,6 @@ public final class DistributorRules {
             return null;
         }
         return body.get(field).booleanValue();
-    }
-
-    private static String required(JsonNode body, String field) {
-        if (!present(body, field) || text(body, field).isEmpty()) {
-            return null;
-        }
-        return text(body, field);
     }
 
     private static String optional(JsonNode body, String field) {

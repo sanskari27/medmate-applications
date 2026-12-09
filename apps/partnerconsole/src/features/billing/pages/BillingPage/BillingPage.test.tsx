@@ -127,8 +127,12 @@ function json(body: unknown, status = 200) {
 
 const requested: string[] = [];
 
-function renderPage(permissions: string[]) {
-  writeSession({ ...session, account: { ...session.account, permissions } });
+function renderPage(
+  permissions: string[],
+  stock: typeof inventory = inventory,
+  role: Session["account"]["pharmacyRole"] = "staff",
+) {
+  writeSession({ ...session, account: { ...session.account, permissions, pharmacyRole: role } });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -140,7 +144,7 @@ function renderPage(permissions: string[]) {
           input instanceof Request ? ((await input.clone().json()) as { payMode?: string }) : {};
         return json({ bill: { ...posted.bill, payMode: payload.payMode ?? "cash" } }, 201);
       }
-      if (url.includes("/pharmacy/inventory")) return json(inventory);
+      if (url.includes("/pharmacy/inventory")) return json(stock);
       if (url.includes("/pharmacy/offers")) return json(offers);
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
       return json({ detail: "Not found" }, 404);
@@ -208,6 +212,161 @@ describe("BillingPage", () => {
     expect((screen.getByRole("radio", { name: "Cash" }) as HTMLInputElement).checked).toBe(true);
   });
 
+  it("keeps a quantity past the batch and splits the rest on request", async () => {
+    const dolo = {
+      total: 1,
+      products: [
+        {
+          ...inventory.products[0],
+          productId: "med-d",
+          name: "Dolo 650",
+          batches: [
+            {
+              batchNo: "UI-TODAY",
+              expiry: "2027-06",
+              qty: 22,
+              rate: "10.00",
+              mrp: "30.00",
+              gst: 12,
+            },
+            {
+              batchNo: "MLB24D0650",
+              expiry: "2027-01",
+              qty: 18,
+              rate: "10.00",
+              mrp: "30.00",
+              gst: 12,
+            },
+          ],
+        },
+      ],
+    };
+    renderPage(["billing:read", "billing:create"], dolo);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "dolo" } });
+    expect(await screen.findByText(/Dolo 650/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    const qty = screen.getByLabelText("Quantity for Dolo 650") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "100" } });
+    fireEvent.blur(qty);
+    expect(qty.value).toBe("100");
+    expect(screen.getByRole("status").textContent).toContain("Only 40 in stock");
+    expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.change(qty, { target: { value: "25" } });
+    expect(qty.value).toBe("25");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Only 18 in this batch — add 7 from UI-TODAY?",
+    );
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    const quantities = screen.getAllByLabelText("Quantity for Dolo 650") as HTMLInputElement[];
+    expect(quantities.map((input) => input.value)).toEqual(["18", "7"]);
+    const batches = screen.getAllByLabelText("Batch for Dolo 650") as HTMLSelectElement[];
+    expect(batches.map((input) => input.value)).toEqual(["MLB24D0650", "UI-TODAY"]);
+    expect(screen.getByRole("status").textContent).not.toContain("in this batch");
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("restores the draft line after leaving billing", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        requested.push(url);
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const store = createAppStore();
+    const page = (
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    const first = render(page);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(screen.getByLabelText("Batch for Crocin Advance")).toBeTruthy();
+    const beforeLeave = requested.length;
+    first.unmount();
+
+    render(page);
+    const batch = (await screen.findByLabelText("Batch for Crocin Advance")) as HTMLSelectElement;
+    expect(batch.value).toBe("B1");
+    expect((screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement).value).toBe(
+      "1",
+    );
+    expect(screen.getByText(/Units 1/)).toBeTruthy();
+    expect(screen.getAllByText("₹30.00").length).toBeGreaterThan(0);
+    expect(
+      requested
+        .slice(beforeLeave)
+        .some((url) => url.includes("/pharmacy/inventory") && url.includes("q=med-a")),
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("rejects a special percent and a bill percent above the role cap", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(special, { target: { value: "150" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(special.value).toBe("0");
+    fireEvent.change(special, { target: { value: "100" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(special.value).toBe("0");
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
+    const percent = screen.getByLabelText("Percent") as HTMLInputElement;
+    fireEvent.change(percent, { target: { value: "100" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(percent.value).toBe("0");
+  });
+
+  it("lets the owner discount past the staff cap and stops below cost", async () => {
+    renderPage(["billing:read", "billing:create"], inventory, "owner");
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(special, { target: { value: "20" } });
+    expect(special.value).toBe("20");
+    expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
+    fireEvent.change(special, { target: { value: "100" } });
+    expect(screen.getByText("Discount is below cost")).toBeTruthy();
+    expect(special.value).toBe("20");
+  });
+
   it("hides Charge without billing:create", async () => {
     renderPage(["billing:read"]);
     expect(await screen.findByLabelText("Scan or search")).toBeTruthy();
@@ -237,6 +396,8 @@ describe("BillingPage", () => {
     const paper = document.querySelector(".print-area");
     expect(paper?.textContent).toContain("INV-0001");
     expect(screen.getByRole("button", { name: "New bill" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
   });
 
   it("posts a credit bill and labels the invoice on khata", async () => {

@@ -44,6 +44,29 @@ class DistributorRulesTest {
     }
 
     @Test
+    void createRejectsABadPhoneEmailAndNonText() throws Exception {
+        ObjectNode body = json.createObjectNode();
+        body.put("name", "Bengaluru Pharma");
+        body.put("phone", "12345");
+        assertThat(DistributorRules.prepareCreate(body).problem()).isEqualTo("Phone is invalid");
+
+        body.put("phone", "+91 80 4123 7788");
+        body.put("email", "order@bpharma.in");
+        assertThat(DistributorRules.prepareCreate(body).problem()).isNull();
+
+        body.put("email", "not-an-email");
+        assertThat(DistributorRules.prepareCreate(body).problem()).isEqualTo("Email is invalid");
+
+        body.remove("email");
+        body.put("phone", 9886011111L);
+        assertThat(DistributorRules.prepareCreate(body).problem()).isEqualTo("Phone is invalid");
+
+        body.put("phone", "9886011111");
+        body.put("name", "A".repeat(121));
+        assertThat(DistributorRules.prepareCreate(body).problem()).isEqualTo("Name is too long");
+    }
+
+    @Test
     void inactiveOnCreateNeedsDeleteAndUpdateKeepsItSeparate() throws Exception {
         ObjectNode body = json.createObjectNode();
         body.put("name", "Apollo Wholesale");

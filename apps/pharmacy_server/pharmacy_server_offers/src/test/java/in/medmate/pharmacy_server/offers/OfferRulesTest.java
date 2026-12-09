@@ -39,6 +39,31 @@ class OfferRulesTest {
     }
 
     @Test
+    void percentAboveOneHundredIsRefused() {
+        ObjectNode body = offer();
+        body.put("value", new BigDecimal("100.01"));
+        assertThat(OfferRules.prepareCreate(body, none()).problem()).isEqualTo("Percent discount cannot exceed 100");
+
+        body.put("value", new BigDecimal("100"));
+        assertThat(OfferRules.prepareCreate(body, none()).problem()).isNull();
+
+        body.put("type", "flat");
+        body.put("value", new BigDecimal("250"));
+        assertThat(OfferRules.prepareCreate(body, none()).problem()).isNull();
+    }
+
+    @Test
+    void updatingAPercentAboveOneHundredIsRefused() {
+        ObjectNode body = JsonNodeFactory.instance.objectNode();
+        body.put("value", new BigDecimal("150"));
+        OfferRules.Draft current = new OfferRules.Draft(
+                "Monsoon Health Sale", "NAMMA25", "pct", new BigDecimal("10.00"), "all", null, true);
+
+        assertThat(OfferRules.prepareUpdate(body, current, none()).problem())
+                .isEqualTo("Percent discount cannot exceed 100");
+    }
+
+    @Test
     void aThirdDecimalIsRefused() {
         ObjectNode body = offer();
         body.put("value", new BigDecimal("10.555"));

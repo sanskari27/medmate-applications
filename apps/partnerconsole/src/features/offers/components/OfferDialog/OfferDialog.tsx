@@ -14,6 +14,7 @@ import {
   blankDraft,
   draftFromOffer,
   draftIsValid,
+  percentProblem,
   type Offer,
   type OfferDraft,
   type OfferScope,
@@ -45,6 +46,7 @@ export function OfferDialog({
   );
   const title = offer ? "Edit offer" : "Create offer";
   const valid = draftIsValid(draft);
+  const percent = percentProblem(draft);
   const choices = (search.data?.products ?? []).map((product) => ({
     value: product.productId,
     label: product.name,
@@ -170,6 +172,9 @@ export function OfferDialog({
               </Box>
             ) : null}
           </Box>
+          {percent ? (
+            <Text className="mt-3 text-[12.5px] font-bold text-rose">{percent}</Text>
+          ) : null}
           {error ? <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text> : null}
         </Box>
         <Stack

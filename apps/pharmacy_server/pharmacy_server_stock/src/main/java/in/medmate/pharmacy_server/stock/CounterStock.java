@@ -23,5 +23,7 @@ public interface CounterStock {
             String expiry,
             int qty,
             BigDecimal mrp,
-            Integer gst) {}
+            Integer gst,
+            String hsn,
+            BigDecimal rate) {}
 }

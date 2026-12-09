@@ -208,7 +208,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         <table className="w-full border-collapse text-[11.5px]">
           <thead>
             <tr>
-              {["#", "Item", "Batch", "Exp", "Qty", "MRP", "Rate", "GST%", "Amount"].map(
+              {["#", "Item", "HSN", "Batch", "Exp", "Qty", "MRP", "Rate", "GST%", "Amount"].map(
                 (label) => (
                   <th
                     key={label}
@@ -323,7 +323,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
           <Text as="span" className="font-bold">
             {index + 1}. {item.name}{" "}
             <Text as="span" variant="caption">
-              · B:{item.batchNo}
+              · HSN {item.hsn || "—"} · B:{item.batchNo}
             </Text>
           </Text>
           <Stack direction="row" justify="between">
@@ -394,6 +394,7 @@ function LineRow({ item, index }: { item: InvoiceLine; index: number }) {
       <Cell>
         <b className="font-bold">{item.name}</b>
       </Cell>
+      <Cell>{item.hsn || "—"}</Cell>
       <Cell>{item.batchNo}</Cell>
       <Cell>{item.expiry}</Cell>
       <Cell align="right">{item.qty}</Cell>

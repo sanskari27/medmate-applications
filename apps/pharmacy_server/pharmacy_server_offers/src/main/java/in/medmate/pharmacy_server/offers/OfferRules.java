@@ -12,6 +12,8 @@ public final class OfferRules {
     public static final String UPDATE = "offers:update";
     public static final String DELETE = "offers:delete";
 
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
     private OfferRules() {}
 
     @FunctionalInterface
@@ -63,6 +65,10 @@ public final class OfferRules {
         if (value == null) {
             return Prepared.problem(moneyProblem(body));
         }
+        String percent = percentProblem(type, value);
+        if (percent != null) {
+            return Prepared.problem(percent);
+        }
         String scope = scope(body, "all");
         if (scope == null) {
             return Prepared.problem("Scope is not recognised");
@@ -107,6 +113,10 @@ public final class OfferRules {
             if (value == null) {
                 return Prepared.problem(moneyProblem(body));
             }
+        }
+        String percent = percentProblem(type, value);
+        if (percent != null) {
+            return Prepared.problem(percent);
         }
         String scope = current.scope();
         if (present(body, "scope")) {
@@ -211,6 +221,13 @@ public final class OfferRules {
         }
         if (value.precision() - value.scale() > 10) {
             return "Discount is invalid";
+        }
+        return null;
+    }
+
+    private static String percentProblem(String type, BigDecimal value) {
+        if ("pct".equals(type) && value.compareTo(HUNDRED) > 0) {
+            return "Percent discount cannot exceed 100";
         }
         return null;
     }
