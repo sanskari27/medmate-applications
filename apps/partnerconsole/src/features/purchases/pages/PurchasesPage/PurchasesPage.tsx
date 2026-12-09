@@ -10,6 +10,7 @@ import { PageBar } from "@/components/ui/PageBar";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { useDebounced } from "@/hooks/useDebounced";
+import { displayDate } from "@/utils/displayDate";
 import { useRegisterQuery } from "@/hooks/useRegisterQuery";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { PurchaseForm } from "../../components/PurchaseForm";
@@ -204,7 +205,7 @@ export function PurchasesPage() {
               ].map((heading) => (
                 <th
                   key={heading}
-                  className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Taxable", "GST", "Total"].includes(heading) ? "text-right" : "text-left"}`}
+                  className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Taxable", "GST", "Total"].includes(heading) ? "text-right" : "text-left"}`}
                 >
                   {heading}
                 </th>
@@ -228,7 +229,9 @@ export function PurchasesPage() {
                   </Button>
                 </td>
                 <td className="border-t border-line px-3.5 py-[11px]">{row.invoiceNo}</td>
-                <td className="border-t border-line px-3.5 py-[11px]">{row.invoiceDate}</td>
+                <td className="border-t border-line px-3.5 py-[11px]">
+                  {displayDate(row.invoiceDate)}
+                </td>
                 <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums">
                   {row.lines.length}
                 </td>

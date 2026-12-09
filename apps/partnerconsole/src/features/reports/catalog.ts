@@ -31,7 +31,7 @@ export const REPORT_CATALOG: ReportMeta[] = [
     desc: "Sales dashboard & trends",
   },
   { id: "gstr2", name: "GSTR-2 (Purchase)", cat: "gst", desc: "Inward supplies, slab-wise" },
-  { id: "gstr3b", name: "GSTR-3b", cat: "gst", desc: "Output vs input — net GST" },
+  { id: "gstr3b", name: "GSTR-3B", cat: "gst", desc: "Output vs input — net GST" },
   {
     id: "audit-trail",
     name: "Audit Trail",

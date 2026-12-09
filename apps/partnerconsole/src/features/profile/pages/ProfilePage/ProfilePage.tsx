@@ -75,7 +75,7 @@ export function ProfilePage() {
   const dirty = isDirty(baseline, draft);
   const review = needsReview(baseline, draft);
   return (
-    <div className="mx-auto flex flex-col w-full ">
+    <div className="mx-auto flex w-full flex-col pb-20">
       <div className="flex flex-row gap-4">
         <div className="w-full flex flex-col gap-2">
           <BusinessCard

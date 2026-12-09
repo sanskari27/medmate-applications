@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { NavLink } from "react-router-dom";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { IconLogout } from "@/components/ui/Icon";
@@ -101,7 +102,7 @@ export function Sidebar({
           >
             <span className="text-gold">Namma</span> MedMate
           </Text>
-          <Text as="span" className="text-[9px] font-bold tracking-[0.14em] text-mint uppercase">
+          <Text as="span" className="text-xs font-bold tracking-[0.14em] text-mint uppercase">
             Partner Console
           </Text>
         </span>
@@ -116,13 +117,14 @@ export function Sidebar({
                 <button
                   type="button"
                   aria-expanded={!isCollapsed}
+                  aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${section.label} section`}
                   onClick={() => toggleGroup(section.label!)}
                   className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 pt-4 pb-1.5 text-left hover:bg-[#ffffff0a]"
                 >
                   <Text
                     as="span"
                     data-slot="nav-section-label"
-                    className="block text-[10px] font-extrabold tracking-[0.14em] text-mint/55 uppercase"
+                    className="block text-xs font-extrabold tracking-[0.14em] text-mint/55 uppercase"
                   >
                     {section.label}
                   </Text>
@@ -130,7 +132,7 @@ export function Sidebar({
                     as="span"
                     aria-hidden
                     className={cn(
-                      "text-[10px] font-bold text-mint/50 transition-transform",
+                      "text-xs font-bold text-mint/50 transition-transform",
                       isCollapsed ? "-rotate-90" : "rotate-0",
                       hasActive && isCollapsed && "text-mint",
                     )}
@@ -146,24 +148,29 @@ export function Sidebar({
                     return (
                       <Button
                         key={item.path}
+                        asChild
                         variant="ghost"
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => onNavigate(item.path)}
                         className={cn(
                           "relative h-auto w-full justify-start gap-[11px] rounded-sm border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
                           active &&
                             "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
                         )}
                       >
-                        <Box
-                          className={cn(
-                            "grid h-5 w-5 shrink-0 place-items-center",
-                            active ? "opacity-100" : "opacity-80",
-                          )}
+                        <NavLink
+                          to={item.path}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => onNavigate(item.path)}
                         >
-                          {item.icon}
-                        </Box>
-                        {item.label}
+                          <Box
+                            className={cn(
+                              "grid h-5 w-5 shrink-0 place-items-center",
+                              active ? "opacity-100" : "opacity-80",
+                            )}
+                          >
+                            {item.icon}
+                          </Box>
+                          {item.label}
+                        </NavLink>
                       </Button>
                     );
                   })}
@@ -182,10 +189,7 @@ export function Sidebar({
             <Text as="span" className="truncate text-[12.5px] leading-[1.3] font-bold text-white">
               {displayName}
             </Text>
-            <Text
-              as="span"
-              className="block text-[10.5px] leading-[1.3] font-medium text-[#ffffff73]"
-            >
+            <Text as="span" className="block text-xs leading-[1.3] font-medium text-[#ffffff73]">
               {roleLabel}
             </Text>
           </Stack>
@@ -201,9 +205,9 @@ export function Sidebar({
         </Stack>
         <Text
           as="span"
-          className="block w-full px-2 pt-2.5 pb-3.5 text-center text-[10.5px] leading-[1.5] tracking-[0.01em] text-white/45"
+          className="block w-full px-2 pt-2.5 pb-3.5 text-center text-xs leading-[1.5] tracking-[0.01em] text-white/45"
         >
-          © 2026 Medmate India Technology Private Limited
+          © 2026 Medmate India Technology
         </Text>
       </Stack>
     </Stack>

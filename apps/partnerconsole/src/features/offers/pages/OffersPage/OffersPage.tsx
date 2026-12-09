@@ -251,7 +251,7 @@ function OfferCard({
           <Text as="span" className="font-bold">
             {appliesLabel(offer.scope)}
           </Text>{" "}
-          · {offer.itemCount} items
+          · {offer.itemCount} {offer.itemCount === 1 ? "item" : "items"}
         </Text>
       </Box>
       <Stack

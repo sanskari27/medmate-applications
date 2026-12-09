@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +36,10 @@ function renderAt(path: string) {
   );
 }
 
+function navItemLabels(nav: HTMLElement): string[] {
+  return Array.from(nav.querySelectorAll("button, a[href]")).map((el) => el.textContent?.trim());
+}
+
 function requestUrl(input: RequestInfo | URL) {
   if (typeof input === "string") return input;
   if (input instanceof URL) return input.toString();
@@ -68,7 +72,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -95,7 +99,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -117,7 +121,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -137,7 +141,7 @@ describe("AppRouter", () => {
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
     fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -167,7 +171,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -177,7 +181,7 @@ describe("AppRouter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
     expect(await screen.findByText("Loading dashboard")).toBeTruthy();
     expect(screen.getByText("Pharmacy owner")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Manage Users" }));
+    fireEvent.click(screen.getByRole("link", { name: "Manage Users" }));
     expect(screen.getByRole("button", { name: "Add user" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
@@ -202,7 +206,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -221,7 +225,7 @@ describe("AppRouter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     expect(screen.getByRole("heading", { name: "Create your pharmacy" })).toBeTruthy();
     expect(screen.queryByRole("radio", { name: "Staff" })).toBeNull();
-    expect(screen.getByPlaceholderText("98860 12345")).toBeTruthy();
+    expect(screen.getByPlaceholderText("9886012345")).toBeTruthy();
     expect(screen.queryByPlaceholderText("Sri Sai Medicals")).toBeNull();
   });
 
@@ -364,7 +368,7 @@ describe("AppRouter", () => {
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
     fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("9886012345"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -382,9 +386,7 @@ describe("AppRouter", () => {
     renderAt("/dashboard");
     const nav = document.querySelector("[data-slot=nav]");
     expect(nav).toBeTruthy();
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
+    const names = navItemLabels(nav as HTMLElement);
     expect(names).toEqual([
       "Dashboard",
       "Counter▾",
@@ -412,8 +414,8 @@ describe("AppRouter", () => {
     expect(screen.getByText("Catalogue")).toBeTruthy();
     expect(screen.getByText("Business")).toBeTruthy();
     expect(screen.getByText("Counter")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Doctors" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Departments" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Doctors" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Departments" })).toBeNull();
   });
 
   it("shows Doctors after Counter for a hospital owner", () => {
@@ -423,9 +425,7 @@ describe("AppRouter", () => {
     });
     renderAt("/dashboard");
     const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
+    const names = navItemLabels(nav as HTMLElement);
     expect(names.indexOf("Doctors")).toBe(names.indexOf("CRM - Patients") + 2);
     expect(names.indexOf("Departments")).toBe(names.indexOf("Doctors") + 1);
     expect(names.indexOf("IPD · Wards")).toBe(names.indexOf("Departments") + 1);
@@ -440,7 +440,7 @@ describe("AppRouter", () => {
     });
     renderAt("/doctors");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Doctors" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Doctors" })).toBeNull();
   });
 
   it("shows Doctors to hospital staff who can read them", () => {
@@ -454,8 +454,8 @@ describe("AppRouter", () => {
       },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Doctors" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Departments" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Doctors" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Departments" })).toBeNull();
     expect(screen.getByText("Hospital")).toBeTruthy();
   });
 
@@ -471,7 +471,7 @@ describe("AppRouter", () => {
     });
     renderAt("/departments");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Departments" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Departments" })).toBeNull();
   });
 
   it("shows Departments to hospital staff who can read them", () => {
@@ -485,8 +485,8 @@ describe("AppRouter", () => {
       },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Departments" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Doctors" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Departments" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Doctors" })).toBeNull();
   });
 
   it("sends hospital staff without wards:read away from IPD wards", () => {
@@ -501,7 +501,7 @@ describe("AppRouter", () => {
     });
     renderAt("/wards");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "IPD · Wards" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "IPD · Wards" })).toBeNull();
   });
 
   it("shows IPD wards to hospital staff who can read them", () => {
@@ -515,8 +515,8 @@ describe("AppRouter", () => {
       },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "IPD · Wards" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Departments" })).toBeNull();
+    expect(screen.getByRole("link", { name: "IPD · Wards" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Departments" })).toBeNull();
   });
 
   it("sends pharmacy staff away from Help & Support", () => {
@@ -526,9 +526,9 @@ describe("AppRouter", () => {
     });
     renderAt("/support");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Help & Support" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Profile" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Manage Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Help & Support" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Profile" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage Users" })).toBeNull();
     expect(screen.queryByText("Management")).toBeNull();
   });
 
@@ -539,7 +539,7 @@ describe("AppRouter", () => {
     });
     renderAt("/users");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Manage Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage Users" })).toBeNull();
   });
 
   it("shows Employees to staff who can read them", () => {
@@ -548,10 +548,10 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["employees:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Employees" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Employees" })).toBeTruthy();
     expect(screen.getByText("Management")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Invoice Settings" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Manage Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Invoice Settings" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage Users" })).toBeNull();
   });
 
   it("shows Invoice Settings to staff who can read them", () => {
@@ -564,9 +564,9 @@ describe("AppRouter", () => {
       },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Invoice Settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Invoice Settings" })).toBeTruthy();
     expect(screen.getByText("Management")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Manage Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage Users" })).toBeNull();
   });
 
   it("sends pharmacy staff without invoice-settings:read away from Invoice Settings", () => {
@@ -580,7 +580,7 @@ describe("AppRouter", () => {
     });
     renderAt("/invoice-settings");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Invoice Settings" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Invoice Settings" })).toBeNull();
   });
 
   it("shows Distributors to staff who can read them", () => {
@@ -589,9 +589,9 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["distributors:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Distributors" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Distributors" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Manage Users" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Manage Users" })).toBeNull();
   });
 
   it("sends pharmacy staff without distributors:read away from Distributors", () => {
@@ -601,7 +601,7 @@ describe("AppRouter", () => {
     });
     renderAt("/distributors");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Distributors" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Distributors" })).toBeNull();
   });
 
   it("shows Purchases to staff who can read them", () => {
@@ -610,7 +610,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["purchases:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Purchases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Purchases" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
   });
 
@@ -621,7 +621,7 @@ describe("AppRouter", () => {
     });
     renderAt("/purchases");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Purchases" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Purchases" })).toBeNull();
   });
 
   it("shows Inventory to staff who can read it", () => {
@@ -630,7 +630,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["inventory:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Inventory" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Inventory" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
   });
 
@@ -641,7 +641,7 @@ describe("AppRouter", () => {
     });
     renderAt("/inventory");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Inventory" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Inventory" })).toBeNull();
   });
 
   it("shows Offers to staff who can read them", () => {
@@ -650,7 +650,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["offers:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Offers" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Offers" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
   });
 
@@ -661,7 +661,7 @@ describe("AppRouter", () => {
     });
     renderAt("/offers");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Offers" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Offers" })).toBeNull();
   });
 
   it("shows Billing to staff who can read it", () => {
@@ -671,9 +671,7 @@ describe("AppRouter", () => {
     });
     renderAt("/dashboard");
     const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
+    const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
     expect(names[1]).toBe("Counter▾");
     expect(names[2]).toBe("Billing");
@@ -687,9 +685,7 @@ describe("AppRouter", () => {
     });
     renderAt("/dashboard");
     const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
+    const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
     expect(names[1]).toBe("Counter▾");
     expect(names[2]).toBe("Sales");
@@ -703,9 +699,7 @@ describe("AppRouter", () => {
     });
     renderAt("/dashboard");
     const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
+    const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
     expect(names[1]).toBe("Counter▾");
     expect(names[2]).toBe("CRM - Patients");
@@ -719,7 +713,7 @@ describe("AppRouter", () => {
     });
     renderAt("/patients");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "CRM - Patients" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "CRM - Patients" })).toBeNull();
   });
 
   it("sends pharmacy staff without sales:read away from Sales", () => {
@@ -729,7 +723,7 @@ describe("AppRouter", () => {
     });
     renderAt("/sales");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sales" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Sales" })).toBeNull();
   });
 
   it("sends pharmacy staff without billing:read away from Billing", () => {
@@ -739,7 +733,7 @@ describe("AppRouter", () => {
     });
     renderAt("/billing");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Billing" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
   });
 
   it("shows Rack & Locations to staff who can read it", () => {
@@ -748,7 +742,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["racks:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Rack & Locations" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rack & Locations" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
   });
 
@@ -759,7 +753,7 @@ describe("AppRouter", () => {
     });
     renderAt("/racks");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Rack & Locations" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Rack & Locations" })).toBeNull();
   });
 
   it("shows Rack & Locations to staff who can read it", () => {
@@ -768,7 +762,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["racks:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Rack & Locations" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rack & Locations" })).toBeTruthy();
     expect(screen.getByText("Catalogue")).toBeTruthy();
   });
 
@@ -779,7 +773,7 @@ describe("AppRouter", () => {
     });
     renderAt("/racks");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Rack & Locations" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Rack & Locations" })).toBeNull();
   });
 
   it("sends pharmacy staff without employees:read away from Employees", () => {
@@ -789,7 +783,7 @@ describe("AppRouter", () => {
     });
     renderAt("/employees");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Employees" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Employees" })).toBeNull();
   });
 
   it("shows Expenses to staff who can read them", () => {
@@ -798,7 +792,7 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["expenses:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Expenses" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Expenses" })).toBeTruthy();
     expect(screen.getByText("Business")).toBeTruthy();
   });
 
@@ -809,7 +803,7 @@ describe("AppRouter", () => {
     });
     renderAt("/expenses");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Expenses" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Expenses" })).toBeNull();
   });
 
   it("shows Reports to staff who can read them", () => {
@@ -818,9 +812,9 @@ describe("AppRouter", () => {
       account: { ...session.account, pharmacyRole: "staff", permissions: ["reports:read"] },
     });
     renderAt("/dashboard");
-    expect(screen.getByRole("button", { name: "Reports" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Reports" })).toBeTruthy();
     expect(screen.getByText("Business")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Expenses" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Expenses" })).toBeNull();
   });
 
   it("sends pharmacy staff without reports:read away from Reports", () => {
@@ -830,7 +824,7 @@ describe("AppRouter", () => {
     });
     renderAt("/reports");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reports" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
   });
 
   it("sends pharmacy staff without reports:read away from a report", () => {
@@ -840,7 +834,7 @@ describe("AppRouter", () => {
     });
     renderAt("/reports/gstr1");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reports" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
   });
 
   it("sends pharmacy staff away from Profile", () => {
@@ -850,6 +844,6 @@ describe("AppRouter", () => {
     });
     renderAt("/profile");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Profile" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Profile" })).toBeNull();
   });
 });

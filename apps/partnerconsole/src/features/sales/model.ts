@@ -1,3 +1,5 @@
+import { displayDate } from "@/utils/displayDate";
+
 export type SaleChannel = "counter" | "online";
 
 export type SaleRow = {
@@ -116,12 +118,7 @@ export function inr2(amount: string) {
 }
 
 export function saleDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  });
+  return displayDate(iso);
 }
 
 export function refundAmount(
@@ -173,6 +170,19 @@ export function returnDraft(lines: SaleLine[], qty: Record<number, string>, extr
         )
       : "0.00",
   };
+}
+
+export function returnBlockReason(
+  lines: SaleLine[],
+  qty: Record<number, string>,
+  extraAmount: string,
+): string | null {
+  const draft = returnDraft(lines, qty, extraAmount);
+  if (draft.ready) return null;
+  if (draft.rows.some((row) => !row.ok && (qty[row.position] ?? "").trim() !== "")) {
+    return "Return qty is more than sold";
+  }
+  return "Enter a return quantity";
 }
 
 function extraShares(nets: number[], extra: number) {

@@ -161,6 +161,7 @@ export function AppRouter() {
     <Routes>
       <Route element={<GuestRoute />}>
         <Route path="/" element={<LoginPage />} />
+        <Route path="/login" element={<LoginPage />} />
       </Route>
       <Route element={<PinRoute />}>
         <Route path="/pin" element={<PinSetupPage />} />

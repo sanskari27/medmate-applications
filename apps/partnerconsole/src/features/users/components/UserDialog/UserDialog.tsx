@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -35,21 +35,25 @@ export function UserDialog({
   const [pin, setPin] = useState("");
   const [permissions, setPermissions] = useState<string[]>(member?.permissions ?? []);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const enabled = permissions.filter((key) => PERMISSION_KEYS.includes(key)).length;
   const title = member ? `Manage ${member.displayName}` : "Add team member";
 
   function save() {
     const name = displayName.trim();
-    if (!name || name.length > 80) {
-      setLocalError("Display name is required");
-      return;
-    }
-    if (!/^[6-9][0-9]{9}$/.test(phone)) {
-      setLocalError("Enter an Indian mobile number");
-      return;
-    }
-    if ((member ? pin.length > 0 : true) && !/^[0-9]{4}$/.test(pin)) {
-      setLocalError("PIN must be 4 digits");
+    const nextNameError = !name || name.length > 80 ? "Display name is required" : null;
+    const nextPhoneError = /^[6-9][0-9]{9}$/.test(phone) ? null : "Enter an Indian mobile number";
+    const nextPinError =
+      (member ? pin.length > 0 : true) && !/^[0-9]{4}$/.test(pin) ? "PIN must be 4 digits" : null;
+    setNameError(nextNameError);
+    setPhoneError(nextPhoneError);
+    setPinError(nextPinError);
+    if (nextNameError || nextPhoneError || nextPinError) {
+      setLocalError(nextNameError || nextPhoneError || nextPinError);
+      alertRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       return;
     }
     setLocalError(null);
@@ -102,7 +106,12 @@ export function UserDialog({
           <>
             <Box className="grid gap-4 overflow-y-auto p-5">
               <Box className="grid gap-3.5 sm:grid-cols-2">
-                <Field label="Full name" htmlFor="staff-name" className="sm:col-span-2">
+                <Field
+                  label="Full name"
+                  htmlFor="staff-name"
+                  error={nameError ?? undefined}
+                  className="sm:col-span-2"
+                >
                   <Input
                     id="staff-name"
                     value={displayName}
@@ -110,7 +119,7 @@ export function UserDialog({
                     placeholder="e.g. Priya Sharma"
                   />
                 </Field>
-                <Field label="Mobile number" htmlFor="staff-phone">
+                <Field label="Mobile number" htmlFor="staff-phone" error={phoneError ?? undefined}>
                   <Input
                     id="staff-phone"
                     inputMode="numeric"
@@ -123,6 +132,7 @@ export function UserDialog({
                 <Field
                   label="4-digit PIN"
                   htmlFor="staff-pin"
+                  error={pinError ?? undefined}
                   hint={member ? "Leave blank to keep the current PIN." : undefined}
                 >
                   <Input
@@ -203,7 +213,9 @@ export function UserDialog({
                 ))}
               </Stack>
               {localError || error ? (
-                <Text className="text-[12.5px] font-bold text-rose">{localError || error}</Text>
+                <Box ref={alertRef}>
+                  <Text className="text-[12.5px] font-bold text-rose">{localError || error}</Text>
+                </Box>
               ) : null}
             </Box>
             <Stack direction="row" justify="end" className="gap-2 border-t border-line px-5 py-4">

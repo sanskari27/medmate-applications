@@ -336,6 +336,35 @@ export function phoneReady(phone: string): boolean {
   return /^[0-9]{10}$/.test(phone);
 }
 
+export function chargeBlockReason(input: {
+  lines: CartLine[];
+  products: InventoryProduct[];
+  patientName: string;
+  patientPhone: string;
+  prescribedBy: string;
+  prescriptionNumber: string;
+  today?: Date;
+}): string | null {
+  if (input.lines.length === 0) return "Add at least one product";
+  if (!input.patientName.trim()) return "Enter patient name";
+  if (!phoneReady(input.patientPhone)) return "Enter 10-digit phone";
+  let prescription = false;
+  for (const line of input.lines) {
+    const product = input.products.find((item) => item.productId === line.productId);
+    if (!product || !line.batchNo) return "Choose a batch for every line";
+    const batch = sellableBatches(product, input.today).find(
+      (item) => item.batchNo === line.batchNo,
+    );
+    if (!batch || line.qty < 1) return "Enter a valid quantity";
+    if (line.qty > batch.qty) return "Quantity is more than stock";
+    if (product.prescriptionRequired) prescription = true;
+  }
+  if (!prescription) return null;
+  if (!input.prescribedBy.trim()) return "Enter prescribing doctor";
+  if (!input.prescriptionNumber.trim()) return "Enter prescription number";
+  return null;
+}
+
 export function chargeReady(input: {
   lines: CartLine[];
   products: InventoryProduct[];
@@ -345,20 +374,7 @@ export function chargeReady(input: {
   prescriptionNumber: string;
   today?: Date;
 }): boolean {
-  if (input.lines.length === 0 || !input.patientName.trim() || !phoneReady(input.patientPhone))
-    return false;
-  let prescription = false;
-  for (const line of input.lines) {
-    const product = input.products.find((item) => item.productId === line.productId);
-    if (!product || !line.batchNo) return false;
-    const batch = sellableBatches(product, input.today).find(
-      (item) => item.batchNo === line.batchNo,
-    );
-    if (!batch || line.qty < 1 || line.qty > batch.qty) return false;
-    if (product.prescriptionRequired) prescription = true;
-  }
-  if (!prescription) return true;
-  return input.prescribedBy.trim().length > 0 && input.prescriptionNumber.trim().length > 0;
+  return chargeBlockReason(input) == null;
 }
 
 function matches(offer: Offer, productId: string): boolean {

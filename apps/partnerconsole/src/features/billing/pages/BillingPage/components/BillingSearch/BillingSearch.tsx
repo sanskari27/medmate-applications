@@ -65,6 +65,14 @@ export function BillingSearch({
           <Hint keys="Ctrl+Enter" label="Charge" />
         </Text>
       </Box>
+      {query.trim().length > 0 && results.length === 0 ? (
+        <Box
+          role="status"
+          className="absolute top-full right-0 left-0 z-20 mt-1.5 rounded-md border border-line bg-paper px-3.5 py-3 text-[13px] text-muted shadow-pop"
+        >
+          No medicine matches “{query.trim()}”. Check spelling or add the product in Inventory.
+        </Box>
+      ) : null}
       {results.length > 0 ? (
         <Box
           role="listbox"

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/Input";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
-import { inr2, returnDraft, saleDate, type SaleDocument } from "../../model";
+import { inr2, returnBlockReason, returnDraft, saleDate, type SaleDocument } from "../../model";
 
 const headCell =
   "border-b border-line bg-wash-2 px-2 py-2 text-left text-[10.5px] font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
@@ -27,6 +27,7 @@ export function ReturnDialog({
 }) {
   const [qty, setQty] = useState<Record<number, string>>({});
   const draft = returnDraft(sale.lines, qty, sale.extraAmount ?? "0.00");
+  const saveHint = returnBlockReason(sale.lines, qty, sale.extraAmount ?? "0.00");
 
   return (
     <Box
@@ -117,7 +118,12 @@ export function ReturnDialog({
           justify="between"
           className="border-t border-line px-5 py-3"
         >
-          <Text className="text-[13px] font-bold">Refund {inr2(draft.amount)}</Text>
+          <Stack className="min-w-0 gap-0.5">
+            <Text className="text-[13px] font-bold">Refund {inr2(draft.amount)}</Text>
+            {!draft.ready && saveHint && !saving ? (
+              <Text className="text-xs text-muted">{saveHint}</Text>
+            ) : null}
+          </Stack>
           <Button
             type="button"
             disabled={!draft.ready || saving}

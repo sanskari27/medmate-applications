@@ -26,6 +26,7 @@ export function BillingSettlement({
   balance,
   chargeAllowed,
   ready,
+  chargeHint,
   charging,
   error,
   onPatient,
@@ -50,6 +51,7 @@ export function BillingSettlement({
   balance: number;
   chargeAllowed: boolean;
   ready: boolean;
+  chargeHint: string | null;
   charging: boolean;
   error: string | null;
   onPatient: (name: string, phone: string) => void;
@@ -176,7 +178,7 @@ export function BillingSettlement({
               </Select>
             </Field>
             {discountType === "none" ? (
-              <Readout label="Bill discount" value={rupee(0)} />
+              <Readout label="Discount amount" value={rupee(0)} />
             ) : (
               <Field
                 id="bill-extra-value"
@@ -226,7 +228,7 @@ export function BillingSettlement({
             <Money label="CGST" value={totals.cgst} muted />
             <Money label="SGST" value={totals.sgst} muted />
             <Money label="GST included" value={totals.gst} muted />
-            <Money label="You save" value={totals.savings} signed />
+            <Money label="You save" value={totals.savings} />
           </Box>
           <Box className="mt-2 flex items-end justify-between gap-2 border-t border-line pt-2">
             <Box className="min-w-0 flex-1">
@@ -241,20 +243,27 @@ export function BillingSettlement({
               </FitText>
             </Box>
             {chargeAllowed ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                aria-label="Charge"
-                disabled={!ready || charging}
-                className="h-auto min-w-[104px] flex-col px-3 py-2.5 text-[13.5px]"
-                onClick={onCharge}
-              >
-                Charge
-                <Text as="span" aria-hidden className="text-[11px] font-medium text-mint">
-                  Ctrl+Enter
-                </Text>
-              </Button>
+              <Stack className="items-end gap-1">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  aria-label="Charge"
+                  disabled={!ready || charging}
+                  className="h-auto min-w-[104px] flex-col px-3 py-2.5 text-[13.5px]"
+                  onClick={onCharge}
+                >
+                  Charge
+                  <Text as="span" aria-hidden className="text-[11px] font-medium text-mint">
+                    Ctrl+Enter
+                  </Text>
+                </Button>
+                {!ready && chargeHint ? (
+                  <Text className="max-w-[160px] text-right text-[12px] text-rose">
+                    {chargeHint}
+                  </Text>
+                ) : null}
+              </Stack>
             ) : null}
           </Box>
         </Box>
@@ -282,7 +291,11 @@ function Money({
   const text = signed && value > 0 ? `-${rupee(value)}` : rupee(value);
   return (
     <Box className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-baseline gap-2 py-0.5">
-      <Text as="span" className={`truncate text-[12.5px] ${muted ? "text-faint" : "text-muted"}`}>
+      <Text
+        as="span"
+        title={label}
+        className={`whitespace-normal text-[12.5px] ${muted ? "text-ink-2" : "text-muted"}`}
+      >
         {label}
       </Text>
       <FitText

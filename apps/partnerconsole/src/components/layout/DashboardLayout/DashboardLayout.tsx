@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Stack } from "@/components/ui/Stack";
@@ -21,12 +21,18 @@ export function DashboardLayout({
 }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
   const current = activeNavItem(items, location.pathname) ?? items[0];
+
+  useEffect(() => {
+    const item = activeNavItem(items, location.pathname);
+    if (item?.title) {
+      document.title = `${item.title} · Namma MedMate Partner Console`;
+    }
+  }, [items, location.pathname]);
+
   if (!current) return null;
 
-  function navigateTo(path: string) {
-    navigate(path);
+  function navigateTo(_path: string) {
     setOpen(false);
   }
 

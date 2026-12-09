@@ -12,6 +12,7 @@ import { PageBar } from "@/components/ui/PageBar";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { useDebounced } from "@/hooks/useDebounced";
+import { displayPhone } from "@/utils/phone";
 import { useRegisterQuery } from "@/hooks/useRegisterQuery";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { invoiceSettingsApi } from "@/features/invoice-settings";
@@ -171,7 +172,7 @@ export function SalesPage() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
+                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Amount"].includes(heading) ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>
@@ -236,7 +237,7 @@ export function SalesPage() {
                         to={`/patients?q=${encodeURIComponent(row.patientPhone)}`}
                         className="font-semibold text-ink-2 hover:text-ink hover:underline"
                       >
-                        {row.patientPhone}
+                        {displayPhone(row.patientPhone)}
                       </Link>
                     ) : (
                       "—"

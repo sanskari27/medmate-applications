@@ -5,6 +5,8 @@ import {
   addProduct,
   chooseBatch,
   billDiscountProblem,
+  chargeBlockReason,
+  chargeReady,
   discountAmount,
   includedGst,
   lineDiscountProblem,
@@ -53,6 +55,53 @@ function offer(overrides: Partial<Offer>): Offer {
     ...overrides,
   };
 }
+
+describe("chargeBlockReason", () => {
+  const empty = {
+    lines: [] as CartLine[],
+    products: [product()],
+    patientName: "Ada",
+    patientPhone: "9876543210",
+    prescribedBy: "",
+    prescriptionNumber: "",
+  };
+
+  it("returns the first checkout blocker", () => {
+    expect(chargeBlockReason({ ...empty, lines: [] })).toBe("Add at least one product");
+    expect(
+      chargeBlockReason({
+        ...empty,
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+        patientName: "",
+      }),
+    ).toBe("Enter patient name");
+    expect(chargeReady({ ...empty, lines: [] })).toBe(false);
+    expect(
+      chargeReady({
+        ...empty,
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+});
 
 describe("billing counter math", () => {
   it("searches by composition and puts an exact product id first", () => {

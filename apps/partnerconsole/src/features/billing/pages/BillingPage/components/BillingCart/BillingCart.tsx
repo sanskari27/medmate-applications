@@ -118,6 +118,7 @@ export function BillingCart({
                       aria-label={`Batch for ${name}`}
                       data-line-key={line.key}
                       data-col="batch"
+                      title={batch ? batchLabel(batch) : undefined}
                       value={line.batchNo ?? ""}
                       onChange={(event) => onChooseBatch(line, event.target.value)}
                       className={smallCell}
@@ -143,7 +144,7 @@ export function BillingCart({
                       className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
                     />
                   </td>
-                  <td className={moneyCell}>{view ? rupee(view.gross) : "—"}</td>
+                  <td className={moneyCell}>{view ? rupee(view.mrp) : "—"}</td>
                   <td className={`${moneyCell} text-dark`}>
                     {view?.offer ? (
                       <>
@@ -240,7 +241,7 @@ export function BillingCart({
           Rows {lines.length} · Units {units}
           {loading ? " · Loading stock…" : ""}
         </Text>
-        <Text as="span" className="hidden text-[10px] text-faint sm:inline">
+        <Text as="span" className="hidden text-xs text-faint sm:inline">
           Scroll sideways for tax columns →
         </Text>
         <Text

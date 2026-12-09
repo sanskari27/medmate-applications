@@ -9,7 +9,13 @@ import { Text } from "@/components/ui/Text";
 import { Toggle } from "@/components/ui/Toggle";
 import { problemMessage } from "@/features/authentication";
 import { UserDialog } from "../../components/UserDialog";
-import { accessLabel, nationalPhone, type StaffDraft, type StaffMember } from "../../catalog";
+import {
+  accessLabel,
+  accessShortLabel,
+  nationalPhone,
+  type StaffDraft,
+  type StaffMember,
+} from "../../catalog";
 import { useCreateStaffMutation, useListStaffQuery, useUpdateStaffMutation } from "../../users.api";
 
 export function UsersPage() {
@@ -112,8 +118,8 @@ export function UsersPage() {
                       </Text>
                     </td>
                     <td className="px-3.5 py-3 text-ink-2">
-                      <span title={`Permissions enabled: ${accessLabel(member.permissions)}`}>
-                        {accessLabel(member.permissions)}
+                      <span title={`${accessLabel(member.permissions)} permissions enabled`}>
+                        {accessShortLabel(member.permissions)}
                       </span>
                     </td>
                     <td className="px-3.5 py-3">
@@ -137,16 +143,6 @@ export function UsersPage() {
                           }}
                         >
                           Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Disable ${member.displayName}`}
-                          disabled={member.disabled || updated.isLoading}
-                          onClick={() => void setDisabled(member, true)}
-                        >
-                          Disable
                         </Button>
                       </Stack>
                     </td>

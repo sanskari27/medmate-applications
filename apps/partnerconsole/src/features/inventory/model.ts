@@ -171,7 +171,13 @@ export function matches(
 }
 
 export function inr(amount: number): string {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
+  return (
+    "₹" +
+    amount.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
 }
 
 export function hsnProblem(value: string): string | null {

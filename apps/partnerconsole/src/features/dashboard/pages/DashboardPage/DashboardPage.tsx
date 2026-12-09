@@ -151,7 +151,7 @@ export function DashboardPage() {
               style={{ width: `${alertTotal ? (view.stock.expiring / alertTotal) * 100 : 0}%` }}
             />
           </Box>
-          <Text className="mt-2 text-[10px] text-muted">
+          <Text className="mt-2 text-xs text-muted">
             <Text as="span" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-gold" />
             Low stock
             <Text as="span" className="mx-2 text-line-2">
@@ -272,7 +272,7 @@ export function DashboardPage() {
                   {["Invoice", "Patient", "Status", "Amount"].map((heading) => (
                     <th
                       key={heading}
-                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
                     >
                       {heading}
                     </th>
@@ -361,9 +361,7 @@ function sum(view: DashboardSnapshot, metric: "revenue" | "bills", side: "cash" 
 function Rail({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <Box className="border-line px-4 py-3 sm:border-r sm:last:border-r-0">
-      <Text className="text-[10.5px] font-bold tracking-[0.05em] text-muted uppercase">
-        {label}
-      </Text>
+      <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
       <Text className="mt-[3px] font-display text-[18px] font-extrabold text-dark tabular-nums">
         {value}
       </Text>
@@ -374,14 +372,14 @@ function Rail({ label, value, hint }: { label: string; value: string; hint?: str
 
 function Split({ label, value }: { label: string; value: string }) {
   return (
-    <Text className="flex flex-col">
+    <Box className="flex items-baseline justify-between gap-2">
+      <Text as="span" className="text-xs font-bold tracking-[0.05em] text-muted uppercase">
+        {label}
+      </Text>
       <Text as="span" className="text-[13px] font-bold text-ink tabular-nums">
         {value}
       </Text>
-      <Text as="span" className="text-[10px] font-bold tracking-[0.05em] text-muted uppercase">
-        {label}
-      </Text>
-    </Text>
+    </Box>
   );
 }
 

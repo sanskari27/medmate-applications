@@ -18,7 +18,7 @@ describe("report catalog", () => {
       "Profit And Loss Report",
       "Sales Summary",
       "GSTR-2 (Purchase)",
-      "GSTR-3b",
+      "GSTR-3B",
       "Audit Trail",
       "Bill Wise Profit",
       "Cash and Bank Report (All Payments)",
