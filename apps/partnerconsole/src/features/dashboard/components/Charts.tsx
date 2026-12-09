@@ -151,7 +151,7 @@ function Donut({
         aria-label="Cash and credit"
       >
         {arcs.map((arc) => (
-          <path key={arc.key} d={arc.d} fill={arc.color}>
+          <path key={arc.key} d={arc.d} fill={arc.color} fillRule="evenodd">
             <title>{`${arc.label}: ${format(arc.amount)}`}</title>
           </path>
         ))}
@@ -196,7 +196,7 @@ function GroupedBars({
         </Text>
       </Box>
       <Box className="flex items-stretch gap-2">
-        <Box className="relative h-[120px] w-[4.25rem] shrink-0 self-start">
+        <Box className="relative h-[160px] w-[4.25rem] shrink-0 self-start">
           {yTicks.map((tick) => (
             <Text
               key={tick}
@@ -210,7 +210,7 @@ function GroupedBars({
         <Box className="flex min-w-0 flex-1 items-end gap-1.5 overflow-x-auto pb-0">
           {buckets.map((bucket) => (
             <Box key={bucket.label} className="flex min-w-7 flex-1 flex-col items-center gap-1">
-              <Box className="flex h-[120px] items-end justify-center gap-0.5">
+              <Box className="flex h-[160px] items-end justify-center gap-0.5">
                 <Box
                   className="w-2.5 rounded-t-[3px] bg-gold"
                   style={{ height: `${(bucket.cash / max) * 100}%` }}
@@ -255,7 +255,7 @@ function LineChart({
   return (
     <svg
       viewBox={`0 0 ${width} ${height + 18}`}
-      className="h-[180px] w-full"
+      className="h-[200px] w-full"
       role="img"
       aria-label="Sales trend"
     >
