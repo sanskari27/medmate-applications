@@ -183,7 +183,7 @@ export function DashboardPage() {
         ))}
       </Box>
 
-      <Box className="grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <Box className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:items-stretch">
         <Panel title="Sales">
           <Box className="mb-2 flex flex-wrap gap-2">
             <Toggle pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>
@@ -202,16 +202,18 @@ export function DashboardPage() {
               Line
             </Toggle>
           </Box>
-          <SalesChart
-            slices={slices}
-            buckets={view.window.buckets.map((bucket) => ({
-              label: bucket.label,
-              cash: metric === "revenue" ? moneyNumber(bucket.cash) : bucket.cashBills,
-              credit: metric === "revenue" ? moneyNumber(bucket.credit) : bucket.creditBills,
-            }))}
-            kind={chart}
-            format={format}
-          />
+          <Box className="flex min-h-[220px] flex-1 items-center justify-center">
+            <SalesChart
+              slices={slices}
+              buckets={view.window.buckets.map((bucket) => ({
+                label: bucket.label,
+                cash: metric === "revenue" ? moneyNumber(bucket.cash) : bucket.cashBills,
+                credit: metric === "revenue" ? moneyNumber(bucket.credit) : bucket.creditBills,
+              }))}
+              kind={chart}
+              format={format}
+            />
+          </Box>
         </Panel>
         <Panel title="Needs your attention">
           {view.stock.attention.length === 0 ? (
@@ -385,11 +387,11 @@ function Split({ label, value }: { label: string; value: string }) {
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Box className="rounded-md border border-line bg-paper shadow-sm">
-      <Box className="border-b border-line px-[18px] py-[15px]">
+    <Box className="flex h-full min-h-0 flex-col rounded-md border border-line bg-paper shadow-sm">
+      <Box className="shrink-0 border-b border-line px-[18px] py-[15px]">
         <Heading level={3}>{title}</Heading>
       </Box>
-      <Box className="p-[18px]">{children}</Box>
+      <Box className="flex flex-1 flex-col p-[18px]">{children}</Box>
     </Box>
   );
 }
