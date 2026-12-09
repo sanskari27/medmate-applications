@@ -183,7 +183,7 @@ export function DashboardPage() {
         ))}
       </Box>
 
-      <Box className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+      <Box className="grid items-start gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Panel title="Sales">
           <Box className="mb-2 flex flex-wrap gap-2">
             <Toggle pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>
