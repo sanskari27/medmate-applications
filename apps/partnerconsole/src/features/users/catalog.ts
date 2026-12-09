@@ -216,6 +216,18 @@ export function accessLabel(permissions: string[]): string {
   return `${enabled} / ${PERMISSION_KEYS.length}`;
 }
 
+export function accessShortLabel(permissions: string[]): string {
+  const enabled = permissions.filter((key) => PERMISSION_KEYS.includes(key)).length;
+  if (enabled === 0) return "No access";
+  if (enabled === PERMISSION_KEYS.length) return "Full access";
+  if (enabled === 1) {
+    const key = permissions.find((item) => PERMISSION_KEYS.includes(item));
+    const area = key?.split(":")[0];
+    return area ? `${area} only` : "1 module";
+  }
+  return `${enabled} modules`;
+}
+
 export function togglePermission(current: string[], key: string): string[] {
   if (current.includes(key)) return current.filter((item) => item !== key);
   return [...current, key];

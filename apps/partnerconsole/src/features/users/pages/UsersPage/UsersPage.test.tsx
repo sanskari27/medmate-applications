@@ -80,7 +80,7 @@ describe("UsersPage", () => {
   it("lists staff without a role field and shows the management permissions", async () => {
     renderPage();
     expect(await screen.findByText("Counter")).toBeTruthy();
-    expect(screen.getByText("1 / 55")).toBeTruthy();
+    expect(screen.getByText("users only")).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByText("Reset to Cashier defaults")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add user" }));
@@ -180,7 +180,7 @@ describe("UsersPage", () => {
       return json({ ...member, disabled: true });
     });
     expect(await screen.findByText("Counter")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Disable Counter" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Status for Counter" }));
     await waitFor(() => expect(patches).toEqual([{ disabled: true }]));
     expect(screen.getByText("Counter")).toBeTruthy();
   });

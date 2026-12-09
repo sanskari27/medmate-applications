@@ -1,11 +1,16 @@
 import { Box } from "@/components/ui/Box";
+import { Heading } from "@/components/ui/Heading";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { Toggle } from "@/components/ui/Toggle";
 import { cn } from "@/utils/className";
 
 export function CardTitle({ children }: { children: string }) {
-  return <Text className="text-[15px] font-bold tracking-tight text-ink">{children}</Text>;
+  return (
+    <Heading level={4} className="text-[15px] font-bold tracking-tight text-ink">
+      {children}
+    </Heading>
+  );
 }
 
 export function ProfileSelect({
@@ -72,7 +77,7 @@ export function ToggleRow({
         {badge ? (
           <Text
             as="span"
-            className="ml-2 rounded-full bg-wash px-1.5 py-0.5 text-[10px] font-bold text-mid"
+            className="ml-2 rounded-full bg-wash px-1.5 py-0.5 text-xs font-bold text-mid"
           >
             {badge}
           </Text>

@@ -22,6 +22,7 @@ import { useCreateBillMutation } from "../../billing.api";
 import {
   addProduct,
   canCharge,
+  chargeBlockReason,
   chargeReady,
   chooseBatch,
   billDiscountProblem,
@@ -77,6 +78,14 @@ export function BillingPage() {
   const needsRx = cart.lines.some((line) => {
     const product = products.find((item) => item.productId === line.productId);
     return product?.prescriptionRequired === true;
+  });
+  const blockReason = chargeBlockReason({
+    lines: cart.lines,
+    products,
+    patientName: cart.patientName,
+    patientPhone: cart.patientPhone,
+    prescribedBy: cart.prescribedBy,
+    prescriptionNumber: cart.prescriptionNumber,
   });
   const ready =
     chargeAllowed &&
@@ -477,6 +486,7 @@ export function BillingPage() {
         balance={balance}
         chargeAllowed={chargeAllowed}
         ready={ready}
+        chargeHint={blockReason}
         charging={chargeState.isLoading}
         error={cart.error}
         onPatient={(name, phone) => dispatch(patientSet({ name, phone }))}

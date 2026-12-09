@@ -138,7 +138,7 @@ export function LoginPhase({
   const subtitle = otpSent
     ? `We sent a 6-digit code to ${phone}.`
     : pinMode
-      ? "Use the 4-digit PIN you created after signup."
+      ? `Signing in as ${phone}.`
       : "Your pharmacy, on one screen.";
 
   return (
@@ -154,6 +154,7 @@ export function LoginPhase({
         <Stack className="gap-0">
           <Field
             label="Mobile number"
+            htmlFor="login-phone"
             error={fault?.field === "phone" ? fault.message : undefined}
             data-field="phone"
           >
@@ -165,6 +166,7 @@ export function LoginPhase({
                 +91
               </Text>
               <Input
+                id="login-phone"
                 className="min-w-0 flex-1"
                 inputMode="numeric"
                 maxLength={10}
@@ -176,7 +178,7 @@ export function LoginPhase({
                 onKeyDown={(event) => {
                   if (event.key === "Enter") void continuePhone();
                 }}
-                placeholder="98860 12345"
+                placeholder="9886012345"
                 autoFocus
                 aria-invalid={fault?.field === "phone"}
               />
@@ -197,10 +199,12 @@ export function LoginPhase({
         <Stack className="gap-0">
           <Field
             label="4-digit PIN"
+            htmlFor="login-pin"
             error={fault?.field === "pin" ? fault.message : undefined}
             data-field="pin"
           >
             <Input
+              id="login-pin"
               className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
               inputMode="numeric"
               maxLength={4}
@@ -231,16 +235,25 @@ export function LoginPhase({
           >
             Forgot PIN
           </Button>
+          <Button
+            variant="link"
+            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+            onClick={onChangeNumber}
+          >
+            ← Change number
+          </Button>
         </Stack>
       ) : null}
       {otpSent ? (
         <Stack className="gap-0">
           <Field
             label="6-digit OTP"
+            htmlFor="login-otp"
             error={fault?.field === "otp" ? fault.message : undefined}
             data-field="otp"
           >
             <Input
+              id="login-otp"
               ref={otpRef}
               className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
               inputMode="numeric"
@@ -282,7 +295,25 @@ export function LoginPhase({
         </Button>
       </Stack>
       <Text className="mt-4 text-center text-[11px] text-faint">
-        By continuing you agree to the Terms of Service & Privacy Policy.
+        By continuing you agree to the{" "}
+        <a
+          href="https://nammamedmate.com/terms"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-mid underline-offset-2 hover:underline"
+        >
+          Terms of Service
+        </a>{" "}
+        &{" "}
+        <a
+          href="https://nammamedmate.com/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-mid underline-offset-2 hover:underline"
+        >
+          Privacy Policy
+        </a>
+        .
       </Text>
     </Stack>
   );

@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Box } from "@/components/ui/Box";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
@@ -11,7 +11,6 @@ import {
   blankDraft,
   draftErrors,
   draftFromDistributor,
-  draftIsValid,
   draftProblem,
   type Distributor,
   type DistributorAccess,
@@ -46,7 +45,8 @@ export function DistributorForm({
     distributor && (hasLedger || (distributor.transactions?.length ?? 0) > 0),
   );
   const errors = draftErrors(form);
-  const canSave = draftIsValid(form);
+  const [submitProblem, setSubmitProblem] = useState<string | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const showSave = distributor
     ? access.update || (access.inactivate && !form.active && distributor.active)
     : access.create;
@@ -57,7 +57,13 @@ export function DistributorForm({
   }
 
   function save() {
-    if (draftProblem(form)) return;
+    const problem = draftProblem(form);
+    if (problem) {
+      setSubmitProblem(problem);
+      alertRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      return;
+    }
+    setSubmitProblem(null);
     onSave(form);
   }
 
@@ -241,6 +247,11 @@ export function DistributorForm({
               </Stack>
             </Box>
           </Stack>
+          {submitProblem ? (
+            <Box ref={alertRef}>
+              <Text className="mt-3 text-[12.5px] font-bold text-rose">{submitProblem}</Text>
+            </Box>
+          ) : null}
           {error ? <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text> : null}
         </Box>
         <Stack direction="row" justify="end" className="gap-2 border-t border-line px-5 py-4">
@@ -248,7 +259,7 @@ export function DistributorForm({
             Cancel
           </Button>
           {showSave ? (
-            <Button type="button" disabled={!canSave || saving} onClick={save}>
+            <Button type="button" disabled={saving} onClick={save}>
               {distributor ? "Save changes" : "Add distributor"}
             </Button>
           ) : null}

@@ -144,7 +144,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         }
       >
         <Stack direction="row" gap={3}>
-          {logo ? <img src={logo} alt="logo" className="h-14 w-14 object-contain" /> : null}
+          {logo ? <SafeImg src={logo} alt="logo" className="h-14 w-14 object-contain" /> : null}
           <Stack gap={1}>
             <Heading level={3} className={cn("text-[19px]", modern ? "text-white" : "text-dark")}>
               {props.pharmacy.name}
@@ -282,7 +282,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
                 {props.pharmacy.name}
               </Text>
             </Text>
-            {stamp ? <img src={stamp} alt="stamp" className="h-10 w-auto" /> : null}
+            {stamp ? <SafeImg src={stamp} alt="" className="h-10 w-auto" /> : null}
             <Text variant="caption">{props.signatory}</Text>
             <Text variant="caption">{props.pharmacy.pharmacistName}</Text>
           </Stack>
@@ -299,7 +299,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
   const stamp = props.showStamp && props.stampUrl ? props.stampUrl : null;
   return (
     <Stack data-template="thermal" gap={1} className={cn(paperClass.thermal, props.className)}>
-      {logo ? <img src={logo} alt="logo" className="mx-auto h-10 w-auto" /> : null}
+      {logo ? <SafeImg src={logo} alt="logo" className="mx-auto h-10 w-auto" /> : null}
       <Heading level={4}>{props.pharmacy.name}</Heading>
       <Text variant="caption">{props.pharmacy.address}</Text>
       <Text variant="caption">Ph {props.pharmacy.phone}</Text>
@@ -369,7 +369,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
       {props.terms ? <Text variant="caption">{props.terms}</Text> : null}
       {props.showBank && props.bankLine ? <Text variant="caption">{props.bankLine}</Text> : null}
       <Text variant="caption">{FOOTER_NOTE}</Text>
-      {stamp ? <img src={stamp} alt="stamp" className="mx-auto h-10 w-auto" /> : null}
+      {stamp ? <SafeImg src={stamp} alt="" className="mx-auto h-10 w-auto" /> : null}
       <Text variant="caption">{props.signatory}</Text>
       <Text variant="caption">{props.pharmacy.pharmacistName}</Text>
     </Stack>
@@ -472,4 +472,10 @@ function TaxRow({ line }: { line: TaxLine }) {
       value={formatInr2(line.cgst + line.sgst)}
     />
   );
+}
+
+function SafeImg({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return <img src={src} alt={alt} className={className} onError={() => setOk(false)} />;
 }

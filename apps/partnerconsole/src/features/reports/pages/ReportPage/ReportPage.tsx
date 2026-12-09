@@ -226,7 +226,9 @@ export function ReportPage() {
               ) : null}
             </table>
           </Box>
-          <PageBar page={rowPage} size={pageSize} total={matched.length} onPage={setRowPage} />
+          {matched.length > pageSize ? (
+            <PageBar page={rowPage} size={pageSize} total={matched.length} onPage={setRowPage} />
+          ) : null}
         </Box>
       ) : null}
       {body?.note && rows.length > 0 ? (

@@ -14,6 +14,7 @@ import {
   blankDraft,
   draftFromOffer,
   draftIsValid,
+  offerSaveHint,
   percentProblem,
   type Offer,
   type OfferDraft,
@@ -47,6 +48,7 @@ export function OfferDialog({
   const title = offer ? "Edit offer" : "Create offer";
   const valid = draftIsValid(draft);
   const percent = percentProblem(draft);
+  const saveHint = offerSaveHint(draft);
   const choices = (search.data?.products ?? []).map((product) => ({
     value: product.productId,
     label: product.name,
@@ -179,9 +181,13 @@ export function OfferDialog({
         </Box>
         <Stack
           direction="row"
+          align="center"
           justify="end"
           className="mt-auto gap-2.5 border-t border-line px-5 py-3.5"
         >
+          {!valid && saveHint && !saving ? (
+            <Text className="mr-auto text-xs text-muted">{saveHint}</Text>
+          ) : null}
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>

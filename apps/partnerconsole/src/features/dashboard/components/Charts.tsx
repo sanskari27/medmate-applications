@@ -1,4 +1,5 @@
 import { Box, Text } from "@/components/ui";
+import { inr } from "../model";
 
 const SPARK_WIDTH = 132;
 const SPARK_HEIGHT = 30;
@@ -63,7 +64,7 @@ export function HBar({
       <Box className="h-2 overflow-hidden rounded-[6px] bg-wash">
         <Box
           className="h-full rounded-[6px]"
-          style={{ width: `${Math.max(pct, 2)}%`, background: color }}
+          style={{ width: `${Math.max(pct, 0)}%`, background: color }}
         />
       </Box>
     </Box>
@@ -107,23 +108,38 @@ function Donut({
   const inner = 44;
   const cx = 90;
   const cy = 90;
+  const fullRing = (outer: number, hole: number) =>
+    [
+      `M ${cx} ${cy - outer}`,
+      `A ${outer} ${outer} 0 1 1 ${cx} ${cy + outer}`,
+      `A ${outer} ${outer} 0 1 1 ${cx} ${cy - outer}`,
+      `M ${cx} ${cy - hole}`,
+      `A ${hole} ${hole} 0 1 0 ${cx} ${cy + hole}`,
+      `A ${hole} ${hole} 0 1 0 ${cx} ${cy - hole}`,
+      "Z",
+    ].join(" ");
   let start = -Math.PI / 2;
   const arcs = slices
     .filter((slice) => slice.amount > 0)
     .map((slice) => {
       const frac = slice.amount / total;
-      const end = start + frac * Math.PI * 2;
-      const large = end - start > Math.PI ? 1 : 0;
-      const point = (angle: number, distance: number) => [
-        cx + distance * Math.cos(angle),
-        cy + distance * Math.sin(angle),
-      ];
-      const [x0, y0] = point(start, radius);
-      const [x1, y1] = point(end, radius);
-      const [x2, y2] = point(end, inner);
-      const [x3, y3] = point(start, inner);
-      const d = `M ${x0} ${y0} A ${radius} ${radius} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${inner} ${inner} 0 ${large} 0 ${x3} ${y3} Z`;
-      start = end;
+      let d: string;
+      if (frac >= 1 - 1e-9) {
+        d = fullRing(radius, inner);
+      } else {
+        const end = start + frac * Math.PI * 2;
+        const large = end - start > Math.PI ? 1 : 0;
+        const point = (angle: number, distance: number) => [
+          cx + distance * Math.cos(angle),
+          cy + distance * Math.sin(angle),
+        ];
+        const [x0, y0] = point(start, radius);
+        const [x1, y1] = point(end, radius);
+        const [x2, y2] = point(end, inner);
+        const [x3, y3] = point(start, inner);
+        d = `M ${x0} ${y0} A ${radius} ${radius} 0 ${large} 1 ${x1} ${y1} L ${x2} ${y2} A ${inner} ${inner} 0 ${large} 0 ${x3} ${y3} Z`;
+        start = end;
+      }
       return { ...slice, d, frac };
     });
   return (
@@ -166,25 +182,51 @@ function GroupedBars({
   format: (value: number) => string;
 }) {
   const max = Math.max(...buckets.flatMap((bucket) => [bucket.cash, bucket.credit]), 1);
+  const yTicks = [max, max / 2, 0];
   return (
-    <Box className="flex h-[180px] items-end gap-2 overflow-x-auto px-2 pt-2">
-      {buckets.map((bucket) => (
-        <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
-          <Box className="flex h-[140px] items-end gap-1">
-            <Box
-              className="w-2.5 rounded-t-[3px] bg-gold"
-              style={{ height: `${(bucket.cash / max) * 100}%` }}
-              title={`Cash ${format(bucket.cash)}`}
-            />
-            <Box
-              className="w-2.5 rounded-t-[3px] bg-mid"
-              style={{ height: `${(bucket.credit / max) * 100}%` }}
-              title={`Credit ${format(bucket.credit)}`}
-            />
-          </Box>
-          <Text className="text-[10px] font-bold text-muted">{bucket.label}</Text>
+    <Box className="pt-2">
+      <Box className="mb-2 flex flex-wrap justify-center gap-4">
+        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+          <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-gold" />
+          Cash
+        </Text>
+        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+          <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
+          Credit
+        </Text>
+      </Box>
+      <Box className="flex gap-1">
+        <Box className="relative h-[140px] w-12 shrink-0">
+          {yTicks.map((tick) => (
+            <Text
+              key={tick}
+              className="absolute right-0 -translate-y-1/2 text-xs font-bold text-muted"
+              style={{ bottom: `${(tick / max) * 100}%` }}
+            >
+              {format(tick)}
+            </Text>
+          ))}
         </Box>
-      ))}
+        <Box className="flex h-[140px] min-w-0 flex-1 items-end gap-2 overflow-x-auto">
+          {buckets.map((bucket) => (
+            <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
+              <Box className="flex h-full w-full items-end gap-1">
+                <Box
+                  className="w-2.5 rounded-t-[3px] bg-gold"
+                  style={{ height: `${(bucket.cash / max) * 100}%` }}
+                  title={`Cash: ${format(bucket.cash)}`}
+                />
+                <Box
+                  className="w-2.5 rounded-t-[3px] bg-mid"
+                  style={{ height: `${(bucket.credit / max) * 100}%` }}
+                  title={`Credit: ${format(bucket.credit)}`}
+                />
+              </Box>
+              <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
+            </Box>
+          ))}
+        </Box>
+      </Box>
     </Box>
   );
 }
@@ -243,22 +285,36 @@ export function PurchaseChart({
   }
   const max = Math.max(...buckets.flatMap((bucket) => [bucket.sales, bucket.purchases]), 1);
   return (
-    <Box className="flex h-[160px] items-end gap-2 overflow-x-auto px-2">
-      {buckets.map((bucket) => (
-        <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
-          <Box className="flex h-[120px] items-end gap-1">
-            <Box
-              className="w-2.5 rounded-t-[3px] bg-mid"
-              style={{ height: `${(Math.max(bucket.sales, 0) / max) * 100}%` }}
-            />
-            <Box
-              className="w-2.5 rounded-t-[3px] bg-gold"
-              style={{ height: `${(Math.max(bucket.purchases, 0) / max) * 100}%` }}
-            />
+    <Box>
+      <Box className="mb-2 flex flex-wrap justify-center gap-4">
+        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+          <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
+          Sales
+        </Text>
+        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+          <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-gold" />
+          Purchases
+        </Text>
+      </Box>
+      <Box className="flex h-[160px] items-end gap-2 overflow-x-auto px-2">
+        {buckets.map((bucket) => (
+          <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
+            <Box className="flex h-[120px] items-end gap-1">
+              <Box
+                className="w-2.5 rounded-t-[3px] bg-mid"
+                style={{ height: `${(Math.max(bucket.sales, 0) / max) * 100}%` }}
+                title={`Sales: ${inr(bucket.sales)}`}
+              />
+              <Box
+                className="w-2.5 rounded-t-[3px] bg-gold"
+                style={{ height: `${(Math.max(bucket.purchases, 0) / max) * 100}%` }}
+                title={`Purchases: ${inr(bucket.purchases)}`}
+              />
+            </Box>
+            <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
           </Box>
-          <Text className="text-[10px] font-bold text-muted">{bucket.label}</Text>
-        </Box>
-      ))}
+        ))}
+      </Box>
     </Box>
   );
 }

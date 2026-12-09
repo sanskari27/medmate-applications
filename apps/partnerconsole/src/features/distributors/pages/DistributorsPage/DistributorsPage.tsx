@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Stack } from "@/components/ui/Stack";
 import { Text } from "@/components/ui/Text";
 import { useRegisterQuery } from "@/hooks/useRegisterQuery";
+import { displayPhone } from "@/utils/phone";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { DistributorForm } from "../../components/DistributorForm";
 import { StatementModal } from "../../components/StatementModal";
@@ -174,7 +175,7 @@ export function DistributorsPage() {
                 ].map((heading) => (
                   <th
                     key={heading || "actions"}
-                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
                   >
                     {heading}
                   </th>
@@ -204,7 +205,7 @@ export function DistributorsPage() {
                     <Text className="font-semibold">{distributor.contactPerson || "—"}</Text>
                     {distributor.phone ? (
                       <Text className="flex items-center gap-1 text-[11.5px] text-muted">
-                        <IconPhone size={12} /> {distributor.phone}
+                        <IconPhone size={12} /> {displayPhone(distributor.phone)}
                       </Text>
                     ) : null}
                     {distributor.email ? (

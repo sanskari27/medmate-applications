@@ -260,7 +260,7 @@ describe("InventoryPage", () => {
     inventory.products[1].onlinePrice = "90.00";
     renderPage(["inventory:read"]);
     expect(await screen.findByRole("columnheader", { name: "Online" })).toBeTruthy();
-    expect(screen.getByText("₹90")).toBeTruthy();
+    expect(screen.getByText("₹90.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Crocin Advance" }));
     expect(screen.getByText("Not listed online")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save online price" })).toBeNull();

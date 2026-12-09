@@ -48,7 +48,7 @@ import {
 } from "../../inventory.api";
 
 const headCell =
-  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
+  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
 const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-[13px] text-ink-2";
 const footCell =
   "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-[13px] font-extrabold text-ink-2";
@@ -219,6 +219,8 @@ export function InventoryPage() {
                     key={heading}
                     className={cn(
                       headCell,
+                      heading === "Type" && "xl:hidden",
+                      heading === "Product" && "max-w-[200px] xl:max-w-[168px]",
                       ["Batches", "Stock", "MRP", "Online", "Value"].includes(heading) &&
                         "text-right",
                     )}
@@ -241,11 +243,11 @@ export function InventoryPage() {
                     className="cursor-pointer transition-colors duration-100 hover:bg-wash-2"
                     onClick={() => setSelected(product.productId)}
                   >
-                    <td className={bodyCell}>
+                    <td className={cn(bodyCell, "max-w-[200px] xl:max-w-[168px]")}>
                       <Button
                         type="button"
                         variant="link"
-                        className="text-[13px] font-bold text-ink"
+                        className="max-w-full truncate text-[13px] font-bold text-ink"
                         onClick={() => setSelected(product.productId)}
                       >
                         {product.name}
@@ -257,7 +259,7 @@ export function InventoryPage() {
                     <td className={cn(bodyCell, "font-mono whitespace-nowrap")}>
                       {locationLabel(product)}
                     </td>
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>
+                    <td className={cn(bodyCell, "whitespace-nowrap xl:hidden")}>
                       {product.type ? (
                         <Text
                           as="span"

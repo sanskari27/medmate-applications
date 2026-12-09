@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 describe("DistributorsPage", () => {
-  it("opens Add distributor with the form sections and a disabled save", async () => {
+  it("opens Add distributor with the form sections and validation on save", async () => {
     renderPage();
     expect(await screen.findByText("Bengaluru Pharma Distributors")).toBeTruthy();
     expect(screen.queryByRole("columnheader", { name: "Products" })).toBeNull();
@@ -147,10 +147,8 @@ describe("DistributorsPage", () => {
       "Financial information",
       "Status & availability",
     ]);
-    expect(within(dialog).getByRole("button", { name: "Add distributor" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add distributor" }));
+    expect(within(dialog).getByText("Name is required")).toBeTruthy();
   });
 
   it("hides Add distributor when staff can only read", async () => {

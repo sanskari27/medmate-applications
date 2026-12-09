@@ -95,6 +95,18 @@ export function draftIsValid(draft: OfferDraft): boolean {
   return draft.scope === "all" || draft.target.trim().length > 0;
 }
 
+export function offerSaveHint(draft: OfferDraft): string | null {
+  if (draftIsValid(draft)) return null;
+  if (!draft.code.trim()) return "Enter a coupon code";
+  if (!draft.title.trim()) return "Enter an offer title";
+  return (
+    percentProblem(draft) ??
+    (draft.scope === "product" && !draft.target.trim()
+      ? "Select a product"
+      : "Complete all required fields")
+  );
+}
+
 export function payload(draft: OfferDraft): OfferPayload {
   return {
     title: draft.title.trim(),

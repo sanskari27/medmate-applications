@@ -57,7 +57,7 @@ export function ReturnDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Create return"
-        className="flex h-[min(880px,calc(100vh-2rem))] w-full max-w-[1280px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
+        className="flex h-[min(880px,calc(100vh-2rem))] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
         <Stack
