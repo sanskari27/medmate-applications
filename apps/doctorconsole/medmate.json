@@ -1,0 +1,8 @@
+{
+  "name": "doctorconsole",
+  "kind": "react",
+  "domain": "doctorconsole.medmate.in",
+  "port": 3206,
+  "database": false,
+  "qualityGates": ["format", "lint", "typecheck", "unit", "build", "docker"]
+}

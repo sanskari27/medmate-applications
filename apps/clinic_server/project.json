@@ -1,0 +1,34 @@
+{
+  "name": "clinic_server",
+  "projectType": "application",
+  "targets": {
+    "format": {
+      "command": "docker build --target format -t medmate-clinic_server-format .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "lint": {
+      "command": "docker build --target lint -t medmate-clinic_server-lint .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "typecheck": {
+      "command": "docker build --target typecheck -t medmate-clinic_server-typecheck .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "unit": {
+      "command": "docker build --target unit -t medmate-clinic_server-unit .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "integration": {
+      "command": "docker build --target integration -t medmate-clinic_server-integration .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "build": {
+      "command": "docker build --target build -t medmate-clinic_server-build .",
+      "options": { "cwd": "apps/clinic_server" }
+    },
+    "docker": {
+      "command": "docker build --target runtime -t medmate-clinic_server .",
+      "options": { "cwd": "apps/clinic_server" }
+    }
+  }
+}

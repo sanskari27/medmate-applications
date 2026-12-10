@@ -1,0 +1,15 @@
+{
+  "name": "clinic_server",
+  "kind": "java-springboot",
+  "domain": "clinic-server.medmate.in",
+  "port": 8081,
+  "database": true,
+  "qualityGates": [
+    "format",
+    "lint",
+    "typecheck",
+    "unit",
+    "build",
+    "docker"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "name": "doctorconsole",
+  "projectType": "application",
+  "targets": {
+    "format": {
+      "command": "docker build --target format -t medmate-doctorconsole-format .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "lint": {
+      "command": "docker build --target lint -t medmate-doctorconsole-lint .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "typecheck": {
+      "command": "docker build --target typecheck -t medmate-doctorconsole-typecheck .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "unit": {
+      "command": "docker build --target unit -t medmate-doctorconsole-unit .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "integration": {
+      "command": "docker build --target integration -t medmate-doctorconsole-integration .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "build": {
+      "command": "docker build --target build -t medmate-doctorconsole-build .",
+      "options": { "cwd": "apps/doctorconsole" }
+    },
+    "docker": {
+      "command": "docker build --target runtime -t medmate-doctorconsole .",
+      "options": { "cwd": "apps/doctorconsole" }
+    }
+  }
+}

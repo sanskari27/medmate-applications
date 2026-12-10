@@ -4,8 +4,8 @@
 # production catalog database through an SSH tunnel. Pass --clone to replace only
 # the local app database on Podman Postgres (localhost:5433/pharmacy_server) with a copy of
 # production before startup, so Flyway can migrate that copy and prove the
-# pending migrations. That Postgres login can own other databases; clone does
-# not drop, create, or restore those.
+# pending migrations. This Postgres is shared. The script never runs
+# DROP DATABASE. Clone clears schemas inside pharmacy_server only.
 # Admin and partner console have no database; their dev servers proxy to the local API.
 set -euo pipefail
 set -m
@@ -122,8 +122,8 @@ require_ident() {
   fi
 }
 
-other_databases() {
-  local_psql -d postgres -Atqc "SELECT datname FROM pg_database WHERE datistemplate = false AND datname <> '${local_db}' ORDER BY 1"
+database_names() {
+  local_psql -d postgres -Atqc "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY 1"
 }
 
 running="$("$podman_bin" machine list --format '{{.Name}} {{.Running}}' 2>/dev/null || true)"
@@ -254,32 +254,54 @@ fi
 
 if [[ "$clone" == 1 ]]; then
   require_ident "Production database" "$app_db"
-  if [[ "$local_port" != "5433" ]]; then
-    echo "Clone only updates Podman Postgres on localhost:5433." >&2
+  if [[ "$local_port" != "5433" || "$local_db" != "pharmacy_server" ]]; then
+    echo "Clone only replaces pharmacy_server on Podman Postgres at localhost:5433. It does not drop any database." >&2
     exit 1
   fi
-  echo "Replacing only ${local_db} on Podman Postgres ${local_host}:${local_port}. Other databases on this server stay as they are."
-  others_before="$run_dir/clone-databases-before"
-  others_after="$run_dir/clone-databases-after"
-  other_databases >"$others_before"
-  local_psql -d postgres <<SQL
-SELECT pg_terminate_backend(pid)
-FROM pg_stat_activity
-WHERE datname = '${local_db}' AND pid <> pg_backend_pid();
-DROP DATABASE IF EXISTS "${local_db}";
-CREATE DATABASE "${local_db}";
+  echo "Replacing data inside pharmacy_server on ${local_host}:${local_port}. No database is dropped."
+  local_psql -d postgres -c "SELECT 1 FROM pg_database WHERE datname = 'pharmacy_server'" | grep -q 1 \
+    || local_psql -d postgres -c "CREATE DATABASE pharmacy_server"
+  names_before="$run_dir/clone-databases-before"
+  names_after="$run_dir/clone-databases-after"
+  database_names >"$names_before"
+  local_psql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'pharmacy_server' AND pid <> pg_backend_pid();"
+  local_psql -d pharmacy_server <<'SQL'
+DO $$
+DECLARE
+    schema_name text;
+BEGIN
+    FOR schema_name IN
+        SELECT nspname
+        FROM pg_namespace
+        WHERE nspname <> 'information_schema'
+          AND nspname NOT LIKE 'pg\_%' ESCAPE '\'
+    LOOP
+        EXECUTE format('DROP SCHEMA %I CASCADE', schema_name);
+    END LOOP;
+END $$;
+CREATE SCHEMA public;
+GRANT ALL ON SCHEMA public TO postgres;
+GRANT ALL ON SCHEMA public TO public;
 SQL
   ssh -T "${ssh_opts[@]}" "$ssh_host" \
     "docker compose -f /opt/stack/postgres/compose.yaml exec -T postgres pg_dump -U postgres --no-owner --no-acl -d ${app_db}" \
-    | "$podman_bin" exec -i postgres psql -U postgres -d "$local_db" -v ON_ERROR_STOP=1 --single-transaction >/dev/null
-  other_databases >"$others_after"
-  if ! cmp -s "$others_before" "$others_after"; then
-    echo "Clone changed a database other than ${local_db}." >&2
-    diff -u "$others_before" "$others_after" >&2 || true
+    | awk '
+        BEGIN { IGNORECASE = 1 }
+        /^[[:space:]]*(\\connect|DROP[[:space:]]+DATABASE|CREATE[[:space:]]+DATABASE)/ {
+          print "Refusing a dump statement that drops or creates a database: " $0 > "/dev/stderr"
+          exit 1
+        }
+        { print }
+      ' \
+    | "$podman_bin" exec -i postgres psql -U postgres -d pharmacy_server -v ON_ERROR_STOP=1 --single-transaction >/dev/null
+  database_names >"$names_after"
+  if ! cmp -s "$names_before" "$names_after"; then
+    echo "Clone changed the set of databases on this Postgres. Nothing other than pharmacy_server may change." >&2
+    diff -u "$names_before" "$names_after" >&2 || true
     exit 1
   fi
-  rm -f "$others_before" "$others_after"
-  echo "Local ${local_db} now matches production ${app_db}. Flyway will apply any newer migrations on startup."
+  rm -f "$names_before" "$names_after"
+  echo "Local pharmacy_server now matches production ${app_db}. Flyway will apply any newer migrations on startup."
 else
   local_psql -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '${local_db}'" | grep -q 1 \
     || local_psql -d postgres -c "CREATE DATABASE ${local_db}"

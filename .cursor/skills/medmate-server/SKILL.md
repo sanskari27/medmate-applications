@@ -31,7 +31,7 @@ From `apps/pharmacy_server`: `make format`, then `make verify`.
 
 ## Runtime
 
-`make run` from `apps/pharmacy_server` runs Java 21 on the host with the `local` profile and Postgres 16 on `127.0.0.1:5432`, database `medmate_server`. Install missing tools with `brew install openjdk@21 postgresql@16`.
+`make run` from `apps/pharmacy_server` runs Java 21 on the host with the `local` profile and the shared Postgres on `127.0.0.1:5433`, database `pharmacy_server`, user `postgres`. The catalog database on that server is `medicine_data`.
 
 The default and `prod` profiles do not open a database. Tests and the deployed container must stay that way until a requirement enables production Postgres.
 
