@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Distributor } from "@/libs/utils/distributorsUtils/model";
+import { StatementModal } from "./StatementModal";
+
+function distributor(overrides: Partial<Distributor> = {}): Distributor {
+  return {
+    id: "DST-1",
+    name: "City Wholesale",
+    contactPerson: null,
+    phone: "9886012345",
+    email: null,
+    gstin: null,
+    drugLicenceNumber: null,
+    address: null,
+    city: null,
+    state: null,
+    paymentTerms: "Advance",
+    openingBalance: 100,
+    outstanding: 80,
+    active: true,
+    showInPurchases: true,
+    transactions: [
+      {
+        id: "buy",
+        type: "purchase",
+        amount: 50,
+        reference: "BILL-1",
+        note: null,
+        mode: null,
+        recordedAt: "2026-11-01T09:00:00Z",
+      },
+      {
+        id: "pay",
+        type: "payment",
+        amount: 20,
+        reference: null,
+        note: "Part",
+        mode: "upi",
+        recordedAt: "2026-11-02T09:00:00Z",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function renderModal(
+  row: Distributor,
+  extra: Partial<{
+    canPay: boolean;
+    saving: boolean;
+    error: string | null;
+    total: number;
+    purchaseTotal: number;
+    onRange: (from: string, to: string) => void;
+    onPage: (page: number) => void;
+  }> = {},
+) {
+  cleanup();
+  const onClose = vi.fn();
+  const onPay = vi.fn();
+  const onRange = extra.onRange ?? vi.fn();
+  const onPage = extra.onPage ?? vi.fn();
+  render(
+    <MemoryRouter>
+      <StatementModal
+        distributor={row}
+        canPay={extra.canPay ?? true}
+        saving={extra.saving ?? false}
+        error={extra.error ?? null}
+        total={extra.total}
+        purchaseTotal={extra.purchaseTotal}
+        onRange={extra.onRange === undefined ? onRange : extra.onRange}
+        onPage={"onPage" in extra ? extra.onPage : onPage}
+        onClose={onClose}
+        onPay={onPay}
+      />
+    </MemoryRouter>,
+  );
+  return { onClose, onPay, onRange, onPage, dialog: within(screen.getByRole("dialog")) };
+}
+
+afterEach(cleanup);
+
+describe("StatementModal", () => {
+  it("filters the range, pages, and records a trimmed payment", () => {
+    const view = renderModal(distributor(), { error: "Could not record the payment", total: 40 });
+    fireEvent.change(view.dialog.getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(view.dialog.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    expect(view.onRange).toHaveBeenCalledWith("2026-11-01", "");
+    expect(view.onRange).toHaveBeenCalledWith("", "2026-11-30");
+    expect(view.dialog.getByRole("link", { name: "BILL-1" }).getAttribute("href")).toBe(
+      "/purchases?id=BILL-1",
+    );
+    fireEvent.change(view.dialog.getByLabelText("Amount"), { target: { value: "0" } });
+    expect(view.dialog.getByRole("button", { name: "Record payment" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    fireEvent.change(view.dialog.getByLabelText("Amount"), { target: { value: "1.5" } });
+    fireEvent.change(view.dialog.getByLabelText("Amount"), { target: { value: "20" } });
+    fireEvent.change(view.dialog.getByLabelText("Payment mode"), { target: { value: "upi" } });
+    fireEvent.change(view.dialog.getByLabelText("Note"), { target: { value: "  part  " } });
+    fireEvent.click(view.dialog.getByRole("button", { name: "Record payment" }));
+    expect(view.onPay).toHaveBeenCalledWith({ amount: 20, mode: "upi", note: "part" });
+    fireEvent.change(view.dialog.getByLabelText("Note"), { target: { value: "   " } });
+    fireEvent.click(view.dialog.getByRole("button", { name: "Record payment" }));
+    expect(view.onPay).toHaveBeenLastCalledWith({ amount: 20, mode: "upi", note: null });
+    expect(view.dialog.getByText("Could not record the payment")).toBeTruthy();
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(view.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("dialog").parentElement!);
+    fireEvent.click(view.dialog.getByRole("button", { name: "Close" }));
+    expect(view.onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back when totals, paging, and pay are omitted", () => {
+    const view = renderModal(
+      distributor({ outstanding: 0, openingBalance: 0, transactions: undefined }),
+      { canPay: false, purchaseTotal: 12 },
+    );
+    expect(view.dialog.queryByRole("button", { name: "Record payment" })).toBeNull();
+    expect(view.dialog.getByText("₹12.00")).toBeTruthy();
+    const credit = renderModal(distributor({ outstanding: -20 }), { saving: true });
+    fireEvent.change(credit.dialog.getByLabelText("Amount"), { target: { value: "1" } });
+    expect(credit.dialog.getByRole("button", { name: "Record payment" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("no-ops range and page controls that were not supplied", () => {
+    render(
+      <MemoryRouter>
+        <StatementModal
+          distributor={distributor()}
+          canPay={false}
+          saving={false}
+          error={null}
+          total={50}
+          onClose={vi.fn()}
+          onPay={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
+    fireEvent.change(screen.getByLabelText("Page"), { target: { value: "2" } });
+    fireEvent.blur(screen.getByLabelText("Page"));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  });
+});

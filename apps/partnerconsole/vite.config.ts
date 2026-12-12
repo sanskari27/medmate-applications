@@ -21,10 +21,22 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: "jsdom",
+      setupFiles: ["./test-setup.ts"],
       include: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.spec.ts", "src/**/*.spec.tsx"],
       server: {
         deps: {
           inline: ["@medmate/ui", /@radix-ui\//],
+        },
+      },
+      coverage: {
+        provider: "v8",
+        include: ["src/**/*.{ts,tsx}"],
+        exclude: ["src/**/*.{test,spec}.{ts,tsx}", "src/**/*.d.ts"],
+        thresholds: {
+          statements: 100,
+          branches: 100,
+          functions: 100,
+          lines: 100,
         },
       },
     },

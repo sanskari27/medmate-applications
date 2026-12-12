@@ -1,0 +1,44 @@
+import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
+import type { ReportBody } from "@/libs/utils/reportsUtils/model";
+import {
+  beginList,
+  beginTask,
+  fail,
+  rejectedText,
+  succeed,
+  succeedTask,
+} from "@/libs/types/asyncState";
+import { exportReport, readReport, type ReportQuery } from "@/services/reports";
+import { attempt } from "@/store/attempt";
+import type { ReportsState } from "./reportsSlice";
+
+export const loadReport = createAsyncThunk<ReportBody, ReportQuery, { rejectValue: string }>(
+  "reports/load",
+  (query, thunkApi) =>
+    attempt(() => readReport(query), "Could not load this report", thunkApi.rejectWithValue),
+);
+
+export const exportReportRequest = createAsyncThunk<string, ReportQuery, { rejectValue: string }>(
+  "reports/export",
+  (query, thunkApi) =>
+    attempt(() => exportReport(query), "Could not download this report", thunkApi.rejectWithValue),
+);
+
+export function bindReports(builder: ActionReducerMapBuilder<ReportsState>) {
+  builder
+    .addCase(loadReport.pending, (state, action) => {
+      if (state.query?.id !== action.meta.arg.id)
+        state.report = { data: null, status: "loading", error: null };
+      else beginList(state.report);
+      state.query = action.meta.arg;
+    })
+    .addCase(loadReport.fulfilled, (state, action) => succeed(state.report, action.payload))
+    .addCase(loadReport.rejected, (state, action) => {
+      fail(state.report, rejectedText(action.payload, "Could not load this report"));
+    })
+    .addCase(exportReportRequest.pending, (state) => beginTask(state.exporting))
+    .addCase(exportReportRequest.fulfilled, (state) => succeedTask(state.exporting))
+    .addCase(exportReportRequest.rejected, (state, action) => {
+      fail(state.exporting, rejectedText(action.payload, "Could not download this report"));
+    });
+}

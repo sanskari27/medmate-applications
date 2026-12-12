@@ -5,6 +5,7 @@ node_modules
 apps/*/.medmate
 **/.next
 **/dist
+**/coverage
 **/target
 **/__pycache__
 **/.pytest_cache

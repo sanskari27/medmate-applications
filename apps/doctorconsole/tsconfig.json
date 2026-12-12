@@ -9,13 +9,12 @@
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
+      "@/*": ["./src/*"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
-      "react/jsx-dev-runtime": [
-        "./node_modules/@types/react/jsx-dev-runtime.d.ts"
-      ]
+      "react/jsx-dev-runtime": ["./node_modules/@types/react/jsx-dev-runtime.d.ts"]
     }
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.integration.test.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.integration.test.ts"]
 }

@@ -1,0 +1,9 @@
+import type { InventoryState } from "./inventorySlice";
+
+export const selectInventory = (state: { inventory: InventoryState }) => state.inventory.list;
+export const selectInventorySearch = (state: { inventory: InventoryState }) =>
+  state.inventory.search;
+export const selectInventoryLocation = (state: { inventory: InventoryState }) =>
+  state.inventory.location;
+export const selectInventoryHsn = (state: { inventory: InventoryState }) => state.inventory.hsn;
+export const selectInventoryPrice = (state: { inventory: InventoryState }) => state.inventory.price;

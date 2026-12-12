@@ -1,0 +1,185 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import type { Offer } from "@/libs/utils/offersUtils/model";
+import type { CartLine, StockWarning } from "@/libs/utils/billingUtils/model";
+import { BillingCart, smallCell } from ".";
+
+const offer: Offer = {
+  id: "OFR-001",
+  title: "Ten percent",
+  code: "TEN",
+  type: "pct",
+  value: 10,
+  scope: "all",
+  target: null,
+  active: true,
+  itemCount: 1,
+};
+
+const product: InventoryProduct = {
+  productId: "med-a",
+  name: "Crocin Advance",
+  marketer: "GSK",
+  composition: "Paracetamol",
+  form: "Tablet",
+  pack: "Strip",
+  type: "Tablet",
+  reorderLevel: 1,
+  rack: null,
+  rackAlt: null,
+  batches: [
+    { batchNo: "B1", expiry: "2027-06", qty: 5, rate: "10.00", mrp: "30.00", gst: 12 },
+    { batchNo: "B2", expiry: "2027-08", qty: 2, rate: "8.00", mrp: "20.00", gst: null },
+  ],
+};
+
+const line: CartLine = {
+  key: "line-1",
+  productId: "med-a",
+  batchNo: "B1",
+  qty: 2,
+  discountType: "percent",
+  discountValue: 5,
+};
+
+function renderCart(
+  overrides: Partial<{
+    lines: CartLine[];
+    products: InventoryProduct[];
+    offers: Offer[];
+    qtyDraft: Record<string, string>;
+    loading: boolean;
+    notice: string | null;
+    stock: StockWarning | null;
+  }> = {},
+) {
+  const onSplit = vi.fn();
+  const onChooseBatch = vi.fn();
+  const onQtyChange = vi.fn();
+  const onQtyBlur = vi.fn();
+  const onQtyKey = vi.fn();
+  const onDiscountType = vi.fn();
+  const onDiscountValue = vi.fn();
+  const onRemove = vi.fn();
+  render(
+    <BillingCart
+      lines={overrides.lines ?? [line]}
+      products={overrides.products ?? [product]}
+      offers={overrides.offers ?? [offer]}
+      qtyDraft={overrides.qtyDraft ?? {}}
+      units={overrides.lines ? overrides.lines.reduce((sum, item) => sum + item.qty, 0) : 2}
+      loading={overrides.loading ?? false}
+      notice={overrides.notice ?? null}
+      stock={overrides.stock ?? null}
+      onSplit={onSplit}
+      onChooseBatch={onChooseBatch}
+      onQtyChange={onQtyChange}
+      onQtyBlur={onQtyBlur}
+      onQtyKey={onQtyKey}
+      onDiscountType={onDiscountType}
+      onDiscountValue={onDiscountValue}
+      onRemove={onRemove}
+    />,
+  );
+  return {
+    onSplit,
+    onChooseBatch,
+    onQtyChange,
+    onQtyBlur,
+    onQtyKey,
+    onDiscountType,
+    onDiscountValue,
+    onRemove,
+  };
+}
+
+describe("BillingCart", () => {
+  afterEach(() => cleanup());
+  it("prices a chosen batch, edits the row, and removes it", () => {
+    expect(smallCell.startsWith("h-8")).toBe(true);
+    const handlers = renderCart({ qtyDraft: { "line-1": "9" } });
+    expect(screen.getByText("Ten percent")).toBeTruthy();
+    expect(screen.getByText(/Rows 1 · Units 2/)).toBeTruthy();
+    expect(screen.getByText("F3 search · Tab next cell · +/− quantity")).toBeTruthy();
+    const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    expect(qty.value).toBe("9");
+    expect(qty.className).toContain("h-8");
+    fireEvent.change(qty, { target: { value: "3" } });
+    fireEvent.blur(qty);
+    fireEvent.keyDown(qty, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B1" },
+    });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "flat" },
+    });
+    fireEvent.change(screen.getByLabelText("Special value for Crocin Advance"), {
+      target: { value: "1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Crocin Advance" }));
+    expect(handlers.onQtyChange).toHaveBeenCalledWith(line, "3");
+    expect(handlers.onQtyBlur).toHaveBeenCalledWith("line-1");
+    expect(handlers.onQtyKey).toHaveBeenCalled();
+    expect(handlers.onChooseBatch).toHaveBeenCalledWith(line, "B1");
+    expect(handlers.onDiscountType).toHaveBeenCalledWith(line, "flat");
+    expect(handlers.onDiscountValue).toHaveBeenCalledWith(line, 1);
+    expect(handlers.onRemove).toHaveBeenCalledWith("line-1");
+  });
+
+  it("shows an empty bill, a stock split, and rows that cannot be priced", () => {
+    render(
+      <BillingCart
+        lines={[]}
+        products={[]}
+        offers={[]}
+        qtyDraft={{}}
+        units={0}
+        loading
+        notice="Saved item missing"
+        stock={null}
+        onSplit={vi.fn()}
+        onChooseBatch={vi.fn()}
+        onQtyChange={vi.fn()}
+        onQtyBlur={vi.fn()}
+        onQtyKey={vi.fn()}
+        onDiscountType={vi.fn()}
+        onDiscountValue={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("No items in this bill")).toBeTruthy();
+    expect(screen.getByText(/Loading stock/)).toBeTruthy();
+    expect(screen.getByText("Saved item missing")).toBeTruthy();
+    cleanup();
+
+    const unknown: CartLine = {
+      key: "line-x",
+      productId: "missing",
+      batchNo: null,
+      qty: 1,
+      discountType: "none",
+      discountValue: 0,
+    };
+    const unpriced: CartLine = { ...line, key: "line-2", batchNo: "B2", discountType: "none" };
+    const handlers = renderCart({
+      lines: [unknown, unpriced],
+      offers: [],
+      notice: null,
+      stock: { key: "line-2", message: "Only 2 in this batch", lines: [unpriced] },
+    });
+    expect(screen.getAllByText("missing").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.getByRole("option", { name: "Choose batch" })).toBeTruthy();
+    expect((screen.getAllByLabelText(/Special value/)[0] as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    expect(handlers.onSplit).toHaveBeenCalled();
+    cleanup();
+
+    renderCart({
+      stock: { key: "line-1", message: "Only 5 in stock", lines: null },
+    });
+    expect(screen.getByText("Only 5 in stock")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
+  });
+});

@@ -1,1 +1,1 @@
-export type { ProblemDetail } from "@/types";
+export type { ProblemDetail } from "@/libs/types";

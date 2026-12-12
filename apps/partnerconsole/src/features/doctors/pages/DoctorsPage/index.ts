@@ -1,1 +1,0 @@
-export { DoctorsPage } from "./DoctorsPage";

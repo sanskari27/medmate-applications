@@ -1,5 +1,5 @@
-import { SESSION_STORAGE_KEY } from "@/constants";
-import type { Session } from "@/types";
+import { SESSION_STORAGE_KEY } from "@/libs/constants";
+import type { Session } from "@/libs/types";
 
 export type PersistedAuth = {
   session: Session;

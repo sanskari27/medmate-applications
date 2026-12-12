@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SESSION_STORAGE_KEY } from "@/constants";
-import type { Session } from "@/types";
+import { SESSION_STORAGE_KEY } from "@/libs/constants";
+import type { Session } from "@/libs/types";
 import {
   clearSession,
   readPersistedAuth,
@@ -48,6 +48,11 @@ describe("readPersistedAuth", () => {
       SESSION_STORAGE_KEY,
       JSON.stringify({ session: { accessToken: "only" }, pinReset: true }),
     );
+    expect(readPersistedAuth()).toBeNull();
+
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session: null }));
+    expect(readPersistedAuth()).toBeNull();
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session: "nope" }));
     expect(readPersistedAuth()).toBeNull();
   });
 

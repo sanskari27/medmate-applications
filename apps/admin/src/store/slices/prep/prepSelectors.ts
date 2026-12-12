@@ -1,0 +1,10 @@
+import type { PrepState } from "./prepTypes";
+type Tree = { prep: PrepState };
+export const selectPreps = (state: Tree) => state.prep.list;
+export const selectPrep = (state: Tree) => state.prep.sheet;
+export const selectPrepCreate = (state: Tree) => state.prep.create;
+export const selectPrepRename = (state: Tree) => state.prep.rename;
+export const selectPrepLines = (state: Tree) => state.prep.lines;
+export const selectPrepDelete = (state: Tree) => state.prep.remove;
+export const selectPrepSearch = (state: Tree) => state.prep.search;
+export const selectPrepExport = (state: Tree) => state.prep.exportCsv;

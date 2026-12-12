@@ -1,0 +1,144 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import type { BillTotals } from "../../billingView";
+import { BillingSettlement } from ".";
+
+const totals: BillTotals = {
+  lines: 1,
+  units: 2,
+  subtotal: 60,
+  offers: 6,
+  lineExtra: 0,
+  billOff: 2,
+  savings: 8,
+  taxable: 46,
+  cgst: 2.5,
+  sgst: 2.5,
+  gst: 5,
+  payable: 50,
+  costFloor: 20,
+};
+
+function Harness({
+  needsRx = false,
+  chargeAllowed = true,
+  ready = false,
+  chargeHint = "Enter patient name",
+  charging = false,
+  error = null as string | null,
+  change = 0,
+  balance = 50,
+}: {
+  needsRx?: boolean;
+  chargeAllowed?: boolean;
+  ready?: boolean;
+  chargeHint?: string | null;
+  charging?: boolean;
+  error?: string | null;
+  change?: number;
+  balance?: number;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [doctor, setDoctor] = useState("");
+  const [rx, setRx] = useState("");
+  const [discountType, setDiscountType] = useState<DiscountKind>("none");
+  const [discountValue, setDiscountValue] = useState(0);
+  const [cash, setCash] = useState("");
+  const [payMode, setPayMode] = useState<"cash" | "credit">("cash");
+  const onCharge = vi.fn();
+  return (
+    <BillingSettlement
+      patientName={name}
+      patientPhone={phone}
+      prescribedBy={doctor}
+      prescriptionNumber={rx}
+      needsRx={needsRx}
+      discountType={discountType}
+      discountValue={discountValue}
+      cashReceived={cash}
+      totals={totals}
+      change={change}
+      balance={balance}
+      chargeAllowed={chargeAllowed}
+      ready={ready}
+      chargeHint={chargeHint}
+      charging={charging}
+      error={error}
+      onPatient={(nextName, nextPhone) => {
+        setName(nextName);
+        setPhone(nextPhone);
+      }}
+      onPrescription={(nextDoctor, nextRx) => {
+        setDoctor(nextDoctor);
+        setRx(nextRx);
+      }}
+      onDiscountType={setDiscountType}
+      onDiscountValue={setDiscountValue}
+      onCash={setCash}
+      onCharge={onCharge}
+      payMode={payMode}
+      onPayMode={setPayMode}
+    />
+  );
+}
+
+describe("BillingSettlement", () => {
+  afterEach(() => cleanup());
+  it("collects a cash customer and a percent discount", () => {
+    render(
+      <MemoryRouter>
+        <Harness />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("No prescription on this bill")).toBeTruthy();
+    expect(screen.getByText(/Name required/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: " Ada " } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "98ab86012345999" } });
+    expect(screen.getByText(/Ada/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Find this phone in sales" }).getAttribute("href"),
+    ).toBe("/sales?q=9886012345");
+    expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "UPI — not available yet" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Card — not available yet" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Credit" }));
+    expect(screen.getByText("On the customer's khata. Settled later.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
+    expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
+    fireEvent.change(screen.getByLabelText("Percent"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
+    fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "60a.50" } });
+    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("60.50");
+    expect(screen.getByText("Enter patient name")).toBeTruthy();
+    expect(screen.getByText("-₹6.00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+  });
+
+  it("asks for a prescription and hides Charge when the role cannot post", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <Harness needsRx error="The bill could not be saved" ready charging={false} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Prescribed by"), { target: { value: "Rao" } });
+    fireEvent.change(screen.getByLabelText("Prescription number"), { target: { value: "RX-1" } });
+    expect((screen.getByLabelText("Prescribed by") as HTMLInputElement).value).toBe("Rao");
+    expect((screen.getByLabelText("Prescription number") as HTMLInputElement).value).toBe("RX-1");
+    expect(screen.getByRole("alert").textContent).toBe("The bill could not be saved");
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+
+    rerender(
+      <MemoryRouter>
+        <Harness chargeAllowed={false} ready change={10} balance={0} chargeHint={null} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("button", { name: "Charge" })).toBeNull();
+    expect(screen.getByText("₹10.00")).toBeTruthy();
+  });
+});

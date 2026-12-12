@@ -1,0 +1,14 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { FieldSections } from "./FieldSections";
+
+describe("FieldSections", () => {
+  it("renders a section title", () => {
+    render(
+      <FieldSections
+        sections={[{ title: "Pharmacy", rows: [{ label: "Name", value: "Shree" }] }]}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Pharmacy" })).toBeTruthy();
+  });
+});

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@/app";
-import { store } from "@/app/store";
+import { store } from "@/store";
 import { clearSession, writePersistedAuth } from "@/services/storage";
 import "@/styles/globals.css";
 

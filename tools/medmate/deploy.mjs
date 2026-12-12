@@ -162,8 +162,27 @@ function composePath(app) {
   return path.join(app.directory, ".medmate", "compose.yaml");
 }
 
+export function composeBuild(dockerCwd, name) {
+  // The compose file lives in apps/<app>/.medmate. A repo-root Docker build is three levels up.
+  if (dockerCwd === "." || dockerCwd === "") {
+    return { context: "../../..", dockerfile: `apps/${name}/Dockerfile` };
+  }
+  return { context: "..", dockerfile: "Dockerfile" };
+}
+
+async function dockerCwd(app) {
+  try {
+    const project = JSON.parse(await readFile(path.join(app.directory, "project.json"), "utf8"));
+    return project.targets?.docker?.options?.cwd ?? `apps/${app.config.name}`;
+  } catch (error) {
+    if (error.code === "ENOENT") return `apps/${app.config.name}`;
+    throw error;
+  }
+}
+
 async function writeCompose(app) {
   const { name, database } = app.config;
+  const build = composeBuild(await dockerCwd(app), name);
   const networks = database
     ? `      web:
         aliases:
@@ -186,8 +205,8 @@ async function writeCompose(app) {
 services:
   ${name}:
     build:
-      context: ..
-      dockerfile: Dockerfile
+      context: ${build.context}
+      dockerfile: ${build.dockerfile}
       target: runtime
       args:
         VITE_GOOGLE_MAPS_API_KEY: \${VITE_GOOGLE_MAPS_API_KEY:-}

@@ -1,0 +1,903 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAppStore } from "@/store";
+import { writeSession } from "@/services/storage";
+import type { Session } from "@/libs/types";
+import { canOpenBilling } from ".";
+import { linesReplaced } from "@/store/slices/billing";
+import { BillingPage } from "./BillingPage";
+
+const session: Session = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresIn: 900,
+  account: {
+    id: "account-id",
+    accountType: "pharmacy",
+    phone: "+919876543210",
+    displayName: "Ada",
+    pharmacyId: "pharmacy-1",
+    pharmacyRole: "staff",
+    verificationStatus: "approved",
+    rejection: null,
+    subtypes: [],
+    permissions: ["billing:read", "billing:create"],
+    pinSetupRequired: false,
+  },
+};
+
+const inventory = {
+  total: 125,
+  products: [
+    {
+      productId: "med-a",
+      name: "Crocin Advance",
+      marketer: "GSK",
+      composition: "Paracetamol",
+      form: "Tablet",
+      pack: "Strip",
+      type: "allopathy",
+      reorderLevel: 20,
+      rack: null,
+      rackAlt: null,
+      prescriptionRequired: false,
+      batches: [{ batchNo: "B1", expiry: "2027-06", qty: 5, rate: "10.00", mrp: "30.00", gst: 12 }],
+    },
+  ],
+};
+
+const offers = {
+  offers: [
+    {
+      id: "OFR-001",
+      title: "Ten percent",
+      code: "TEN",
+      type: "pct",
+      value: 10,
+      scope: "all",
+      target: null,
+      active: true,
+      itemCount: 1,
+    },
+  ],
+  products: [],
+};
+
+const settings = {
+  template: "classic",
+  accent: "#1B3D29",
+  title: "TAX INVOICE",
+  prefix: "INV-",
+  signatory: "Authorised signatory",
+  bankLine: "",
+  showBank: false,
+  terms: "",
+  showLogo: false,
+  showStamp: false,
+  logo: null,
+  signature: null,
+  pharmacy: {
+    name: "Care Pharmacy",
+    address: "12 Market Road",
+    phone: "+919876543210",
+    email: "owner@example.com",
+    gstin: "29ABCDE1234F1Z5",
+    drugLicenceNo: "DL-1",
+    pharmacistName: "Asha Rao",
+  },
+};
+
+const posted = {
+  bill: {
+    number: "INV-0001",
+    patientName: "Ada",
+    patientPhone: "9886012345",
+    prescribedBy: null,
+    prescriptionNumber: null,
+    payMode: "cash",
+    soldAt: "2026-11-12T05:00:00Z",
+    subtotal: "30.00",
+    discount: "3.00",
+    payable: "27.00",
+    lines: [
+      {
+        productId: "med-a",
+        name: "Crocin Advance",
+        composition: "Paracetamol",
+        batchNo: "B1",
+        expiry: "2027-06",
+        qty: 1,
+        mrp: "30.00",
+        unitPrice: "27.00",
+        gst: 12,
+        offerId: "OFR-001",
+        offerTitle: "Ten percent",
+        discount: "3.00",
+      },
+    ],
+  },
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const requested: string[] = [];
+
+function renderPage(
+  permissions: string[],
+  stock: typeof inventory = inventory,
+  role: Session["account"]["pharmacyRole"] = "staff",
+) {
+  writeSession({ ...session, account: { ...session.account, permissions, pharmacyRole: role } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      requested.push(url);
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      if (url.includes("/pharmacy/bills") && method === "POST") {
+        const raw =
+          input instanceof Request
+            ? await input.clone().text()
+            : typeof init?.body === "string"
+              ? init.body
+              : "";
+        const payload = raw ? (JSON.parse(raw) as { payMode?: string }) : {};
+        return json({ bill: { ...posted.bill, payMode: payload.payMode ?? "cash" } }, 201);
+      }
+      if (url.includes("/pharmacy/inventory")) return json(stock);
+      if (url.includes("/pharmacy/offers")) return json(offers);
+      if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+      return json({ detail: "Not found" }, 404);
+    }),
+  );
+  return render(
+    <Provider store={createAppStore()}>
+      <MemoryRouter>
+        <BillingPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  requested.length = 0;
+});
+
+describe("BillingPage", () => {
+  it("lists a composition match, requires a batch, and keeps UPI and Card disabled", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    expect(requested.some((url) => url.includes("/pharmacy/inventory"))).toBe(false);
+    fireEvent.change(scan, { target: { value: "para" } });
+    expect(await screen.findByText(/Paracetamol/)).toBeTruthy();
+    await waitFor(() => {
+      expect(
+        requested.some(
+          (url) =>
+            url.includes("/pharmacy/inventory") && url.includes("size=8") && url.includes("q=para"),
+        ),
+      ).toBe(true);
+    });
+    expect(screen.getByText("1 of 125")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all in inventory" }).getAttribute("href")).toBe(
+      "/inventory?q=para",
+    );
+    expect(screen.getByRole("listbox", { name: "Matches" }).className).toContain("absolute");
+    expect(screen.getByRole("table", { name: "Cart" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "CGST" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "SGST" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Discount" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Amount" })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(screen.getByLabelText("Batch for Crocin Advance")).toBeTruthy();
+    expect(screen.getByLabelText("Special discount for Crocin Advance")).toBeTruthy();
+    const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "4" } });
+    expect(qty.value).toBe("4");
+    fireEvent.keyDown(qty, { key: "F3" });
+    expect(document.activeElement).toBe(scan);
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      (screen.getByRole("radio", { name: "UPI — not available yet" }) as HTMLInputElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("radio", { name: "Card — not available yet" }) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    expect((screen.getByRole("radio", { name: "Cash" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("keeps a quantity past the batch and splits the rest on request", async () => {
+    const dolo = {
+      total: 1,
+      products: [
+        {
+          ...inventory.products[0],
+          productId: "med-d",
+          name: "Dolo 650",
+          batches: [
+            {
+              batchNo: "UI-TODAY",
+              expiry: "2027-06",
+              qty: 22,
+              rate: "10.00",
+              mrp: "30.00",
+              gst: 12,
+            },
+            {
+              batchNo: "MLB24D0650",
+              expiry: "2027-01",
+              qty: 18,
+              rate: "10.00",
+              mrp: "30.00",
+              gst: 12,
+            },
+          ],
+        },
+      ],
+    };
+    renderPage(["billing:read", "billing:create"], dolo);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "dolo" } });
+    expect(await screen.findByText(/Dolo 650/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    const qty = screen.getByLabelText("Quantity for Dolo 650") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "100" } });
+    fireEvent.blur(qty);
+    expect(qty.value).toBe("100");
+    expect(screen.getByRole("status").textContent).toContain("Only 40 in stock");
+    expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.change(qty, { target: { value: "25" } });
+    expect(qty.value).toBe("25");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Only 18 in this batch — add 7 from UI-TODAY?",
+    );
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    const quantities = screen.getAllByLabelText("Quantity for Dolo 650") as HTMLInputElement[];
+    expect(quantities.map((input) => input.value)).toEqual(["18", "7"]);
+    const batches = screen.getAllByLabelText("Batch for Dolo 650") as HTMLSelectElement[];
+    expect(batches.map((input) => input.value)).toEqual(["MLB24D0650", "UI-TODAY"]);
+    expect(screen.getByRole("status").textContent).not.toContain("in this batch");
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("restores the draft line after leaving billing", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        requested.push(url);
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const store = createAppStore();
+    const page = (
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>
+    );
+    const first = render(page);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(screen.getByLabelText("Batch for Crocin Advance")).toBeTruthy();
+    const beforeLeave = requested.length;
+    first.unmount();
+
+    render(page);
+    const batch = (await screen.findByLabelText("Batch for Crocin Advance")) as HTMLSelectElement;
+    expect(batch.value).toBe("B1");
+    expect((screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement).value).toBe(
+      "1",
+    );
+    expect(screen.getByText(/Units 1/)).toBeTruthy();
+    expect(screen.getAllByText("₹30.00").length).toBeGreaterThan(0);
+    expect(
+      requested
+        .slice(beforeLeave)
+        .some((url) => url.includes("/pharmacy/inventory") && url.includes("q=med-a")),
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it("rejects a special percent and a bill percent above the role cap", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(special, { target: { value: "150" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(special.value).toBe("0");
+    fireEvent.change(special, { target: { value: "100" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(special.value).toBe("0");
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
+    const percent = screen.getByLabelText("Percent") as HTMLInputElement;
+    fireEvent.change(percent, { target: { value: "100" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(percent.value).toBe("0");
+  });
+
+  it("lets the owner discount past the staff cap and stops below cost", async () => {
+    renderPage(["billing:read", "billing:create"], inventory, "owner");
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(special, { target: { value: "20" } });
+    expect(special.value).toBe("20");
+    expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
+    fireEvent.change(special, { target: { value: "100" } });
+    expect(screen.getByText("Discount is below cost")).toBeTruthy();
+    expect(special.value).toBe("20");
+  });
+
+  it("hides Charge without billing:create", async () => {
+    renderPage(["billing:read"]);
+    expect(await screen.findByLabelText("Scan or search")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Charge" })).toBeNull();
+  });
+
+  it("shows the winning offer and the posted invoice", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B1" },
+    });
+    expect(screen.getByText(/Ten percent/)).toBeTruthy();
+    expect(screen.getAllByText("₹2.89").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹1.45").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹1.44").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
+    fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
+    expect(screen.getAllByText("₹25.00").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
+    const paper = document.querySelector(".print-area");
+    expect(paper?.textContent).toContain("INV-0001");
+    expect(screen.getByRole("button", { name: "New bill" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
+  });
+
+  it("posts a credit bill and labels the invoice on khata", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B1" },
+    });
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Credit" }));
+    expect((screen.getByRole("radio", { name: "Credit" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
+    expect(document.querySelector(".print-area")?.textContent).toContain("Credit");
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Print" }));
+    print.mockRestore();
+  });
+
+  it("hides charge when nobody is signed in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({})),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByLabelText("Scan or search")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Charge" })).toBeNull();
+    expect(canOpenBilling("owner", [])).toBe(true);
+  });
+
+  it("walks the counter keys and refuses stock that cannot be billed", async () => {
+    const stock = {
+      products: [
+        inventory.products[0],
+        {
+          ...inventory.products[0],
+          productId: "med-b",
+          name: "Dolo",
+          prescriptionRequired: false,
+        },
+        {
+          ...inventory.products[0],
+          productId: "unk",
+          name: "Unknown",
+          prescriptionRequired: null,
+        },
+        {
+          ...inventory.products[0],
+          productId: "out",
+          name: "Gone",
+          prescriptionRequired: false,
+          batches: [],
+        },
+        {
+          ...inventory.products[0],
+          productId: "gst",
+          name: "No Gst",
+          prescriptionRequired: false,
+          batches: [{ batchNo: "GX", expiry: "2027-06", qty: 2, rate: "1.00", mrp: "2.00" }],
+        },
+      ],
+    };
+    renderPage(["billing:read", "billing:create"], { ...inventory, ...stock } as typeof inventory);
+    const scan = (await screen.findByLabelText("Scan or search")) as HTMLInputElement;
+    fireEvent.keyDown(scan, { key: "ArrowDown" });
+    fireEvent.keyDown(scan, { key: "ArrowUp" });
+    scan.blur();
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(scan);
+    const area = document.createElement("textarea");
+    document.body.append(area);
+    area.focus();
+    fireEvent.keyDown(window, { key: "/" });
+    expect(document.activeElement).toBe(area);
+    area.remove();
+    screen.getByLabelText("Extra discount").focus();
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.keyDown(window, { key: "F4" });
+    expect(document.activeElement?.id).toBe("patient-phone");
+    fireEvent.keyDown(window, { key: "F3" });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "Enter", metaKey: true });
+
+    fireEvent.change(scan, { target: { value: "nope" } });
+    expect(await screen.findByText(/No medicine matches/)).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Clear" }));
+    expect(scan.value).toBe("");
+
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByRole("option", { name: /Crocin Advance/ })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "ArrowDown" });
+    fireEvent.keyDown(scan, { key: "Enter", ctrlKey: true });
+    expect(scan.value).toBe("med-a");
+    fireEvent.mouseDown(screen.getByRole("option", { name: /Crocin Advance/ }));
+    fireEvent.change(scan, { target: { value: "med-b" } });
+    expect(await screen.findByRole("option", { name: /Dolo/ })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "ArrowDown" });
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(screen.getByLabelText("Quantity for Dolo")).toBeTruthy();
+
+    const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "" } });
+    fireEvent.change(qty, { target: { value: "2a" } });
+    fireEvent.blur(qty);
+    fireEvent.blur(qty);
+    fireEvent.keyDown(qty, { key: "+" });
+    fireEvent.keyDown(qty, { key: "=" });
+    fireEvent.keyDown(qty, { key: "-" });
+    fireEvent.keyDown(qty, { key: "_" });
+    fireEvent.keyDown(qty, { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByLabelText("Quantity for Dolo"), { key: "ArrowUp" });
+    fireEvent.keyDown(qty, { key: "ArrowUp" });
+    fireEvent.keyDown(qty, { key: "Enter", shiftKey: true });
+    expect(document.activeElement).toBe(scan);
+    const special = screen.getByLabelText(
+      "Special discount for Crocin Advance",
+    ) as HTMLSelectElement;
+    fireEvent.change(special, { target: { value: "percent" } });
+    special.tabIndex = -1;
+    qty.focus();
+    fireEvent.keyDown(qty, { key: "Enter" });
+    fireEvent.keyDown(qty, { key: "Enter", ctrlKey: true });
+    for (const [id, label, notice] of [
+      ["unk", "Unknown", "Prescription status is unknown"],
+      ["out", "Gone", "Out of stock"],
+      ["gst", "No Gst", "GST rate is unknown"],
+    ] as const) {
+      fireEvent.change(scan, { target: { value: id } });
+      expect(await screen.findByRole("option", { name: new RegExp(label) })).toBeTruthy();
+      fireEvent.keyDown(scan, { key: "Enter" });
+      expect(screen.getByText(notice)).toBeTruthy();
+    }
+
+    document.querySelectorAll("input, select, button").forEach((node) => {
+      if (node !== qty) (node as HTMLInputElement).disabled = true;
+    });
+    fireEvent.keyDown(qty, { key: "Enter" });
+    qty.focus();
+    fireEvent.keyDown(window, { key: "Backspace", altKey: true });
+    fireEvent.keyDown(window, { key: "F2" });
+    document.body.focus();
+    fireEvent.keyDown(window, { key: "Backspace", altKey: true });
+  });
+
+  it("stops a discount that only breaks once the batch or quantity changes", async () => {
+    const stock = {
+      products: [
+        {
+          ...inventory.products[0],
+          batches: [
+            { batchNo: "HI", expiry: "2027-06", qty: 8, rate: "10.00", mrp: "30.00", gst: 12 },
+            { batchNo: "LO", expiry: "2027-08", qty: 8, rate: "1.00", mrp: "4.00", gst: 12 },
+          ],
+        },
+      ],
+    };
+    renderPage(["billing:read", "billing:create"], { ...inventory, ...stock });
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    const qty = screen.getByLabelText("Quantity for Crocin Advance");
+    fireEvent.change(qty, { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "flat" },
+    });
+    fireEvent.change(screen.getByLabelText("Special value for Crocin Advance"), {
+      target: { value: "2" },
+    });
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "LO" },
+    });
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "..." } });
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "1000" } });
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    expect(await screen.findByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
+  });
+
+  it("bills a prescription and shows the saved failure", async () => {
+    const rx = {
+      products: [{ ...inventory.products[0], prescriptionRequired: true }],
+    };
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        permissions: ["billing:read", "billing:create"],
+        pharmacyRole: "staff",
+      },
+    });
+    const pending: { release: ((value: Response) => void) | null } = { release: null };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+        if (url.includes("/pharmacy/bills") && method === "POST") {
+          return new Promise<Response>((resolve) => {
+            pending.release = resolve;
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(rx);
+        if (url.includes("/pharmacy/offers")) return json({ products: [] });
+        if (url.includes("/pharmacy/invoice-settings")) return json({ detail: "down" }, 500);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(await screen.findByLabelText("Prescribed by")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect(screen.getByRole("link", { name: "Find this phone in sales" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Prescribed by"), { target: { value: "Rao" } });
+    fireEvent.change(screen.getByLabelText("Prescription number"), { target: { value: "RX-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    pending.release?.(json({ detail: "Counter is closed" }, 500));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Counter is closed");
+  });
+
+  it("restores matching ids and reports a line the shelf no longer has", async () => {
+    const store = createAppStore();
+    store.dispatch(
+      linesReplaced([
+        {
+          key: "a",
+          productId: "med-a",
+          batchNo: "B1",
+          qty: 1,
+          discountType: "none",
+          discountValue: 0,
+        },
+        {
+          key: "b",
+          productId: "MED-A",
+          batchNo: null,
+          qty: 1,
+          discountType: "flat",
+          discountValue: 1,
+        },
+        {
+          key: "c",
+          productId: "gone",
+          batchNo: "Z",
+          qty: 1,
+          discountType: "none",
+          discountValue: 0,
+        },
+        {
+          key: "d",
+          productId: "bad",
+          batchNo: "B",
+          qty: 1,
+          discountType: "none",
+          discountValue: 0,
+        },
+      ]),
+    );
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("q=bad")) return json({ detail: "no" }, 500);
+        if (url.includes("q=gone"))
+          return json({ products: [{ ...inventory.products[0], productId: "other" }] });
+        if (url.includes("/pharmacy/inventory")) {
+          return json({
+            products: [{ ...inventory.products[0], productId: "other" }, inventory.products[0]],
+          });
+        }
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText(/saved item could not be restored/i)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Special discount for MED-A"), {
+      target: { value: "percent" },
+    });
+    fireEvent.change(screen.getAllByLabelText("Batch for Crocin Advance")[0]!, {
+      target: { value: "" },
+    });
+    fireEvent.change(screen.getByLabelText("Batch for gone"), { target: { value: "" } });
+  });
+
+  it("skips the merge when none of the saved products come back", async () => {
+    const store = createAppStore();
+    store.dispatch(
+      linesReplaced([
+        {
+          key: "c",
+          productId: "gone",
+          batchNo: "Z",
+          qty: 1,
+          discountType: "none",
+          discountValue: 0,
+        },
+      ]),
+    );
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/inventory")) return json({ products: [] });
+        if (url.includes("/pharmacy/offers")) return json({ offers: [], products: [] });
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText(/saved item could not be restored/i)).toBeTruthy();
+  });
+
+  it("moves between rows and refuses a bill discount that the quantity outgrows", async () => {
+    const priced = {
+      ...inventory.products[0],
+      batches: [{ ...inventory.products[0].batches[0], qty: 8, mrp: "200.00" }],
+    };
+    const dolo = { ...priced, productId: "med-b", name: "Dolo" };
+    renderPage(["billing:read", "billing:create"], { ...inventory, products: [priced, dolo] });
+    const scan = (await screen.findByLabelText("Scan or search")) as HTMLInputElement;
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByRole("option", { name: /Crocin Advance/ })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(await screen.findByLabelText("Quantity for Crocin Advance")).toBeTruthy();
+    fireEvent.change(scan, { target: { value: "med-b" } });
+    expect(await screen.findByRole("option", { name: /Dolo/ })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(await screen.findByLabelText("Quantity for Dolo")).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Matches" })).toBeNull());
+    fireEvent.keyDown(scan, { key: "ArrowDown" });
+    const first = screen.getByLabelText("Quantity for Crocin Advance");
+    const second = screen.getByLabelText("Quantity for Dolo");
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    fireEvent.keyDown(second, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement?.id).toBe("patient-phone"));
+    fireEvent.change(first, { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "flat" },
+    });
+    fireEvent.change(screen.getByLabelText("Special value for Crocin Advance"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "none" },
+    });
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
+    fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
+    fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "30" } });
+    expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Dolo" }));
+    fireEvent.change(first, { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Crocin Advance" }));
+    expect(document.activeElement).toBe(scan);
+  });
+
+  it("drops a search that ends after the query or the saved row is gone", async () => {
+    const pending: {
+      url: string;
+      resolve: (value: Response) => void;
+      reject: (reason?: unknown) => void;
+    }[] = [];
+    const store = createAppStore();
+    store.dispatch(
+      linesReplaced([
+        {
+          key: "h",
+          productId: "hold",
+          batchNo: "B1",
+          qty: 1,
+          discountType: "none",
+          discountValue: 0,
+        },
+      ]),
+    );
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/offers"))
+          return Promise.resolve(json({ offers: [], products: [] }));
+        if (url.includes("/pharmacy/invoice-settings")) return Promise.resolve(json(settings));
+        if (url.includes("/pharmacy/inventory")) {
+          return new Promise<Response>((resolve, reject) => {
+            pending.push({ url, resolve, reject });
+          });
+        }
+        return Promise.resolve(json({ detail: "no" }, 404));
+      }),
+    );
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    await waitFor(() => expect(pending.some((item) => item.url.includes("q=hold"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Remove hold" }));
+    pending.find((item) => item.url.includes("q=hold"))?.resolve(json({ products: [] }));
+    const scan = screen.getByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "ab" } });
+    await waitFor(() => expect(pending.some((item) => item.url.includes("q=ab"))).toBe(true));
+    fireEvent.change(scan, { target: { value: "" } });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    pending
+      .filter((item) => item.url.includes("q=ab"))
+      .at(-1)
+      ?.resolve(json({ products: [], total: 0 }));
+    fireEvent.change(scan, { target: { value: "zz" } });
+    await waitFor(() => expect(pending.some((item) => item.url.includes("q=zz"))).toBe(true));
+    pending
+      .filter((item) => item.url.includes("q=zz"))
+      .at(-1)
+      ?.reject(new Error("down"));
+    fireEvent.change(scan, { target: { value: "yy" } });
+    await waitFor(() => expect(pending.some((item) => item.url.includes("q=yy"))).toBe(true));
+    fireEvent.change(scan, { target: { value: "" } });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    pending
+      .filter((item) => item.url.includes("q=yy"))
+      .at(-1)
+      ?.reject(new Error("down"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByLabelText("Scan or search")).toBeTruthy();
+  });
+});

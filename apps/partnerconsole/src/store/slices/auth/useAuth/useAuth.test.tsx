@@ -1,0 +1,213 @@
+import { renderHook } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAppStore } from "@/store";
+import { useAuthActions, useAuthState } from "./useAuth";
+
+const account = {
+  id: "account-id",
+  accountType: "pharmacy",
+  phone: "+919876543210",
+  displayName: "Ada",
+  pharmacyId: null,
+  pharmacyRole: "owner",
+  verificationStatus: "approved",
+  rejection: null,
+  subtypes: [],
+  permissions: [],
+  pinSetupRequired: false,
+};
+
+const session = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresIn: 900,
+  account,
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function hook() {
+  sessionStorage.clear();
+  const store = createAppStore();
+  const rendered = renderHook(() => ({ state: useAuthState(), actions: useAuthActions() }), {
+    wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
+  });
+  return { store, ...rendered };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+describe("useAuth", () => {
+  it("starts signed out", () => {
+    const { result } = hook();
+    expect(result.current.state.session).toBeNull();
+  });
+
+  it("sends a code and reports a failed send", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ mode: "sms" })),
+    );
+    const sent = hook();
+    await expect(sent.result.current.actions.sendCode("9876543210", "login")).resolves.toEqual({
+      mode: "sms",
+      error: null,
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "down" }, 400)),
+    );
+    const failed = hook();
+    await expect(failed.result.current.actions.sendCode("9876543210", "login")).resolves.toEqual({
+      mode: null,
+      error: "down",
+    });
+  });
+
+  it("verifies a matching owner and a pin reset", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(session)),
+    );
+    const owner = hook();
+    await expect(
+      owner.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
+    ).resolves.toBeNull();
+    expect(owner.store.getState().auth.session?.accessToken).toBe("access");
+
+    const reset = hook();
+    await expect(
+      reset.result.current.actions.verifyCode("9876543210", "123456", "pin_reset", "owner"),
+    ).resolves.toBeNull();
+    expect(reset.store.getState().auth.pinReset).toBe(true);
+  });
+
+  it("rejects a role mismatch and still rejects when revoke fails", async () => {
+    const staff = { ...session, account: { ...account, pharmacyRole: "staff" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(staff)),
+    );
+    const mismatch = hook();
+    await expect(
+      mismatch.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
+    ).resolves.toMatch(/staff/i);
+    expect(mismatch.store.getState().auth.session).toBeNull();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path.includes("sign-out") || path.includes("logout") || path.includes("revoke")) {
+          return json({ detail: "no" }, 400);
+        }
+        return json(staff);
+      }),
+    );
+    const revokeFails = hook();
+    await expect(
+      revokeFails.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
+    ).resolves.toMatch(/staff/i);
+  });
+
+  it("returns the sign-in error when verification fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "bad code" }, 400)),
+    );
+    const failed = hook();
+    await expect(
+      failed.result.current.actions.verifyCode("9876543210", "000000", "login", "owner"),
+    ).resolves.toBe("bad code");
+  });
+
+  it("signs in with a pin, rejects a mismatch, and reports a failed pin", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(session)),
+    );
+    const owner = hook();
+    await expect(
+      owner.result.current.actions.signInWithPin("9876543210", "1234", "owner"),
+    ).resolves.toBeNull();
+
+    const staff = { ...session, account: { ...account, pharmacyRole: "staff" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("sign-out") ? json({ detail: "no" }, 400) : json(staff),
+      ),
+    );
+    const mismatch = hook();
+    await expect(
+      mismatch.result.current.actions.signInWithPin("9876543210", "1234", "owner"),
+    ).resolves.toMatch(/staff/i);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "wrong pin" }, 400)),
+    );
+    const failed = hook();
+    await expect(
+      failed.result.current.actions.signInWithPin("9876543210", "0000", "owner"),
+    ).resolves.toBe("wrong pin");
+  });
+
+  it("saves a pin and reports a failed save", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(account)),
+    );
+    const saved = hook();
+    await expect(saved.result.current.actions.savePin("1234")).resolves.toBeNull();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "weak" }, 400)),
+    );
+    const failed = hook();
+    await expect(failed.result.current.actions.savePin("12")).resolves.toBe("weak");
+  });
+
+  it("signs out with a token, when revoke fails, and with no session", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(session)),
+    );
+    const signed = hook();
+    await signed.result.current.actions.signInWithPin("9876543210", "1234", "owner");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({})),
+    );
+    await signed.result.current.actions.signOut();
+    expect(signed.store.getState().auth.session).toBeNull();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(session)),
+    );
+    const revokeFails = hook();
+    await revokeFails.result.current.actions.signInWithPin("9876543210", "1234", "owner");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "no" }, 400)),
+    );
+    await revokeFails.result.current.actions.signOut();
+    expect(revokeFails.store.getState().auth.session).toBeNull();
+
+    const empty = hook();
+    await empty.result.current.actions.signOut();
+    expect(empty.store.getState().auth.session).toBeNull();
+  });
+});

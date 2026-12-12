@@ -7,7 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist"] },
+  { ignores: ["dist", "coverage"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -23,10 +23,13 @@ export default tseslint.config(
     settings: {
       "boundaries/elements": [
         { type: "app", pattern: "src/app/**" },
-        { type: "feature", pattern: "src/features/*", mode: "folder", capture: ["feature"] },
-        { type: "shared", pattern: "src/components/**" },
-        { type: "shared", pattern: "src/{hooks,utils,constants,types,styles}/**" },
-        { type: "infra", pattern: "src/{services,lib}/**" },
+        { type: "config", pattern: "src/config/**" },
+        { type: "screens", pattern: "src/screens/*", mode: "folder", capture: ["screen"] },
+        { type: "components", pattern: "src/components/**" },
+        { type: "store", pattern: "src/store/**" },
+        { type: "services", pattern: "src/services/*", mode: "folder", capture: ["service"] },
+        { type: "routes", pattern: "src/routes/**" },
+        { type: "libs", pattern: "src/libs/**" },
       ],
       "boundaries/include": ["src/**/*"],
     },
@@ -60,21 +63,34 @@ export default tseslint.config(
         {
           default: "disallow",
           rules: [
-            { from: "app", allow: ["app", "feature", "shared", "infra"] },
-            { from: "feature", allow: ["shared", "infra", "feature"] },
-            { from: "shared", allow: ["shared", "infra"] },
-            { from: "infra", allow: ["infra", "shared"] },
+            {
+              from: "app",
+              allow: [
+                "app",
+                "screens",
+                "components",
+                "store",
+                "services",
+                "routes",
+                "libs",
+                "config",
+              ],
+            },
+            { from: "config", allow: ["services", "libs"] },
+            { from: "screens", allow: ["components", "store", "routes", "libs"] },
+            { from: "components", allow: ["components", "store", "routes", "libs"] },
+            { from: "store", allow: ["store", "services", "libs"] },
+            { from: "services", allow: ["services", "libs"] },
+            { from: "routes", allow: ["routes", "screens", "components", "store", "libs"] },
+            { from: "libs", allow: ["libs"] },
           ],
         },
       ],
-      "boundaries/entry-point": [
-        "error",
-        {
-          default: "allow",
-          rules: [{ target: "feature", allow: "index.ts" }],
-        },
-      ],
     },
+  },
+  {
+    files: ["**/*.{test,spec}.{ts,tsx}"],
+    rules: { "boundaries/element-types": "off" },
   },
   eslintConfigPrettier,
 );

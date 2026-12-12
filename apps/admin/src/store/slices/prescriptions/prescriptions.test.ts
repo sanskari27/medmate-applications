@@ -1,0 +1,44 @@
+import { configureStore } from "@reduxjs/toolkit";
+import { describe, expect, it, vi } from "vitest";
+import { prescriptionsService } from "@/services/prescriptions";
+import { prescriptionsReducer } from "./prescriptionsSlice";
+import { decidePrescription, fetchPrescriptions } from "./prescriptionsThunks";
+vi.mock("@/services/prescriptions", () => ({
+  prescriptionsService: { list: vi.fn(), decide: vi.fn() },
+}));
+describe("prescriptions slice", () => {
+  it("stores uploads after a successful load", async () => {
+    vi.mocked(prescriptionsService.list).mockResolvedValue({ uploads: [] });
+    const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
+    await store.dispatch(fetchPrescriptions("all"));
+    expect(store.getState().prescriptions.list.status).toBe("succeeded");
+  });
+  it("stores the problem detail when the load fails", async () => {
+    vi.mocked(prescriptionsService.list).mockRejectedValue({ detail: "Not available" });
+    const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
+    await store.dispatch(fetchPrescriptions("all"));
+    expect(store.getState().prescriptions.list.error).toBe("Not available");
+  });
+
+  it("approves a prescription and reports both failures", async () => {
+    vi.mocked(prescriptionsService.list).mockResolvedValue({ uploads: [] });
+    vi.mocked(prescriptionsService.decide).mockResolvedValue({ id: "rx-1" } as never);
+    const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
+    await store.dispatch(
+      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+    );
+    await store.dispatch(fetchPrescriptions("pending"));
+    await store.dispatch(
+      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+    );
+    vi.mocked(prescriptionsService.decide).mockRejectedValue(new Error("down"));
+    await store.dispatch(
+      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+    );
+    expect(store.getState().prescriptions.decide.error).toBe("Could not approve this prescription");
+    await store.dispatch(
+      decidePrescription({ id: "rx-1", body: { decision: "reject", reason: "no" } }),
+    );
+    expect(store.getState().prescriptions.decide.error).toBe("Could not reject this prescription");
+  });
+});

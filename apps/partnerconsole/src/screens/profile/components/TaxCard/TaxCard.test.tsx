@@ -1,0 +1,80 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ProfileDocument, ProfileForm } from "@/libs/utils/profileUtils/model";
+import { TaxCard } from "./TaxCard";
+
+function draft(patch: Partial<ProfileForm> = {}): ProfileForm {
+  return {
+    name: "",
+    tagline: "",
+    email: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    latitude: null,
+    longitude: null,
+    businessTypes: [],
+    industry: "",
+    registrationType: "",
+    pharmacyType: "pharmacy",
+    gstin: "29abc",
+    pan: "abcde",
+    drugLicenceNo: "",
+    fssaiNo: "",
+    tradeLicenceNo: "",
+    enableTds: false,
+    enableTcs: true,
+    eInvoicing: false,
+    pharmacistName: "",
+    extraDetails: [],
+    openingHours: [],
+    includeOpeningHours: false,
+    removeLogo: false,
+    removeBanner: false,
+    files: {},
+    ...patch,
+  };
+}
+
+describe("TaxCard", () => {
+  it("uppercases tax ids, toggles the flags, and attaches a certificate", () => {
+    const onChange = vi.fn();
+    const documents: ProfileDocument[] = [
+      { slot: "gst", contentType: "application/pdf", url: "/gst" },
+      { slot: "pharmacist-certificate", contentType: "image/png", url: "/cert" },
+    ];
+    const view = render(<TaxCard draft={draft()} documents={documents} onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText("GSTIN *"), { target: { value: "29abd" } });
+    expect(onChange).toHaveBeenCalledWith({ gstin: "29ABD" });
+    fireEvent.change(screen.getByLabelText("PAN Number"), { target: { value: "abcdf" } });
+    expect(onChange).toHaveBeenCalledWith({ pan: "ABCDF" });
+    fireEvent.change(screen.getByLabelText("Drug Licence No. (D.L.)"), {
+      target: { value: "dl-1" },
+    });
+    expect(onChange).toHaveBeenCalledWith({ drugLicenceNo: "dl-1" });
+    fireEvent.click(screen.getByRole("switch", { name: /Enable e-Invoicing/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enable TDS" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enable TCS" }));
+    expect(onChange).toHaveBeenCalledWith({ eInvoicing: true });
+    expect(onChange).toHaveBeenCalledWith({ enableTds: true });
+    expect(onChange).toHaveBeenCalledWith({ enableTcs: false });
+    fireEvent.change(screen.getByLabelText("Registered pharmacist (on invoice)"), {
+      target: { value: "Asha" },
+    });
+    const file = new File(["x"], "cert.png", { type: "image/png" });
+    for (const input of view.container.querySelectorAll("input[type='file']")) {
+      fireEvent.change(input, { target: { files: [file] } });
+    }
+    expect(onChange).toHaveBeenCalledWith({ files: { "pharmacist-certificate": file } });
+
+    view.rerender(
+      <TaxCard
+        draft={draft({ files: { gst: file, pan: undefined } })}
+        documents={[]}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByLabelText("GSTIN *")).toBeTruthy();
+  });
+});

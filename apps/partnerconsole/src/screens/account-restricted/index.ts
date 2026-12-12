@@ -1,0 +1,1 @@
+export { AccountRestrictedPage } from "./AccountRestrictedPage";

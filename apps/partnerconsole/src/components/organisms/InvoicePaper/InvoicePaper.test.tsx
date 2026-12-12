@@ -1,0 +1,131 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { InvoiceLine } from "@/libs/utils/invoiceSettingsUtils/invoice";
+import type { InvoicePharmacy, InvoiceTemplate } from "@/libs/utils/invoiceSettingsUtils/model";
+import { InvoicePaper, type InvoiceSale } from "./InvoicePaper";
+
+const pharmacy: InvoicePharmacy = {
+  name: "Care Pharmacy",
+  address: "12 Market Road",
+  phone: "9886012345",
+  email: "a@b.c",
+  gstin: "29ABCDE1234F1Z5",
+  drugLicenceNo: "DL-1",
+  pharmacistName: "Asha",
+};
+
+const line = (patch: Partial<InvoiceLine> = {}): InvoiceLine => ({
+  name: "Crocin",
+  hsn: "3004",
+  batchNo: "B1",
+  expiry: "2027-01",
+  qty: 2,
+  mrp: 20,
+  price: 10,
+  gst: 12,
+  ...patch,
+});
+
+const bill = (patch: Partial<InvoiceSale> = {}): InvoiceSale => ({
+  number: "INV-1",
+  soldAt: Date.UTC(2026, 10, 13),
+  patientName: "Ada",
+  patientPhone: "9886012345",
+  prescribedBy: "Dr. Rao",
+  payMode: "upi",
+  billDiscount: 5,
+  charges: 15,
+  payable: 30,
+  lines: [line(), line({ name: "Plain", hsn: "" })],
+  ...patch,
+});
+
+function paper(template: InvoiceTemplate, extra: Partial<Parameters<typeof InvoicePaper>[0]> = {}) {
+  return (
+    <InvoicePaper
+      template={template}
+      accent="#1B3D29"
+      title="TAX INVOICE"
+      prefix="CARE"
+      signatory="Owner"
+      bankLine=""
+      showBank={false}
+      terms=""
+      showLogo={false}
+      showStamp={false}
+      logoUrl={null}
+      stampUrl={null}
+      pharmacy={pharmacy}
+      {...extra}
+    />
+  );
+}
+
+describe("InvoicePaper", () => {
+  it("renders every template, payment, and optional block", () => {
+    const view = render(paper("classic"));
+    expect(screen.getByText("14 Residency Road, Bengaluru")).toBeTruthy();
+    expect(screen.getByText("UPI")).toBeTruthy();
+
+    for (const template of ["modern", "minimal", "thermal"] as const) {
+      view.rerender(paper(template, { className: "sheet" }));
+    }
+    view.rerender(
+      paper("classic", {
+        bill: bill({
+          payMode: "credit",
+          prescribedBy: null,
+          billDiscount: undefined,
+          charges: undefined,
+        }),
+        showLogo: true,
+        logoUrl: "/logo.png",
+        showStamp: true,
+        stampUrl: "/stamp.png",
+        showBank: true,
+        bankLine: "HDFC 123",
+        terms: "No return",
+      }),
+    );
+    expect(screen.getByText("Credit")).toBeTruthy();
+    expect(screen.getByText("No return")).toBeTruthy();
+    expect(screen.getByText("HDFC 123")).toBeTruthy();
+    fireEvent.error(screen.getByRole("img", { name: "logo" }));
+    expect(screen.queryByRole("img", { name: "logo" })).toBeNull();
+
+    view.rerender(
+      paper("thermal", {
+        bill: bill({ payMode: "card" }),
+        showLogo: true,
+        logoUrl: "/logo.png",
+        showStamp: true,
+        stampUrl: "/stamp.png",
+        showBank: true,
+        bankLine: "HDFC 123",
+        terms: "No return",
+      }),
+    );
+    expect(screen.getByText("Card")).toBeTruthy();
+    view.rerender(
+      paper("thermal", {
+        bill: bill({ payMode: "cash", billDiscount: 0, charges: 0, payable: undefined }),
+        showLogo: true,
+        logoUrl: null,
+        showStamp: false,
+        stampUrl: "/stamp.png",
+        showBank: false,
+        bankLine: "HDFC 123",
+        terms: "",
+      }),
+    );
+
+    view.rerender(
+      paper("minimal", { bill: bill({ payMode: "cash", charges: -2, payable: undefined }) }),
+    );
+    expect(screen.getByText("Cash")).toBeTruthy();
+    view.rerender(paper("classic", { bill: bill({ payMode: "upi" }) }));
+    expect(screen.getByText("UPI")).toBeTruthy();
+    view.rerender(paper("classic", { bill: bill({ payMode: null }) }));
+    expect(screen.getAllByText("Cash").length).toBeGreaterThan(0);
+  });
+});
