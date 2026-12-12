@@ -8,7 +8,7 @@ import { findInventory, loadInventory } from "@/store/slices/inventory";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import { loadOffers, selectOffers } from "@/store/slices/offers";
-import { Box } from "@medmate/ui";
+import { Box, Heading, Text } from "@medmate/ui";
 import {
   billFailed,
   billPosted,
@@ -452,7 +452,13 @@ export function BillingPage() {
   }
 
   return (
-    <Box className="flex h-auto min-h-[32rem] flex-col gap-3 min-[1100px]:h-[calc(100dvh-62px)] min-[1100px]:min-h-0">
+    <Box className="flex h-auto min-h-[32rem] flex-col gap-3 min-[1100px]:h-[calc(100dvh-122px)] min-[1100px]:min-h-0">
+      <Box className="shrink-0">
+        <Heading level={2}>Billing</Heading>
+        <Text className="text-[13px] text-muted">
+          Scan products, settle the bill at the counter
+        </Text>
+      </Box>
       <BillingSearch
         query={query}
         highlight={highlight}

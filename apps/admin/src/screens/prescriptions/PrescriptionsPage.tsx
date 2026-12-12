@@ -3,7 +3,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchPrescriptions, selectPrescriptions } from "@/store/slices/prescriptions";
 import { Link } from "react-router-dom";
-import { Box, Button, Stack, Text } from "@medmate/ui";
+import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconRx } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import { formatWhen, statusLabel, statusTone } from "@/libs/utils/prescriptions/model";
@@ -43,6 +43,12 @@ export function PrescriptionsPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
+      <Box className="mb-4">
+        <Heading level={2}>Prescription uploads</Heading>
+        <Text className="text-[13px] text-muted">
+          Approve stocked medicines from customer prescription uploads
+        </Text>
+      </Box>
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Prescription status">
         {FILTERS.map((filter) => (
           <button

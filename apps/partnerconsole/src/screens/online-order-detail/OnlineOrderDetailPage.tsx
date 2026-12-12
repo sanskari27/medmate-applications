@@ -15,6 +15,7 @@ import {
 } from "@/libs/utils/onlineOrdersUtils/model";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
+import { usePageChrome } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   decideOrder,
@@ -69,6 +70,10 @@ export function OnlineOrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const order = detail.data;
   const pending = order?.status === "CONFIRMATION_PENDING";
+  usePageChrome(
+    order ? `Order ${shortOrderId(order.id)}` : undefined,
+    order ? "Online order detail" : undefined,
+  );
 
   async function accept() {
     setError(null);

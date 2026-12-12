@@ -3,7 +3,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchRiders, selectRiders } from "@/store/slices/riders";
 import { Link } from "react-router-dom";
-import { Box, Button, Text } from "@medmate/ui";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { IconUsers } from "@/components/atoms/Icon";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
@@ -64,6 +64,12 @@ export function RidersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
+      <Box className="mb-4">
+        <Heading level={2}>Riders</Heading>
+        <Text className="text-[13px] text-muted">
+          Review delivery partners and MedMate riders before they can go online
+        </Text>
+      </Box>
       <RiderWorkRatesCard />
 
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Rider status">

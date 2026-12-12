@@ -7,6 +7,7 @@ import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { usePageChrome } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { REPORT_CATALOG } from "@/libs/utils/reportsUtils/catalog";
@@ -49,6 +50,7 @@ export function ReportPage() {
     if (!meta || (!snapshot && !next)) return;
     void dispatch(loadReport({ id: reportId, ...(next ?? {}) }));
   }, [customFrom, customTo, dispatch, meta, preset, reportId, snapshot, today]);
+  usePageChrome(meta?.name, meta ? "Report" : undefined);
 
   if (!meta) {
     return <Text className="text-[14px] text-muted">This report is not available.</Text>;

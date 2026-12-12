@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { usePageChrome } from "../PageChrome/PageChromeContext";
 import { DashboardLayout } from "./DashboardLayout";
 
 const item = {
@@ -11,6 +12,11 @@ const item = {
   icon: <span>D</span>,
 };
 
+function Detail() {
+  usePageChrome("Order 12", "Online order detail");
+  return <p>Detail</p>;
+}
+
 describe("DashboardLayout", () => {
   it("opens the menu and renders nothing without nav", () => {
     const onSignOut = vi.fn();
@@ -20,7 +26,7 @@ describe("DashboardLayout", () => {
           <Route
             element={
               <DashboardLayout
-                items={[{ ...item, title: "" }]}
+                items={[item]}
                 displayName="Ada"
                 roleLabel="Owner"
                 onSignOut={onSignOut}
@@ -33,7 +39,8 @@ describe("DashboardLayout", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Child")).toBeTruthy();
-    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(screen.getByText("Today")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("link", { name: /Home/ }));
@@ -46,5 +53,28 @@ describe("DashboardLayout", () => {
     );
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.queryByText("Child")).toBeNull();
+  });
+
+  it("replaces the bar title from the open screen", async () => {
+    render(
+      <MemoryRouter initialEntries={["/online-orders/12"]}>
+        <Routes>
+          <Route
+            element={
+              <DashboardLayout
+                items={[{ ...item, path: "/online-orders" }]}
+                displayName="Ada"
+                roleLabel="Owner"
+                onSignOut={() => {}}
+              />
+            }
+          >
+            <Route path="/online-orders/:orderId" element={<Detail />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "Order 12" })).toBeTruthy();
+    expect(screen.getByText("Online order detail")).toBeTruthy();
   });
 });

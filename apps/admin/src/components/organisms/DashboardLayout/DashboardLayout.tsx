@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Box, Button, Stack } from "@medmate/ui";
-import { IconMenu } from "@/components/atoms/Icon";
+import { Header } from "../Header/Header";
 import { activeNavItem } from "../navMatch";
 import { Sidebar, type NavEntry } from "../Sidebar";
 
@@ -48,16 +48,11 @@ export function DashboardLayout({
           onSignOut={onSignOut}
         />
         <Stack className="h-dvh min-w-0">
-          <Box className="hidden px-3 pt-3 max-[1099px]:block">
-            <Button
-              variant="ghost"
-              aria-label="Menu"
-              className="h-11 w-11 rounded-sm border-line p-0 text-ink-2 hover:border-line-2 hover:bg-wash-2"
-              onClick={() => setOpen((value) => !value)}
-            >
-              <IconMenu size={18} />
-            </Button>
-          </Box>
+          <Header
+            title={current.title}
+            sub={current.sub}
+            onMenu={() => setOpen((value) => !value)}
+          />
           <Box className="min-h-0 flex-1 overflow-y-auto bg-canvas px-3 pt-3.5 pb-[max(28px,env(safe-area-inset-bottom))] min-[768px]:px-4 min-[768px]:pt-[18px] min-[768px]:pb-9 min-[1100px]:px-6 min-[1100px]:pt-[22px] min-[1100px]:pb-10">
             <Outlet />
           </Box>

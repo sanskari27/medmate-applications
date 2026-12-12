@@ -19,6 +19,7 @@ import { displayPhone } from "@/libs/utils/phoneUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
+import { usePageChrome } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
@@ -93,6 +94,13 @@ export function SalesPage() {
   const stats = list.data?.stats ?? statsCache.current;
   const loaded = detail.data?.sale;
   const sale = selectedId && loaded?.id === selectedId ? loaded : null;
+  const chromeTitle =
+    sale?.type === "sale"
+      ? `Invoice ${sale.invoiceNumber}`
+      : sale?.type === "return"
+        ? `Return ${sale.id}`
+        : undefined;
+  usePageChrome(chromeTitle, chromeTitle ? "Sale detail" : undefined);
 
   function close() {
     setReturning(false);

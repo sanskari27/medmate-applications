@@ -6,7 +6,7 @@ import {
   selectOrderPrescriptions,
 } from "@/store/slices/orderPrescriptions";
 import { Link } from "react-router-dom";
-import { Box, Button, Stack, Text } from "@medmate/ui";
+import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconReceipt } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import {
@@ -57,6 +57,12 @@ export function OrderPrescriptionsPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
+      <Box className="mb-4">
+        <Heading level={2}>Order prescriptions</Heading>
+        <Text className="text-[13px] text-muted">
+          Review prescriptions on placed orders before forwarding to pharmacies
+        </Text>
+      </Box>
       <div
         className="mb-4 flex flex-wrap gap-2"
         role="group"
