@@ -3,28 +3,28 @@
   "projectType": "application",
   "targets": {
     "format": {
-      "command": "docker build --target format -t medmate-admin-format .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target format -t medmate-admin-format .",
+      "options": { "cwd": "." }
     },
     "lint": {
-      "command": "docker build --target lint -t medmate-admin-lint .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target lint -t medmate-admin-lint .",
+      "options": { "cwd": "." }
     },
     "typecheck": {
-      "command": "docker build --target typecheck -t medmate-admin-typecheck .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target typecheck -t medmate-admin-typecheck .",
+      "options": { "cwd": "." }
     },
     "unit": {
-      "command": "docker build --target unit -t medmate-admin-unit .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target unit -t medmate-admin-unit .",
+      "options": { "cwd": "." }
     },
     "build": {
-      "command": "docker build --target build -t medmate-admin-build .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target build -t medmate-admin-build .",
+      "options": { "cwd": "." }
     },
     "docker": {
-      "command": "docker build --target runtime -t medmate-admin .",
-      "options": { "cwd": "apps/admin" }
+      "command": "docker build -f apps/admin/Dockerfile --target runtime -t medmate-admin .",
+      "options": { "cwd": "." }
     }
   }
 }

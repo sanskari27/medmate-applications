@@ -1,9 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 
 export function WardDialog({

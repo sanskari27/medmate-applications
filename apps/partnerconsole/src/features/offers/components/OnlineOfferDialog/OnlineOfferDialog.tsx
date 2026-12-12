@@ -1,11 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import {
   blankOnlineDraft,
   draftFromOnline,

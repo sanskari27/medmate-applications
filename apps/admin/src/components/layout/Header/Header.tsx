@@ -1,8 +1,5 @@
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconMenu } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import type { HeaderProps } from "./Header.types";
 
 export function Header({ title, sub, onMenu }: HeaderProps) {

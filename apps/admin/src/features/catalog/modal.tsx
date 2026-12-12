@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Heading } from "@/components/ui/Heading";
+import { Heading } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { DialogClose, useModalDialog } from "./dialog";
 

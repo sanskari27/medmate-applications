@@ -1,8 +1,5 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { IconTicket } from "@/components/ui/Icon";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { statusLabel, timeAgo, type SupportCase } from "../../model";
 

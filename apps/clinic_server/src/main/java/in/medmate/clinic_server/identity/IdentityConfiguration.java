@@ -19,7 +19,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 @Configuration
-@Profile({"local", "prod"})
+@Profile({"local", "prod", "it"})
 @EnableConfigurationProperties(MedmateIdentityProperties.class)
 @EnableTransactionManagement
 public class IdentityConfiguration {
@@ -61,19 +61,19 @@ public class IdentityConfiguration {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/", "/auth/**")
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
+                                "/", "/auth/signup/**", "/auth/login/**", "/auth/refresh", "/auth/sign-out")
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(
-                                (request, response, exception) -> ProblemResponses.write(
-                                        request,
-                                        response,
-                                        HttpStatus.UNAUTHORIZED,
-                                        "Unauthorized",
-                                        "Sign in is required"))
-                        .accessDeniedHandler((request, response, exception) -> ProblemResponses.write(
-                                request, response, HttpStatus.FORBIDDEN, "Forbidden", "This action is not allowed")))
+                .exceptionHandling(errors ->
+                        errors.authenticationEntryPoint((request, response, exception) -> ProblemResponses.write(
+                                request,
+                                response,
+                                HttpStatus.UNAUTHORIZED,
+                                "Unauthorized",
+                                "unauthorized",
+                                "Sign in is required.")))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

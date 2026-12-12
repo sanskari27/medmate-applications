@@ -1,11 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import {
   blankDraft,
   departmentLabel,

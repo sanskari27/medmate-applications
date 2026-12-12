@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Text } from "@medmate/ui";
 
 export function ContactCard({
   icon,

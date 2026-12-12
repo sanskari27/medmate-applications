@@ -1,301 +1,290 @@
 package in.medmate.clinic_server.identity;
 
 import in.medmate.clinic_server.shared.ApiProblem;
-import java.time.Clock;
-import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Profile({"local", "prod"})
+@Profile({"local", "prod", "it"})
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final IdentityStore accounts;
-    private final AccountDirectory directory;
-    private final AccountCreator creator;
+    private final OtpAttempts attempts;
     private final SessionIssuer sessions;
     private final SmsSender sms;
     private final PasswordEncoder pins;
-    private final MedmateIdentityProperties properties;
-    private final Clock clock;
+    private final java.time.Clock clock;
 
     public AuthService(
             IdentityStore accounts,
-            AccountDirectory directory,
-            AccountCreator creator,
+            OtpAttempts attempts,
             SessionIssuer sessions,
             SmsSender sms,
             PasswordEncoder pins,
-            MedmateIdentityProperties properties,
-            Clock clock) {
+            java.time.Clock clock) {
         this.accounts = accounts;
-        this.directory = directory;
-        this.creator = creator;
+        this.attempts = attempts;
         this.sessions = sessions;
         this.sms = sms;
         this.pins = pins;
-        this.properties = properties;
         this.clock = clock;
     }
 
-    public OtpSendResponse send(String rawPhone, String rawType, String rawPurpose) {
-        String phone = phone(rawPhone);
-        AccountType type = type(rawType);
-        OtpPurpose purpose = purpose(rawPurpose);
-        if (purpose == OtpPurpose.SIGNUP && type != AccountType.CLINIC) {
-            throw bad("Signup is only for a clinic owner");
+    public IdentityResponses.Otp sendSignup(String displayName, String email, String phone) {
+        String name = name(displayName);
+        String address = email(email);
+        String mobile = phone(phone);
+        if (accounts.findByPhone(mobile).isPresent()) {
+            throw problem(HttpStatus.CONFLICT, "Conflict", "phone_taken", "An account already uses this phone number.");
         }
-        if (purpose == OtpPurpose.PIN_RESET && type != AccountType.CLINIC) {
-            throw bad("PIN reset is only for a clinic owner");
+        if (accounts.findByEmail(address).isPresent()) {
+            throw problem(HttpStatus.CONFLICT, "Conflict", "email_taken", "An account already uses this email.");
         }
-        IdentityStore.AccountRow existing = accounts.findAccount(phone, type).orElse(null);
-        if (purpose == OtpPurpose.SIGNUP && existing != null) {
-            throw conflict("A clinic account already exists for this phone");
-        }
-        if (purpose == OtpPurpose.LOGIN && pinLogin(existing)) {
-            return new OtpSendResponse("pin");
-        }
-        if (purpose == OtpPurpose.PIN_RESET && !pinResetAllowed(existing)) {
-            throw bad("PIN reset is not available");
-        }
-        if (!shouldDeliver(purpose, existing)) {
-            return new OtpSendResponse("otp");
-        }
-        String code = Secrets.otpCode();
-        Instant now = clock.instant();
-        accounts.upsertOtp(phone, type, purpose, OtpMachine.issue(Secrets.sha256(code), now));
-        try {
-            sms.send(phone, code, purpose);
-        } catch (RuntimeException exception) {
-            accounts.deleteOtp(phone, type, purpose);
-            log.warn("OTP delivery failed for {}", phone);
-            throw new ApiProblem(HttpStatus.SERVICE_UNAVAILABLE, "OTP unavailable", "OTP could not be sent");
-        }
-        return new OtpSendResponse("otp");
+        deliver(mobile, OtpPurpose.SIGNUP, name, address);
+        return new IdentityResponses.Otp(mobile, OtpPurpose.SIGNUP.wire(), OtpMachine.TTL.toSeconds(), false);
     }
 
     @Transactional
-    public SessionIssuer.SessionResponse verify(String rawPhone, String rawType, String rawPurpose, String code) {
-        String phone = phone(rawPhone);
-        AccountType type = type(rawType);
-        OtpPurpose purpose = purpose(rawPurpose);
-        if (code == null || code.isBlank()) {
-            throw unauthorized("Code was not accepted");
+    public IdentityResponses.Session verifySignup(String rawPhone, String rawCode) {
+        String mobile = phone(rawPhone);
+        IdentityStore.OtpRow challenge = accept(mobile, OtpPurpose.SIGNUP, rawCode);
+        if (challenge.displayName() == null || challenge.email() == null) {
+            throw problem(
+                    HttpStatus.UNAUTHORIZED,
+                    "Unauthorized",
+                    "otp_not_accepted",
+                    "Request a new signup code. This one is missing a name or email.");
         }
-        IdentityStore.OtpRow challenge = accounts.findOtp(phone, type, purpose).orElse(null);
-        if (challenge == null) {
-            throw unauthorized("Code was not accepted");
+        if (accounts.findByPhone(mobile).isPresent()) {
+            throw problem(HttpStatus.CONFLICT, "Conflict", "phone_taken", "An account already uses this phone number.");
         }
-        OtpMachine.Verdict verdict = OtpMachine.judge(
-                new OtpMachine.State(challenge.codeHash(), challenge.expiresAt(), challenge.attempts()),
-                Secrets.sha256(code.trim()),
+        if (accounts.findByEmail(challenge.email()).isPresent()) {
+            throw problem(HttpStatus.CONFLICT, "Conflict", "email_taken", "An account already uses this email.");
+        }
+        UUID id = UUID.randomUUID();
+        accounts.insertAccount(
+                id,
+                mobile,
+                challenge.email(),
+                challenge.displayName(),
+                AccountType.USER,
+                UserRole.MASTER,
+                id,
                 clock.instant());
-        switch (verdict) {
-            case TOO_MANY -> throw unauthorized("Request a new code");
-            case EXPIRED -> throw unauthorized("Code has expired");
-            case MISMATCH -> {
-                accounts.incrementOtpAttempts(phone, type, purpose);
-                throw unauthorized("Code was not accepted");
-            }
-            case OK -> accounts.deleteOtp(phone, type, purpose);
-        }
-        IdentityStore.AccountRow account = resolve(phone, type, purpose);
-        AccountPrincipal principal = directory.load(account);
-        if (principal.disabled()) {
-            throw unauthorized("Code was not accepted");
-        }
-        if (purpose == OtpPurpose.PIN_RESET && !pinResetAllowed(account)) {
-            throw unauthorized("Code was not accepted");
-        }
-        return sessions.issue(principal, clock.instant());
+        return sessions.issue(accounts.findById(id).orElseThrow());
     }
 
-    public SessionIssuer.SessionResponse pin(String rawPhone, String rawType, String pin) {
-        if (!Pins.valid(pin)) {
-            throw bad("PIN must be 4 digits");
+    public IdentityResponses.Otp sendLogin(String rawPhone) {
+        String mobile = phone(rawPhone);
+        AccountPrincipal account = accounts.findByPhone(mobile)
+                .orElseThrow(() -> problem(
+                        HttpStatus.NOT_FOUND, "Not found", "account_not_found", "No account uses this phone number."));
+        if (account.disabled()) {
+            throw problem(HttpStatus.UNAUTHORIZED, "Unauthorized", "unauthorized", "This account is disabled.");
         }
-        String phone = phone(rawPhone);
-        AccountType type = type(rawType);
-        IdentityStore.AccountRow account = accounts.findAccount(phone, type).orElse(null);
-        if (!pinLogin(account)) {
-            throw unauthorized("PIN was not accepted");
-        }
-        String hash = accounts.pinHash(account.id()).orElse("");
-        if (!pins.matches(pin, hash)) {
-            throw unauthorized("PIN was not accepted");
-        }
-        return sessions.issue(directory.load(account), clock.instant());
-    }
-
-    public SessionIssuer.AccountResponse setPin(AccountPrincipal principal, String pin) {
-        if (!Pins.valid(pin)) {
-            throw bad("PIN must be 4 digits");
-        }
-        if (!ClinicAccess.canSetPin(
-                principal.accountType(),
-                principal.clinicRole(),
-                principal.verificationStatus(),
-                principal.disabled())) {
-            throw forbidden("PIN can be set by the clinic owner");
-        }
-        accounts.savePin(principal.id(), pins.encode(pin), clock.instant());
-        return SessionIssuer.AccountResponse.from(directory.load(principal.id()));
+        deliver(mobile, OtpPurpose.LOGIN, null, null);
+        return new IdentityResponses.Otp(
+                mobile, OtpPurpose.LOGIN.wire(), OtpMachine.TTL.toSeconds(), account.pinConfigured());
     }
 
     @Transactional
-    public SessionIssuer.SessionResponse refresh(String refreshToken) {
-        IdentityStore.RefreshRow row = refreshRow(refreshToken);
-        accounts.revokeRefresh(Secrets.sha256(refreshToken));
-        AccountPrincipal principal = directory.load(row.accountId());
-        if (principal == null || principal.disabled()) {
-            throw unauthorized("Session was not accepted");
-        }
-        return sessions.issue(principal, clock.instant());
+    public IdentityResponses.Session verifyLogin(String rawPhone, String rawCode) {
+        String mobile = phone(rawPhone);
+        accept(mobile, OtpPurpose.LOGIN, rawCode);
+        return sessions.issue(requireActive(mobile));
     }
 
-    public void signOut(String refreshToken) {
-        refreshRow(refreshToken);
-        accounts.revokeRefresh(Secrets.sha256(refreshToken));
+    public IdentityResponses.Session loginPin(String rawPhone, String pin) {
+        String mobile = phone(rawPhone);
+        requirePin(pin);
+        AccountPrincipal account = requireActive(mobile);
+        String hash = accounts.findPinHash(account.id())
+                .orElseThrow(() ->
+                        problem(HttpStatus.CONFLICT, "Conflict", "pin_not_configured", "This account has no PIN."));
+        if (!pins.matches(pin, hash)) {
+            throw problem(HttpStatus.UNAUTHORIZED, "Unauthorized", "pin_not_accepted", "That PIN does not match.");
+        }
+        return sessions.issue(account);
     }
 
-    public BootstrapResponse bootstrap(String presented, String rawPhone) {
-        String expected = properties.adminBootstrapToken() == null ? "" : properties.adminBootstrapToken();
-        String given = presented == null ? "" : presented;
-        if (expected.isBlank() || !Secrets.equal(expected, given)) {
-            throw unauthorized("Sign in is required");
-        }
-        String phone = phone(rawPhone);
-        IdentityStore.AccountRow existing =
-                accounts.findAccount(phone, AccountType.ADMIN).orElse(null);
-        if (existing != null) {
-            return new BootstrapResponse(existing.id(), false);
-        }
-        try {
-            IdentityStore.AccountRow created = creator.create(phone, AccountType.ADMIN, clock.instant());
-            return new BootstrapResponse(created.id(), true);
-        } catch (DuplicateKeyException exception) {
-            IdentityStore.AccountRow winner =
-                    accounts.findAccount(phone, AccountType.ADMIN).orElse(null);
-            if (winner != null) {
-                return new BootstrapResponse(winner.id(), false);
-            }
-            throw conflict("An account already exists for this phone");
-        }
+    @Transactional
+    public IdentityResponses.Account setPin(AccountPrincipal current, String pin) {
+        requirePin(pin);
+        accounts.upsertPin(current.id(), pins.encode(pin), clock.instant());
+        return IdentityResponses.Account.from(accounts.findById(current.id()).orElseThrow());
     }
 
-    private IdentityStore.AccountRow resolve(String phone, AccountType type, OtpPurpose purpose) {
-        IdentityStore.AccountRow existing = accounts.findAccount(phone, type).orElse(null);
-        if (purpose == OtpPurpose.SIGNUP) {
-            if (existing != null) {
-                throw conflict("A clinic account already exists for this phone");
-            }
-            try {
-                return creator.createOwner(phone, clock.instant());
-            } catch (DuplicateKeyException exception) {
-                throw conflict("A clinic account already exists for this phone");
-            }
-        }
-        if (existing != null) {
-            return existing;
-        }
-        throw unauthorized("Code was not accepted");
+    @Transactional
+    public IdentityResponses.Session refresh(String refreshToken) {
+        IdentityStore.RefreshRow row = liveRefresh(refreshToken);
+        AccountPrincipal account = accounts.findById(row.accountId())
+                .filter(found -> !found.disabled())
+                .orElseThrow(() -> problem(
+                        HttpStatus.UNAUTHORIZED,
+                        "Unauthorized",
+                        "refresh_token_rejected",
+                        "Sign in again. This session is no longer valid."));
+        accounts.revokeRefresh(Secrets.sha256(refreshToken.trim()));
+        return sessions.issue(account);
     }
 
-    private boolean pinLogin(IdentityStore.AccountRow account) {
-        if (account == null) {
-            return false;
-        }
-        AccountPrincipal principal = directory.load(account);
-        return ClinicAccess.pinLogin(
-                principal.accountType(),
-                principal.clinicRole(),
-                principal.verificationStatus(),
-                principal.pinSet(),
-                principal.disabled());
+    @Transactional
+    public IdentityResponses.SignOut signOut(String refreshToken) {
+        IdentityStore.RefreshRow row = liveRefresh(refreshToken);
+        accounts.revokeRefresh(Secrets.sha256(refreshToken.trim()));
+        return new IdentityResponses.SignOut(row.accountId(), true);
     }
 
-    private boolean pinResetAllowed(IdentityStore.AccountRow account) {
-        if (account == null) {
-            return false;
-        }
-        AccountPrincipal principal = directory.load(account);
-        return ClinicAccess.pinResetAllowed(
-                principal.accountType(),
-                principal.clinicRole(),
-                principal.verificationStatus(),
-                principal.pinSet(),
-                principal.disabled());
-    }
-
-    private boolean shouldDeliver(OtpPurpose purpose, IdentityStore.AccountRow existing) {
-        if (purpose == OtpPurpose.SIGNUP || purpose == OtpPurpose.PIN_RESET) {
-            return true;
-        }
-        return existing != null && !existing.disabled();
-    }
-
-    private IdentityStore.RefreshRow refreshRow(String refreshToken) {
-        if (refreshToken == null || refreshToken.isBlank()) {
-            throw unauthorized("Session was not accepted");
-        }
+    private IdentityStore.RefreshRow liveRefresh(String refreshToken) {
         IdentityStore.RefreshRow row =
-                accounts.findRefresh(Secrets.sha256(refreshToken)).orElse(null);
-        if (row == null || row.revoked() || !clock.instant().isBefore(row.expiresAt())) {
-            throw unauthorized("Session was not accepted");
+                accounts.findRefresh(Secrets.sha256(refreshToken.trim())).orElse(null);
+        if (row == null || row.revoked() || !row.expiresAt().isAfter(clock.instant())) {
+            throw problem(
+                    HttpStatus.UNAUTHORIZED,
+                    "Unauthorized",
+                    "refresh_token_rejected",
+                    "Sign in again. This session is no longer valid.");
         }
         return row;
     }
 
+    private void deliver(String phone, OtpPurpose purpose, String displayName, String email) {
+        String code = Secrets.otpCode();
+        accounts.upsertOtp(
+                phone,
+                purpose,
+                Secrets.sha256(code),
+                displayName,
+                email,
+                OtpMachine.issue(Secrets.sha256(code), clock.instant()));
+        try {
+            sms.send(phone, code, purpose);
+        } catch (RuntimeException exception) {
+            accounts.deleteOtp(phone, purpose);
+            log.warn("OTP delivery failed");
+            throw problem(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Service unavailable",
+                    "otp_unavailable",
+                    "The text could not be sent. Try again.");
+        }
+    }
+
+    private IdentityStore.OtpRow accept(String phone, OtpPurpose purpose, String rawCode) {
+        requireCode(rawCode);
+        IdentityStore.OtpRow challenge = accounts.findOtp(phone, purpose)
+                .orElseThrow(() -> problem(
+                        HttpStatus.UNAUTHORIZED,
+                        "Unauthorized",
+                        "otp_not_accepted",
+                        "No code is waiting for this number. Request a new one."));
+        OtpMachine.Verdict verdict = OtpMachine.judge(
+                new OtpMachine.State(challenge.codeHash(), challenge.expiresAt(), challenge.attempts()),
+                Secrets.sha256(rawCode.trim()),
+                clock.instant());
+        return switch (verdict) {
+            case TOO_MANY -> throw problem(
+                    HttpStatus.UNAUTHORIZED,
+                    "Unauthorized",
+                    "otp_too_many_attempts",
+                    "Too many wrong attempts. Request a new code.");
+            case EXPIRED -> throw problem(
+                    HttpStatus.UNAUTHORIZED, "Unauthorized", "otp_expired", "The code has expired. Request a new one.");
+            case MISMATCH -> {
+                attempts.increment(phone, purpose);
+                throw problem(
+                        HttpStatus.UNAUTHORIZED,
+                        "Unauthorized",
+                        "otp_not_accepted",
+                        "That code does not match. Try again.");
+            }
+            case OK -> {
+                accounts.deleteOtp(phone, purpose);
+                yield challenge;
+            }
+        };
+    }
+
+    private AccountPrincipal requireActive(String phone) {
+        AccountPrincipal account = accounts.findByPhone(phone)
+                .orElseThrow(() -> problem(
+                        HttpStatus.NOT_FOUND, "Not found", "account_not_found", "No account uses this phone number."));
+        if (account.disabled()) {
+            throw problem(HttpStatus.UNAUTHORIZED, "Unauthorized", "unauthorized", "This account is disabled.");
+        }
+        return account;
+    }
+
+    private static void requirePin(String pin) {
+        if (!Pins.valid(pin)) {
+            throw problem(
+                    HttpStatus.BAD_REQUEST,
+                    "Bad request",
+                    "validation_failed",
+                    "Enter a 4-digit PIN.",
+                    new ApiProblem.Field("pin", "Enter a 4-digit PIN."));
+        }
+    }
+
+    private static void requireCode(String code) {
+        if (code == null || !code.trim().matches("^[0-9]{6}$")) {
+            throw problem(
+                    HttpStatus.BAD_REQUEST,
+                    "Bad request",
+                    "validation_failed",
+                    "Enter the 6-digit code.",
+                    new ApiProblem.Field("code", "Enter the 6-digit code."));
+        }
+    }
+
     private static String phone(String raw) {
-        String phone = PhoneNumbers.normalize(raw);
-        if (phone == null) {
-            throw bad("Enter an Indian mobile number");
+        String mobile = PhoneNumbers.normalize(raw);
+        if (mobile == null) {
+            throw problem(HttpStatus.BAD_REQUEST, "Bad request", "phone_invalid", "Enter an Indian mobile number.");
         }
-        return phone;
+        return mobile;
     }
 
-    private static AccountType type(String raw) {
-        AccountType type = AccountType.parse(raw);
-        if (type == null) {
-            throw bad("Account type is required");
+    private static String email(String raw) {
+        String address = Emails.normalize(raw);
+        if (address == null) {
+            throw problem(
+                    HttpStatus.BAD_REQUEST,
+                    "Bad request",
+                    "validation_failed",
+                    "Enter an email address.",
+                    new ApiProblem.Field("email", "Enter an email address."));
         }
-        return type;
+        return address;
     }
 
-    private static OtpPurpose purpose(String raw) {
-        OtpPurpose purpose = OtpPurpose.parse(raw);
-        if (purpose == null) {
-            throw bad("Purpose is required");
+    private static String name(String raw) {
+        if (raw == null || raw.isBlank() || raw.trim().length() > 120) {
+            throw problem(
+                    HttpStatus.BAD_REQUEST,
+                    "Bad request",
+                    "validation_failed",
+                    "Enter a name.",
+                    new ApiProblem.Field("displayName", "Enter a name."));
         }
-        return purpose;
+        return raw.trim();
     }
 
-    private static ApiProblem bad(String detail) {
-        return new ApiProblem(HttpStatus.BAD_REQUEST, "Bad request", detail);
+    private static ApiProblem problem(
+            HttpStatus status, String title, String code, String detail, ApiProblem.Field field) {
+        return new ApiProblem(status, title, code, detail, List.of(field));
     }
 
-    private static ApiProblem unauthorized(String detail) {
-        return new ApiProblem(HttpStatus.UNAUTHORIZED, "Unauthorized", detail);
+    private static ApiProblem problem(HttpStatus status, String title, String code, String detail) {
+        return new ApiProblem(status, title, code, detail);
     }
-
-    private static ApiProblem forbidden(String detail) {
-        return new ApiProblem(HttpStatus.FORBIDDEN, "Forbidden", detail);
-    }
-
-    private static ApiProblem conflict(String detail) {
-        return new ApiProblem(HttpStatus.CONFLICT, "Conflict", detail);
-    }
-
-    public record OtpSendResponse(String mode) {}
-
-    public record BootstrapResponse(UUID accountId, boolean created) {}
 }

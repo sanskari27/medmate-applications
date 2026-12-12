@@ -1,10 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconLogout } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { isNavActive } from "../navMatch";
 import type { NavEntry, SidebarProps } from "./Sidebar.types";

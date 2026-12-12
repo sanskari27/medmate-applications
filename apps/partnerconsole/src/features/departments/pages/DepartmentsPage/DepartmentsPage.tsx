@@ -1,10 +1,6 @@
 import { useState, type ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Box, Button, Input, Stack, Text } from "@medmate/ui";
 import { Select } from "@/components/ui/Select";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { DepartmentForm } from "../../components/DepartmentForm";
 import {

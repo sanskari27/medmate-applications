@@ -1,11 +1,7 @@
 import { useId, useState, type ChangeEvent, type ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Input, Label, Text } from "@medmate/ui";
 import { IconPlus } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import {
   WARD_CATEGORIES,

@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingState } from "@/components/feedback/LoadingState";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { Toggle } from "@/components/ui/Toggle";
 import { problemMessage } from "@/features/authentication";
 import { UserDialog } from "../../components/UserDialog";

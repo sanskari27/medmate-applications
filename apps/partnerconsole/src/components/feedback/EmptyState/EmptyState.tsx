@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Heading, Stack, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 
 export function EmptyState({

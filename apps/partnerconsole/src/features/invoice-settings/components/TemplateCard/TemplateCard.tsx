@@ -1,9 +1,6 @@
 import type { ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Input, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import {
   INVOICE_ACCENTS,

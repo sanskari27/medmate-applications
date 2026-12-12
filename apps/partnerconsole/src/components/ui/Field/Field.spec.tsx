@@ -1,7 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Text } from "@/components/ui/Text";
-import { Field } from "./Field";
+import { Text, Field } from "@medmate/ui";
 
 describe("Field", () => {
   it("shows the error instead of the hint", () => {

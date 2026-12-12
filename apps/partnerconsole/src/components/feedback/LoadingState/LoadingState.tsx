@@ -1,4 +1,4 @@
-import { Text } from "@/components/ui/Text";
+import { Text } from "@medmate/ui";
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (

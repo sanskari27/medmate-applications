@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Box } from "./Box";
+import { Box } from "@medmate/ui";
 
 describe("Box", () => {
   it("renders children in a div", () => {

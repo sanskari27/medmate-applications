@@ -1,11 +1,8 @@
 import { useMemo, useState } from "react";
 import { ProductDialog } from "@/features/inventory";
 import { problemMessage, useAuthState } from "@/features/authentication";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Input, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
 import { IconPrint, IconReports, IconStore } from "@/components/ui/Icon";
 import { AssignLocations } from "../../components/AssignLocations";
 import { LabelSheet } from "../../components/LabelSheet";

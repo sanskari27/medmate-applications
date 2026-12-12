@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Input, Text } from "@medmate/ui";
 import { problemMessage } from "../../problemMessage";
 import { useRiderWorkRatesQuery, useSaveRiderWorkRatesMutation } from "../../riders.api";
 import {

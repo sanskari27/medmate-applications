@@ -1,9 +1,6 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, Field, Stack, Text } from "@medmate/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Field } from "@/components/ui/Field";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 
 const COMMENT_LIMIT = 2000;
 

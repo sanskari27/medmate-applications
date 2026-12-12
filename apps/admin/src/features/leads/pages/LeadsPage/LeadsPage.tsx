@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PageBar } from "@/components/ui/PageBar";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Stack, Text } from "@medmate/ui";
 import { useListLeadsQuery } from "../../leads.api";
 import {
   contactLine,

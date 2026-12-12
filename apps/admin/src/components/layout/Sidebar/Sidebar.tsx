@@ -1,9 +1,6 @@
 import { useId } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconLogout } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { isNavActive } from "../navMatch";
 import type { SidebarProps } from "./Sidebar.types";

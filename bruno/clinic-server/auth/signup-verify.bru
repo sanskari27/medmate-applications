@@ -1,0 +1,42 @@
+meta {
+  name: Signup verify
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/auth/signup/verify
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "{{phone}}",
+    "code": "{{code}}"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setEnvVar("accessToken", res.getBody().accessToken);
+    bru.setEnvVar("refreshToken", res.getBody().refreshToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.tokenType: eq Bearer
+  res.body.expiresIn: eq 180
+  res.body.refreshExpiresIn: eq 1800
+  res.body.account.role: eq master
+}
+
+docs {
+  Creates the master and returns a session. Put the SMS code in code first.
+}

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Start every app locally.
-# The pharmacy API uses the local Podman Postgres for its own database and the
+# The pharmacy API uses the shared Docker Postgres for its own database and the
 # production catalog database through an SSH tunnel. Pass --clone to replace only
-# the local app database on Podman Postgres (localhost:5433/pharmacy_server) with a copy of
+# the local app database on Docker Postgres (localhost:5433/pharmacy_server) with a copy of
 # production before startup, so Flyway can migrate that copy and prove the
 # pending migrations. This Postgres is shared. The script never runs
 # DROP DATABASE. Clone clears schemas inside pharmacy_server only.
@@ -21,7 +21,7 @@ for arg in "$@"; do
     --clone) clone=1 ;;
     -h|--help)
       echo "Usage: scripts/dev-prod-db.sh [--clone]"
-      echo "  --clone  Replace only pharmacy_server on Podman Postgres (localhost:5433), then migrate it."
+      echo "  --clone  Replace only pharmacy_server on Docker Postgres (localhost:5433), then migrate it."
       exit 0
       ;;
     *)
@@ -38,19 +38,22 @@ local_port="${MEDMATE_LOCAL_DB_PORT:-5433}"
 local_db="${MEDMATE_LOCAL_DB:-pharmacy_server}"
 local_user="${LOCAL_PG_USER:-${MEDMATE_LOCAL_DB_USER:-postgres}}"
 local_password="${LOCAL_PG_PASSWORD:-${MEDMATE_LOCAL_DB_PASSWORD:-postgres}}"
-compose_file="${MEDMATE_LOCAL_COMPOSE:-/Volumes/SSD/appdata/containers/local-dev/compose.yaml}"
+compose_file="${MEDMATE_LOCAL_COMPOSE:-/Volumes/SSD/appdata/docker/local-dev/compose.yaml}"
 ssh_opts=(-o RequestTTY=no -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30)
 env_file="$run_dir/pharmacy-prod.env"
 tunnel_pid=""
 tunnel_owned=0
 owned_pids=()
 
-if command -v podman >/dev/null 2>&1; then
-  podman_bin=podman
-elif [[ -x /Volumes/SSD/Developer/podman/bin/podman ]]; then
-  podman_bin=/Volumes/SSD/Developer/podman/bin/podman
+if [[ "${DOCKER_HOST:-}" == *podman* ]]; then
+  unset DOCKER_HOST
+fi
+if command -v docker >/dev/null 2>&1; then
+  docker_bin=docker
+elif [[ -x /Volumes/SSD/Applications/Docker.app/Contents/Resources/bin/docker ]]; then
+  docker_bin=/Volumes/SSD/Applications/Docker.app/Contents/Resources/bin/docker
 else
-  echo "podman configuration error" >&2
+  echo "docker configuration error" >&2
   exit 1
 fi
 
@@ -126,13 +129,20 @@ database_names() {
   local_psql -d postgres -Atqc "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY 1"
 }
 
-running="$("$podman_bin" machine list --format '{{.Name}} {{.Running}}' 2>/dev/null || true)"
-if ! printf '%s\n' "$running" | grep -Eq '^podman-machine-default\*?[[:space:]]+true$'; then
-  "$podman_bin" machine start podman-machine-default
+if ! "$docker_bin" info >/dev/null 2>&1; then
+  open -a "/Volumes/SSD/Applications/Docker.app" >/dev/null 2>&1 || true
+  for _ in $(seq 1 60); do
+    "$docker_bin" info >/dev/null 2>&1 && break
+    sleep 1
+  done
+fi
+if ! "$docker_bin" info >/dev/null 2>&1; then
+  echo "docker configuration error" >&2
+  exit 1
 fi
 
 echo "Starting local Postgres on ${local_host}:${local_port}."
-"$podman_bin" compose -f "$compose_file" up -d
+"$docker_bin" compose -f "$compose_file" up -d
 for _ in $(seq 1 40); do
   if local_psql -d postgres -c "SELECT 1" >/dev/null 2>&1; then
     break
@@ -293,7 +303,7 @@ SQL
         }
         { print }
       ' \
-    | "$podman_bin" exec -i postgres psql -U postgres -d pharmacy_server -v ON_ERROR_STOP=1 --single-transaction >/dev/null
+    | "$docker_bin" exec -i postgres psql -U postgres -d pharmacy_server -v ON_ERROR_STOP=1 --single-transaction >/dev/null
   database_names >"$names_after"
   if ! cmp -s "$names_before" "$names_after"; then
     echo "Clone changed the set of databases on this Postgres. Nothing other than pharmacy_server may change." >&2

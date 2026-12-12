@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { IconUsers } from "@/components/ui/Icon";
 import { PageBar } from "@/components/ui/PageBar";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import {
   formatWhen,

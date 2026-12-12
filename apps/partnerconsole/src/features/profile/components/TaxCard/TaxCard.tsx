@@ -1,7 +1,4 @@
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Field, Input, Stack, Text } from "@medmate/ui";
 import type { DocumentSlot, ProfileDocument, ProfileForm } from "../../model";
 import { DOCUMENT_ACCEPT } from "../../options";
 import { CardTitle, ToggleRow } from "../controls";

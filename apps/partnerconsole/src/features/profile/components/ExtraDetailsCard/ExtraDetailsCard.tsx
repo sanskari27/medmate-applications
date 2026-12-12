@@ -1,8 +1,5 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Input, Stack, Text } from "@medmate/ui";
 import type { ExtraDetail, ProfileForm } from "../../model";
 import { CardTitle } from "../controls";
 import { cardClass } from "../formStyles";

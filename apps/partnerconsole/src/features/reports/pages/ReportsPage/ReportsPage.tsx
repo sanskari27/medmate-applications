@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
+import { Box, Input, Text } from "@medmate/ui";
 import { FilterChip } from "@/components/ui/FilterChip";
 import {
   IconBox,
@@ -11,8 +11,6 @@ import {
   IconStar,
   IconUsers,
 } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
 import {
   COLUMN_LABEL,
   REPORT_COLUMNS,

@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { useDispatch } from "react-redux";
-import { Button } from "@/components/ui/Button";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Stack, Text } from "@medmate/ui";
 import {
   applicationSubmitted,
   problemMessage,

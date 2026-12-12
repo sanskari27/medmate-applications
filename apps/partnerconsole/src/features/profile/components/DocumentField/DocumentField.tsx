@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Field, Stack, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 
 type DocumentFieldProps = {

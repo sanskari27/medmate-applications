@@ -1,9 +1,5 @@
 import { useId } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Field, Input, Stack, Text } from "@medmate/ui";
 import { useDialogClose } from "../../dialog";
 import { ModalDialog } from "../../modal";
 import type { CatalogFilters } from "../../model";

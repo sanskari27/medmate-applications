@@ -1,7 +1,7 @@
 package in.medmate.clinic_server;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -17,7 +17,9 @@ class MessageIT {
     private MockMvc mvc;
 
     @Test
-    void homeReturnsTheMessage() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string("Hello from clinic_server"));
+    void homeReturnsTheServiceName() throws Exception {
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("clinic-server"));
     }
 }

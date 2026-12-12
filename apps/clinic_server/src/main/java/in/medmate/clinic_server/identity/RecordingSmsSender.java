@@ -10,7 +10,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({"local", "prod"})
+@Profile({"local", "prod", "it"})
 public class RecordingSmsSender implements SmsSender {
 
     private static final Logger log = LoggerFactory.getLogger(RecordingSmsSender.class);

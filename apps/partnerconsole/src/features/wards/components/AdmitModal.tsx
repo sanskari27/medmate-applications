@@ -1,9 +1,6 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Input, Label } from "@medmate/ui";
 import { IconCash, IconCheck } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
 import { cn } from "@/utils/className";
 import { INSURERS, freeBeds, suggestUhid, type Admission, type Ward } from "../model";
 import { WardDialog } from "./WardDialog";

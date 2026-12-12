@@ -1,0 +1,39 @@
+meta {
+  name: Login PIN
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/auth/login/pin
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "{{phone}}",
+    "pin": "{{pin}}"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setEnvVar("accessToken", res.getBody().accessToken);
+    bru.setEnvVar("refreshToken", res.getBody().refreshToken);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.account.pinConfigured: eq true
+}
+
+docs {
+  Returns 409 pin_not_configured when this account has no PIN.
+}

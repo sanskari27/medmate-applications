@@ -1,15 +1,9 @@
 import type { ChangeEvent } from "react";
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { Modal } from "@/components/ui/Modal";
-import { Heading } from "@/components/ui/Heading";
 import { IconX } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import {
   GST_RATES,
   PAYMENT_MODES,

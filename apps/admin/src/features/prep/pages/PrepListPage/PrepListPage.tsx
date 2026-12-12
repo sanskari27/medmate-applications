@@ -1,12 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import {
   useCreatePrepMutation,
   useDeletePrepMutation,

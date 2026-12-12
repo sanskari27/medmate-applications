@@ -1,14 +1,9 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
 import { DateFields } from "@/components/ui/DateFields";
 import { PageBar } from "@/components/ui/PageBar";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import {
   PAYMENT_MODES,
   inr,

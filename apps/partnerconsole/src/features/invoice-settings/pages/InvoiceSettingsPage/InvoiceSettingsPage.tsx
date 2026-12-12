@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { LoadingState } from "@/components/feedback/LoadingState";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { applicationSubmitted, problemMessage, useAuthState } from "@/features/authentication";
 import { BrandingCard } from "../../components/BrandingCard";
 import { ContentCard } from "../../components/ContentCard";

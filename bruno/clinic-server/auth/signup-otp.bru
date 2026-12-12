@@ -1,0 +1,34 @@
+meta {
+  name: Signup OTP
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/signup/otp
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "displayName": "{{displayName}}",
+    "email": "{{email}}",
+    "phone": "{{phone}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.purpose: eq signup
+  res.body.pinConfigured: eq false
+}
+
+docs {
+  Sends a signup code to a new master. The response phone is E.164.
+}

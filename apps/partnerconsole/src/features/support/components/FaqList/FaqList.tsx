@@ -1,7 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import type { Faq } from "../../model";
 

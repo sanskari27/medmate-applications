@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@medmate/ui";
 import { PageChromeProvider, usePageChrome, usePageChromeState } from "./PageChromeContext";
 
 function Title() {

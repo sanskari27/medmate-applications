@@ -1,11 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { useReadProductQuery, useSaveProductMutation } from "../../catalog.api";
 import {

@@ -1,13 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/ui/PageBar";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
 import { Switch } from "@/components/ui/Switch";
-import { Text } from "@/components/ui/Text";
 import { problemMessage } from "../../problemMessage";
 import {
   caseParty,

@@ -1,6 +1,4 @@
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
+import { Field, Input, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { WEEKDAYS, type OpeningHour } from "./hours";
 

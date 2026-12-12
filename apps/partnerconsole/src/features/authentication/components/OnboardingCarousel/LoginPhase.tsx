@@ -1,13 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconCheck } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import type { PharmacyPortalRole } from "@/types";
 import { RoleTabs } from "../RoleTabs";
 import { useAuthActions } from "../../hooks";

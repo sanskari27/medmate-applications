@@ -1,9 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Heading, Stack, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 
 export type ConfirmTone = "positive" | "caution" | "danger" | "info";

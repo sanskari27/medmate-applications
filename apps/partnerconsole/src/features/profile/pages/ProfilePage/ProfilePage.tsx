@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Text } from "@/components/ui/Text";
+import { Text } from "@medmate/ui";
 import { applicationSubmitted, problemMessage, useAuthState } from "@/features/authentication";
 import { BusinessCard } from "../../components/BusinessCard";
 import { CategoriesCard } from "../../components/CategoriesCard";

@@ -1,9 +1,6 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/ui/PageBar";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { CouponDialog } from "../../components/CouponDialog/CouponDialog";
 import { useListCouponsQuery, useReadCouponQuery, useSaveCouponMutation } from "../../coupons.api";
 import { discountLabel, toFormData, usesLabel, windowLabel, type CouponDraft } from "../../model";

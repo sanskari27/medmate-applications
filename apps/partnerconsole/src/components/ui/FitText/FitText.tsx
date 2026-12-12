@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Text } from "@/components/ui/Text";
+import { Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 
 const MIN_PX = 10;

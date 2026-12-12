@@ -1,7 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Heading, Stack, Text } from "@medmate/ui";
 import type { VerificationStatus } from "@/types";
 
 const COMPLIANCE_SENTENCE = "Compliance is reviewing this application.";

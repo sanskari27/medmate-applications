@@ -7,12 +7,21 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
-import java.util.UUID;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class JwtFilter extends OncePerRequestFilter {
+
+    private static final Set<String> PUBLIC_POSTS = Set.of(
+            "/auth/signup/otp",
+            "/auth/signup/verify",
+            "/auth/login/otp",
+            "/auth/login/verify",
+            "/auth/login/pin",
+            "/auth/refresh",
+            "/auth/sign-out");
 
     private final AccessTokens tokens;
     private final AccountDirectory directory;
@@ -27,44 +36,60 @@ public class JwtFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (request.getRequestURI().equals("/auth/admin-bootstrap")) {
-            chain.doFilter(request, response);
-            return;
-        }
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
             chain.doFilter(request, response);
             return;
         }
-        UUID accountId = tokens.parse(header.substring("Bearer ".length()).trim(), clock.instant());
-        if (accountId == null) {
-            if (anonymousCredential(request)) {
+        String token = header.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) {
+            chain.doFilter(request, response);
+            return;
+        }
+        AccessTokens.Parsed parsed = tokens.read(token, clock.instant());
+        if (parsed.status() != AccessTokens.Status.VALID) {
+            if (publicPost(request)) {
+                chain.doFilter(request, response);
+                return;
+            }
+            if (parsed.status() == AccessTokens.Status.EXPIRED) {
+                ProblemResponses.write(
+                        request,
+                        response,
+                        HttpStatus.UNAUTHORIZED,
+                        "Unauthorized",
+                        "access_token_expired",
+                        "The access token has expired.");
+                return;
+            }
+            ProblemResponses.write(
+                    request,
+                    response,
+                    HttpStatus.UNAUTHORIZED,
+                    "Unauthorized",
+                    "unauthorized",
+                    "Sign in again. This access token is not valid.");
+            return;
+        }
+        AccountPrincipal principal = directory.load(parsed.accountId());
+        if (principal == null || principal.disabled()) {
+            if (publicPost(request)) {
                 chain.doFilter(request, response);
                 return;
             }
             ProblemResponses.write(
-                    request, response, HttpStatus.UNAUTHORIZED, "Unauthorized", "Session was not accepted");
-            return;
-        }
-        AccountPrincipal principal = directory.load(accountId);
-        if (principal == null || principal.disabled()) {
-            ProblemResponses.write(
-                    request, response, HttpStatus.UNAUTHORIZED, "Unauthorized", "Session was not accepted");
+                    request, response, HttpStatus.UNAUTHORIZED, "Unauthorized", "unauthorized", "Sign in is required.");
             return;
         }
         SecurityContextHolder.getContext().setAuthentication(new AccountAuthentication(principal));
-        chain.doFilter(request, response);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
-    private static boolean anonymousCredential(HttpServletRequest request) {
-        return isPost(request, "/auth/refresh")
-                || isPost(request, "/auth/sign-out")
-                || isPost(request, "/auth/otp/send")
-                || isPost(request, "/auth/otp/verify")
-                || isPost(request, "/auth/pin");
-    }
-
-    private static boolean isPost(HttpServletRequest request, String path) {
-        return "POST".equals(request.getMethod()) && path.equals(request.getRequestURI());
+    private static boolean publicPost(HttpServletRequest request) {
+        return "POST".equals(request.getMethod()) && PUBLIC_POSTS.contains(request.getRequestURI());
     }
 }

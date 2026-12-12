@@ -1,4 +1,5 @@
 import path from "node:path";
+import { oneReact } from "../../packages/ui/one-react.ts";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
@@ -9,13 +10,26 @@ export default defineConfig(({ mode }) => {
   const apiTarget = env.MEDMATE_DEV_API || "http://127.0.0.1:8080";
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [oneReact(import.meta.dirname), react(), tailwindcss()],
     resolve: {
-      alias: { "@": path.resolve(import.meta.dirname, "src") },
+      alias: {
+        "@": path.resolve(import.meta.dirname, "src"),
+        react: path.resolve(import.meta.dirname, "node_modules/react"),
+        "react-dom": path.resolve(import.meta.dirname, "node_modules/react-dom"),
+      },
+      dedupe: ["react", "react-dom"],
     },
     test: {
       environment: "jsdom",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.spec.ts", "src/**/*.spec.tsx"],
+      server: {
+        deps: {
+          inline: ["@medmate/ui", /@radix-ui\//],
+        },
+      },
+    },
+    ssr: {
+      noExternal: ["@medmate/ui", /@radix-ui\//],
     },
     server: {
       port: 3204,

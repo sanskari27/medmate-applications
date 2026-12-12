@@ -1,7 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
+import { Box, Field, Input, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { INVOICE_TITLES, type InvoiceDraft } from "../../model";
 import { ToggleRow } from "../ToggleRow";

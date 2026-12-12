@@ -1,0 +1,27 @@
+meta {
+  name: Sign out
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/auth/sign-out
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "refreshToken": "{{refreshToken}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.revoked: eq true
+}

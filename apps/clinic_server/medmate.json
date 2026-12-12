@@ -9,6 +9,7 @@
     "lint",
     "typecheck",
     "unit",
+    "integration",
     "build",
     "docker"
   ]

@@ -1,6 +1,4 @@
-import { Box } from "../Box";
-import { Button } from "../Button";
-import { Text } from "../Text";
+import { Box, Button, Text } from "@medmate/ui";
 
 export function PageBar({
   page,

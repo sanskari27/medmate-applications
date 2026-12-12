@@ -1,0 +1,31 @@
+meta {
+  name: Set PIN
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/auth/pin
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "pin": "{{pin}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.pinConfigured: eq true
+}

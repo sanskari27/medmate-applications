@@ -1,8 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Box } from "../Box";
-import { Button } from "../Button";
-import { Input } from "../Input";
-import { Text } from "../Text";
+import { Box, Button, Input, Text } from "@medmate/ui";
 
 export function PageBar({
   page,

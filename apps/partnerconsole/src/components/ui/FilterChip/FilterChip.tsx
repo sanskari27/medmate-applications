@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@medmate/ui";
 import { cn } from "@/utils/className";
 
 export function FilterChip({

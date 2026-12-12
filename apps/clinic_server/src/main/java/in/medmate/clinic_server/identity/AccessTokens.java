@@ -1,5 +1,6 @@
 package in.medmate.clinic_server.identity;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.MACSigner;
@@ -25,33 +26,54 @@ public final class AccessTokens {
     }
 
     public String issue(UUID accountId, Instant now) {
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .subject(accountId.toString())
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(accessSeconds)))
+                .build();
+        return sign(claims, secret, JWSAlgorithm.HS256);
+    }
+
+    static String sign(JWTClaimsSet claims, byte[] secret, JWSAlgorithm algorithm) {
         try {
-            JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                    .subject(accountId.toString())
-                    .issueTime(Date.from(now))
-                    .expirationTime(Date.from(now.plusSeconds(accessSeconds)))
-                    .build();
-            SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+            SignedJWT jwt = new SignedJWT(new JWSHeader(algorithm), claims);
             jwt.sign(new MACSigner(secret));
             return jwt.serialize();
-        } catch (Exception exception) {
+        } catch (JOSEException exception) {
             throw new IllegalStateException("Could not sign the access token", exception);
         }
     }
 
-    public UUID parse(String token, Instant now) {
+    public Parsed read(String token, Instant now) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);
             if (!jwt.verify(new MACVerifier(secret))) {
-                return null;
+                return Parsed.rejected();
             }
             Date expiration = jwt.getJWTClaimsSet().getExpirationTime();
             if (expiration == null || !expiration.toInstant().isAfter(now)) {
-                return null;
+                return Parsed.expired();
             }
-            return UUID.fromString(jwt.getJWTClaimsSet().getSubject());
+            return new Parsed(
+                    Status.VALID, UUID.fromString(jwt.getJWTClaimsSet().getSubject()));
         } catch (Exception exception) {
-            return null;
+            return Parsed.rejected();
+        }
+    }
+
+    public enum Status {
+        VALID,
+        EXPIRED,
+        REJECTED
+    }
+
+    public record Parsed(Status status, UUID accountId) {
+        static Parsed rejected() {
+            return new Parsed(Status.REJECTED, null);
+        }
+
+        static Parsed expired() {
+            return new Parsed(Status.EXPIRED, null);
         }
     }
 }

@@ -1,12 +1,7 @@
 import type { ChangeEvent } from "react";
 import { OpeningHoursFields, closedWeek } from "@/components/OpeningHours";
 import { PharmacyPin, addressFromPin } from "@/components/PharmacyPin";
-import { Box } from "@/components/ui/Box";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { IconChart, IconGlobe, IconReceipt, IconStore, IconUsers } from "@/components/ui/Icon";
 import { hasDocument } from "../draft";
 import {

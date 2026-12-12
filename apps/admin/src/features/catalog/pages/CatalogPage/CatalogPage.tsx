@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/ui/PageBar";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { useListCatalogQuery } from "../../catalog.api";
 import {
   emptyFilters,

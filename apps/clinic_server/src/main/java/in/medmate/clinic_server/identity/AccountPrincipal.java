@@ -4,11 +4,11 @@ import java.util.UUID;
 
 public record AccountPrincipal(
         UUID id,
-        String phone,
         AccountType accountType,
+        UserRole role,
+        String phone,
+        String email,
         String displayName,
-        boolean disabled,
-        UUID clinicId,
-        ClinicRole clinicRole,
-        VerificationStatus verificationStatus,
-        boolean pinSet) {}
+        UUID masterId,
+        boolean pinConfigured,
+        boolean disabled) {}

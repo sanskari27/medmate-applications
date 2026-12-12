@@ -1,15 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { usePageChrome } from "@/components/layout/PageChromeContext";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Input, Stack, Text } from "@medmate/ui";
 import { IconChart, IconDoc, IconPrint } from "@/components/ui/Icon";
 import { DateFields } from "@/components/ui/DateFields";
 import { FilterField } from "@/components/ui/FilterField";
-import { Input } from "@/components/ui/Input";
 import { PageBar } from "@/components/ui/PageBar";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { REPORT_CATALOG } from "../../catalog";

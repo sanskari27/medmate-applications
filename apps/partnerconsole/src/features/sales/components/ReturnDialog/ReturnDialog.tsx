@@ -1,10 +1,5 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { inr2, returnBlockReason, returnDraft, saleDate, type SaleDocument } from "../../model";
 

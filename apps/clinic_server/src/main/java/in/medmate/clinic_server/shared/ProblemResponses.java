@@ -16,13 +16,19 @@ public final class ProblemResponses {
     private ProblemResponses() {}
 
     public static void write(
-            HttpServletRequest request, HttpServletResponse response, HttpStatus status, String title, String detail)
+            HttpServletRequest request,
+            HttpServletResponse response,
+            HttpStatus status,
+            String title,
+            String code,
+            String detail)
             throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("type", "about:blank");
         body.put("title", title);
         body.put("status", status.value());
         body.put("detail", detail);
+        body.put("code", code);
         body.put("requestId", requestId(request));
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

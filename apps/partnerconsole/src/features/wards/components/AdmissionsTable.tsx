@@ -1,10 +1,6 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Heading, Input, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconSearch } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { daysIn, inr, moneyDue, timeAgo, type Admission } from "../model";
 

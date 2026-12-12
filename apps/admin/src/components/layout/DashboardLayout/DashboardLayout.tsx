@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Stack } from "@/components/ui/Stack";
+import { Box, Button, Stack } from "@medmate/ui";
 import { Header } from "../Header";
 import { activeNavItem } from "../navMatch";
 import { Sidebar, type NavEntry } from "../Sidebar";

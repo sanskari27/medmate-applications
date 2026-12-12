@@ -1,5 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Text } from "@/components/ui/Text";
+import { Box, Text } from "@medmate/ui";
 import { Toggle } from "@/components/ui/Toggle";
 
 export function ToggleRow({

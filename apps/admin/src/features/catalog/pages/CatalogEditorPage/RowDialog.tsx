@@ -1,8 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
+import { Button, Field, Input, Stack } from "@medmate/ui";
 import { useDialogClose } from "../../dialog";
 import { ModalDialog } from "../../modal";
 import type { ChildList } from "../../model";

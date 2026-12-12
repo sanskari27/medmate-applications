@@ -1,9 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Label } from "@/components/ui/Label";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Label, Stack, Text } from "@medmate/ui";
 import { useAuthState } from "@/features/authentication";
 import { formatDayText, idCardValidThrough, type Employee, type Workplace } from "../../model";
 import { code128Bars } from "../../barcode";

@@ -1,7 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Stack, Text } from "@medmate/ui";
 import { useDialogClose } from "../../dialog";
 import { ModalDialog } from "../../modal";
 

@@ -1,12 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Stack } from "@/components/ui/Stack";
+import { Button, Field, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { Switch } from "@/components/ui/Switch";
-import { Text } from "@/components/ui/Text";
 import { useListCouponPharmaciesQuery } from "../../coupons.api";
 import { DialogClose, useModalDialog } from "../../dialog";
 import {

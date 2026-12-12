@@ -1,9 +1,6 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { IconPlus, IconSettings } from "@/components/ui/Icon";
-import { Text } from "@/components/ui/Text";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { useListDoctorsQuery } from "@/features/doctors";
 import { cn } from "@/utils/className";

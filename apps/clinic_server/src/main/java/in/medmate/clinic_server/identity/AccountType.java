@@ -4,7 +4,7 @@ import java.util.Locale;
 
 public enum AccountType {
     ADMIN,
-    CLINIC;
+    USER;
 
     public String wire() {
         return name().toLowerCase(Locale.ROOT);

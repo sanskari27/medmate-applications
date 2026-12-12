@@ -3,32 +3,32 @@
   "projectType": "application",
   "targets": {
     "format": {
-      "command": "docker build --target format -t medmate-doctorconsole-format .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target format -t medmate-doctorconsole-format .",
+      "options": { "cwd": "." }
     },
     "lint": {
-      "command": "docker build --target lint -t medmate-doctorconsole-lint .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target lint -t medmate-doctorconsole-lint .",
+      "options": { "cwd": "." }
     },
     "typecheck": {
-      "command": "docker build --target typecheck -t medmate-doctorconsole-typecheck .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target typecheck -t medmate-doctorconsole-typecheck .",
+      "options": { "cwd": "." }
     },
     "unit": {
-      "command": "docker build --target unit -t medmate-doctorconsole-unit .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target unit -t medmate-doctorconsole-unit .",
+      "options": { "cwd": "." }
     },
     "integration": {
-      "command": "docker build --target integration -t medmate-doctorconsole-integration .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target integration -t medmate-doctorconsole-integration .",
+      "options": { "cwd": "." }
     },
     "build": {
-      "command": "docker build --target build -t medmate-doctorconsole-build .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target build -t medmate-doctorconsole-build .",
+      "options": { "cwd": "." }
     },
     "docker": {
-      "command": "docker build --target runtime -t medmate-doctorconsole .",
-      "options": { "cwd": "apps/doctorconsole" }
+      "command": "docker build -f apps/doctorconsole/Dockerfile --target runtime -t medmate-doctorconsole .",
+      "options": { "cwd": "." }
     }
   }
 }

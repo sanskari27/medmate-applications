@@ -1,6 +1,6 @@
 import { useId, type ChangeEvent } from "react";
 import { FilterField } from "../FilterField";
-import { Input } from "../Input";
+import { Input } from "@medmate/ui";
 
 export function DateFields({
   from,

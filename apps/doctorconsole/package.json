@@ -8,16 +8,19 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "dev": "vite --port 3206",
-    "unit": "node --experimental-strip-types --test src/message.test.ts src/auth.test.ts",
+    "unit": "node --experimental-strip-types --test src/message.test.ts src/auth.test.ts src/place-digits.test.ts",
     "integration": "node --experimental-strip-types --test src/message.integration.test.ts",
     "build": "vite build",
     "start": "vite preview --host 0.0.0.0 --port 3206"
   },
   "dependencies": {
+    "@medmate/ui": "file:../../packages/ui",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.4",
+    "tailwindcss": "4.3.4",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.3.0",

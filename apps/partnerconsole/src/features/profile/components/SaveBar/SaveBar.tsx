@@ -1,8 +1,5 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 
 export function SaveBar({
   dirty,

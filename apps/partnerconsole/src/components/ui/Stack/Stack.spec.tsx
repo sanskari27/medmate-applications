@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Stack } from "./Stack";
+import { Stack } from "@medmate/ui";
 
 describe("Stack", () => {
   it("renders a column with the requested gap", () => {

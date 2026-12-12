@@ -1,9 +1,7 @@
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/utils/className";
-import { Input } from "../Input";
-import { Label } from "../Label";
+import { Input, Label, Stack } from "@medmate/ui";
 import { Select } from "../Select";
-import { Stack } from "../Stack";
 
 export function FilterField({
   label,

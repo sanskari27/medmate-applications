@@ -1,8 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { formatWhen } from "../../ownerModel";
 import { problemMessage } from "../../problemMessage";
 import { usePharmacyInsightsQuery } from "../../services/pharmacies.api";

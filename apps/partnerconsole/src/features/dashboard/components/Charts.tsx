@@ -1,4 +1,4 @@
-import { Box, Text } from "@/components/ui";
+import { Box, Text } from "@medmate/ui";
 import { inr } from "../model";
 
 const SPARK_WIDTH = 132;

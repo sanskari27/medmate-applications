@@ -1,0 +1,27 @@
+---
+description: User-facing errors in clinic server and doctor console name the failure and the next step
+globs: "{apps/clinic_server,apps/doctorconsole}/**/*.{java,ts,tsx}"
+alwaysApply: false
+---
+
+# User-facing errors
+
+The sentence a person reads is `detail`, and each `fields[].detail`. Doctor console shows that sentence. Never show "Request failed", "Something went wrong", "Unexpected error", "Bad request", "An error occurred", or "Failed to fetch".
+
+One short sentence: what failed, then what to do. No exception text, SQL, or stack. A 500 detail stays fixed. Log the exception with the request id.
+
+```java
+// bad
+"Unexpected error"
+// good
+"The clinic server failed while handling this request. Try again."
+```
+
+```tsx
+// bad
+setFault("Request failed");
+// good
+setFault(problem.detail);
+```
+
+When the body has no usable detail, name the status ("The clinic server rejected this input. Check the fields and try again.") or the connection ("Could not reach the clinic server. Check your connection and try again.").

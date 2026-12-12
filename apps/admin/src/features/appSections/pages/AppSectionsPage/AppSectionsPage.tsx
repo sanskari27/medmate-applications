@@ -1,10 +1,7 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/feedback/EmptyState";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { SectionDialog } from "../../components/SectionDialog/SectionDialog";
 import {
   useDeleteAppSectionMutation,

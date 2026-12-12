@@ -1,11 +1,6 @@
 import { useState } from "react";
 import type { InventoryProduct } from "@/features/inventory";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Input, Label, Text } from "@medmate/ui";
 import { IconX } from "@/components/ui/Icon";
 import { locationCodes, units } from "../model";
 

@@ -1,10 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Heading } from "@/components/ui/Heading";
-import { Input, inputVariants } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Field, Heading, Input, inputVariants, Stack, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { DialogClose, useModalDialog } from "../../dialog";
 import {

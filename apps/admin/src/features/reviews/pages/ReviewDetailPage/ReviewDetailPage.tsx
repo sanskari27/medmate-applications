@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { useAuthState } from "@/features/authentication";
 import { DecisionBar } from "../../components/DecisionBar";
 import { DocumentPreview } from "../../components/DocumentPreview";

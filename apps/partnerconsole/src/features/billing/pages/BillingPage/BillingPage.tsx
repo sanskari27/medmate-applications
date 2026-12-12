@@ -5,9 +5,7 @@ import { inventoryApi, type InventoryProduct } from "@/features/inventory";
 import { useDebounced } from "@/hooks/useDebounced";
 import { invoiceSettingsApi } from "@/features/invoice-settings";
 import { offersApi } from "@/features/offers";
-import { Box } from "@/components/ui/Box";
-import { Heading } from "@/components/ui/Heading";
-import { Text } from "@/components/ui/Text";
+import { Box, Heading, Text } from "@medmate/ui";
 import {
   billFailed,
   billPosted,

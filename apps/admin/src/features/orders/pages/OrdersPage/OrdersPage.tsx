@@ -1,12 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
+import { Box, Button, Field, Input, Text } from "@medmate/ui";
 import { IconReceipt } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
 import { PageBar } from "@/components/ui/PageBar";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import { StatusPill } from "../../StatusPill";
 import {

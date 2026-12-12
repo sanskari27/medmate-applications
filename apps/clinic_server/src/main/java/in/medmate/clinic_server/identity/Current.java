@@ -12,6 +12,6 @@ public final class Current {
         if (authentication != null && authentication.getPrincipal() instanceof AccountPrincipal principal) {
             return principal;
         }
-        throw new ApiProblem(HttpStatus.UNAUTHORIZED, "Unauthorized", "Sign in is required");
+        throw new ApiProblem(HttpStatus.UNAUTHORIZED, "Unauthorized", "unauthorized", "Sign in is required.");
     }
 }

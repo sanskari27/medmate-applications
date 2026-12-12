@@ -1,12 +1,6 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { FitText } from "@/components/ui/FitText";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DiscountKind } from "../../../../model";

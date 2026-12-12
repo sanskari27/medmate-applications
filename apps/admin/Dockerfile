@@ -1,11 +1,16 @@
 FROM node:22-bookworm-slim AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
+WORKDIR /src/packages/ui
+COPY packages/ui/package.json packages/ui/package-lock.json packages/ui/.npmrc ./
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm ci --cache /root/.npm --prefer-offline
+COPY packages/ui/ ./
+WORKDIR /src/apps/admin
+COPY apps/admin/package.json apps/admin/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked \
     npm ci --cache /root/.npm --prefer-offline
 
 FROM deps AS source
-COPY . .
+COPY apps/admin/ ./
 
 FROM source AS format
 RUN npm run format
@@ -25,6 +30,6 @@ ENV VITE_API_BASE_URL=https://pharmacy-server.medmate.in
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
+COPY apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/apps/admin/dist /usr/share/nginx/html
 EXPOSE 3205

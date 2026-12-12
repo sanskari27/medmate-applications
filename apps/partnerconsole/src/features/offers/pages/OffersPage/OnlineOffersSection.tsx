@@ -1,13 +1,8 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { FilterField } from "@/components/ui/FilterField";
-import { Heading } from "@/components/ui/Heading";
 import { IconPlus, IconTag } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { Toggle } from "@/components/ui/Toggle";
 import { problemMessage } from "@/features/authentication";
 import { cn } from "@/utils/className";

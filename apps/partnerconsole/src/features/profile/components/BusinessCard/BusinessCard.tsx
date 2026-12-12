@@ -1,7 +1,5 @@
 import { PharmacyPin, addressFromPin } from "@/components/PharmacyPin";
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
+import { Field, Input, Stack } from "@medmate/ui";
 import type { ProfileDocument, ProfileForm } from "../../model";
 import { choiceOptions, IMAGE_ACCEPT, REGIONS } from "../../options";
 import { CardTitle, ProfileSelect } from "../controls";

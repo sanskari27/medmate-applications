@@ -1,9 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { canReviewPrescriptions, useAuthState } from "@/features/authentication";
 import { cn } from "@/utils/className";
 import { StatusPill } from "../../StatusPill";

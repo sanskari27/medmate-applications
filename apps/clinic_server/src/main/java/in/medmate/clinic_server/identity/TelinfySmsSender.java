@@ -11,11 +11,14 @@ public final class TelinfySmsSender implements SmsSender {
     private final RestClient client;
 
     public TelinfySmsSender(String apiKey) {
-        String root = BASE_URL.endsWith("/") ? BASE_URL.substring(0, BASE_URL.length() - 1) : BASE_URL;
-        this.client = RestClient.builder()
-                .baseUrl(root)
+        this(RestClient.builder()
+                .baseUrl(BASE_URL)
                 .defaultHeader("x-api-key", apiKey)
-                .build();
+                .build());
+    }
+
+    TelinfySmsSender(RestClient client) {
+        this.client = client;
     }
 
     @Override
@@ -38,7 +41,6 @@ public final class TelinfySmsSender implements SmsSender {
         return switch (purpose) {
             case LOGIN -> "1777179371662098726";
             case SIGNUP -> "1777179371651147672";
-            case PIN_RESET -> "1777179371668989529";
         };
     }
 
@@ -47,7 +49,6 @@ public final class TelinfySmsSender implements SmsSender {
                 switch (purpose) {
                     case LOGIN -> "{{1}} is your MedMate login OTP, valid for 10 minutes. Never share this OTP with anyone, including MedMate staff. - MedMate India Technology Pvt Ltd";
                     case SIGNUP -> "{{1}} is your OTP to create your MedMate account. It is valid for 10 minutes. Do not share this OTP with anyone. - MedMate India Technology Pvt Ltd";
-                    case PIN_RESET -> "{{1}} is your OTP to reset your MedMate account password. Valid for 10 minutes. If you did not request this, please ignore this message. - MedMate India Technology Pvt Ltd";
                 };
         return template.replace("{{1}}", code);
     }

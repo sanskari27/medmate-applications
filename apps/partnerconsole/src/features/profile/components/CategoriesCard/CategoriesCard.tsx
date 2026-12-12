@@ -1,6 +1,4 @@
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Stack } from "@/components/ui/Stack";
+import { Button, Field, Stack } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import type { ProfileForm } from "../../model";
 import {

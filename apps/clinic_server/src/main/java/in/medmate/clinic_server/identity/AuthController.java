@@ -1,16 +1,15 @@
 package in.medmate.clinic_server.identity;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile({"local", "prod"})
+@Profile({"local", "prod", "it"})
 public class AuthController {
 
     private final AuthService auth;
@@ -19,60 +18,55 @@ public class AuthController {
         this.auth = auth;
     }
 
-    @PostMapping("/auth/otp/send")
-    public AuthService.OtpSendResponse send(@RequestBody OtpRequest request) {
-        return auth.send(request.phone(), request.accountType(), request.purpose());
+    @PostMapping("/auth/signup/otp")
+    public IdentityResponses.Otp signupOtp(@Valid @RequestBody SignupOtpRequest request) {
+        return auth.sendSignup(request.displayName(), request.email(), request.phone());
     }
 
-    @PostMapping("/auth/otp/verify")
-    public SessionIssuer.SessionResponse verify(@RequestBody OtpVerifyRequest request) {
-        return auth.verify(request.phone(), request.accountType(), request.purpose(), request.code());
+    @PostMapping("/auth/signup/verify")
+    public IdentityResponses.Session signupVerify(@Valid @RequestBody CodeRequest request) {
+        return auth.verifySignup(request.phone(), request.code());
+    }
+
+    @PostMapping("/auth/login/otp")
+    public IdentityResponses.Otp loginOtp(@Valid @RequestBody PhoneRequest request) {
+        return auth.sendLogin(request.phone());
+    }
+
+    @PostMapping("/auth/login/verify")
+    public IdentityResponses.Session loginVerify(@Valid @RequestBody CodeRequest request) {
+        return auth.verifyLogin(request.phone(), request.code());
+    }
+
+    @PostMapping("/auth/login/pin")
+    public IdentityResponses.Session loginPin(@Valid @RequestBody PinLoginRequest request) {
+        return auth.loginPin(request.phone(), request.pin());
     }
 
     @PostMapping("/auth/pin")
-    public SessionIssuer.SessionResponse pin(@RequestBody PinRequest request) {
-        return auth.pin(request.phone(), request.accountType(), request.pin());
-    }
-
-    @PostMapping("/auth/pin/set")
-    public SessionIssuer.AccountResponse setPin(Authentication authentication, @RequestBody PinSetRequest request) {
+    public IdentityResponses.Account setPin(Authentication authentication, @Valid @RequestBody PinRequest request) {
         return auth.setPin(Current.require(authentication), request.pin());
     }
 
     @PostMapping("/auth/refresh")
-    public SessionIssuer.SessionResponse refresh(@RequestBody RefreshRequest request) {
+    public IdentityResponses.Session refresh(@Valid @RequestBody RefreshRequest request) {
         return auth.refresh(request.refreshToken());
     }
 
     @PostMapping("/auth/sign-out")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void signOut(@RequestBody RefreshRequest request) {
-        auth.signOut(request.refreshToken());
+    public IdentityResponses.SignOut signOut(@Valid @RequestBody RefreshRequest request) {
+        return auth.signOut(request.refreshToken());
     }
 
-    @PostMapping("/auth/admin-bootstrap")
-    public AuthService.BootstrapResponse bootstrap(
-            @RequestHeader(value = "Authorization", required = false) String authorization,
-            @RequestBody PhoneRequest request) {
-        return auth.bootstrap(bearer(authorization), request.phone());
-    }
+    public record SignupOtpRequest(@NotBlank String displayName, @NotBlank String email, @NotBlank String phone) {}
 
-    private static String bearer(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            return "";
-        }
-        return authorization.substring("Bearer ".length()).trim();
-    }
+    public record PhoneRequest(@NotBlank String phone) {}
 
-    public record OtpRequest(String phone, String accountType, String purpose) {}
+    public record CodeRequest(@NotBlank String phone, @NotBlank String code) {}
 
-    public record OtpVerifyRequest(String phone, String accountType, String purpose, String code) {}
+    public record PinLoginRequest(@NotBlank String phone, @NotBlank String pin) {}
 
-    public record PinRequest(String phone, String accountType, String pin) {}
+    public record PinRequest(@NotBlank String pin) {}
 
-    public record PinSetRequest(String pin) {}
-
-    public record RefreshRequest(String refreshToken) {}
-
-    public record PhoneRequest(String phone) {}
+    public record RefreshRequest(@NotBlank String refreshToken) {}
 }

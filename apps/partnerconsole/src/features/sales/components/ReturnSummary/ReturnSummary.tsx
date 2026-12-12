@@ -1,8 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { inr2, saleDate, type SaleDocument } from "../../model";
 
 export function ReturnSummary({ sale, onClose }: { sale: SaleDocument; onClose: () => void }) {

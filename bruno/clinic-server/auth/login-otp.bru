@@ -1,0 +1,31 @@
+meta {
+  name: Login OTP
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/login/otp
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "{{phone}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.purpose: eq login
+}
+
+docs {
+  Sends a login code. pinConfigured says whether PIN login is available.
+}

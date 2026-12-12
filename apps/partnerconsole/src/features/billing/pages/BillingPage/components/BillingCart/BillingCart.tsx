@@ -1,7 +1,4 @@
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import type { InventoryProduct } from "@/features/inventory";
 import type { Offer } from "@/features/offers";
 import type { KeyboardEvent } from "react";

@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { problemMessage } from "@/features/authentication";
-import { Box } from "@/components/ui/Box";
+import { Box, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/ui/PageBar";
 import { IconChat, IconMail } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { ChatDialog } from "../../components/ChatDialog";
 import { ChatPanel } from "../../components/ChatPanel";
 import { ContactCard } from "../../components/ContactCard";

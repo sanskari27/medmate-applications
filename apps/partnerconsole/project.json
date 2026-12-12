@@ -3,28 +3,28 @@
   "projectType": "application",
   "targets": {
     "format": {
-      "command": "docker build --target format -t medmate-partnerconsole-format .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target format -t medmate-partnerconsole-format .",
+      "options": { "cwd": "." }
     },
     "lint": {
-      "command": "docker build --target lint -t medmate-partnerconsole-lint .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target lint -t medmate-partnerconsole-lint .",
+      "options": { "cwd": "." }
     },
     "typecheck": {
-      "command": "docker build --target typecheck -t medmate-partnerconsole-typecheck .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target typecheck -t medmate-partnerconsole-typecheck .",
+      "options": { "cwd": "." }
     },
     "unit": {
-      "command": "docker build --target unit -t medmate-partnerconsole-unit .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target unit -t medmate-partnerconsole-unit .",
+      "options": { "cwd": "." }
     },
     "build": {
-      "command": "docker build --target build --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole-build .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target build --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole-build .",
+      "options": { "cwd": "." }
     },
     "docker": {
-      "command": "docker build --target runtime --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole .",
-      "options": { "cwd": "apps/partnerconsole" }
+      "command": "docker build -f apps/partnerconsole/Dockerfile --target runtime --build-arg VITE_GOOGLE_MAPS_API_KEY=\"$VITE_GOOGLE_MAPS_API_KEY\" -t medmate-partnerconsole .",
+      "options": { "cwd": "." }
     }
   }
 }

@@ -9,7 +9,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@Profile("!local & !prod")
+@Profile("!local & !prod & !it")
 public class OpenSecurityConfig {
 
     @Bean

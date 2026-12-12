@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Text } from "@medmate/ui";
 import type { InvoiceDraft, InvoiceFile } from "../../model";
 import { ToggleRow } from "../ToggleRow";
 

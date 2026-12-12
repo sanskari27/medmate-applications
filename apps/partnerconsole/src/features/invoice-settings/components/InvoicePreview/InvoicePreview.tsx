@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
+import { Box, Button, Heading } from "@medmate/ui";
 import { IconPrint } from "@/components/ui/Icon";
 import { cn } from "@/utils/className";
 import type { InvoiceDraft, InvoiceFile, InvoicePharmacy } from "../../model";

@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
 @Configuration
-@Profile({"local", "prod"})
+@Profile({"local", "prod", "it"})
 public class ClinicDataSourceConfig {
 
     @Bean

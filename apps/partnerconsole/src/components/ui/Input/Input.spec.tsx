@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Input } from "./Input";
+import { Input } from "@medmate/ui";
 
 describe("Input", () => {
   it("renders a input", () => {

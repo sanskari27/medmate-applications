@@ -1,9 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { InventoryProduct } from "@/features/inventory";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Input, Text } from "@medmate/ui";
 import { IconHelp, IconPlus, IconStore } from "@/components/ui/Icon";
 import { matchesRack, units, type RackGroup } from "../model";
 

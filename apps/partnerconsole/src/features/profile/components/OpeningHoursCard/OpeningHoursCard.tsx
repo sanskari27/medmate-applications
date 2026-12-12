@@ -1,5 +1,5 @@
 import { OpeningHoursFields } from "@/components/OpeningHours";
-import { Stack } from "@/components/ui/Stack";
+import { Stack } from "@medmate/ui";
 import type { ProfileForm } from "../../model";
 import { cardClass } from "../formStyles";
 

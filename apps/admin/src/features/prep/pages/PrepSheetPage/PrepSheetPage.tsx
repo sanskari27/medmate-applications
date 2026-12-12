@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
+import { Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import type { CatalogHit, LineBody, PrepLine } from "../../model";
 import { fileName, hitsOf } from "../../model";

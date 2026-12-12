@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { problemMessage, useAuthState } from "@/features/authentication";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Text";
+import { Button, Text } from "@medmate/ui";
 import { cn } from "@/utils/className";
 import { statusLabel } from "../../model";
 import {

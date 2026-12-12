@@ -1,0 +1,39 @@
+meta {
+  name: Create user
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "displayName": "Reception",
+    "email": "reception@example.com",
+    "phone": "9876543211",
+    "role": "{{role}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.accountType: eq user
+  res.body.role: eq reception
+}
+
+docs {
+  Caller must be user:master. role is admin, reception, nurse, lab, or accounts.
+}

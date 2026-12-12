@@ -1,10 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { InventoryProduct } from "@/features/inventory";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Input, Label, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/ui/Icon";
 import { composeRack, hasLocation, locationCodes, matchesRack, units } from "../model";
 

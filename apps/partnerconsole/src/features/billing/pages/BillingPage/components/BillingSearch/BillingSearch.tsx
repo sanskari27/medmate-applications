@@ -1,9 +1,7 @@
 import { Link } from "react-router-dom";
 import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import type { InventoryProduct } from "@/features/inventory";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Text } from "@medmate/ui";
 import { hintBatch, sellableUnits } from "../../../../model";
 import { rupee, shortComposition } from "../../billingView";
 

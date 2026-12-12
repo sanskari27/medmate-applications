@@ -1,8 +1,5 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Input } from "@/components/ui/Input";
+import { Box, Button, Field, Input } from "@medmate/ui";
 import { SupportDialog } from "../SupportDialog";
 
 const fieldLabel = "text-[11.5px] font-bold tracking-wide text-ink-2";

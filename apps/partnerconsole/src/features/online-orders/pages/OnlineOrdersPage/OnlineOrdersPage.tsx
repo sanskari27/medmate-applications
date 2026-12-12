@@ -1,9 +1,6 @@
 import { Link } from "react-router-dom";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconTruck } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import {
   deliveryLabel,

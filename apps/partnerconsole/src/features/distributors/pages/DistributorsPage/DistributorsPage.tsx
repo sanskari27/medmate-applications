@@ -1,13 +1,8 @@
 import { useState, type ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
 import { FilterField } from "@/components/ui/FilterField";
-import { Heading } from "@/components/ui/Heading";
 import { IconEdit, IconMail, IconPhone, IconTruck } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { useRegisterQuery } from "@/hooks/useRegisterQuery";
 import { displayPhone } from "@/utils/phone";
 import { problemMessage, useAuthState } from "@/features/authentication";

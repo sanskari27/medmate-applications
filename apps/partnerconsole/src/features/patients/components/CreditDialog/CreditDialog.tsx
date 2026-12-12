@@ -1,14 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { problemMessage } from "@/features/authentication";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
-import { Heading } from "@/components/ui/Heading";
 import { IconPhone, IconWhatsApp, IconX } from "@/components/ui/Icon";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { cn } from "@/utils/className";
 import type { PatientDetail } from "../../model";
 import { useRepayMutation } from "../../patients.api";

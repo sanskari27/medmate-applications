@@ -22,8 +22,21 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     mvn -B test
 
 FROM dev AS integration
+USER root
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql \
+    && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \
-    mvn -B -Dtest=MessageIT test
+    set -eu; \
+    cluster="$(pg_lsclusters --no-header | awk 'NR==1 {print $1, $2}')"; \
+    pg_ctlcluster $cluster start; \
+    su postgres -c "psql -v ON_ERROR_STOP=1 -c \"ALTER USER postgres WITH PASSWORD 'postgres'\""; \
+    su postgres -c "psql -tc \"SELECT 1 FROM pg_database WHERE datname = 'clinic_server'\"" | grep -q 1 \
+      || su postgres -c "createdb clinic_server"; \
+    DATABASE_URL="jdbc:postgresql://127.0.0.1:5432/clinic_server" \
+    SPRING_DATASOURCE_USERNAME=postgres \
+    SPRING_DATASOURCE_PASSWORD=postgres \
+    mvn -B verify
 
 FROM dev AS build
 RUN --mount=type=cache,target=/root/.m2,sharing=locked \

@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 import { invoiceSettingsApi, InvoicePaper, type InvoiceSale } from "@/features/invoice-settings";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/ui/Icon";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import type { PostedBill } from "../../../../billing.slice";
 
 export function PostedInvoice({

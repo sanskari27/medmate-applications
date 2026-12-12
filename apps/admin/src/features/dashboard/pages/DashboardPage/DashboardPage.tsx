@@ -1,8 +1,5 @@
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Button, Heading, Stack, Text } from "@medmate/ui";
 import {
   problemMessage,
   usePharmacyFleetQuery,

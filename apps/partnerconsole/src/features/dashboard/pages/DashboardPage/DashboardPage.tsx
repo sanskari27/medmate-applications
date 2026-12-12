@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Box, Button, Heading, Text } from "@/components/ui";
+import { Box, Button, Heading, Text } from "@medmate/ui";
 import { IconBox, IconCash, IconCheck, IconReceipt, IconStar } from "@/components/ui/Icon";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { HBar, PurchaseChart, SalesChart, Spark } from "../../components/Charts";

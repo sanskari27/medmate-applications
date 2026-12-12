@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
+import { Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { ConfirmDialog, type ConfirmTone } from "@/components/ui/ConfirmDialog";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
-import { Stack } from "@/components/ui/Stack";
 import { Switch } from "@/components/ui/Switch";
-import { Text } from "@/components/ui/Text";
 import { useAuthState } from "@/features/authentication";
 import { DocumentPreview } from "../../components/DocumentPreview";
 import { FieldSections } from "../../components/FieldSections";

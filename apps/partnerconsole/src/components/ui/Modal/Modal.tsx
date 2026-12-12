@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box } from "@/components/ui/Box";
+import { Box } from "@medmate/ui";
 import { cn } from "@/utils/className";
 
 export function Modal({

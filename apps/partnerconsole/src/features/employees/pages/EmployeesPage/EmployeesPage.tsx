@@ -1,12 +1,7 @@
 import { useState, type ChangeEvent } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
+import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { CardLine, FitText } from "@/components/ui/FitText";
-import { Heading } from "@/components/ui/Heading";
-import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
 import { problemMessage, useAuthState } from "@/features/authentication";
 import { EmployeeForm } from "../../components/EmployeeForm";
 import { EmployeeIdCard } from "../../components/EmployeeIdCard";

@@ -1,9 +1,5 @@
 import { useState } from "react";
-import { Box } from "@/components/ui/Box";
-import { Button } from "@/components/ui/Button";
-import { Heading } from "@/components/ui/Heading";
-import { Stack } from "@/components/ui/Stack";
-import { Text } from "@/components/ui/Text";
+import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconCheck } from "@/components/ui/Icon";
 import { applicationForm, applyPatch, draftFromApplication } from "../draft";
 import { STEPS } from "../options";
