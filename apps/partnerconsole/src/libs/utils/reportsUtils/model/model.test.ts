@@ -1,5 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { canExportReports, canOpenReports, reportRange } from "./model";
+import { canExportReports, canOpenReports, normalizeReport, reportRange } from "./model";
+
+describe("normalizeReport", () => {
+  const columns = [
+    { key: "slab", label: "Slab", money: false, num: false },
+    { key: "bills", label: "Bills", money: false, num: true },
+    { key: "amount", label: "Amount", money: true, num: false },
+  ];
+
+  it("keeps array rows and turns keyed rows into column order", () => {
+    const arrays = normalizeReport({
+      columns,
+      rows: [["5%", 2, "10.00"]],
+      totals: ["", 2, "10.00"],
+    });
+    expect(arrays.rows).toEqual([["5%", 2, "10.00"]]);
+    expect(arrays.totals).toEqual(["", 2, "10.00"]);
+
+    const keyed = normalizeReport({
+      columns,
+      rows: [{ slab: "12%", bills: 4, amount: null }],
+      totals: { slab: "TOTAL", bills: 4, amount: "40.00" },
+    });
+    expect(keyed.rows).toEqual([["12%", 4, ""]]);
+    expect(keyed.totals).toEqual(["TOTAL", 4, "40.00"]);
+  });
+
+  it("leaves a missing total out of the result", () => {
+    expect(normalizeReport({ columns, rows: [] })).toEqual({ columns, rows: [] });
+  });
+});
 
 describe("report access", () => {
   it("lets the owner and a reader open the page", () => {

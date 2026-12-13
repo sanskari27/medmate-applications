@@ -54,6 +54,27 @@ export type ReportBody = {
   note: string | null;
 };
 
+type ReportRecord = Record<string, unknown>;
+
+export function normalizeReport<
+  T extends { columns: ReportColumn[]; rows: unknown[]; totals?: unknown },
+>(body: T): T {
+  const rows = body.rows.map((row) => reportLine(body.columns, row));
+  if (body.totals == null) return { ...body, rows };
+  return { ...body, rows, totals: reportLine(body.columns, body.totals) };
+}
+
+function reportLine(columns: ReportColumn[], row: unknown): ReportCell[] {
+  if (Array.isArray(row)) return row as ReportCell[];
+  const record = row as ReportRecord;
+  return columns.map((column) => reportValue(record[column.key]));
+}
+
+function reportValue(value: unknown): ReportCell {
+  if (typeof value === "number" || typeof value === "string") return value;
+  return "";
+}
+
 export function kolkataDate(now: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
