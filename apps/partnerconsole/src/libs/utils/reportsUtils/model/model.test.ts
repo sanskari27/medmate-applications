@@ -26,8 +26,13 @@ describe("normalizeReport", () => {
     expect(keyed.totals).toEqual(["TOTAL", 4, "40.00"]);
   });
 
-  it("leaves a missing total out of the result", () => {
+  it("leaves a missing or null total out of the result", () => {
     expect(normalizeReport({ columns, rows: [] })).toEqual({ columns, rows: [] });
+    expect(normalizeReport({ columns, rows: [], totals: null })).toEqual({
+      columns,
+      rows: [],
+      totals: null,
+    });
   });
 });
 

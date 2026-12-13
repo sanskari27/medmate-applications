@@ -71,7 +71,8 @@ function reportLine(columns: ReportColumn[], row: unknown): ReportCell[] {
 }
 
 function reportValue(value: unknown): ReportCell {
-  if (typeof value === "number" || typeof value === "string") return value;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return value;
   return "";
 }
 
