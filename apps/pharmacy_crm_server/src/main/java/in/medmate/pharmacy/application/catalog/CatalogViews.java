@@ -175,7 +175,7 @@ public final class CatalogViews {
 
   // A missing @OrderColumn slot is null. List.copyOf rejects that null.
   private static List<String> texts(List<String> values) {
-    if (values == null || values.isEmpty()) {
+    if (values.isEmpty()) {
       return List.of();
     }
     ArrayList<String> copy = new ArrayList<>();

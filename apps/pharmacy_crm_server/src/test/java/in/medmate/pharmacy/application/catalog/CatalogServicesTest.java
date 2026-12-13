@@ -310,9 +310,21 @@ class CatalogServicesTest {
     assertThat(json.writeValueAsString(page.drug().get(0))).contains("\"package\":\"Strip\"");
     drug.getUses().add(null);
     drug.getIngredients().add(null);
-    int ingredients = drug.getIngredients().size() - 1;
-    assertThat(CatalogViews.publicDrug(drug).uses()).doesNotContainNull();
-    assertThat(CatalogViews.publicDrug(drug).ingredients()).hasSize(ingredients);
+    drug.getSafety().add(null);
+    drug.getFacts().add(null);
+    drug.getQuestions().add(null);
+    drug.getInteractions().add(null);
+    row.getCategories().add(null);
+    Drug sparse =
+        Drug.create(CatalogRules.drug(minimalDrug("DR1", "Plain")), admin.accountId(), NOW);
+    assertThat(CatalogViews.publicDrug(sparse).uses()).isEmpty();
+    assertThat(CatalogViews.publicDrug(drug).uses()).containsExactly("Pain");
+    assertThat(CatalogViews.publicDrug(drug).ingredients()).hasSize(1);
+    assertThat(CatalogViews.publicDrug(drug).safety()).hasSize(1);
+    assertThat(CatalogViews.publicDrug(drug).facts()).hasSize(1);
+    assertThat(CatalogViews.publicDrug(drug).questions()).hasSize(1);
+    assertThat(CatalogViews.publicDrug(drug).interactions()).hasSize(1);
+    assertThat(CatalogViews.publicFmcg(row).categories()).containsExactly("Skin");
     assertThat(json.writeValueAsString(CatalogViews.staffDrug(drug)))
         .contains("marketerAddress", "sourceFile");
     assertThat(json.writeValueAsString(page.fmcg().get(0)))
