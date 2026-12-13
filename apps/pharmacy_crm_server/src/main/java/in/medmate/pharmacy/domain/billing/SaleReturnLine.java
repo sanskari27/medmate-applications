@@ -29,6 +29,15 @@ public class SaleReturnLine {
   @Column(nullable = false)
   private int qty;
 
+  @Column(name = "loose_qty", nullable = false)
+  private int looseQty;
+
+  @Column(name = "loose_paid_qty", nullable = false)
+  private int loosePaidQty;
+
+  @Column(name = "loose_free_qty", nullable = false)
+  private int looseFreeQty;
+
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal amount;
 
@@ -42,6 +51,9 @@ public class SaleReturnLine {
     row.position = take.position();
     row.billPosition = take.billPosition();
     row.qty = take.qty();
+    row.looseQty = take.looseQty();
+    row.loosePaidQty = take.loosePaidQty();
+    row.looseFreeQty = take.looseFreeQty();
     row.amount = take.amount();
     return row;
   }
@@ -60,6 +72,10 @@ public class SaleReturnLine {
 
   public int getQty() {
     return qty;
+  }
+
+  public int getLooseQty() {
+    return looseQty;
   }
 
   public BigDecimal getAmount() {

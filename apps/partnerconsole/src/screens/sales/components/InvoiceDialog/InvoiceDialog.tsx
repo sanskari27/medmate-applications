@@ -20,7 +20,11 @@ export function InvoiceDialog({
   onReturn: () => void;
 }) {
   const paper = toPaper(sale);
-  const remaining = sale.lines.some((line) => line.qty - (line.returnedQty ?? 0) > 0);
+  const remaining = sale.lines.some(
+    (line) =>
+      line.qty - (line.returnedQty ?? 0) > 0 ||
+      (line.looseQty ?? 0) - (line.returnedLooseQty ?? 0) > 0,
+  );
   const sheet = settings
     ? {
         template: settings.template,
@@ -140,9 +144,24 @@ function toPaper(sale: SaleDocument): InvoiceSale {
       batchNo: line.batchNo,
       expiry: line.expiry,
       qty: line.qty,
+      looseQty: line.looseQty,
+      loosePrice: line.looseUnitPrice == null ? undefined : Number(line.looseUnitPrice),
+      looseMrp:
+        line.looseQty && line.looseUnitPrice
+          ? roundLooseMrp(
+              Number(line.mrp ?? 0),
+              Number(line.unitPrice ?? 0),
+              Number(line.looseUnitPrice),
+            )
+          : undefined,
       mrp: Number(line.mrp ?? 0),
       price: Number(line.unitPrice ?? 0),
       gst: line.gst ?? 0,
     })),
   };
+}
+
+function roundLooseMrp(mrp: number, unit: number, loose: number) {
+  if (!(unit > 0)) return loose;
+  return Math.round(((mrp * loose) / unit) * 100) / 100;
 }

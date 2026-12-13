@@ -59,6 +59,7 @@ function renderCart(
   const onQtyChange = vi.fn();
   const onQtyBlur = vi.fn();
   const onQtyKey = vi.fn();
+  const onLooseChange = vi.fn();
   const onDiscountType = vi.fn();
   const onDiscountValue = vi.fn();
   const onRemove = vi.fn();
@@ -77,6 +78,7 @@ function renderCart(
       onQtyChange={onQtyChange}
       onQtyBlur={onQtyBlur}
       onQtyKey={onQtyKey}
+      onLooseChange={onLooseChange}
       onDiscountType={onDiscountType}
       onDiscountValue={onDiscountValue}
       onRemove={onRemove}
@@ -125,6 +127,15 @@ describe("BillingCart", () => {
     expect(handlers.onDiscountType).toHaveBeenCalledWith(line, "flat");
     expect(handlers.onDiscountValue).toHaveBeenCalledWith(line, 1);
     expect(handlers.onRemove).toHaveBeenCalledWith("line-1");
+    cleanup();
+    const loose: InventoryProduct = {
+      ...product,
+      batches: [{ ...product.batches[0]!, sellLoose: true, unitsPerPack: 10, looseQty: 2 }],
+    };
+    renderCart({ products: [loose] });
+    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+      target: { value: "2" },
+    });
   });
 
   it("shows an empty bill, a stock split, and rows that cannot be priced", () => {

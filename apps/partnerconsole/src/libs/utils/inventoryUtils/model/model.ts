@@ -11,6 +11,9 @@ export type InventoryBatch = {
   rate: string;
   mrp: string;
   gst?: number | null;
+  sellLoose?: boolean;
+  unitsPerPack?: number | null;
+  looseQty?: number;
 };
 
 export type InventoryProduct = {
@@ -80,7 +83,13 @@ export function locationLabel(product: Pick<InventoryProduct, "rack" | "rackAlt"
 }
 
 export function units(product: InventoryProduct): number {
-  return product.batches.reduce((sum, batch) => sum + batch.qty, 0);
+  return product.batches.reduce((sum, batch) => sum + batch.qty + (batch.looseQty ?? 0), 0);
+}
+
+export function stockLabel(product: InventoryProduct): string {
+  const strips = product.batches.reduce((sum, batch) => sum + batch.qty, 0);
+  const tablets = product.batches.reduce((sum, batch) => sum + (batch.looseQty ?? 0), 0);
+  return tablets > 0 ? `${strips} + ${tablets}` : String(strips);
 }
 
 export function cost(product: InventoryProduct): number {
@@ -92,12 +101,12 @@ export function retail(product: InventoryProduct): number {
 }
 
 export function nearestExpiry(product: InventoryProduct): string | null {
-  const dates = product.batches.filter((batch) => batch.qty > 0).map((batch) => batch.expiry);
+  const dates = product.batches.filter(held).map((batch) => batch.expiry);
   return dates.sort()[0] ?? null;
 }
 
 export function isOut(product: InventoryProduct): boolean {
-  return units(product) === 0;
+  return product.batches.every((batch) => batch.qty === 0 && (batch.looseQty ?? 0) === 0);
 }
 
 export function isLow(product: InventoryProduct): boolean {
@@ -106,7 +115,7 @@ export function isLow(product: InventoryProduct): boolean {
 
 export function isExpired(product: InventoryProduct, today = new Date()): boolean {
   const current = monthIndex(kolkata(today));
-  return product.batches.some((batch) => batch.qty > 0 && monthIndex(batch.expiry) < current);
+  return product.batches.some((batch) => held(batch) && monthIndex(batch.expiry) < current);
 }
 
 export function tableComposition(composition: string | null): string | null {
@@ -137,7 +146,7 @@ export function isExpiring(product: InventoryProduct, today = new Date()): boole
   const limit = current + 4;
   return product.batches.some((batch) => {
     const index = monthIndex(batch.expiry);
-    return batch.qty > 0 && index >= current && index <= limit;
+    return held(batch) && index >= current && index <= limit;
   });
 }
 
@@ -147,7 +156,7 @@ export function expiringCost(product: InventoryProduct, today = new Date()): num
   return product.batches
     .filter((batch) => {
       const index = monthIndex(batch.expiry);
-      return batch.qty > 0 && index >= current && index <= limit;
+      return held(batch) && index >= current && index <= limit;
     })
     .reduce((sum, batch) => sum + Number(batch.rate) * batch.qty, 0);
 }
@@ -216,7 +225,7 @@ function moneyAmount(raw: string): number | null {
 export function inventoryCsv(products: InventoryProduct[]): string {
   const rows = ["Product,Type,Batches,Expiry,Stock,MRP,Online MRP,Online price,Value"];
   for (const product of products) {
-    const visible = product.batches.filter((batch) => batch.qty > 0);
+    const visible = product.batches.filter(held);
     rows.push(
       [
         product.name,
@@ -234,6 +243,15 @@ export function inventoryCsv(products: InventoryProduct[]): string {
     );
   }
   return rows.join("\n");
+}
+
+function held(batch: InventoryBatch): boolean {
+  return batch.qty > 0 || (batch.looseQty ?? 0) > 0;
+}
+
+export function batchStock(batch: InventoryBatch): string {
+  const loose = batch.looseQty ?? 0;
+  return loose > 0 ? `${batch.qty} + ${loose}` : String(batch.qty);
 }
 
 function kolkata(date: Date): string {

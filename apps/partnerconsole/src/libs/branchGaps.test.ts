@@ -35,9 +35,13 @@ import {
   expiryTone,
   inventoryCsv,
   isExpired,
+  isOut,
   matches,
+  nearestExpiry,
   onlineAmounts,
   onlinePriceProblem,
+  stockLabel,
+  batchStock,
   type InventoryProduct,
 } from "@/libs/utils/inventoryUtils/model";
 import {
@@ -573,6 +577,21 @@ describe("remaining model branches", () => {
         product({ name: 'Ada "Plus"', type: null, onlineMrp: null, onlinePrice: null }),
       ]),
     ).toContain('""');
+    const looseBatch = {
+      batchNo: "B1",
+      expiry: "2027-06",
+      qty: 0,
+      rate: "10.00",
+      mrp: "12.00",
+      looseQty: 4,
+    };
+    expect(stockLabel(product({ batches: [looseBatch] }))).toBe("0 + 4");
+    expect(stockLabel(product())).toBe("5");
+    expect(batchStock(looseBatch)).toBe("0 + 4");
+    expect(batchStock({ ...looseBatch, looseQty: 0 })).toBe("0");
+    expect(isOut(product({ batches: [looseBatch] }))).toBe(false);
+    expect(isOut(product({ batches: [{ ...looseBatch, looseQty: undefined }] }))).toBe(true);
+    expect(nearestExpiry(product({ batches: [looseBatch] }))).toBe("2027-06");
 
     const sale = (overrides: Partial<SaleLine> = {}): SaleLine => ({
       position: 0,
@@ -677,7 +696,16 @@ describe("remaining model branches", () => {
     expect(moneyTone(-1)).toBe("text-green");
     expect(moneyTone(0)).toBe("text-dark");
     expect(purchaseWhen("nope")).toBe("—");
-    expect(lineComplete(draftLine())).toBe(true);
+    expect(lineComplete(draftLine({ sellLoose: true, unitsPerPack: "10" }))).toBe(true);
+    expect(lineComplete(draftLine({ sellLoose: true, unitsPerPack: "1" }))).toBe(false);
+    expect(
+      purchasePayload({
+        distributorId: "d",
+        invoiceNo: "INV",
+        invoiceDate: "2026-01-15",
+        lines: [draftLine({ sellLoose: true, unitsPerPack: "10" })],
+      }).lines[0]?.unitsPerPack,
+    ).toBe(10);
     expect(lineComplete(draftLine({ rate: "nope" }))).toBe(false);
     expect(
       purchasePayload({

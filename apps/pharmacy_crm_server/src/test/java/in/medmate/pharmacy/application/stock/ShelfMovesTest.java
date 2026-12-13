@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
 import in.medmate.pharmacy.domain.stock.InventoryMovement;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
@@ -150,6 +151,130 @@ class ShelfMovesTest {
     assertThat(batch.getQty()).isEqualTo(1);
     verify(batches, never()).saveAndFlush(any());
     verify(movements, never()).save(any());
+  }
+
+  @Test
+  void aTabletSaleOpensAStripAndTheOtherKindCannotComeBack() {
+    InventoryBatch batch =
+        InventoryBatch.open(
+            pharmacyId,
+            new Line(
+                "med-a",
+                "B1",
+                "2027-06",
+                2,
+                0,
+                new BigDecimal("10.00"),
+                new BigDecimal("30.00"),
+                12,
+                new BigDecimal("20.00"),
+                true,
+                10));
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.of(batch));
+    Moved sold =
+        moves.move(
+            pharmacyId, "med-a", "B1", 0, 3, false, 0, 0, 0, 0, "INV-0001", UUID.randomUUID(), now);
+    assertThat(sold.loosePaid()).isEqualTo(3);
+    assertThat(batch.getLooseQty()).isEqualTo(7);
+    ArgumentCaptor<InventoryMovement> movement = ArgumentCaptor.forClass(InventoryMovement.class);
+    verify(movements).save(movement.capture());
+    assertThat(movement.getValue().getLoosePaidQty()).isEqualTo(3);
+    assertThat(movement.getValue().getLooseFreeQty()).isZero();
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId,
+                    "med-a",
+                    "B1",
+                    0,
+                    1,
+                    true,
+                    0,
+                    0,
+                    0,
+                    1,
+                    "SRT-001",
+                    UUID.randomUUID(),
+                    now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.OPEN_STRIP);
+    moves.move(
+        pharmacyId, "med-a", "B1", 0, 3, true, 0, 0, 3, 0, "SRT-001", UUID.randomUUID(), now);
+    assertThat(batch.getLooseQty()).isZero();
+    assertThat(batch.getQty()).isEqualTo(2);
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId,
+                    "med-a",
+                    "B1",
+                    0,
+                    11,
+                    false,
+                    0,
+                    0,
+                    0,
+                    0,
+                    "INV-0002",
+                    UUID.randomUUID(),
+                    now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.SHORT);
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId,
+                    "med-a",
+                    "B1",
+                    0,
+                    0,
+                    true,
+                    0,
+                    0,
+                    0,
+                    0,
+                    "SRT-002",
+                    UUID.randomUUID(),
+                    now))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId,
+                    "med-a",
+                    "B1",
+                    1,
+                    0,
+                    true,
+                    2,
+                    0,
+                    0,
+                    0,
+                    "SRT-003",
+                    UUID.randomUUID(),
+                    now))
+        .isInstanceOf(IllegalStateException.class);
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.of(batch(1, 0)));
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId,
+                    "med-a",
+                    "B1",
+                    0,
+                    1,
+                    true,
+                    0,
+                    0,
+                    1,
+                    0,
+                    "SRT-004",
+                    UUID.randomUUID(),
+                    now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.SHORT);
   }
 
   private static InventoryBatch batch(int paid, int free) {

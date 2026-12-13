@@ -28,6 +28,119 @@ class BillRulesTest {
   private static final YearMonth MONTH = YearMonth.of(2026, 12);
 
   @Test
+  void looseLinePricesStripsAndAPartStrip() {
+    Shelf batch =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            5,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null,
+            true,
+            0,
+            10);
+    Map<String, Object> row = line(2, null);
+    row.put("looseQty", 3);
+    Priced priced = price(request("Ada", "cash", List.of(row), null), batch, 100);
+    PricedLine sold = priced.lines().get(0);
+    assertThat(sold.qty()).isEqualTo(2);
+    assertThat(sold.looseQty()).isEqualTo(3);
+    assertThat(sold.looseUnitPrice()).isEqualByComparingTo("3.00");
+    assertThat(priced.payable()).isEqualByComparingTo("69.00");
+    row.put("looseQty", 10);
+    invalid(
+        BillRules.LOOSE_PART, () -> price(request("Ada", "cash", List.of(row), null), batch, 100));
+    Shelf sealed =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            5,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null);
+    invalid(
+        BillRules.NOT_LOOSE, () -> price(request("Ada", "cash", List.of(row), null), sealed, 100));
+    Shelf unpacked =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            5,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null,
+            true,
+            0,
+            null);
+    invalid(
+        BillRules.NOT_LOOSE,
+        () -> price(request("Ada", "cash", List.of(row), null), unpacked, 100));
+    row.put("looseQty", 1);
+    Shelf empty =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            0,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null,
+            true,
+            0,
+            10);
+    assertThatThrownBy(() -> price(request("Ada", "cash", List.of(row), null), empty, 100))
+        .isInstanceOf(Conflict.class)
+        .hasMessage(BillRules.SHORT);
+    Shelf dust =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            1,
+            new BigDecimal("0.00"),
+            new BigDecimal("0.01"),
+            0,
+            null,
+            true,
+            0,
+            999);
+    Map<String, Object> tiny = line(0, null);
+    tiny.put("looseQty", 1);
+    invalid(BillRules.UNIT, () -> price(request("Ada", "cash", List.of(tiny), null), dust, 100));
+    Map<String, Object> negative = line(1, null);
+    negative.put("looseQty", -1);
+    invalid(
+        BillRules.QTY, () -> price(request("Ada", "cash", List.of(negative), null), batch, 100));
+    Map<String, Object> overflow = line(0, null);
+    overflow.put("looseQty", Integer.MAX_VALUE);
+    invalid(
+        BillRules.QTY,
+        () -> price(request("Ada", "cash", List.of(overflow, overflow), null), batch, 100));
+  }
+
+  @Test
   void tenderStaysItselfAndUdhaarRefusesWalkInNames() {
     for (String tender : List.of("cash", "udhaar", "card", "upi", "cod")) {
       String name = "udhaar".equals(tender) ? "Ada" : "Walk-in";
@@ -370,6 +483,91 @@ class BillRulesTest {
                 .get(0)
                 .amount())
         .isEqualByComparingTo("6.66");
+    Sold mixed =
+        new Sold(
+            0,
+            "med-a",
+            "Para",
+            "B1",
+            2,
+            0,
+            new BigDecimal("69.00"),
+            3,
+            0,
+            new BigDecimal("30.00"),
+            new BigDecimal("3.00"),
+            3,
+            0);
+    Take both =
+        BillRules.quote(
+                Map.of("lines", List.of(Map.of("position", 0, "qty", 1, "looseQty", 1))),
+                List.of(mixed))
+            .get(0);
+    assertThat(both.qty()).isEqualTo(1);
+    assertThat(both.looseQty()).isEqualTo(1);
+    assertThat(both.loosePaidQty()).isEqualTo(1);
+    assertThat(both.amount()).isEqualByComparingTo("33.00");
+    Take tabletsOnly =
+        BillRules.quote(
+                Map.of("lines", List.of(Map.of("position", 0, "looseQty", 3))), List.of(mixed))
+            .get(0);
+    assertThat(tabletsOnly.qty()).isZero();
+    assertThat(tabletsOnly.amount()).isEqualByComparingTo("9.00");
+    Sold free =
+        new Sold(
+            0,
+            "med-a",
+            "Para",
+            "B1",
+            1,
+            0,
+            new BigDecimal("0.00"),
+            2,
+            0,
+            new BigDecimal("0.00"),
+            new BigDecimal("0.00"),
+            0,
+            2);
+    assertThat(
+            BillRules.quote(
+                    Map.of("lines", List.of(Map.of("position", 0, "qty", 0, "looseQty", 2))),
+                    List.of(free))
+                .get(0)
+                .amount())
+        .isEqualByComparingTo("0.00");
+    assertThat(
+            BillRules.quote(
+                    Map.of("lines", List.of(Map.of("position", 0, "qty", 1))), List.of(mixed))
+                .get(0)
+                .qty())
+        .isEqualTo(1);
+    Sold pricedOnly =
+        new Sold(
+            0,
+            "med-a",
+            "Para",
+            "B1",
+            1,
+            0,
+            new BigDecimal("10.00"),
+            2,
+            0,
+            new BigDecimal("10.00"),
+            null,
+            2,
+            0);
+    assertThat(
+            BillRules.quote(
+                    Map.of("lines", List.of(Map.of("position", 0, "qty", 1, "looseQty", 1))),
+                    List.of(pricedOnly))
+                .get(0)
+                .amount())
+        .isEqualByComparingTo("10.00");
+    invalid(
+        RETURN_OVER(),
+        () ->
+            BillRules.quote(
+                Map.of("lines", List.of(Map.of("position", 0, "looseQty", 4))), List.of(mixed)));
     invalid(LINES(), () -> BillRules.quote(null, List.of(sold)));
     invalid(LINES(), () -> BillRules.quote(Map.of(), List.of(sold)));
     invalid(LINES(), () -> BillRules.quote(Map.of("lines", List.of()), List.of(sold)));

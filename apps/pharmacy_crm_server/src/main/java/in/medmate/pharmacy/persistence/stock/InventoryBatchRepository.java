@@ -34,7 +34,8 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
       """
       select new in.medmate.pharmacy.domain.stock.BatchFact(
           batch.productId, batch.batchNo, batch.expiry, batch.qty, batch.paidQty,
-          batch.rate, batch.mrp, batch.gst)
+          batch.rate, batch.mrp, batch.gst, batch.sellLoose, batch.unitsPerPack,
+          batch.looseQty, batch.loosePaid)
       from InventoryBatch batch
       where batch.pharmacyId = :pharmacyId
       order by batch.productId, batch.batchNo
@@ -44,7 +45,9 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
   @Query(
       """
       select distinct batch.productId from InventoryBatch batch
-      where batch.productId in :productIds and batch.qty > 0 and batch.expiry >= :month
+      where batch.productId in :productIds
+        and (batch.qty > 0 or batch.looseQty > 0)
+        and batch.expiry >= :month
       """)
   List<String> stocked(
       @Param("productIds") Collection<String> productIds, @Param("month") String month);

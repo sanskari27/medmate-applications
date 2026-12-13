@@ -12,7 +12,9 @@ import {
   lineDiscountProblem,
   priceLine,
   searchResults,
+  sellableBatches,
   setQuantity,
+  setPart,
   stockWarning,
   winningOffer,
   type CartLine,
@@ -279,5 +281,202 @@ describe("billing counter math", () => {
       discountValue: 0,
     };
     expect(stockWarning([...typed, held], [dolo], today)?.message).toBe("Only 20 in stock");
+  });
+});
+
+describe("loose cart", () => {
+  it("carries a full strip of tablets into the strip count", () => {
+    const line: CartLine = {
+      key: "line-1",
+      productId: "med-a",
+      batchNo: "B1",
+      qty: 2,
+      looseQty: 0,
+      discountType: "none",
+      discountValue: 0,
+    };
+    expect(setPart([line], "line-1", 2, 10, 10)[0]).toMatchObject({ qty: 3, looseQty: 0 });
+    expect(setPart([line], "line-1", 2, 3, 10)[0]).toMatchObject({ qty: 2, looseQty: 3 });
+    expect(setPart([line], "line-1", Number.NaN, 0, 0)[0]?.qty).toBe(1);
+    expect(setPart([line], "line-1", 0, 0, 10)[0]).toMatchObject({ qty: 0, looseQty: 1 });
+    expect(setPart([{ ...line, key: "other" }], "line-1", 1, 1, 10)[0]?.key).toBe("other");
+    const loose = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 1,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+          looseQty: 4,
+        },
+      ],
+    });
+    const base = {
+      lines: [line],
+      products: [loose],
+      patientName: "Ada",
+      patientPhone: "9876543210",
+      prescribedBy: "",
+      prescriptionNumber: "",
+      today,
+    };
+    expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 0, looseQty: 0 }] })).toBe(
+      "Enter a valid quantity",
+    );
+    expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 1, looseQty: 10 }] })).toBe(
+      "Enter a valid quantity",
+    );
+    expect(
+      chargeBlockReason({
+        ...base,
+        products: [product()],
+        lines: [{ ...line, looseQty: 2 }],
+      }),
+    ).toBe("Enter a valid quantity");
+    expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 1, looseQty: 5 }] })).toBe(
+      "Quantity is more than stock",
+    );
+    expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 0, looseQty: 3 }] })).toBeNull();
+    expect(
+      sellableBatches(
+        product({
+          batches: [
+            {
+              batchNo: "Z",
+              expiry: "2027-01",
+              qty: 0,
+              rate: "1",
+              mrp: "1",
+              gst: 12,
+            },
+            {
+              batchNo: "B1",
+              expiry: "2027-06",
+              qty: 0,
+              rate: "1",
+              mrp: "1",
+              gst: 12,
+              sellLoose: true,
+            },
+          ],
+        }),
+        today,
+      ),
+    ).toEqual([]);
+    const full = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 1,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+          looseQty: 0,
+        },
+      ],
+    });
+    expect(addProduct(addProduct([], full, today).lines, full, today).error).toBe("Only 1 left");
+    const unpacked = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 2,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+        },
+      ],
+    });
+    expect(
+      chargeBlockReason({
+        ...base,
+        products: [unpacked],
+        lines: [{ ...line, qty: -1, looseQty: 1 }],
+      }),
+    ).toBe("Enter a valid quantity");
+    const tabletsOnly = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 0,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+          looseQty: 4,
+        },
+      ],
+    });
+    expect(addProduct([], tabletsOnly, today).lines[0]).toMatchObject({ qty: 0, looseQty: 1 });
+    const open = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 1,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+          looseQty: 4,
+        },
+      ],
+    });
+    expect(setPart([line], "line-1", 1, Number.NaN, 10)[0]).toMatchObject({ qty: 1, looseQty: 0 });
+    const once = addProduct([], open, today);
+    const withOther = [
+      ...once.lines,
+      { ...once.lines[0]!, key: "keep", qty: 1, discountType: "none" as const, discountValue: 0 },
+    ];
+    const twice = addProduct(withOther, open, today);
+    expect(twice.lines.find((row) => row.key === "keep")).toMatchObject({ looseQty: 1 });
+    expect(
+      addProduct(twice.lines, open, today).lines.find((row) => row.key === "keep"),
+    ).toMatchObject({
+      looseQty: 2,
+    });
+    const bare = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 1,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+        },
+      ],
+    });
+    expect(addProduct(addProduct([], bare, today).lines, bare, today).error).toBe("Only 1 left");
+    const unpackedFull = product({
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 1,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+        },
+      ],
+    });
+    expect(addProduct(addProduct([], unpackedFull, today).lines, unpackedFull, today).error).toBe(
+      "Only 1 left",
+    );
   });
 });

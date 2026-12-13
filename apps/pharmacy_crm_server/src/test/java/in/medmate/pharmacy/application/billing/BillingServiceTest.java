@@ -616,6 +616,65 @@ class BillingServiceTest {
   }
 
   @Test
+  void aLooseLineSellsAndReturnsTabletsOnTheSameBillLine() {
+    owner();
+    when(moves.list(pharmacyId))
+        .thenReturn(
+            List.of(
+                new ShelfBatch(
+                    "med-a",
+                    "Para",
+                    "Paracetamol",
+                    false,
+                    "B1",
+                    "2027-06",
+                    5,
+                    new BigDecimal("10.00"),
+                    new BigDecimal("30.00"),
+                    12,
+                    new BigDecimal("28.00"),
+                    true,
+                    4,
+                    10)));
+    when(moves.move(
+            any(),
+            any(),
+            any(),
+            anyInt(),
+            anyInt(),
+            anyBoolean(),
+            anyInt(),
+            anyInt(),
+            anyInt(),
+            anyInt(),
+            any(),
+            any(),
+            any()))
+        .thenReturn(new Moved(new BigDecimal("10.00"), 1, 0, 2, 0));
+    BillBody posted =
+        service.create(
+            "loose-1",
+            json(
+                "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1,\"looseQty\":2}]}"));
+    assertThat(posted.bill().payable()).isEqualTo("36.00");
+    assertThat(storedLines.get(0).getLooseQty()).isEqualTo(2);
+    ArgumentCaptor<Bill> saved = ArgumentCaptor.forClass(Bill.class);
+    verify(bills).saveAndFlush(saved.capture());
+    when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001"))
+        .thenReturn(Optional.of(saved.getValue()));
+    ReturnBody returned =
+        service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":0,\"looseQty\":1}]}"));
+    assertThat(returned.saleReturn().lines().get(0).looseQty()).isEqualTo(1);
+    ArgumentCaptor<SaleReturnLine> returnLine = ArgumentCaptor.forClass(SaleReturnLine.class);
+    verify(returnLines).save(returnLine.capture());
+    assertThat(returnLine.getValue().getLooseQty()).isEqualTo(1);
+    verify(moves)
+        .move(pharmacyId, "med-a", "B1", 1, 2, false, 0, 0, 0, 0, "INV-0001", accountId, NOW);
+    verify(moves)
+        .move(pharmacyId, "med-a", "B1", 0, 1, true, 0, 0, 1, 0, "SRT-001", accountId, NOW);
+  }
+
+  @Test
   void cardAndUpiStoreAReferenceAndCashDoesNot() {
     owner();
     assertStatus(

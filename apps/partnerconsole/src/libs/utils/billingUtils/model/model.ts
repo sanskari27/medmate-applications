@@ -13,6 +13,7 @@ export type CartLine = {
   productId: string;
   batchNo: string | null;
   qty: number;
+  looseQty?: number;
   discountType: DiscountKind;
   discountValue: number;
 };
@@ -61,7 +62,12 @@ export function kolkataMonth(today = new Date()): string {
 export function sellableBatches(product: InventoryProduct, today = new Date()): InventoryBatch[] {
   const month = kolkataMonth(today);
   return product.batches
-    .filter((batch) => batch.qty > 0 && batch.gst != null && batch.expiry >= month)
+    .filter(
+      (batch) =>
+        (batch.qty > 0 || (Boolean(batch.sellLoose) && (batch.looseQty ?? 0) > 0)) &&
+        batch.gst != null &&
+        batch.expiry >= month,
+    )
     .sort(
       (left, right) =>
         left.expiry.localeCompare(right.expiry) || left.batchNo.localeCompare(right.batchNo),
@@ -100,7 +106,8 @@ export function addProduct(
   const batches = sellableBatches(product, today);
   if (batches.length === 0) {
     const unsold = product.batches.some(
-      (batch) => batch.qty > 0 && batch.expiry >= kolkataMonth(today),
+      (batch) =>
+        (batch.qty > 0 || (batch.looseQty ?? 0) > 0) && batch.expiry >= kolkataMonth(today),
     );
     return { lines, error: unsold ? "GST rate is unknown" : "Out of stock" };
   }
@@ -113,7 +120,7 @@ export function addProduct(
           key: nextKey(lines),
           productId: product.productId,
           batchNo: batches[0].batchNo,
-          qty: 1,
+          ...opening(batches[0]),
           ...NO_DISCOUNT_LINE,
         },
       ],
@@ -131,14 +138,24 @@ export function addProduct(
           key: nextKey(lines),
           productId: product.productId,
           batchNo: batches[0].batchNo,
-          qty: 1,
+          ...opening(batches[0]),
           ...NO_DISCOUNT_LINE,
         },
       ],
       error: null,
     };
   }
-  if (last.qty >= batch.qty) return { lines, error: `Only ${batch.qty} left` };
+  if (last.qty >= batch.qty) {
+    const tablets = (last.looseQty ?? 0) + 1;
+    const pack = batch.unitsPerPack ?? 0;
+    if (batch.sellLoose && pack >= 2 && tablets < pack && tablets <= (batch.looseQty ?? 0)) {
+      return {
+        lines: lines.map((line) => (line.key === last.key ? { ...line, looseQty: tablets } : line)),
+        error: null,
+      };
+    }
+    return { lines, error: `Only ${batch.qty} left` };
+  }
   return {
     lines: lines.map((line) => (line.key === last.key ? { ...line, qty: line.qty + 1 } : line)),
     error: null,
@@ -163,9 +180,15 @@ export function chooseBatch(
     return lines.map((line) => (line.key === key ? { ...line, batchNo } : line));
   }
   const qty = other.qty + current.qty;
+  const looseQty = (other.looseQty ?? 0) + (current.looseQty ?? 0);
   return lines
     .filter((line) => line.key !== key)
-    .map((line) => (line.key === other.key ? { ...line, qty } : line));
+    .map((line) => (line.key === other.key ? { ...line, qty, looseQty } : line));
+}
+
+function opening(batch: InventoryBatch): { qty: number; looseQty?: number } {
+  if (batch.qty > 0) return { qty: 1 };
+  return { qty: 0, looseQty: 1 };
 }
 
 export function setLineDiscount(
@@ -244,6 +267,37 @@ function discountOverCap(
   if (type === "percent" && value > cap) return `Discount cannot exceed ${cap}%`;
   if (asked > limit) return `Discount cannot exceed ${cap}%`;
   return null;
+}
+
+export function setPart(
+  lines: CartLine[],
+  key: string,
+  strips: number,
+  tablets: number,
+  pack: number,
+): CartLine[] {
+  let nextStrips = Number.isFinite(strips) ? Math.max(0, Math.floor(strips)) : 0;
+  let nextTablets = Number.isFinite(tablets) ? Math.max(0, Math.floor(tablets)) : 0;
+  if (pack >= 2 && nextTablets >= pack) {
+    nextStrips += Math.floor(nextTablets / pack);
+    nextTablets %= pack;
+  }
+  if (nextStrips + nextTablets < 1) {
+    if (pack >= 2 && strips === 0) nextTablets = 1;
+    else nextStrips = 1;
+  }
+  return lines.map((line) =>
+    line.key === key ? { ...line, qty: nextStrips, looseQty: nextTablets } : line,
+  );
+}
+
+function fits(batch: InventoryBatch, strips: number, tablets: number): boolean {
+  if (strips < 0 || tablets < 0 || strips + tablets < 1) return false;
+  if (tablets === 0) return strips >= 1 && strips <= batch.qty;
+  if (!batch.sellLoose || batch.unitsPerPack == null) return false;
+  if (tablets >= batch.unitsPerPack) return false;
+  const extra = tablets > (batch.looseQty ?? 0) ? 1 : 0;
+  return strips + extra <= batch.qty;
 }
 
 export function setQuantity(lines: CartLine[], key: string, qty: number): CartLine[] {
@@ -355,8 +409,15 @@ export function chargeBlockReason(input: {
     const batch = sellableBatches(product, input.today).find(
       (item) => item.batchNo === line.batchNo,
     );
-    if (!batch || line.qty < 1) return "Enter a valid quantity";
-    if (line.qty > batch.qty) return "Quantity is more than stock";
+    if (!batch) return "Enter a valid quantity";
+    const tablets = line.looseQty ?? 0;
+    if (line.qty < 1 && tablets < 1) return "Enter a valid quantity";
+    if (!fits(batch, line.qty, tablets)) {
+      if (tablets > 0 && (!batch.sellLoose || tablets >= (batch.unitsPerPack ?? 0))) {
+        return "Enter a valid quantity";
+      }
+      return "Quantity is more than stock";
+    }
     if (product.prescriptionRequired) prescription = true;
   }
   if (!prescription) return null;

@@ -43,7 +43,28 @@ const inventory = {
       rack: null,
       rackAlt: null,
       prescriptionRequired: false,
-      batches: [{ batchNo: "B1", expiry: "2027-06", qty: 5, rate: "10.00", mrp: "30.00", gst: 12 }],
+      batches: [
+        {
+          batchNo: "B1",
+          expiry: "2027-06",
+          qty: 5,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          unitsPerPack: 10,
+        },
+        {
+          batchNo: "B2",
+          expiry: "2028-06",
+          qty: 0,
+          rate: "10.00",
+          mrp: "30.00",
+          gst: 12,
+          sellLoose: true,
+          looseQty: 2,
+        },
+      ],
     },
   ],
 };
@@ -207,6 +228,18 @@ describe("BillingPage", () => {
     const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
     fireEvent.change(qty, { target: { value: "4" } });
     expect(qty.value).toBe("4");
+    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+      target: { value: "" },
+    });
+    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B2" },
+    });
+    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+      target: { value: "1" },
+    });
     fireEvent.keyDown(qty, { key: "F3" });
     expect(document.activeElement).toBe(scan);
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
@@ -246,7 +279,7 @@ describe("BillingPage", () => {
         },
       ],
     };
-    renderPage(["billing:read", "billing:create"], dolo);
+    renderPage(["billing:read", "billing:create"], dolo as typeof inventory);
     const scan = await screen.findByLabelText("Scan or search");
     fireEvent.change(scan, { target: { value: "dolo" } });
     expect(await screen.findByText(/Dolo 650/)).toBeTruthy();
@@ -402,9 +435,13 @@ describe("BillingPage", () => {
     expect(screen.queryByLabelText("Reference number")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
     fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UTR-9" } });
+    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+      target: { value: "2" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(postedBills.some((body) => body.includes('"tenderReference":"UTR-9"'))).toBe(true);
+    expect(postedBills.some((body) => body.includes('"looseQty":2'))).toBe(true);
     const paper = document.querySelector(".print-area");
     expect(paper?.textContent).toContain("INV-0001");
     expect(screen.getByRole("button", { name: "New bill" })).toBeTruthy();
@@ -578,7 +615,7 @@ describe("BillingPage", () => {
         },
       ],
     };
-    renderPage(["billing:read", "billing:create"], { ...inventory, ...stock });
+    renderPage(["billing:read", "billing:create"], { ...inventory, ...stock } as typeof inventory);
     const scan = await screen.findByLabelText("Scan or search");
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();

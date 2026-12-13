@@ -41,6 +41,8 @@ public final class BillRules {
   public static final String EXPIRED = "Batch is expired";
   public static final String BATCH_MISSING = "Batch was not found";
   public static final String SHORT = "Not enough stock";
+  public static final String NOT_LOOSE = "This batch is not sold loose";
+  public static final String LOOSE_PART = "Loose quantity must be less than one strip";
   public static final String DOCTOR = "Prescribed by is required";
   public static final String RX = "Prescription number is required";
   public static final String UNIT = "Unit price is below cost";
@@ -93,13 +95,19 @@ public final class BillRules {
     }
   }
 
-  public record RequestLine(String productId, String batchNo, int qty, Adjustment discount) {
-    private RequestLine add(int more) {
-      long sum = (long) qty + more;
-      if (sum > Integer.MAX_VALUE) {
+  public record RequestLine(
+      String productId, String batchNo, int qty, int looseQty, Adjustment discount) {
+    public RequestLine(String productId, String batchNo, int qty, Adjustment discount) {
+      this(productId, batchNo, qty, 0, discount);
+    }
+
+    private RequestLine add(int moreStrips, int moreTablets) {
+      long strips = (long) qty + moreStrips;
+      long tablets = (long) looseQty + moreTablets;
+      if (strips > Integer.MAX_VALUE || tablets > Integer.MAX_VALUE) {
         throw new Invalid(QTY);
       }
-      return new RequestLine(productId, batchNo, (int) sum, discount);
+      return new RequestLine(productId, batchNo, (int) strips, (int) tablets, discount);
     }
   }
 
@@ -123,7 +131,40 @@ public final class BillRules {
       BigDecimal rate,
       BigDecimal mrp,
       Integer gst,
-      BigDecimal onlinePrice) {}
+      BigDecimal onlinePrice,
+      boolean sellLoose,
+      int looseQty,
+      Integer unitsPerPack) {
+
+    public Shelf(
+        String productId,
+        String name,
+        String composition,
+        Boolean prescriptionRequired,
+        String batchNo,
+        String expiry,
+        int qty,
+        BigDecimal rate,
+        BigDecimal mrp,
+        Integer gst,
+        BigDecimal onlinePrice) {
+      this(
+          productId,
+          name,
+          composition,
+          prescriptionRequired,
+          batchNo,
+          expiry,
+          qty,
+          rate,
+          mrp,
+          gst,
+          onlinePrice,
+          false,
+          0,
+          null);
+    }
+  }
 
   public record OnlineLine(String productId, String batchNo, int qty) {}
 
@@ -149,7 +190,44 @@ public final class BillRules {
       BigDecimal discount,
       String offerId,
       String offerTitle,
-      BigDecimal amount) {}
+      BigDecimal amount,
+      int looseQty,
+      BigDecimal looseUnitPrice) {
+
+    public PricedLine(
+        int position,
+        String productId,
+        String name,
+        String composition,
+        String batchNo,
+        String expiry,
+        int qty,
+        BigDecimal mrp,
+        BigDecimal unitPrice,
+        int gst,
+        BigDecimal discount,
+        String offerId,
+        String offerTitle,
+        BigDecimal amount) {
+      this(
+          position,
+          productId,
+          name,
+          composition,
+          batchNo,
+          expiry,
+          qty,
+          mrp,
+          unitPrice,
+          gst,
+          discount,
+          offerId,
+          offerTitle,
+          amount,
+          0,
+          null);
+    }
+  }
 
   public record Priced(
       String patientName,
@@ -172,7 +250,25 @@ public final class BillRules {
       String batchNo,
       int qty,
       int returned,
-      BigDecimal amount) {}
+      BigDecimal amount,
+      int looseQty,
+      int returnedLoose,
+      BigDecimal unitPrice,
+      BigDecimal looseUnitPrice,
+      int loosePaidQty,
+      int looseFreeQty) {
+
+    public Sold(
+        int position,
+        String productId,
+        String name,
+        String batchNo,
+        int qty,
+        int returned,
+        BigDecimal amount) {
+      this(position, productId, name, batchNo, qty, returned, amount, 0, 0, null, null, 0, 0);
+    }
+  }
 
   public record Take(
       int position,
@@ -181,7 +277,22 @@ public final class BillRules {
       String name,
       String batchNo,
       int qty,
-      BigDecimal amount) {}
+      int looseQty,
+      int loosePaidQty,
+      int looseFreeQty,
+      BigDecimal amount) {
+
+    public Take(
+        int position,
+        int billPosition,
+        String productId,
+        String name,
+        String batchNo,
+        int qty,
+        BigDecimal amount) {
+      this(position, billPosition, productId, name, batchNo, qty, 0, 0, 0, amount);
+    }
+  }
 
   private record BatchKey(String productId, String batchNo) {}
 
@@ -192,8 +303,11 @@ public final class BillRules {
       String batchNo,
       String expiry,
       int qty,
+      int looseQty,
+      int pack,
       BigDecimal mrp,
       BigDecimal unit,
+      BigDecimal looseUnit,
       BigDecimal rate,
       int gst,
       BigDecimal lineDiscount,
@@ -265,6 +379,9 @@ public final class BillRules {
   // shortcut: lines saved before the split have no free qty, upgrade if those bills must recover
   // free
   public static int[] returnSplit(Integer paidQty, Integer freeQty, int already, int take) {
+    if (take == 0) {
+      return new int[] {0, 0};
+    }
     int free = freeQty == null ? 0 : freeQty;
     if (paidQty == null) {
       return new int[] {take, 0};
@@ -307,13 +424,14 @@ public final class BillRules {
       if (batch.prescriptionRequired() == null) {
         throw new Invalid(PRESCRIPTION_UNKNOWN);
       }
-      int gst = sellable(batch, line.qty(), month);
+      int gst = sellable(batch, line.qty(), line.looseQty(), month);
       OfferWinner.Saving saving = OfferWinner.choose(batch.mrp(), line.productId(), offers);
       BigDecimal unit = saving == null ? batch.mrp() : saving.unitPrice();
       unit = afterLineDiscount(unit, line.discount(), capPercent);
       if (unit.signum() <= 0 || (batch.rate().signum() > 0 && unit.compareTo(batch.rate()) < 0)) {
         throw new Invalid(UNIT);
       }
+      BigDecimal looseUnit = line.looseQty() > 0 ? looseUnit(batch, unit) : ZERO;
       if (Boolean.TRUE.equals(batch.prescriptionRequired())) {
         prescription = true;
       }
@@ -325,6 +443,15 @@ public final class BillRules {
               .subtract(unit)
               .multiply(BigDecimal.valueOf(line.qty()))
               .setScale(2, RoundingMode.HALF_UP);
+      if (line.looseQty() > 0) {
+        BigDecimal tabletMrp = perTablet(batch.mrp(), batch.unitsPerPack());
+        lineDiscount =
+            lineDiscount.add(
+                tabletMrp
+                    .subtract(looseUnit)
+                    .multiply(BigDecimal.valueOf(line.looseQty()))
+                    .setScale(2, RoundingMode.HALF_UP));
+      }
       raw.add(
           new Raw(
               line.productId(),
@@ -333,8 +460,11 @@ public final class BillRules {
               line.batchNo(),
               batch.expiry(),
               line.qty(),
+              line.looseQty(),
+              batch.unitsPerPack() == null ? 0 : batch.unitsPerPack(),
               batch.mrp(),
               unit,
+              looseUnit,
               batch.rate(),
               gst,
               lineDiscount,
@@ -368,7 +498,7 @@ public final class BillRules {
     List<Raw> raw = new ArrayList<>();
     for (RequestLine line : merged) {
       Shelf batch = located(stock, line);
-      int gst = sellable(batch, line.qty(), month);
+      int gst = sellable(batch, line.qty(), 0, month);
       if (batch.onlinePrice() == null || batch.onlinePrice().signum() <= 0) {
         throw new Invalid(ONLINE_PRICE);
       }
@@ -381,8 +511,11 @@ public final class BillRules {
               line.batchNo(),
               batch.expiry(),
               line.qty(),
+              0,
+              0,
               batch.mrp(),
               unit,
+              ZERO,
               batch.rate(),
               gst,
               ZERO,
@@ -408,6 +541,39 @@ public final class BillRules {
     return BigDecimal.valueOf(sum, 2);
   }
 
+  public static BigDecimal refundParts(
+      BigDecimal lineAmount,
+      BigDecimal stripPrice,
+      BigDecimal tabletPrice,
+      int strips,
+      int tablets,
+      int returnedStrips,
+      int returnedTablets,
+      int takeStrips,
+      int takeTablets) {
+    if (tablets == 0 || tabletPrice == null) {
+      return refund(lineAmount, strips, returnedStrips, takeStrips);
+    }
+    int amountPaise = paise(lineAmount);
+    long weight = (long) paise(stripPrice) * strips + (long) paise(tabletPrice) * tablets;
+    int stripShare =
+        weight == 0 ? 0 : (int) ((amountPaise * (long) paise(stripPrice) * strips) / weight);
+    int tabletShare = amountPaise - stripShare;
+    int sum = 0;
+    if (takeStrips > 0) {
+      sum += paise(refund(BigDecimal.valueOf(stripShare, 2), strips, returnedStrips, takeStrips));
+    }
+    if (takeTablets > 0) {
+      sum +=
+          paise(refund(BigDecimal.valueOf(tabletShare, 2), tablets, returnedTablets, takeTablets));
+    }
+    return BigDecimal.valueOf(sum, 2);
+  }
+
+  private static int paise(BigDecimal amount) {
+    return amount.movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).intValueExact();
+  }
+
   public static List<Take> quote(Map<String, Object> fields, List<Sold> sold) {
     if (fields == null) {
       throw new Invalid(LINES);
@@ -427,14 +593,21 @@ public final class BillRules {
         throw new Invalid(RETURN_OVER);
       }
       int position = position(line.get("position"));
-      int qty = returnQty(line.get("qty"));
+      int qty = returnCount(line.get("qty"));
       if (!seen.add(position) || !byPosition.containsKey(position)) {
         throw new Invalid(RETURN_OVER);
       }
       Sold source = byPosition.get(position);
-      if (qty > source.qty() - source.returned()) {
+      int loose = looseQty(line.get("looseQty"));
+      if (qty == 0 && loose == 0) {
+        throw new Invalid(QTY);
+      }
+      if (qty > source.qty() - source.returned()
+          || loose > source.looseQty() - source.returnedLoose()) {
         throw new Invalid(RETURN_OVER);
       }
+      int[] looseSplit =
+          returnSplit(source.loosePaidQty(), source.looseFreeQty(), source.returnedLoose(), loose);
       takes.add(
           new Take(
               takes.size(),
@@ -443,7 +616,19 @@ public final class BillRules {
               source.name(),
               source.batchNo(),
               qty,
-              refund(source.amount(), source.qty(), source.returned(), qty)));
+              loose,
+              looseSplit[0],
+              looseSplit[1],
+              refundParts(
+                  source.amount(),
+                  source.unitPrice(),
+                  source.looseUnitPrice(),
+                  source.qty(),
+                  source.looseQty(),
+                  source.returned(),
+                  source.returnedLoose(),
+                  qty,
+                  loose)));
     }
     return List.copyOf(takes);
   }
@@ -464,14 +649,29 @@ public final class BillRules {
     BigDecimal floor = ZERO;
     List<BigDecimal> netList = new ArrayList<>();
     for (Raw line : raw) {
-      BigDecimal net = line.unit().multiply(BigDecimal.valueOf(line.qty()));
+      BigDecimal looseUnit = line.looseUnit();
+      BigDecimal net =
+          line.unit()
+              .multiply(BigDecimal.valueOf(line.qty()))
+              .add(looseUnit.multiply(BigDecimal.valueOf(line.looseQty())));
       BigDecimal mrpAmount = line.mrp().multiply(BigDecimal.valueOf(line.qty()));
+      if (line.looseQty() > 0) {
+        mrpAmount =
+            mrpAmount.add(
+                perTablet(line.mrp(), line.pack()).multiply(BigDecimal.valueOf(line.looseQty())));
+      }
       subtotal = subtotal.add(costFloor ? mrpAmount : net);
       lineDiscounts = lineDiscounts.add(line.lineDiscount());
       nets = nets.add(net);
       netList.add(net);
       if (line.rate().signum() > 0) {
         floor = floor.add(line.rate().multiply(BigDecimal.valueOf(line.qty())));
+        if (line.looseQty() > 0) {
+          floor =
+              floor.add(
+                  perTablet(line.rate(), line.pack())
+                      .multiply(BigDecimal.valueOf(line.looseQty())));
+        }
       }
     }
     BigDecimal extraAmount = take(nets, extra);
@@ -503,7 +703,9 @@ public final class BillRules {
               line.lineDiscount(),
               line.offerId(),
               line.offerTitle(),
-              amounts.get(index)));
+              amounts.get(index),
+              line.looseQty(),
+              line.looseQty() == 0 ? null : line.looseUnit()));
     }
     return new Priced(
         name,
@@ -547,15 +749,40 @@ public final class BillRules {
     return batch;
   }
 
-  private static int sellable(Shelf batch, int qty, YearMonth month) {
+  private static int sellable(Shelf batch, int qty, int looseQty, YearMonth month) {
     int gst = gst(batch.gst());
     if (expired(batch.expiry(), month)) {
       throw new Invalid(EXPIRED);
+    }
+    if (looseQty > 0) {
+      if (!batch.sellLoose() || batch.unitsPerPack() == null) {
+        throw new Invalid(NOT_LOOSE);
+      }
+      if (looseQty >= batch.unitsPerPack()) {
+        throw new Invalid(LOOSE_PART);
+      }
+      int extra = looseQty > batch.looseQty() ? 1 : 0;
+      if (qty + extra > batch.qty()) {
+        throw new Conflict(SHORT);
+      }
+      return gst;
     }
     if (qty > batch.qty()) {
       throw new Conflict(SHORT);
     }
     return gst;
+  }
+
+  private static BigDecimal looseUnit(Shelf batch, BigDecimal stripUnit) {
+    BigDecimal tablet = perTablet(stripUnit, batch.unitsPerPack());
+    if (tablet.signum() <= 0) {
+      throw new Invalid(UNIT);
+    }
+    return tablet;
+  }
+
+  private static BigDecimal perTablet(BigDecimal strip, int pack) {
+    return strip.divide(BigDecimal.valueOf(pack), 2, RoundingMode.HALF_UP);
   }
 
   private static BigDecimal afterLineDiscount(BigDecimal unit, Adjustment discount, int cap) {
@@ -639,7 +866,7 @@ public final class BillRules {
       if (!prior.discount().matches(line.discount())) {
         throw new Invalid(DUPLICATE);
       }
-      merged.put(key, prior.add(line.qty()));
+      merged.put(key, prior.add(line.qty(), line.looseQty()));
     }
     return List.copyOf(merged.values());
   }
@@ -648,10 +875,16 @@ public final class BillRules {
     if (!(row instanceof Map<?, ?> fields)) {
       throw new Invalid(BATCH);
     }
+    int strips = count(fields.get("qty"));
+    int tablets = looseQty(fields.get("looseQty"));
+    if (strips + tablets < 1) {
+      throw new Invalid(QTY);
+    }
     return new RequestLine(
         requiredText(fields.get("productId"), PRODUCT),
         requiredText(fields.get("batchNo"), BATCH),
-        qty(fields.get("qty")),
+        strips,
+        tablets,
         adjustment(fields.get("discount")));
   }
 
@@ -785,18 +1018,30 @@ public final class BillRules {
     return value;
   }
 
-  private static int qty(Object value) {
-    if (!(value instanceof Integer number) || number < 1) {
+  private static int count(Object value) {
+    int number = wholeNumber(value);
+    return number;
+  }
+
+  private static int looseQty(Object value) {
+    if (value == null) {
+      return 0;
+    }
+    return wholeNumber(value);
+  }
+
+  private static int wholeNumber(Object value) {
+    if (!(value instanceof Integer number) || number < 0) {
       throw new Invalid(QTY);
     }
     return number;
   }
 
-  private static int returnQty(Object value) {
-    if (!(value instanceof Integer number) || number < 1) {
-      throw new Invalid(QTY);
+  private static int returnCount(Object value) {
+    if (value == null) {
+      return 0;
     }
-    return number;
+    return wholeNumber(value);
   }
 
   private static int position(Object value) {

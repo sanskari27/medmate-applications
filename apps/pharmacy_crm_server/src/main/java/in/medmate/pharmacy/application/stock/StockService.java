@@ -261,7 +261,13 @@ public class StockService {
       check(
           () -> {
             StockRules.requireTerms(
-                batch.getExpiry(), batch.getRate(), batch.getMrp(), batch.getGst(), line);
+                batch.getExpiry(),
+                batch.getRate(),
+                batch.getMrp(),
+                batch.getGst(),
+                batch.isSellLoose(),
+                batch.getUnitsPerPack(),
+                line);
             return Boolean.TRUE;
           });
       check(
@@ -635,7 +641,9 @@ public class StockService {
       String amount,
       int returnedQty,
       int returnedFree,
-      int onHand) {}
+      int onHand,
+      boolean sellLoose,
+      Integer unitsPerPack) {}
 
   public record DocumentView(
       String id,
@@ -666,7 +674,15 @@ public class StockService {
   public record PurchaseBody(DocumentView purchase) {}
 
   public record BatchView(
-      String batchNo, String expiry, int qty, String rate, String mrp, int gst) {}
+      String batchNo,
+      String expiry,
+      int qty,
+      String rate,
+      String mrp,
+      int gst,
+      boolean sellLoose,
+      Integer unitsPerPack,
+      int looseQty) {}
 
   public record ProductView(
       String productId,
@@ -898,7 +914,9 @@ public class StockService {
                 StockRules.money(source.getRate().multiply(BigDecimal.valueOf(line.getQty()))),
                 line.getQty(),
                 line.getFreeQty(),
-                onHand(stock, source.getProductId(), source.getBatchNo())));
+                onHand(stock, source.getProductId(), source.getBatchNo()),
+                source.isSellLoose(),
+                source.getUnitsPerPack()));
       }
       views.add(
           new DocumentView(
@@ -965,7 +983,9 @@ public class StockService {
         StockRules.money(line.getAmount()),
         returnedQty,
         returnedFree,
-        onHand(stock, line.getProductId(), line.getBatchNo()));
+        onHand(stock, line.getProductId(), line.getBatchNo()),
+        line.isSellLoose(),
+        line.getUnitsPerPack());
   }
 
   private ProductView one(UUID pharmacyId, String productId) {
@@ -988,7 +1008,10 @@ public class StockService {
               fact.rate(),
               fact.mrp(),
               fact.gst(),
-              costs));
+              costs,
+              fact.sellLoose(),
+              fact.unitsPerPack(),
+              fact.looseQty()));
     }
     return productView(product, views);
   }
@@ -1005,7 +1028,10 @@ public class StockService {
               batch.getRate(),
               batch.getMrp(),
               batch.getGst(),
-              costs));
+              costs,
+              batch.isSellLoose(),
+              batch.getUnitsPerPack(),
+              batch.getLooseQty()));
     }
     return productView(product, views);
   }
@@ -1036,9 +1062,20 @@ public class StockService {
       BigDecimal rate,
       BigDecimal mrp,
       int gst,
-      boolean costs) {
+      boolean costs,
+      boolean sellLoose,
+      Integer unitsPerPack,
+      int looseQty) {
     return new BatchView(
-        batchNo, expiry, qty, costs ? StockRules.money(rate) : null, StockRules.money(mrp), gst);
+        batchNo,
+        expiry,
+        qty,
+        costs ? StockRules.money(rate) : null,
+        StockRules.money(mrp),
+        gst,
+        sellLoose,
+        unitsPerPack,
+        looseQty);
   }
 
   private RackPage rackPage(UUID pharmacyId, String page, String size) {

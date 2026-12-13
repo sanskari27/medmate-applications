@@ -44,6 +44,21 @@ public class BillLine {
   @Column(name = "returned_qty", nullable = false)
   private int returnedQty;
 
+  @Column(name = "loose_qty", nullable = false)
+  private int looseQty;
+
+  @Column(name = "returned_loose_qty", nullable = false)
+  private int returnedLooseQty;
+
+  @Column(name = "loose_unit_price", precision = 14, scale = 2)
+  private BigDecimal looseUnitPrice;
+
+  @Column(name = "loose_paid_qty", nullable = false)
+  private int loosePaidQty;
+
+  @Column(name = "loose_free_qty", nullable = false)
+  private int looseFreeQty;
+
   @Column(name = "paid_qty")
   private Integer paidQty;
 
@@ -91,6 +106,19 @@ public class BillLine {
       String hsn,
       int paidQty,
       int freeQty) {
+    return create(pharmacyId, billId, line, rate, hsn, paidQty, freeQty, 0, 0);
+  }
+
+  public static BillLine create(
+      UUID pharmacyId,
+      UUID billId,
+      PricedLine line,
+      BigDecimal rate,
+      String hsn,
+      int paidQty,
+      int freeQty,
+      int loosePaidQty,
+      int looseFreeQty) {
     BillLine row = new BillLine();
     row.id = UUID.randomUUID();
     row.pharmacyId = pharmacyId;
@@ -103,6 +131,11 @@ public class BillLine {
     row.expiry = line.expiry();
     row.qty = line.qty();
     row.returnedQty = 0;
+    row.looseQty = line.looseQty();
+    row.returnedLooseQty = 0;
+    row.looseUnitPrice = line.looseUnitPrice();
+    row.loosePaidQty = loosePaidQty;
+    row.looseFreeQty = looseFreeQty;
     row.paidQty = paidQty;
     row.freeQty = freeQty;
     row.hsn = hsn;
@@ -117,8 +150,9 @@ public class BillLine {
     return row;
   }
 
-  public void addReturned(int more) {
+  public void addReturned(int more, int tablets) {
     this.returnedQty += more;
+    this.returnedLooseQty += tablets;
   }
 
   public UUID getId() {
@@ -159,6 +193,26 @@ public class BillLine {
 
   public int getReturnedQty() {
     return returnedQty;
+  }
+
+  public int getLooseQty() {
+    return looseQty;
+  }
+
+  public int getReturnedLooseQty() {
+    return returnedLooseQty;
+  }
+
+  public BigDecimal getLooseUnitPrice() {
+    return looseUnitPrice;
+  }
+
+  public int getLoosePaidQty() {
+    return loosePaidQty;
+  }
+
+  public int getLooseFreeQty() {
+    return looseFreeQty;
   }
 
   public Integer getPaidQty() {

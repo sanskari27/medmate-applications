@@ -216,7 +216,13 @@ public class BillingService {
               line.getBatchNo(),
               line.getQty(),
               line.getReturnedQty(),
-              line.getAmount()));
+              line.getAmount(),
+              line.getLooseQty(),
+              line.getReturnedLooseQty(),
+              line.getUnitPrice(),
+              line.getLooseUnitPrice(),
+              line.getLoosePaidQty(),
+              line.getLooseFreeQty()));
     }
     List<Take> takes = check(() -> BillRules.quote(fields(body), sold));
     String code = BillRules.returnCode(BillRules.nextReturn(returns.codes(pharmacyId)));
@@ -241,19 +247,36 @@ public class BillingService {
       int[] split =
           BillRules.returnSplit(
               line.getPaidQty(), line.getFreeQty(), line.getReturnedQty(), take.qty());
-      line.addReturned(take.qty());
+      line.addReturned(take.qty(), take.looseQty());
       billLines.save(line);
-      moves.move(
-          pharmacyId,
-          take.productId(),
-          take.batchNo(),
-          take.qty(),
-          true,
-          split[0],
-          split[1],
-          code,
-          actor.accountId(),
-          saleReturn.getRecordedAt());
+      if (take.looseQty() == 0) {
+        moves.move(
+            pharmacyId,
+            take.productId(),
+            take.batchNo(),
+            take.qty(),
+            true,
+            split[0],
+            split[1],
+            code,
+            actor.accountId(),
+            saleReturn.getRecordedAt());
+      } else {
+        moves.move(
+            pharmacyId,
+            take.productId(),
+            take.batchNo(),
+            take.qty(),
+            take.looseQty(),
+            true,
+            split[0],
+            split[1],
+            take.loosePaidQty(),
+            take.looseFreeQty(),
+            code,
+            actor.accountId(),
+            saleReturn.getRecordedAt());
+      }
       returnLines.save(SaleReturnLine.create(pharmacyId, saleReturn.getId(), take));
       rendered.add(
           new ReturnLineView(
@@ -263,6 +286,7 @@ public class BillingService {
               take.name(),
               take.batchNo(),
               take.qty(),
+              take.looseQty(),
               BillRules.money(take.amount())));
     }
     return new ReturnBody(
@@ -349,7 +373,52 @@ public class BillingService {
       String offerId,
       String offerTitle,
       String amount,
-      String hsn) {}
+      String hsn,
+      int looseQty,
+      int returnedLooseQty,
+      String looseUnitPrice) {
+
+    public LineView(
+        int position,
+        String productId,
+        String name,
+        String composition,
+        String batchNo,
+        String expiry,
+        int qty,
+        int returnedQty,
+        String mrp,
+        String unitPrice,
+        String rate,
+        int gst,
+        String discount,
+        String offerId,
+        String offerTitle,
+        String amount,
+        String hsn) {
+      this(
+          position,
+          productId,
+          name,
+          composition,
+          batchNo,
+          expiry,
+          qty,
+          returnedQty,
+          mrp,
+          unitPrice,
+          rate,
+          gst,
+          discount,
+          offerId,
+          offerTitle,
+          amount,
+          hsn,
+          0,
+          0,
+          null);
+    }
+  }
 
   public record BillView(
       String number,
@@ -397,7 +466,20 @@ public class BillingService {
       String name,
       String batchNo,
       int qty,
-      String amount) {}
+      int looseQty,
+      String amount) {
+
+    public ReturnLineView(
+        int position,
+        int billPosition,
+        String productId,
+        String name,
+        String batchNo,
+        int qty,
+        String amount) {
+      this(position, billPosition, productId, name, batchNo, qty, 0, amount);
+    }
+  }
 
   public record ReturnView(
       String number,
@@ -444,19 +526,34 @@ public class BillingService {
     List<BillLine> lines = new ArrayList<>();
     int units = 0;
     for (PricedLine pricedLine : priced.lines()) {
-      units += pricedLine.qty();
+      units += pricedLine.qty() + pricedLine.looseQty();
       Moved moved =
-          moves.move(
-              pharmacy.getId(),
-              pricedLine.productId(),
-              pricedLine.batchNo(),
-              pricedLine.qty(),
-              false,
-              0,
-              0,
-              bill.getNumber(),
-              actorId,
-              bill.getSoldAt());
+          pricedLine.looseQty() == 0
+              ? moves.move(
+                  pharmacy.getId(),
+                  pricedLine.productId(),
+                  pricedLine.batchNo(),
+                  pricedLine.qty(),
+                  false,
+                  0,
+                  0,
+                  bill.getNumber(),
+                  actorId,
+                  bill.getSoldAt())
+              : moves.move(
+                  pharmacy.getId(),
+                  pricedLine.productId(),
+                  pricedLine.batchNo(),
+                  pricedLine.qty(),
+                  pricedLine.looseQty(),
+                  false,
+                  0,
+                  0,
+                  0,
+                  0,
+                  bill.getNumber(),
+                  actorId,
+                  bill.getSoldAt());
       BillLine line =
           BillLine.create(
               pharmacy.getId(),
@@ -465,7 +562,9 @@ public class BillingService {
               moved.rate(),
               moves.hsn(pharmacy.getId(), pricedLine.productId()),
               moved.paid(),
-              moved.free());
+              moved.free(),
+              moved.loosePaid(),
+              moved.looseFree());
       billLines.save(line);
       lines.add(line);
     }
@@ -522,7 +621,10 @@ public class BillingService {
               line.getOfferId(),
               line.getOfferTitle(),
               BillRules.money(line.getAmount()),
-              line.getHsn()));
+              line.getHsn(),
+              line.getLooseQty(),
+              line.getReturnedLooseQty(),
+              line.getLooseUnitPrice() == null ? null : BillRules.money(line.getLooseUnitPrice())));
     }
     return new BillView(
         bill.getNumber(),
@@ -587,7 +689,10 @@ public class BillingService {
               batch.rate(),
               batch.mrp(),
               batch.gst(),
-              batch.onlinePrice()));
+              batch.onlinePrice(),
+              batch.sellLoose(),
+              batch.looseQty(),
+              batch.unitsPerPack()));
     }
     return rows;
   }

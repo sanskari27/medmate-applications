@@ -1,13 +1,14 @@
 import type { DraftLine } from "@/libs/utils/purchasesUtils/model";
 
-export const SAMPLE_CSV = `product_id,batch_no,expiry,qty,free,rate,mrp,gst
-DR100,BATCH1,2027-06,10,1,12.50,18.00,12
+export const SAMPLE_CSV = `product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
+DR100,BATCH1,2027-06,10,1,12.50,18.00,12,false,
 `;
 
 const COLUMNS = ["product_id", "batch_no", "expiry", "qty", "free", "rate", "mrp", "gst"] as const;
+type Column = (typeof COLUMNS)[number] | "loose" | "units_per_pack";
 const GST = new Set(["0", "5", "12", "18"]);
 
-const COLUMN_ALIASES: Record<string, (typeof COLUMNS)[number]> = {
+const COLUMN_ALIASES: Record<string, Column> = {
   productid: "product_id",
   medicineid: "product_id",
   itemid: "product_id",
@@ -35,6 +36,10 @@ const COLUMN_ALIASES: Record<string, (typeof COLUMNS)[number]> = {
   gst: "gst",
   gstpercent: "gst",
   gstrate: "gst",
+  loose: "loose",
+  sellloose: "loose",
+  unitsperpack: "units_per_pack",
+  tabletsperstrip: "units_per_pack",
 };
 
 export type CsvLine = {
@@ -47,6 +52,8 @@ export type CsvLine = {
   rate: string;
   mrp: string;
   gst: string;
+  sellLoose: boolean;
+  unitsPerPack: string;
 };
 
 export type CsvIssue = { line: number; message: string };
@@ -69,9 +76,9 @@ export function parsePurchaseCsv(text: string): { lines: CsvLine[]; issues: CsvI
   for (let index = headerIndex + 1; index < rows.length; index += 1) {
     if (!rows[index].trim()) continue;
     const cells = split(rows[index]);
-    const value = (name: (typeof COLUMNS)[number]) => cells[columns[name]]?.trim() ?? "";
+    const value = (name: Column) => cells[columns[name]]?.trim() ?? "";
     const line = index + 1;
-    const problem = problemFor(value);
+    const problem = problemFor(value, columns);
     if (problem) {
       issues.push({ line, message: problem });
       continue;
@@ -86,6 +93,8 @@ export function parsePurchaseCsv(text: string): { lines: CsvLine[]; issues: CsvI
       rate: value("rate"),
       mrp: value("mrp"),
       gst: value("gst"),
+      sellLoose: columns.loose >= 0 && looseOn(value("loose")),
+      unitsPerPack: columns.units_per_pack >= 0 ? value("units_per_pack") : "",
     });
   }
   return { lines, issues };
@@ -103,6 +112,8 @@ export function draftFromCsv(line: CsvLine, name: string): DraftLine {
     rate: line.rate,
     mrp: line.mrp,
     gst: line.gst,
+    sellLoose: line.sellLoose,
+    unitsPerPack: line.sellLoose ? line.unitsPerPack : "",
   };
 }
 
@@ -116,7 +127,10 @@ export function downloadSample() {
   URL.revokeObjectURL(url);
 }
 
-function problemFor(value: (name: (typeof COLUMNS)[number]) => string): string | null {
+function problemFor(
+  value: (name: Column) => string,
+  columns: Record<Column, number>,
+): string | null {
   if (!value("product_id")) return "Product is required";
   if (!value("batch_no") || value("batch_no").length > 40) return "Batch number is required";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value("expiry"))) return "Expiry is not valid";
@@ -125,7 +139,18 @@ function problemFor(value: (name: (typeof COLUMNS)[number]) => string): string |
   if (!money(value("rate"))) return "Rate is not valid";
   if (!money(value("mrp"))) return "MRP is not valid";
   if (!GST.has(value("gst"))) return "GST percent is not recognised";
+  const loose = columns.loose >= 0 && looseOn(value("loose"));
+  if (!loose) return null;
+  const pack = Number(value("units_per_pack"));
+  if (!Number.isInteger(pack) || pack < 2 || pack > 999) {
+    return "Tablets per strip must be from 2 to 999";
+  }
   return null;
+}
+
+function looseOn(value: string): boolean {
+  const text = value.trim().toLowerCase();
+  return text === "true" || text === "yes" || text === "1";
 }
 
 function whole(value: string): boolean {
@@ -136,8 +161,8 @@ function money(value: string): boolean {
   return /^\d+(\.\d{1,2})?$/.test(value);
 }
 
-function columnIndex(header: string[]): Record<(typeof COLUMNS)[number], number> {
-  const columns = {
+function columnIndex(header: string[]): Record<Column, number> {
+  const columns: Record<Column, number> = {
     product_id: -1,
     batch_no: -1,
     expiry: -1,
@@ -146,6 +171,8 @@ function columnIndex(header: string[]): Record<(typeof COLUMNS)[number], number>
     rate: -1,
     mrp: -1,
     gst: -1,
+    loose: -1,
+    units_per_pack: -1,
   };
   header.forEach((name, index) => {
     const column = COLUMN_ALIASES[name];

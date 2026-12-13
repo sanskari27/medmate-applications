@@ -22,6 +22,7 @@ public class ShelfMoves {
 
   static final String BATCH_MISSING = "Batch was not found";
   static final String SHORT = "Not enough stock";
+  static final String OPEN_STRIP = "Return the open strip before returning the other tablets";
 
   private final InventoryProductRepository products;
   private final InventoryBatchRepository batches;
@@ -59,7 +60,10 @@ public class ShelfMoves {
               batch.getRate(),
               batch.getMrp(),
               batch.getGst(),
-              product.getOnlinePrice()));
+              product.getOnlinePrice(),
+              batch.isSellLoose(),
+              batch.getLooseQty(),
+              batch.getUnitsPerPack()));
     }
     return rows;
   }
@@ -82,24 +86,72 @@ public class ShelfMoves {
       String documentCode,
       UUID actorId,
       Instant recordedAt) {
+    return move(
+        pharmacyId,
+        productId,
+        batchNo,
+        units,
+        0,
+        restoring,
+        paid,
+        free,
+        0,
+        0,
+        documentCode,
+        actorId,
+        recordedAt);
+  }
+
+  public Moved move(
+      UUID pharmacyId,
+      String productId,
+      String batchNo,
+      int units,
+      int tablets,
+      boolean restoring,
+      int paid,
+      int free,
+      int loosePaid,
+      int looseFree,
+      String documentCode,
+      UUID actorId,
+      Instant recordedAt) {
     InventoryBatch batch =
         batches
             .findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, productId, batchNo)
             .orElseThrow(() -> ApiException.notFound(BATCH_MISSING));
     String kind;
     if (restoring) {
-      if (paid < 0 || free < 0 || paid + free != units) {
+      if (units > 0) {
+        if (paid < 0 || free < 0 || paid + free != units) {
+          throw new IllegalStateException("negative stock");
+        }
+        batch.restore(paid, free);
+      }
+      if (loosePaid + looseFree > 0) {
+        try {
+          batch.restoreLoose(loosePaid, looseFree);
+        } catch (IllegalStateException ex) {
+          if ("open strip".equals(ex.getMessage())) {
+            throw ApiException.conflict(OPEN_STRIP);
+          }
+          throw ApiException.conflict(SHORT);
+        }
+      } else if (units < 1) {
         throw new IllegalStateException("negative stock");
       }
-      batch.restore(paid, free);
       kind = StockRules.SALE_RETURN_KIND;
     } else {
-      if (batch.getQty() < units) {
+      int[] split;
+      try {
+        split = batch.sellParts(units, tablets);
+      } catch (IllegalStateException ex) {
         throw ApiException.conflict(SHORT);
       }
-      int[] split = batch.sell(units);
       paid = split[0];
       free = split[1];
+      loosePaid = split[2];
+      looseFree = split[3];
       kind = StockRules.SALE_KIND;
     }
     batches.saveAndFlush(batch);
@@ -114,9 +166,15 @@ public class ShelfMoves {
             batch.getRate(),
             documentCode,
             actorId,
-            recordedAt));
-    return new Moved(batch.getRate(), paid, free);
+            recordedAt,
+            loosePaid,
+            looseFree));
+    return new Moved(batch.getRate(), paid, free, loosePaid, looseFree);
   }
 
-  public record Moved(BigDecimal rate, int paid, int free) {}
+  public record Moved(BigDecimal rate, int paid, int free, int loosePaid, int looseFree) {
+    public Moved(BigDecimal rate, int paid, int free) {
+      this(rate, paid, free, 0, 0);
+    }
+  }
 }

@@ -36,6 +36,7 @@ import {
   locationLabel,
   nearestExpiry,
   retail,
+  stockLabel,
   tableComposition,
   units,
   type ExpiryTone,
@@ -238,7 +239,9 @@ export function InventoryPage() {
             </thead>
             <tbody>
               {products.map((product) => {
-                const shown = product.batches.filter((batch) => batch.qty > 0);
+                const shown = product.batches.filter(
+                  (batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0,
+                );
                 const expiry = nearestExpiry(product);
                 const subtitle = [tableComposition(product.composition), product.marketer]
                   .filter(Boolean)
@@ -287,7 +290,7 @@ export function InventoryPage() {
                         isLow(product) && "text-gold-d",
                       )}
                     >
-                      {units(product)}
+                      {stockLabel(product)}
                     </td>
                     <td
                       className={cn(

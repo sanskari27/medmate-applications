@@ -79,6 +79,12 @@ public class PrepLine {
 
   private Short gst;
 
+  @Column(name = "sell_loose")
+  private Boolean sellLoose;
+
+  @Column(name = "units_per_pack")
+  private Integer unitsPerPack;
+
   protected PrepLine() {}
 
   public static PrepLine create(UUID listId, int position, Line line) {
@@ -94,6 +100,8 @@ public class PrepLine {
     row.rate = line.rate();
     row.mrp = line.mrp();
     row.gst = line.gst() == null ? null : line.gst().shortValue();
+    row.sellLoose = line.sellLoose();
+    row.unitsPerPack = line.unitsPerPack();
     return row;
   }
 
@@ -142,5 +150,13 @@ public class PrepLine {
       return null;
     }
     return Integer.valueOf(gst);
+  }
+
+  public Boolean getSellLoose() {
+    return sellLoose;
+  }
+
+  public Integer getUnitsPerPack() {
+    return unitsPerPack;
   }
 }

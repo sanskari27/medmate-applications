@@ -28,6 +28,12 @@ export function PostedInvoice({
       batchNo: line.batchNo,
       expiry: line.expiry,
       qty: line.qty,
+      looseQty: line.looseQty,
+      loosePrice: line.looseUnitPrice == null ? undefined : Number(line.looseUnitPrice),
+      looseMrp:
+        line.looseQty && line.looseUnitPrice
+          ? roundLooseMrp(Number(line.mrp), Number(line.unitPrice), Number(line.looseUnitPrice))
+          : undefined,
       mrp: Number(line.mrp),
       price: Number(line.unitPrice),
       gst: line.gst,
@@ -110,4 +116,9 @@ export function PostedInvoice({
       </Box>
     </Box>
   );
+}
+
+function roundLooseMrp(mrp: number, unit: number, loose: number) {
+  if (!(unit > 0)) return loose;
+  return Math.round(((mrp * loose) / unit) * 100) / 100;
 }

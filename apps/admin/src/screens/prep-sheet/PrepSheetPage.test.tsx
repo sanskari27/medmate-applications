@@ -671,4 +671,70 @@ describe("PrepSheetPage", () => {
     expect(screen.queryByRole("rowheader")).toBeNull();
     vi.mocked(prepModel.hitsOf).mockRestore();
   });
+
+  it("requires tablets per strip when a row is sold loose", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/api/v1/inventory-prep/list-1")) {
+          return json({
+            list: {
+              id: "list-1",
+              name: "City opening",
+              updatedAt: "2026-11-15T08:00:00Z",
+              lines: [
+                {
+                  position: 1,
+                  productId: "DR100",
+                  productName: "Crocin",
+                  batchNo: "B1",
+                  expiry: "2027-06",
+                  qty: 1,
+                  free: 0,
+                  rate: "10.00",
+                  mrp: 12,
+                  gst: 12,
+                  sellLoose: true,
+                  unitsPerPack: 10,
+                },
+                {
+                  position: 2,
+                  productId: "DR200",
+                  productName: "Calpol",
+                  batchNo: "B2",
+                  expiry: "2027-07",
+                  qty: 1,
+                  free: 0,
+                  rate: "8.00",
+                  mrp: 10,
+                  gst: 5,
+                  sellLoose: false,
+                  unitsPerPack: null,
+                },
+              ],
+            },
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    renderPage();
+    const pack = await screen.findByRole("textbox", { name: "Tablets per strip for Crocin" });
+    expect((pack as HTMLInputElement).value).toBe("10");
+    fireEvent.change(pack, { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Row 1: Tablets per strip must be from 2 to 999")).toBeTruthy();
+    fireEvent.change(pack, { target: { value: "1000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Row 1: Tablets per strip must be from 2 to 999")).toBeTruthy();
+    fireEvent.change(pack, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText("Row 1: Tablets per strip must be from 2 to 999")).toBeTruthy();
+    fireEvent.change(pack, { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sell loose for Calpol" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sell loose for Crocin" }));
+    expect((pack as HTMLInputElement).value).toBe("");
+  });
 });

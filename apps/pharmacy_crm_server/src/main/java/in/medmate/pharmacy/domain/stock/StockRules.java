@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public final class StockRules {
@@ -41,6 +42,7 @@ public final class StockRules {
   public static final String INVOICE_USED = "Invoice number is already used";
   public static final String BATCH_LINE = "Batch details do not match";
   public static final String BATCH_TERMS = "Batch terms do not match. Use a new batch code.";
+  public static final String PACK = "Tablets per strip must be from 2 to 999";
   public static final String TOTAL = "Bill total is too large";
   public static final String QTY = "Quantity must be a whole number";
   public static final String RACK_USED = "That rack already exists";
@@ -111,7 +113,23 @@ public final class StockRules {
       BigDecimal rate,
       BigDecimal mrp,
       int gst,
-      BigDecimal amount) {}
+      BigDecimal amount,
+      boolean sellLoose,
+      Integer unitsPerPack) {
+
+    public Line(
+        String productId,
+        String batchNo,
+        String expiry,
+        int qty,
+        int freeQty,
+        BigDecimal rate,
+        BigDecimal mrp,
+        int gst,
+        BigDecimal amount) {
+      this(productId, batchNo, expiry, qty, freeQty, rate, mrp, gst, amount, false, null);
+    }
+  }
 
   public record Bill(BigDecimal taxable, BigDecimal gst, BigDecimal total, int ledgerRupees) {}
 
@@ -306,10 +324,23 @@ public final class StockRules {
 
   public static void requireTerms(
       String expiry, BigDecimal rate, BigDecimal mrp, int gst, Line line) {
+    requireTerms(expiry, rate, mrp, gst, false, null, line);
+  }
+
+  public static void requireTerms(
+      String expiry,
+      BigDecimal rate,
+      BigDecimal mrp,
+      int gst,
+      boolean sellLoose,
+      Integer unitsPerPack,
+      Line line) {
     if (expiry.equals(line.expiry())
         && rate.compareTo(line.rate()) == 0
         && mrp.compareTo(line.mrp()) == 0
-        && gst == line.gst()) {
+        && gst == line.gst()
+        && sellLoose == line.sellLoose()
+        && Objects.equals(unitsPerPack, line.unitsPerPack())) {
       return;
     }
     throw new Conflict(BATCH_TERMS);
@@ -415,6 +446,7 @@ public final class StockRules {
 
   public static Shelf shelf(List<BatchFact> batches, int reorder, YearMonth month) {
     long units = 0;
+    boolean stocked = false;
     boolean expiring = false;
     boolean expired = false;
     BigDecimal cost = ZERO;
@@ -423,20 +455,36 @@ public final class StockRules {
     if (batches != null) {
       for (BatchFact batch : batches) {
         units += batch.qty();
+        boolean tablets = batch.looseQty() > 0;
+        if (batch.qty() > 0 || tablets) {
+          stocked = true;
+        }
         BigDecimal batchCost = shelfCost(batch.paidQty(), batch.rate());
+        if (tablets && batch.loosePaid() && batch.unitsPerPack() != null) {
+          batchCost = batchCost.add(slice(batch.rate(), batch.looseQty(), batch.unitsPerPack()));
+        }
         cost = cost.add(batchCost);
         retail = retail.add(shelfRetail(batch.qty(), batch.mrp()));
-        if (expiring(batch.qty(), batch.expiry(), month)) {
+        if (tablets && batch.unitsPerPack() != null) {
+          retail = retail.add(slice(batch.mrp(), batch.looseQty(), batch.unitsPerPack()));
+        }
+        int onHand = batch.qty() + batch.looseQty();
+        if (expiring(onHand, batch.expiry(), month)) {
           expiring = true;
           expiringCost = expiringCost.add(batchCost);
         }
-        if (expired(batch.qty(), batch.expiry(), month)) {
+        if (expired(onHand, batch.expiry(), month)) {
           expired = true;
         }
       }
     }
     return new Shelf(
-        units, low(units, reorder), out(units), expiring, expired, cost, retail, expiringCost);
+        units, low(units, reorder), !stocked, expiring, expired, cost, retail, expiringCost);
+  }
+
+  private static BigDecimal slice(BigDecimal each, int count, int pack) {
+    return each.multiply(BigDecimal.valueOf(count))
+        .divide(BigDecimal.valueOf(pack), 2, RoundingMode.HALF_UP);
   }
 
   public static Summary summarize(List<Shelf> shelves) {
@@ -720,7 +768,9 @@ public final class StockRules {
       if (prior.rate().compareTo(line.rate()) != 0
           || prior.mrp().compareTo(line.mrp()) != 0
           || prior.gst() != line.gst()
-          || !prior.expiry().equals(line.expiry())) {
+          || !prior.expiry().equals(line.expiry())
+          || prior.sellLoose() != line.sellLoose()
+          || !Objects.equals(prior.unitsPerPack(), line.unitsPerPack())) {
         throw new Invalid(BATCH_LINE);
       }
       merged.put(key, plus(prior, line));
@@ -740,8 +790,11 @@ public final class StockRules {
     BigDecimal rate = money(row.get("rate"), RATE, MONEY_DIGITS);
     BigDecimal mrp = money(row.get("mrp"), MRP, MONEY_DIGITS);
     int gst = gst(row.get("gst"));
+    boolean sellLoose = flag(row.get("sellLoose"));
+    Integer unitsPerPack = pack(row.get("unitsPerPack"), sellLoose);
     BigDecimal amount = rate.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP);
-    return new Line(productId, batchNo, expiry, qty, free, rate, mrp, gst, amount);
+    return new Line(
+        productId, batchNo, expiry, qty, free, rate, mrp, gst, amount, sellLoose, unitsPerPack);
   }
 
   private static Line plus(Line left, Line right) {
@@ -758,10 +811,36 @@ public final class StockRules {
           left.rate(),
           left.mrp(),
           left.gst(),
-          amount);
+          amount,
+          left.sellLoose(),
+          left.unitsPerPack());
     } catch (ArithmeticException ex) {
       throw new Invalid(QTY);
     }
+  }
+
+  private static boolean flag(Object value) {
+    if (value == null) {
+      return false;
+    }
+    if (value instanceof Boolean loose) {
+      return loose;
+    }
+    throw new Invalid(PACK);
+  }
+
+  private static Integer pack(Object value, boolean sellLoose) {
+    if (!sellLoose) {
+      if (value != null) {
+        throw new Invalid(PACK);
+      }
+      return null;
+    }
+    int size = whole(value, PACK);
+    if (size < 2 || size > 999) {
+      throw new Invalid(PACK);
+    }
+    return size;
   }
 
   private static int ledgerRupees(BigDecimal total) {

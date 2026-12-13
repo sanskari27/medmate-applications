@@ -50,6 +50,12 @@ public class PurchaseLine {
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal amount;
 
+  @Column(name = "sell_loose", nullable = false)
+  private boolean sellLoose;
+
+  @Column(name = "units_per_pack")
+  private Integer unitsPerPack;
+
   protected PurchaseLine() {}
 
   public static PurchaseLine create(UUID pharmacyId, UUID purchaseId, int position, Line line) {
@@ -67,6 +73,8 @@ public class PurchaseLine {
     row.mrp = line.mrp();
     row.gst = line.gst();
     row.amount = line.amount();
+    row.sellLoose = line.sellLoose();
+    row.unitsPerPack = line.unitsPerPack();
     return row;
   }
 
@@ -112,5 +120,13 @@ public class PurchaseLine {
 
   public BigDecimal getAmount() {
     return amount;
+  }
+
+  public boolean isSellLoose() {
+    return sellLoose;
+  }
+
+  public Integer getUnitsPerPack() {
+    return unitsPerPack;
   }
 }

@@ -18,6 +18,7 @@ import {
 } from "@/store/slices/inventory";
 import { loadPurchases, selectPurchases } from "@/store/slices/purchases";
 import {
+  batchStock,
   cost,
   expiryLabel,
   expiryTone,
@@ -86,7 +87,7 @@ export function ProductDialog({
     void dispatch(loadPurchases({ productId: product.productId, page: historyPage, size: 25 }));
   }, [dispatch, historyPage, product, tab]);
   const batches = useMemo(
-    () => (product?.batches ?? []).filter((batch) => batch.qty > 0),
+    () => (product?.batches ?? []).filter((batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0),
     [product],
   );
   useEffect(() => {
@@ -432,7 +433,7 @@ export function ProductDialog({
                         <ExpiryPill expiry={batch.expiry} />
                       </td>
                       <td className={cn(bodyCell, "text-right font-bold tabular-nums")}>
-                        {batch.qty}
+                        {batchStock(batch)}
                       </td>
                       <td
                         className={cn(

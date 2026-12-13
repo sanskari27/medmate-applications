@@ -33,6 +33,8 @@ function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
         mrp: "30.00",
         unitPrice: "24.00",
         gst: 12,
+        looseQty: 3,
+        looseUnitPrice: "3.00",
         amount: "48.00",
       },
       {
@@ -44,6 +46,21 @@ function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
         expiry: "2027-07",
         qty: 1,
         returnedQty: 1,
+        looseQty: 0,
+        mrp: null,
+        unitPrice: null,
+        gst: null,
+        amount: "0.00",
+      },
+      {
+        position: 2,
+        productId: null,
+        name: "Open",
+        composition: null,
+        batchNo: "B3",
+        expiry: "2027-07",
+        qty: 1,
+        returnedQty: null,
         mrp: null,
         unitPrice: null,
         gst: null,
@@ -69,7 +86,7 @@ describe("ReturnDialog", () => {
       />,
     );
     expect(screen.getByText("Enter a return quantity")).toBeTruthy();
-    expect(screen.getByText("0")).toBeTruthy();
+    expect(screen.getByText("0 + 0")).toBeTruthy();
     expect((screen.getByLabelText("Return Finished") as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).not.toHaveBeenCalled();
@@ -77,8 +94,9 @@ describe("ReturnDialog", () => {
     expect(screen.getByText("Return qty is more than sold")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Return Crocin"), { target: { value: "1" } });
     expect(screen.queryByText("Enter a return quantity")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Return tablets Crocin"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(onReturn).toHaveBeenCalledWith([{ position: 0, qty: 1 }]);
+    expect(onReturn).toHaveBeenCalledWith([{ position: 0, qty: 1, looseQty: 1 }]);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("dialog").parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);
@@ -99,6 +117,40 @@ describe("ReturnDialog", () => {
     expect(
       (screen.getByRole("button", { name: "Save return" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it("disables tablet return when that strip is already back", () => {
+    render(
+      <ReturnDialog
+        sale={sale({
+          lines: [
+            {
+              position: 0,
+              productId: "med-a",
+              name: "Crocin",
+              composition: null,
+              batchNo: "B1",
+              expiry: "2027-06",
+              qty: 1,
+              returnedQty: 1,
+              looseQty: 2,
+              returnedLooseQty: 2,
+              mrp: "30.00",
+              unitPrice: "24.00",
+              gst: 12,
+              amount: "30.00",
+            },
+          ],
+        })}
+        saving={false}
+        error={null}
+        onClose={vi.fn()}
+        onReturn={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText("Return tablets Crocin") as HTMLInputElement).disabled).toBe(
+      true,
+    );
   });
 
   it("renders a line the draft does not know", () => {

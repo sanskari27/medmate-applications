@@ -172,6 +172,138 @@ class StockRulesTest {
   }
 
   @Test
+  void loosePurchaseStoresPackSizeAndOpenTabletsStayOnTheShelf() {
+    Map<String, Object> row = line("DR", "B1", "2027-06", 2, 0, "10.00", "30.00", 12);
+    row.put("sellLoose", true);
+    row.put("unitsPerPack", new BigDecimal("10"));
+    Line bought = StockRules.purchase(body("2026-11-14", row), TODAY).lines().get(0);
+    assertThat(bought.sellLoose()).isTrue();
+    assertThat(bought.unitsPerPack()).isEqualTo(10);
+    row.put("unitsPerPack", new BigDecimal("1"));
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", row), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.PACK);
+    row.put("unitsPerPack", new BigDecimal("1000"));
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", row), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.PACK);
+    row.put("sellLoose", "yes");
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", row), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.PACK);
+    row.remove("sellLoose");
+    row.put("unitsPerPack", new BigDecimal("10"));
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", row), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.PACK);
+    row.put("sellLoose", false);
+    row.remove("unitsPerPack");
+    assertThat(StockRules.purchase(body("2026-11-14", row), TODAY).lines().get(0).sellLoose())
+        .isFalse();
+    Line plain =
+        StockRules.purchase(
+                body("2026-11-14", line("DR", "B1", "2027-06", 1, 0, "10.00", "30.00", 12)), TODAY)
+            .lines()
+            .get(0);
+    assertThatThrownBy(
+            () ->
+                StockRules.requireTerms(
+                    "2027-06",
+                    new BigDecimal("10.00"),
+                    new BigDecimal("30.00"),
+                    12,
+                    false,
+                    null,
+                    bought))
+        .isInstanceOf(Conflict.class)
+        .hasMessage(StockRules.BATCH_TERMS);
+    StockRules.requireTerms("2027-06", new BigDecimal("10.00"), new BigDecimal("30.00"), 12, plain);
+    BatchFact open =
+        new BatchFact(
+            "DR",
+            "B1",
+            "2027-06",
+            0,
+            0,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            true,
+            10,
+            4,
+            true);
+    Shelf shelf = StockRules.shelf(List.of(open), 20, MONTH);
+    assertThat(shelf.out()).isFalse();
+    assertThat(shelf.retail()).isEqualByComparingTo("12.00");
+    assertThat(shelf.cost()).isEqualByComparingTo("4.00");
+    BatchFact freeOpen =
+        new BatchFact(
+            "DR",
+            "B2",
+            "2027-06",
+            0,
+            0,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            true,
+            10,
+            4,
+            false);
+    BatchFact noPack =
+        new BatchFact(
+            "DR",
+            "B3",
+            "2027-06",
+            0,
+            0,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            true,
+            null,
+            4,
+            true);
+    BatchFact empty =
+        new BatchFact(
+            "DR", "B4", "2027-06", 0, 0, new BigDecimal("10.00"), new BigDecimal("30.00"), 12);
+    Shelf mixedShelf = StockRules.shelf(List.of(freeOpen, noPack, empty), 20, MONTH);
+    assertThat(mixedShelf.out()).isFalse();
+    assertThat(mixedShelf.retail()).isEqualByComparingTo("12.00");
+    StockRules.requireTerms(
+        "2027-06", new BigDecimal("10.00"), new BigDecimal("30.00"), 12, true, 10, bought);
+    assertThatThrownBy(
+            () ->
+                StockRules.requireTerms(
+                    "2027-06",
+                    new BigDecimal("10.00"),
+                    new BigDecimal("30.00"),
+                    12,
+                    true,
+                    8,
+                    bought))
+        .isInstanceOf(Conflict.class)
+        .hasMessage(StockRules.BATCH_TERMS);
+    Map<String, Object> first = line("DR", "B1", "2027-06", 1, 0, "10.00", "30.00", 12);
+    first.put("sellLoose", true);
+    first.put("unitsPerPack", new BigDecimal("10"));
+    Map<String, Object> again = line("DR", "B1", "2027-06", 1, 0, "10.00", "30.00", 12);
+    again.put("sellLoose", true);
+    again.put("unitsPerPack", new BigDecimal("10"));
+    assertThat(StockRules.purchase(body("2026-11-14", List.of(first, again)), TODAY).lines())
+        .hasSize(1);
+    again.put("unitsPerPack", new BigDecimal("8"));
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", List.of(first, again)), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.BATCH_LINE);
+    again.put("sellLoose", false);
+    again.remove("unitsPerPack");
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", List.of(first, again)), TODAY))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.BATCH_LINE);
+  }
+
+  @Test
   void aLaterReceiptMustKeepTheStoredBatchTerms() {
     PurchaseDraft first =
         StockRules.purchase(

@@ -24,11 +24,13 @@ export function ReturnDialog({
   saving: boolean;
   error: string | null;
   onClose: () => void;
-  onReturn: (lines: { position: number; qty: number }[]) => void;
+  onReturn: (lines: { position: number; qty: number; looseQty?: number }[]) => void;
 }) {
   const [qty, setQty] = useState<Record<number, string>>({});
-  const draft = returnDraft(sale.lines, qty, sale.extraAmount ?? "0.00");
-  const saveHint = returnBlockReason(sale.lines, qty, sale.extraAmount ?? "0.00");
+  const [tablets, setTablets] = useState<Record<number, string>>({});
+  const draft = returnDraft(sale.lines, qty, sale.extraAmount ?? "0.00", tablets);
+  const saveHint = returnBlockReason(sale.lines, qty, sale.extraAmount ?? "0.00", tablets);
+  const looseBill = sale.lines.some((line) => (line.looseQty ?? 0) > 0);
 
   return (
     <Box
@@ -62,7 +64,15 @@ export function ReturnDialog({
           <table className="w-full border-separate border-spacing-0 text-[12.5px]">
             <thead>
               <tr>
-                {["Medicine", "Batch", "Sold", "Returned", "Return qty", "Amount"].map((label) => (
+                {[
+                  "Medicine",
+                  "Batch",
+                  "Sold",
+                  "Returned",
+                  "Return qty",
+                  ...(looseBill ? ["Tablets"] : []),
+                  "Amount",
+                ].map((label) => (
                   <th
                     key={label}
                     className={cn(
@@ -77,20 +87,24 @@ export function ReturnDialog({
             </thead>
             <tbody>
               {sale.lines.map((line) => {
-                const row = draft.rows.find((item) => item.position === line.position);
+                const row = draft.rows.find((item) => item.position === line.position)!;
                 const remaining = line.qty - (line.returnedQty ?? 0);
                 return (
                   <tr key={line.position}>
                     <td className={cn(bodyCell, "font-bold text-ink")}>{line.name}</td>
                     <td className={cn(bodyCell, "font-mono")}>{line.batchNo}</td>
-                    <td className={cn(bodyCell, "text-right tabular-nums")}>{line.qty}</td>
                     <td className={cn(bodyCell, "text-right tabular-nums")}>
-                      {line.returnedQty ?? 0}
+                      {(line.looseQty ?? 0) > 0 ? `${line.qty} + ${line.looseQty}` : line.qty}
+                    </td>
+                    <td className={cn(bodyCell, "text-right tabular-nums")}>
+                      {(line.looseQty ?? 0) > 0
+                        ? `${line.returnedQty ?? 0} + ${line.returnedLooseQty ?? 0}`
+                        : (line.returnedQty ?? 0)}
                     </td>
                     <td className={cn(bodyCell, "w-[96px]")}>
                       <Input
                         aria-label={`Return ${line.name}`}
-                        aria-invalid={row ? !row.ok : undefined}
+                        aria-invalid={!row.ok}
                         controlSize="sm"
                         inputMode="numeric"
                         className="text-right"
@@ -101,6 +115,25 @@ export function ReturnDialog({
                         }
                       />
                     </td>
+                    {looseBill ? (
+                      <td className={cn(bodyCell, "w-[96px]")}>
+                        {(line.looseQty ?? 0) > 0 ? (
+                          <Input
+                            aria-label={`Return tablets ${line.name}`}
+                            controlSize="sm"
+                            inputMode="numeric"
+                            className="text-right"
+                            disabled={line.looseQty! - (line.returnedLooseQty ?? 0) <= 0}
+                            value={tablets[line.position] ?? ""}
+                            onChange={(event) =>
+                              setTablets({ ...tablets, [line.position]: event.target.value })
+                            }
+                          />
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    ) : null}
                     <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
                       {inr2(line.amount)}
                     </td>
@@ -131,8 +164,12 @@ export function ReturnDialog({
             onClick={() =>
               onReturn(
                 draft.rows
-                  .filter((row) => row.qty > 0)
-                  .map((row) => ({ position: row.position, qty: row.qty })),
+                  .filter((row) => row.qty > 0 || row.looseQty > 0)
+                  .map((row) => ({
+                    position: row.position,
+                    qty: row.qty,
+                    ...(row.looseQty > 0 ? { looseQty: row.looseQty } : {}),
+                  })),
               )
             }
           >

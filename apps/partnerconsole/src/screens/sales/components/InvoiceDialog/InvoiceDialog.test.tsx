@@ -136,7 +136,15 @@ describe("InvoiceDialog", () => {
     const { rerender } = render(
       <MemoryRouter>
         <InvoiceDialog
-          sale={sale({ channel: "online", payable: "80.00", extraAmount: null })}
+          sale={sale({
+            channel: "online",
+            payable: "80.00",
+            extraAmount: null,
+            lines: [
+              line({ looseQty: 3, looseUnitPrice: "3.00", mrp: null }),
+              line({ qty: 1, unitPrice: null, looseQty: 1, looseUnitPrice: "1.00" }),
+            ],
+          })}
           settings={settings({ template: "thermal", showLogo: true, logo: null, showStamp: false })}
           canReturn={false}
           onClose={vi.fn()}
@@ -145,6 +153,7 @@ describe("InvoiceDialog", () => {
       </MemoryRouter>,
     );
     expect(document.querySelector(".print-area.mx-auto, .mx-auto.print-area")).toBeTruthy();
+    expect(screen.getByText(/2 \+ 3/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Return" })).toBeNull();
 
     rerender(

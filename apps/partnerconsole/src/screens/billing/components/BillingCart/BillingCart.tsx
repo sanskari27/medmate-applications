@@ -33,6 +33,7 @@ export function BillingCart({
   onQtyChange,
   onQtyBlur,
   onQtyKey,
+  onLooseChange,
   onDiscountType,
   onDiscountValue,
   onRemove,
@@ -50,6 +51,7 @@ export function BillingCart({
   onQtyChange: (line: CartLine, raw: string) => void;
   onQtyBlur: (key: string) => void;
   onQtyKey: (event: KeyboardEvent<HTMLInputElement>, line: CartLine) => void;
+  onLooseChange?: (line: CartLine, raw: string) => void;
   onDiscountType: (line: CartLine, type: DiscountKind) => void;
   onDiscountValue: (line: CartLine, value: number) => void;
   onRemove: (key: string) => void;
@@ -75,6 +77,7 @@ export function BillingCart({
               </th>
               <th className={`${headCell} min-w-[200px]`}>Batch</th>
               <th className={headCell}>Qty</th>
+              <th className={headCell}>Tablets</th>
               <th className={`${headCell} text-right`}>MRP</th>
               <th className={`${headCell} text-right`}>Offer</th>
               <th className={headCell}>Special</th>
@@ -140,6 +143,19 @@ export function BillingCart({
                       onKeyDown={(event) => onQtyKey(event, line)}
                       className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
                     />
+                  </td>
+                  <td className={bodyCell}>
+                    {batch?.sellLoose ? (
+                      <input
+                        aria-label={`Tablets for ${name}`}
+                        inputMode="numeric"
+                        value={String(line.looseQty ?? 0)}
+                        onChange={(event) => onLooseChange?.(line, event.target.value)}
+                        className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
+                      />
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
                   </td>
                   <td className={moneyCell}>{view ? rupee(view.mrp) : "—"}</td>
                   <td className={`${moneyCell} text-dark`}>

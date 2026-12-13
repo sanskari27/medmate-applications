@@ -29,6 +29,9 @@ export type SaleLine = {
   gst: number | null;
   hsn?: string | null;
   amount: string;
+  looseQty?: number;
+  returnedLooseQty?: number | null;
+  looseUnitPrice?: string | null;
 };
 
 export type SaleDocument = {
@@ -150,12 +153,21 @@ export function saleDate(iso: string) {
 }
 
 export function refundAmount(
-  lines: Pick<SaleLine, "position" | "qty" | "unitPrice" | "returnedQty">[],
+  lines: Pick<
+    SaleLine,
+    | "position"
+    | "qty"
+    | "unitPrice"
+    | "returnedQty"
+    | "looseQty"
+    | "returnedLooseQty"
+    | "looseUnitPrice"
+  >[],
   extraAmount: string,
-  requested: { position: number; qty: number }[],
+  requested: { position: number; qty: number; looseQty?: number }[],
 ) {
   const ordered = [...lines].sort((left, right) => left.position - right.position);
-  const nets = ordered.map((line) => toPaise(line.unitPrice ?? "0") * line.qty);
+  const nets = ordered.map(lineNetPaise);
   const shares = extraShares(nets, toPaise(extraAmount));
   const payable = new Map(
     ordered.map((line, index) => [line.position, nets[index] - shares[index]]),
@@ -163,29 +175,35 @@ export function refundAmount(
   let total = 0;
   for (const request of requested) {
     const line = ordered.find((item) => item.position === request.position);
-    if (!line || request.qty < 1) continue;
-    total += unitRefund(
-      payable.get(line.position) as number,
-      line.qty,
-      line.returnedQty ?? 0,
-      request.qty,
-    );
+    const tablets = request.looseQty ?? 0;
+    if (!line || (request.qty < 1 && tablets < 1)) continue;
+    total += partRefund(line, payable.get(line.position) as number, request.qty, tablets);
   }
   return fromPaise(total);
 }
 
-export function returnDraft(lines: SaleLine[], qty: Record<number, string>, extraAmount: string) {
+export function returnDraft(
+  lines: SaleLine[],
+  qty: Record<number, string>,
+  extraAmount: string,
+  tablets: Record<number, string> = {},
+) {
   const rows = lines.map((line) => {
     const remaining = line.qty - (line.returnedQty ?? 0);
-    const raw = qty[line.position] ?? "";
-    const parsed = raw === "" ? 0 : /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+    const looseRemaining = (line.looseQty ?? 0) - (line.returnedLooseQty ?? 0);
+    const parsed = parseCount(qty[line.position]);
+    const looseParsed = parseCount(tablets[line.position]);
+    const stripsOk = Number.isInteger(parsed) && parsed >= 0 && parsed <= remaining;
+    const looseOk =
+      Number.isInteger(looseParsed) && looseParsed >= 0 && looseParsed <= looseRemaining;
     return {
       position: line.position,
       qty: Number.isInteger(parsed) ? parsed : 0,
-      ok: Number.isInteger(parsed) && parsed >= 0 && parsed <= remaining,
+      looseQty: Number.isInteger(looseParsed) ? looseParsed : 0,
+      ok: stripsOk && looseOk,
     };
   });
-  const active = rows.filter((row) => row.ok && row.qty > 0);
+  const active = rows.filter((row) => row.ok && (row.qty > 0 || row.looseQty > 0));
   const ready = rows.every((row) => row.ok) && active.length > 0;
   return {
     rows,
@@ -194,7 +212,7 @@ export function returnDraft(lines: SaleLine[], qty: Record<number, string>, extr
       ? refundAmount(
           lines,
           extraAmount,
-          active.map((row) => ({ position: row.position, qty: row.qty })),
+          active.map((row) => ({ position: row.position, qty: row.qty, looseQty: row.looseQty })),
         )
       : "0.00",
   };
@@ -204,13 +222,61 @@ export function returnBlockReason(
   lines: SaleLine[],
   qty: Record<number, string>,
   extraAmount: string,
+  tablets: Record<number, string> = {},
 ): string | null {
-  const draft = returnDraft(lines, qty, extraAmount);
+  const draft = returnDraft(lines, qty, extraAmount, tablets);
   if (draft.ready) return null;
-  if (draft.rows.some((row) => !row.ok && (qty[row.position] ?? "").trim() !== "")) {
+  if (
+    draft.rows.some(
+      (row) =>
+        !row.ok &&
+        ((qty[row.position] ?? "").trim() !== "" || (tablets[row.position] ?? "").trim() !== ""),
+    )
+  ) {
     return "Return qty is more than sold";
   }
   return "Enter a return quantity";
+}
+
+function lineNetPaise(line: Pick<SaleLine, "qty" | "unitPrice" | "looseQty" | "looseUnitPrice">) {
+  const strips = toPaise(line.unitPrice ?? "0") * line.qty;
+  const loose = line.looseQty ?? 0;
+  if (loose === 0 || !line.looseUnitPrice) return strips;
+  return strips + toPaise(line.looseUnitPrice) * loose;
+}
+
+function partRefund(
+  line: Pick<
+    SaleLine,
+    "qty" | "unitPrice" | "returnedQty" | "looseQty" | "returnedLooseQty" | "looseUnitPrice"
+  >,
+  linePayable: number,
+  takeStrips: number,
+  takeTablets: number,
+) {
+  const tablets = line.looseQty ?? 0;
+  if (tablets === 0 || !line.looseUnitPrice) {
+    return unitRefund(linePayable, line.qty, line.returnedQty ?? 0, takeStrips);
+  }
+  const stripPrice = toPaise(line.unitPrice ?? "0");
+  const tabletPrice = toPaise(line.looseUnitPrice);
+  const weight = stripPrice * line.qty + tabletPrice * tablets;
+  const stripShare = weight === 0 ? 0 : Math.trunc((linePayable * stripPrice * line.qty) / weight);
+  const tabletShare = linePayable - stripShare;
+  let sum = 0;
+  if (takeStrips > 0) {
+    sum += unitRefund(stripShare, line.qty, line.returnedQty ?? 0, takeStrips);
+  }
+  if (takeTablets > 0) {
+    sum += unitRefund(tabletShare, tablets, line.returnedLooseQty ?? 0, takeTablets);
+  }
+  return sum;
+}
+
+function parseCount(raw: string | undefined) {
+  const text = raw ?? "";
+  if (text === "") return 0;
+  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
 }
 
 function extraShares(nets: number[], extra: number) {

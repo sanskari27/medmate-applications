@@ -199,6 +199,9 @@ describe("PurchaseForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upload CSV" }));
     fireEvent.change(screen.getByLabelText("MRP 1"), { target: { value: "19" } });
     fireEvent.change(screen.getByLabelText("GST 1"), { target: { value: "12" } });
+    fireEvent.click(screen.getByLabelText("Sell loose 1"));
+    fireEvent.change(screen.getByLabelText("Tablets per strip 1"), { target: { value: "10" } });
+    fireEvent.click(screen.getByLabelText("Sell loose 1"));
     expect(screen.getByText("₹22.40")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
     expect(onSave).toHaveBeenCalled();

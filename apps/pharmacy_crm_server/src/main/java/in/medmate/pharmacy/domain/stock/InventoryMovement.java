@@ -44,6 +44,12 @@ public class InventoryMovement {
   @Column(name = "recorded_at", nullable = false)
   private Instant recordedAt;
 
+  @Column(name = "loose_paid_qty", nullable = false)
+  private int loosePaidQty;
+
+  @Column(name = "loose_free_qty", nullable = false)
+  private int looseFreeQty;
+
   protected InventoryMovement() {}
 
   public static InventoryMovement create(
@@ -57,6 +63,34 @@ public class InventoryMovement {
       String documentCode,
       UUID actorAccountId,
       Instant recordedAt) {
+    return create(
+        pharmacyId,
+        productId,
+        batchNo,
+        kind,
+        qty,
+        freeQty,
+        rate,
+        documentCode,
+        actorAccountId,
+        recordedAt,
+        0,
+        0);
+  }
+
+  public static InventoryMovement create(
+      UUID pharmacyId,
+      String productId,
+      String batchNo,
+      String kind,
+      int qty,
+      int freeQty,
+      BigDecimal rate,
+      String documentCode,
+      UUID actorAccountId,
+      Instant recordedAt,
+      int loosePaidQty,
+      int looseFreeQty) {
     InventoryMovement row = new InventoryMovement();
     row.id = UUID.randomUUID();
     row.pharmacyId = pharmacyId;
@@ -69,6 +103,8 @@ public class InventoryMovement {
     row.documentCode = documentCode;
     row.actorAccountId = actorAccountId;
     row.recordedAt = recordedAt;
+    row.loosePaidQty = loosePaidQty;
+    row.looseFreeQty = looseFreeQty;
     return row;
   }
 
@@ -90,5 +126,13 @@ public class InventoryMovement {
 
   public String getDocumentCode() {
     return documentCode;
+  }
+
+  public int getLoosePaidQty() {
+    return loosePaidQty;
+  }
+
+  public int getLooseFreeQty() {
+    return looseFreeQty;
   }
 }

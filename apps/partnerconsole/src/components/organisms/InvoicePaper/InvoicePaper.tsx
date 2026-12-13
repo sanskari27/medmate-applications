@@ -9,6 +9,7 @@ import {
   formatInr,
   formatInr2,
   formatWhen,
+  invoiceLineNet,
   sampleNumber,
   type InvoiceLine,
   type TaxLine,
@@ -326,9 +327,9 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
           </Text>
           <Stack direction="row" justify="between">
             <Text as="span">
-              {item.qty} × {formatInr2(item.price)}
+              {qtyText(item)} × {formatInr2(item.price)}
             </Text>
-            <Text as="span">{formatInr2(item.price * item.qty)}</Text>
+            <Text as="span">{formatInr2(invoiceLineNet(item))}</Text>
           </Stack>
         </Stack>
       ))}
@@ -381,6 +382,11 @@ function invoiceTotals(sale: PaperSale) {
   });
 }
 
+function qtyText(item: InvoiceLine) {
+  const loose = item.looseQty ?? 0;
+  return loose > 0 ? `${item.qty} + ${loose}` : String(item.qty);
+}
+
 function payableText(totals: ReturnType<typeof computeInvoice>) {
   return totals.exact ? formatInr2(totals.payable) : formatInr(totals.payable);
 }
@@ -395,11 +401,11 @@ function LineRow({ item, index }: { item: InvoiceLine; index: number }) {
       <Cell>{item.hsn || "—"}</Cell>
       <Cell>{item.batchNo}</Cell>
       <Cell>{item.expiry}</Cell>
-      <Cell align="right">{item.qty}</Cell>
+      <Cell align="right">{qtyText(item)}</Cell>
       <Cell align="right">{formatInr2(item.mrp)}</Cell>
       <Cell align="right">{formatInr2(item.price)}</Cell>
       <Cell align="right">{item.gst}%</Cell>
-      <Cell align="right">{formatInr2(item.price * item.qty)}</Cell>
+      <Cell align="right">{formatInr2(invoiceLineNet(item))}</Cell>
     </tr>
   );
 }

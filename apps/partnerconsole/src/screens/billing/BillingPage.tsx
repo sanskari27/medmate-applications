@@ -35,6 +35,7 @@ import {
   sellableBatches,
   setLineDiscount,
   setQuantity,
+  setPart,
   stockWarning,
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
@@ -170,6 +171,20 @@ export function BillingPage() {
       ...current,
       [line.key]: String(stored),
     }));
+    dispatch(linesReplaced(next));
+  }
+
+  function writeLoose(line: CartLine, raw: string) {
+    const digits = raw.replace(/\D/g, "");
+    const product = products.find((item) => item.productId === line.productId);
+    const batch = product?.batches.find((item) => item.batchNo === line.batchNo);
+    const next = setPart(
+      cart.lines,
+      line.key,
+      line.qty,
+      digits === "" ? 0 : Number(digits),
+      batch?.unitsPerPack ?? 0,
+    );
     dispatch(linesReplaced(next));
   }
 
@@ -436,6 +451,7 @@ export function BillingPage() {
             productId: line.productId,
             batchNo: line.batchNo!,
             qty: line.qty,
+            ...(line.looseQty ? { looseQty: line.looseQty } : {}),
             discount: { type: line.discountType, value: scale2(line.discountValue) },
           })),
         }),
@@ -499,6 +515,7 @@ export function BillingPage() {
         onQtyChange={writeQty}
         onQtyBlur={clearQtyDraft}
         onQtyKey={onQtyKey}
+        onLooseChange={writeLoose}
         onDiscountType={(line, type) => {
           if (refuseLineDiscount(line, type, line.discountValue)) return;
           setNotice(null);

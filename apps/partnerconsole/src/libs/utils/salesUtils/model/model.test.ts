@@ -137,6 +137,60 @@ describe("sale return draft", () => {
     );
   });
 
+  it("refunds a mixed strip and tablet line by price weight", () => {
+    const mixed = saleLine({
+      qty: 2,
+      looseQty: 3,
+      unitPrice: "30.00",
+      looseUnitPrice: "3.00",
+      amount: "69.00",
+    });
+    expect(refundAmount([mixed], "0.00", [{ position: 0, qty: 2, looseQty: 3 }])).toBe("69.00");
+    expect(refundAmount([mixed], "0.00", [{ position: 0, qty: 0, looseQty: 3 }])).toBe("9.00");
+    expect(refundAmount([mixed], "0.00", [{ position: 0, qty: 1 }])).toBe("30.00");
+    expect(
+      refundAmount(
+        [saleLine({ qty: 1, looseQty: 2, unitPrice: "0.00", looseUnitPrice: "0.00" })],
+        "0.00",
+        [{ position: 0, qty: 0, looseQty: 2 }],
+      ),
+    ).toBe("0.00");
+    expect(refundAmount([saleLine({ looseQty: 2 })], "0.00", [{ position: 0, qty: 1 }])).toBe(
+      "4.00",
+    );
+    expect(
+      refundAmount(
+        [
+          saleLine({
+            qty: 1,
+            unitPrice: null,
+            looseQty: 2,
+            looseUnitPrice: "3.00",
+            amount: "6.00",
+          }),
+        ],
+        "0.00",
+        [{ position: 0, qty: 0, looseQty: 2 }],
+      ),
+    ).toBe("6.00");
+    expect(
+      refundAmount(
+        [
+          saleLine({
+            qty: 2,
+            looseQty: 3,
+            unitPrice: "30.00",
+            looseUnitPrice: "3.00",
+            returnedQty: null,
+          }),
+        ],
+        "0.00",
+        [{ position: 0, qty: 1 }],
+      ),
+    ).not.toBe("0.00");
+    expect(returnDraft([saleLine({ looseQty: 2 })], {}, "0", { 0: "no" }).rows[0]?.ok).toBe(false);
+  });
+
   it("skips unknown lines, zero qty, and a bill with nothing to share", () => {
     expect(
       refundAmount([saleLine({ unitPrice: null, returnedQty: null })], "0", [

@@ -276,7 +276,7 @@ export function PurchaseForm({
               setMenuBox(placeMenu(medicineFields.current[openKey]));
             }}
           >
-            <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-[12.5px]">
+            <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-[12.5px]">
               <thead>
                 <tr>
                   {columns.map((heading) => (
@@ -416,6 +416,32 @@ export function PurchaseForm({
                             </option>
                           ))}
                         </select>
+                      </td>
+                      <td className={cell}>
+                        <input
+                          aria-label={`Sell loose ${index + 1}`}
+                          type="checkbox"
+                          className="size-4 accent-mid"
+                          checked={line.sellLoose === true}
+                          onChange={(event) =>
+                            updateLine(line.key, {
+                              sellLoose: event.target.checked,
+                              unitsPerPack: event.target.checked ? line.unitsPerPack : "",
+                            })
+                          }
+                        />
+                      </td>
+                      <td className={cell}>
+                        <Input
+                          aria-label={`Tablets per strip ${index + 1}`}
+                          controlSize="sm"
+                          inputMode="numeric"
+                          disabled={line.sellLoose !== true}
+                          value={line.unitsPerPack ?? ""}
+                          onChange={(event) =>
+                            updateLine(line.key, { unitsPerPack: event.target.value })
+                          }
+                        />
                       </td>
                       <td
                         className={`${cell} text-right text-[12.5px] font-bold whitespace-nowrap text-dark tabular-nums`}
@@ -563,6 +589,8 @@ const columns = [
   { label: "Rate", className: "min-w-[88px]", sticky: false },
   { label: "MRP", className: "min-w-[88px]", sticky: false },
   { label: "GST", className: "min-w-[84px]", sticky: false },
+  { label: "Loose", className: "min-w-[64px]", sticky: false },
+  { label: "Per strip", className: "min-w-[88px]", sticky: false },
   { label: "Amount", className: "min-w-[96px] text-right", sticky: false },
   { label: "", className: "min-w-[88px]", sticky: false },
 ];

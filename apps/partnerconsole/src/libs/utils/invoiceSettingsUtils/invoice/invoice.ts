@@ -4,6 +4,9 @@ export type InvoiceLine = {
   batchNo: string;
   expiry: string;
   qty: number;
+  looseQty?: number;
+  loosePrice?: number;
+  looseMrp?: number;
   mrp: number;
   price: number;
   gst: number;
@@ -74,15 +77,15 @@ export function computeInvoice(
   discount = 0,
   adjustments: InvoiceAdjustments = {},
 ): InvoiceTotals {
-  const gross = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const mrpTotal = items.reduce((sum, item) => sum + item.mrp * item.qty, 0);
+  const gross = items.reduce((sum, item) => sum + invoiceLineNet(item), 0);
+  const mrpTotal = items.reduce((sum, item) => sum + invoiceLineMrp(item), 0);
   const discountApplied = Math.min(Math.max(discount, 0), gross);
   const charges = round2(adjustments.charges ?? 0);
   const net = gross - discountApplied + charges;
   const keptShare = gross > 0 ? (gross - discountApplied) / gross : 1;
   const inclusiveByRate = new Map<number, number>();
   for (const item of items) {
-    const lineAfterDiscount = item.price * item.qty * keptShare;
+    const lineAfterDiscount = invoiceLineNet(item) * keptShare;
     inclusiveByRate.set(item.gst, (inclusiveByRate.get(item.gst) ?? 0) + lineAfterDiscount);
   }
   const lines: TaxLine[] = [];
@@ -107,6 +110,14 @@ export function computeInvoice(
     savings: mrpTotal - gross + discountApplied,
     lines,
   };
+}
+
+export function invoiceLineNet(item: InvoiceLine): number {
+  return item.price * item.qty + (item.loosePrice ?? 0) * (item.looseQty ?? 0);
+}
+
+export function invoiceLineMrp(item: InvoiceLine): number {
+  return item.mrp * item.qty + (item.looseMrp ?? 0) * (item.looseQty ?? 0);
 }
 
 export function round2(value: number) {

@@ -24,6 +24,8 @@ const posted: PostedBill = {
       batchNo: "B1",
       expiry: "2027-06",
       qty: 1,
+      looseQty: 3,
+      looseUnitPrice: "3.00",
       mrp: "30.00",
       unitPrice: "30.00",
       gst: 12,
@@ -38,8 +40,10 @@ const posted: PostedBill = {
       batchNo: "B2",
       expiry: "2027-07",
       qty: 1,
+      looseQty: 1,
+      looseUnitPrice: "1.00",
       mrp: "10.00",
-      unitPrice: "10.00",
+      unitPrice: "0.00",
       gst: 5,
       hsn: "3004",
       offerId: null,
@@ -98,6 +102,7 @@ describe("PostedInvoice", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
+    expect(screen.getByText("1 + 3")).toBeTruthy();
     expect(document.querySelector(".print-area")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(print).toHaveBeenCalled();

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { downloadSample, parsePurchaseCsv } from ".";
+import { downloadSample, draftFromCsv, parsePurchaseCsv } from ".";
 
 const sample = `product_id,batch_no,expiry,qty,free,rate,mrp,gst
 DRS091817,MLB24D0650,2027-08,20,2,18.27,22.84,12
@@ -125,5 +125,30 @@ P
     expect(create).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith("blob:sample");
+  });
+
+  it("keeps a file without loose columns sealed and rejects a loose row without a pack", () => {
+    expect(parsePurchaseCsv(sample).lines[0]).toMatchObject({ sellLoose: false, unitsPerPack: "" });
+    const loose =
+      parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
+DR100,B1,2027-06,1,0,10,12,12,true,
+`);
+    expect(loose.lines).toEqual([]);
+    expect(loose.issues).toEqual([{ line: 2, message: "Tablets per strip must be from 2 to 999" }]);
+    const packed =
+      parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
+DR100,B1,2027-06,1,0,10,12,12,yes,10
+`);
+    expect(packed.issues).toEqual([]);
+    expect(packed.lines[0]).toMatchObject({ sellLoose: true, unitsPerPack: "10" });
+    const numbered =
+      parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
+DR100,B1,2027-06,1,0,10,12,12,1,8
+`);
+    expect(numbered.lines[0]).toMatchObject({ sellLoose: true, unitsPerPack: "8" });
+    expect(draftFromCsv(numbered.lines[0]!, "Crocin").unitsPerPack).toBe("8");
+    expect(draftFromCsv({ ...numbered.lines[0]!, sellLoose: false }, "Crocin").unitsPerPack).toBe(
+      "",
+    );
   });
 });

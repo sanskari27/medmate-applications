@@ -12,6 +12,8 @@ export type PostedLine = {
   offerId: string | null;
   offerTitle: string | null;
   discount: string;
+  looseQty?: number;
+  looseUnitPrice?: string | null;
 };
 
 export type PostedBill = {
