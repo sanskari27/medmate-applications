@@ -131,6 +131,9 @@ public class AuthService {
     }
     if (!("customer".equals(type) || "rider".equals(type))
         && !accounts.existsByPhoneAndAccountType(phone, type)) {
+      if ("pharmacy".equals(type)) {
+        throw ApiException.notFound("No account uses this phone number. Sign up to continue.");
+      }
       return new OtpMode("otp");
     }
     return dispatch(phone, type, purpose, clientIp);

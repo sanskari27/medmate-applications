@@ -385,7 +385,9 @@ class AuthServiceTest {
 
     when(pins.findById(owner.getId())).thenReturn(Optional.empty());
     when(accounts.existsByPhoneAndAccountType("+919800000001", "pharmacy")).thenReturn(false);
-    assertThat(auth.send("9800000001", "pharmacy", "login", null).mode()).isEqualTo("otp");
+    assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "login", null))
+        .hasMessage("No account uses this phone number. Sign up to continue.");
+    when(accounts.existsByPhoneAndAccountType("+919800000001", "pharmacy")).thenReturn(true);
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
         .thenReturn(Optional.of(owner));
     assertThat(auth.send("9800000001", "pharmacy", "login", null).mode()).isEqualTo("otp");

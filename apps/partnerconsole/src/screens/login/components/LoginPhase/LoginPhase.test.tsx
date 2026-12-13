@@ -68,13 +68,14 @@ function stub(handler: (url: string) => Response | Promise<Response>) {
 function renderPhase(mode: "login" | "signup" = "login", role: PharmacyPortalRole = "owner") {
   const onRole = vi.fn();
   const onBack = vi.fn();
+  const onSignUp = vi.fn();
   const store = createAppStore();
   render(
     <Provider store={store}>
-      <LoginPhase mode={mode} role={role} onRole={onRole} onBack={onBack} />
+      <LoginPhase mode={mode} role={role} onRole={onRole} onBack={onBack} onSignUp={onSignUp} />
     </Provider>,
   );
-  return { onRole, onBack, store };
+  return { onRole, onBack, onSignUp, store };
 }
 
 afterEach(() => {
@@ -190,6 +191,31 @@ describe("LoginPhase", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Log in/ }));
     expect(await screen.findByText(/staff account/)).toBeTruthy();
+  });
+
+  it("asks an unknown number to sign up and does not open the code step", async () => {
+    stub((url) => {
+      if (url.includes("/auth/otp/send")) {
+        return json(
+          {
+            success: false,
+            message: "No account uses this phone number. Sign up to continue.",
+            code: "NOT_FOUND",
+          },
+          404,
+        );
+      }
+      return json({});
+    });
+    const { onSignUp } = renderPhase();
+    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "6205667548" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(
+      await screen.findByText("No account uses this phone number. Sign up to continue."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("6-digit OTP")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    expect(onSignUp).toHaveBeenCalled();
   });
 
   it("sends a signup code and blocks an owner number", async () => {

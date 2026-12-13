@@ -83,8 +83,9 @@ class IdentityFlowIT {
   void unknownLoginDoesNotRevealTheAccount() throws Exception {
     String phone = phone();
     mvc.perform(jsonPost("/auth/otp/send", otp(phone, "pharmacy", "login")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.mode").value("otp"));
+        .andExpect(status().isNotFound())
+        .andExpect(
+            jsonPath("$.message").value("No account uses this phone number. Sign up to continue."));
     assertThat(sms.lastCode(phone, "login")).isNull();
     mvc.perform(jsonPost("/auth/otp/verify", verifyBody(phone, "pharmacy", "login", "000000")))
         .andExpect(status().isUnauthorized())

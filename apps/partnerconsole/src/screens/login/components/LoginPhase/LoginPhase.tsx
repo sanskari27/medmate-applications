@@ -15,16 +15,20 @@ import {
 } from "@/libs/utils/authUtils/auth.schema";
 import type { FieldFault } from "@/libs/utils/authUtils/auth.types";
 
+const SIGN_UP = "No account uses this phone number. Sign up to continue.";
+
 export function LoginPhase({
   mode,
   role,
   onRole,
   onBack,
+  onSignUp,
 }: {
   mode: "login" | "signup";
   role: PharmacyPortalRole;
   onRole: (role: PharmacyPortalRole) => void;
   onBack: () => void;
+  onSignUp: () => void;
 }) {
   const auth = useAuthActions();
   const otpRef = useRef<HTMLInputElement>(null);
@@ -188,6 +192,15 @@ export function LoginPhase({
           >
             Continue <IconArrowRight size={16} />
           </Button>
+          {mode === "login" && fault?.field === "phone" && fault.message === SIGN_UP ? (
+            <Button
+              variant="link"
+              className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+              onClick={onSignUp}
+            >
+              Sign up
+            </Button>
+          ) : null}
         </Stack>
       ) : null}
       {pinMode && !otpSent ? (

@@ -258,7 +258,13 @@ export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
             <IntroPhase slide={slide} onPick={pickSlide} onStart={start} onLogin={login} />
           ) : null}
           {phase === "login" || phase === "signup" ? (
-            <LoginPhase mode={phase} role={role} onRole={setRole} onBack={backToIntro} />
+            <LoginPhase
+              mode={phase}
+              role={role}
+              onRole={setRole}
+              onBack={backToIntro}
+              onSignUp={start}
+            />
           ) : null}
         </Stack>
       </Stack>
