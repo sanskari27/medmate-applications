@@ -1,16 +1,10 @@
--- Medicine catalog. Own Flyway history, starting at V1. Not the pharmacy database.
--- pg_trgm is created here so a new database can build the search indexes.
+-- Drug and OTC/FMCG catalog. Catalog Flyway applies this file to medicine_data.
+-- Statements are idempotent so an existing populated database only records this version.
+-- pg_trgm is created outside Flyway. Rows may also be loaded outside this application.
 
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
-CREATE TABLE catalog_product (
-  product_id text PRIMARY KEY
-);
-
-CREATE TABLE drugs (
-  product_id text PRIMARY KEY REFERENCES catalog_product (product_id),
+CREATE TABLE IF NOT EXISTS drugs (
+  product_id text PRIMARY KEY,
   product_name text NOT NULL,
-  display_name text,
   marketer_name text,
   marketer_address text,
   medicine_type text,
@@ -29,14 +23,10 @@ CREATE TABLE drugs (
   storage text,
   how_it_works text,
   country_of_origin text,
-  source_file text,
-  created_by uuid NOT NULL,
-  created_at timestamptz NOT NULL,
-  updated_by uuid NOT NULL,
-  updated_at timestamptz NOT NULL
+  source_file text
 );
 
-CREATE TABLE drug_ingredients (
+CREATE TABLE IF NOT EXISTS drug_ingredients (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   name text NOT NULL,
@@ -46,7 +36,7 @@ CREATE TABLE drug_ingredients (
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_safety (
+CREATE TABLE IF NOT EXISTS drug_safety (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   topic text NOT NULL,
@@ -55,7 +45,7 @@ CREATE TABLE drug_safety (
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_facts (
+CREATE TABLE IF NOT EXISTS drug_facts (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   label text NOT NULL,
@@ -63,21 +53,21 @@ CREATE TABLE drug_facts (
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_uses (
+CREATE TABLE IF NOT EXISTS drug_uses (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   use_text text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_side_effects (
+CREATE TABLE IF NOT EXISTS drug_side_effects (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   effect text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_questions (
+CREATE TABLE IF NOT EXISTS drug_questions (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   question text NOT NULL,
@@ -85,7 +75,7 @@ CREATE TABLE drug_questions (
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_interactions (
+CREATE TABLE IF NOT EXISTS drug_interactions (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   drug text,
@@ -97,31 +87,21 @@ CREATE TABLE drug_interactions (
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_images (
+CREATE TABLE IF NOT EXISTS drug_images (
   product_id text NOT NULL REFERENCES drugs (product_id),
   position integer NOT NULL,
   url text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE drug_categories (
-  product_id text NOT NULL REFERENCES drugs (product_id),
-  position integer NOT NULL,
-  segment text NOT NULL,
-  PRIMARY KEY (product_id, position)
-);
+CREATE INDEX IF NOT EXISTS drugs_product_name_trgm ON drugs USING gin (product_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS drugs_marketer_name_trgm ON drugs USING gin (marketer_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS drugs_medicine_type_trgm ON drugs USING gin (medicine_type gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS drugs_product_form_trgm ON drugs USING gin (product_form gin_trgm_ops);
 
-CREATE INDEX drugs_product_name_id ON drugs (product_name, product_id);
-CREATE INDEX drugs_product_name_trgm ON drugs USING gin (product_name gin_trgm_ops);
-CREATE INDEX drugs_display_name_trgm ON drugs USING gin (display_name gin_trgm_ops);
-CREATE INDEX drugs_marketer_name_trgm ON drugs USING gin (marketer_name gin_trgm_ops);
-CREATE INDEX drugs_medicine_type_trgm ON drugs USING gin (medicine_type gin_trgm_ops);
-CREATE INDEX drugs_product_form_trgm ON drugs USING gin (product_form gin_trgm_ops);
-
-CREATE TABLE otc_fmcg (
-  product_id text PRIMARY KEY REFERENCES catalog_product (product_id),
+CREATE TABLE IF NOT EXISTS otc_fmcg (
+  product_id text PRIMARY KEY,
   product_name text,
-  display_name text,
   marketing_company text,
   type text,
   packaging text,
@@ -136,59 +116,53 @@ CREATE TABLE otc_fmcg (
   country_of_origin text,
   marketer_name text,
   marketer_address text,
-  source_file text,
-  created_by uuid NOT NULL,
-  created_at timestamptz NOT NULL,
-  updated_by uuid NOT NULL,
-  updated_at timestamptz NOT NULL
+  source_file text
 );
 
-CREATE TABLE otc_fmcg_categories (
+CREATE TABLE IF NOT EXISTS otc_fmcg_categories (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   segment text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE otc_fmcg_highlights (
+CREATE TABLE IF NOT EXISTS otc_fmcg_highlights (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   highlight text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE otc_fmcg_ingredients (
+CREATE TABLE IF NOT EXISTS otc_fmcg_ingredients (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   ingredient text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE otc_fmcg_benefits (
+CREATE TABLE IF NOT EXISTS otc_fmcg_benefits (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   benefit text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE otc_fmcg_safety (
+CREATE TABLE IF NOT EXISTS otc_fmcg_safety (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   safety_text text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE TABLE otc_fmcg_images (
+CREATE TABLE IF NOT EXISTS otc_fmcg_images (
   product_id text NOT NULL REFERENCES otc_fmcg (product_id),
   position integer NOT NULL,
   url text NOT NULL,
   PRIMARY KEY (product_id, position)
 );
 
-CREATE INDEX otc_fmcg_product_name_id ON otc_fmcg (product_name, product_id);
-CREATE INDEX otc_fmcg_product_name_trgm ON otc_fmcg USING gin (product_name gin_trgm_ops);
-CREATE INDEX otc_fmcg_display_name_trgm ON otc_fmcg USING gin (display_name gin_trgm_ops);
-CREATE INDEX otc_fmcg_marketer_name_trgm ON otc_fmcg USING gin (marketer_name gin_trgm_ops);
-CREATE INDEX otc_fmcg_marketing_company_trgm ON otc_fmcg USING gin (marketing_company gin_trgm_ops);
-CREATE INDEX otc_fmcg_type_trgm ON otc_fmcg USING gin (type gin_trgm_ops);
-CREATE INDEX otc_fmcg_product_form_trgm ON otc_fmcg USING gin (product_form gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS otc_fmcg_product_name_trgm ON otc_fmcg USING gin (product_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS otc_fmcg_marketer_name_trgm ON otc_fmcg USING gin (marketer_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS otc_fmcg_marketing_company_trgm ON otc_fmcg USING gin (marketing_company gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS otc_fmcg_type_trgm ON otc_fmcg USING gin (type gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS otc_fmcg_product_form_trgm ON otc_fmcg USING gin (product_form gin_trgm_ops);

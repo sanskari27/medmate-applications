@@ -3,6 +3,6 @@ import { API_PRODUCTION_ORIGIN } from "./api.constants";
 
 describe("api constants", () => {
   it("points production at the pharmacy server", () => {
-    expect(API_PRODUCTION_ORIGIN).toBe("https://pharmacy-server.medmate.in");
+    expect(API_PRODUCTION_ORIGIN).toBe("https://pharmacy-crm.medmate.in");
   });
 });

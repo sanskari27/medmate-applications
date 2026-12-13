@@ -495,7 +495,7 @@ describe("apiBaseUrl", () => {
     vi.stubEnv("DEV", false);
     vi.stubEnv("VITEST", "");
     vi.stubEnv("VITE_API_BASE_URL", "");
-    expect(apiBaseUrl()).toBe("https://pharmacy-server.medmate.in");
+    expect(apiBaseUrl()).toBe("https://pharmacy-crm.medmate.in");
   });
 
   it("keeps a relative path when the dev proxy has no origin", async () => {

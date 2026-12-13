@@ -25,8 +25,9 @@ FROM source AS unit
 RUN npm run unit
 
 FROM source AS build
+ARG VITE_API_BASE_URL=https://pharmacy-crm.medmate.in
 ENV VITE_SITE_URL=https://admin.medmate.in
-ENV VITE_API_BASE_URL=https://pharmacy-server.medmate.in
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

@@ -229,6 +229,7 @@ services:
       target: runtime
       args:
         VITE_GOOGLE_MAPS_API_KEY: \${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_API_BASE_URL: \${VITE_API_BASE_URL:-https://pharmacy-crm.medmate.in}
     image: medmate-${name}
     restart: unless-stopped
     env_file:

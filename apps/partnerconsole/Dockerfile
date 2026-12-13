@@ -26,8 +26,9 @@ RUN npm run unit
 
 FROM source AS build
 ARG VITE_GOOGLE_MAPS_API_KEY=
+ARG VITE_API_BASE_URL=https://pharmacy-crm.medmate.in
 ENV VITE_SITE_URL=https://partnerconsole.medmate.in
-ENV VITE_API_BASE_URL=https://pharmacy-server.medmate.in
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
 RUN npm run build
 

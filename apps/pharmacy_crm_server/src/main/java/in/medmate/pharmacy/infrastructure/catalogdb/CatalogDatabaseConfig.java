@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import in.medmate.pharmacy.infrastructure.persistence.DatabaseUrls.JdbcTarget;
 import in.medmate.pharmacy.infrastructure.persistence.PharmacyJpaConfig;
 import java.time.Duration;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -52,6 +53,8 @@ public class CatalogDatabaseConfig {
             .dataSource(dataSource)
             .locations("classpath:db/catalog")
             .baselineOnMigrate(false)
+            // V3 builds indexes concurrently. A transactional lock makes that wait forever.
+            .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
             .load();
     return new org.springframework.boot.autoconfigure.flyway.FlywayMigrationInitializer(flyway);
   }

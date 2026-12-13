@@ -35,6 +35,7 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
       || su postgres -c "createdb pharmacy_crm_server"; \
     su postgres -c "psql -tc \"SELECT 1 FROM pg_database WHERE datname = 'pharmacy_crm_catalog'\"" | grep -q 1 \
       || su postgres -c "createdb pharmacy_crm_catalog"; \
+    su postgres -c "psql -d pharmacy_crm_catalog -c \"CREATE EXTENSION IF NOT EXISTS pg_trgm\""; \
     SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:5432/pharmacy_crm_server" \
     SPRING_DATASOURCE_USERNAME=postgres \
     SPRING_DATASOURCE_PASSWORD=postgres \
