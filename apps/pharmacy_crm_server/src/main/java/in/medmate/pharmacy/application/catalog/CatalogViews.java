@@ -14,6 +14,7 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.Safety;
 import in.medmate.pharmacy.domain.catalog.Drug;
 import in.medmate.pharmacy.domain.catalog.Fmcg;
 import in.medmate.pharmacy.domain.catalog.MoneyText;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class CatalogViews {
@@ -72,10 +73,10 @@ public final class CatalogViews {
         drug.getStorage(),
         drug.getHowItWorks(),
         drug.getCountryOfOrigin(),
-        List.copyOf(drug.getCategories()),
-        List.copyOf(drug.getUses()),
-        List.copyOf(drug.getSideEffects()),
-        List.copyOf(drug.getImages()),
+        texts(drug.getCategories()),
+        texts(drug.getUses()),
+        texts(drug.getSideEffects()),
+        texts(drug.getImages()),
         ingredients(drug),
         safety(drug),
         facts(drug),
@@ -107,10 +108,10 @@ public final class CatalogViews {
         drug.getHowItWorks(),
         drug.getCountryOfOrigin(),
         drug.getSourceFile(),
-        List.copyOf(drug.getCategories()),
-        List.copyOf(drug.getUses()),
-        List.copyOf(drug.getSideEffects()),
-        List.copyOf(drug.getImages()),
+        texts(drug.getCategories()),
+        texts(drug.getUses()),
+        texts(drug.getSideEffects()),
+        texts(drug.getImages()),
         ingredients(drug),
         safety(drug),
         facts(drug),
@@ -136,12 +137,12 @@ public final class CatalogViews {
         row.getDirectionsForUse(),
         row.getCountryOfOrigin(),
         row.getMarketerName(),
-        List.copyOf(row.getCategories()),
-        List.copyOf(row.getHighlights()),
-        List.copyOf(row.getIngredients()),
-        List.copyOf(row.getBenefits()),
-        List.copyOf(row.getSafety()),
-        List.copyOf(row.getImages()));
+        texts(row.getCategories()),
+        texts(row.getHighlights()),
+        texts(row.getIngredients()),
+        texts(row.getBenefits()),
+        texts(row.getSafety()),
+        texts(row.getImages()));
   }
 
   public static FmcgStaff staffFmcg(Fmcg row) {
@@ -164,48 +165,82 @@ public final class CatalogViews {
         row.getMarketerName(),
         row.getMarketerAddress(),
         row.getSourceFile(),
-        List.copyOf(row.getCategories()),
-        List.copyOf(row.getHighlights()),
-        List.copyOf(row.getIngredients()),
-        List.copyOf(row.getBenefits()),
-        List.copyOf(row.getSafety()),
-        List.copyOf(row.getImages()));
+        texts(row.getCategories()),
+        texts(row.getHighlights()),
+        texts(row.getIngredients()),
+        texts(row.getBenefits()),
+        texts(row.getSafety()),
+        texts(row.getImages()));
+  }
+
+  // A missing @OrderColumn slot is null. List.copyOf rejects that null.
+  private static List<String> texts(List<String> values) {
+    if (values == null || values.isEmpty()) {
+      return List.of();
+    }
+    ArrayList<String> copy = new ArrayList<>();
+    for (String value : values) {
+      if (value != null) {
+        copy.add(value);
+      }
+    }
+    return List.copyOf(copy);
   }
 
   private static List<Ingredient> ingredients(Drug drug) {
-    return drug.getIngredients().stream()
-        .map(
-            row -> new Ingredient(row.getName(), row.getStrength(), row.getAmount(), row.getUnit()))
-        .toList();
+    ArrayList<Ingredient> copy = new ArrayList<>();
+    for (var row : drug.getIngredients()) {
+      if (row != null) {
+        copy.add(new Ingredient(row.getName(), row.getStrength(), row.getAmount(), row.getUnit()));
+      }
+    }
+    return List.copyOf(copy);
   }
 
   private static List<Safety> safety(Drug drug) {
-    return drug.getSafety().stream()
-        .map(row -> new Safety(row.getTopic(), row.getLevel(), row.getDetail()))
-        .toList();
+    ArrayList<Safety> copy = new ArrayList<>();
+    for (var row : drug.getSafety()) {
+      if (row != null) {
+        copy.add(new Safety(row.getTopic(), row.getLevel(), row.getDetail()));
+      }
+    }
+    return List.copyOf(copy);
   }
 
   private static List<Fact> facts(Drug drug) {
-    return drug.getFacts().stream().map(row -> new Fact(row.getLabel(), row.getValue())).toList();
+    ArrayList<Fact> copy = new ArrayList<>();
+    for (var row : drug.getFacts()) {
+      if (row != null) {
+        copy.add(new Fact(row.getLabel(), row.getValue()));
+      }
+    }
+    return List.copyOf(copy);
   }
 
   private static List<Question> questions(Drug drug) {
-    return drug.getQuestions().stream()
-        .map(row -> new Question(row.getQuestion(), row.getAnswer()))
-        .toList();
+    ArrayList<Question> copy = new ArrayList<>();
+    for (var row : drug.getQuestions()) {
+      if (row != null) {
+        copy.add(new Question(row.getQuestion(), row.getAnswer()));
+      }
+    }
+    return List.copyOf(copy);
   }
 
   private static List<Interaction> interactions(Drug drug) {
-    return drug.getInteractions().stream()
-        .map(
-            row ->
-                new Interaction(
-                    row.getDrug(),
-                    row.getRoute(),
-                    row.getSeverity(),
-                    row.getOtherProduct(),
-                    row.getInteractsWith(),
-                    row.getDetail()))
-        .toList();
+    ArrayList<Interaction> copy = new ArrayList<>();
+    for (var row : drug.getInteractions()) {
+      if (row != null) {
+        copy.add(
+            new Interaction(
+                row.getDrug(),
+                row.getRoute(),
+                row.getSeverity(),
+                row.getOtherProduct(),
+                row.getInteractsWith(),
+                row.getDetail()));
+      }
+    }
+    return List.copyOf(copy);
   }
 }

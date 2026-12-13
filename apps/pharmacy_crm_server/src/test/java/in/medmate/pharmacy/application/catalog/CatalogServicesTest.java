@@ -308,6 +308,11 @@ class CatalogServicesTest {
     assertThat(json.writeValueAsString(page.drug().get(0)))
         .doesNotContain("marketerAddress", "sourceFile");
     assertThat(json.writeValueAsString(page.drug().get(0))).contains("\"package\":\"Strip\"");
+    drug.getUses().add(null);
+    drug.getIngredients().add(null);
+    int ingredients = drug.getIngredients().size() - 1;
+    assertThat(CatalogViews.publicDrug(drug).uses()).doesNotContainNull();
+    assertThat(CatalogViews.publicDrug(drug).ingredients()).hasSize(ingredients);
     assertThat(json.writeValueAsString(CatalogViews.staffDrug(drug)))
         .contains("marketerAddress", "sourceFile");
     assertThat(json.writeValueAsString(page.fmcg().get(0)))
