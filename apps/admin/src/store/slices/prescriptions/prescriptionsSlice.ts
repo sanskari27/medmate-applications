@@ -1,12 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { bindAsync } from "@/store/bindAsync";
 import { prescriptionsInitialState } from "./prescriptionsTypes";
-import {
-  decidePrescription,
-  fetchPrescription,
-  fetchPrescriptions,
-  searchPrescriptionMedicines,
-} from "./prescriptionsThunks";
+import { decidePrescription, fetchPrescriptions } from "./prescriptionsThunks";
 
 const slice = createSlice({
   name: "prescriptions",
@@ -18,18 +13,6 @@ const slice = createSlice({
         state.listArgs = arg;
       },
     });
-    bindAsync(
-      builder,
-      fetchPrescription,
-      (state) => state.detail,
-      "Could not load this prescription",
-    );
-    bindAsync(
-      builder,
-      searchPrescriptionMedicines,
-      (state) => state.medicines,
-      "Could not search medicines",
-    );
     bindAsync(
       builder,
       decidePrescription,

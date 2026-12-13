@@ -1,18 +1,23 @@
 import type { PostedBill } from "@/libs/utils/billingUtils/posted";
 import { request } from "@/services/http";
 
+export type Tender = "cash" | "udhaar" | "card" | "upi" | "cod";
+
+export type BillDiscount = { type: "none" | "percent" | "flat"; value: string };
+
 export type BillPayload = {
   patientName: string;
   patientPhone: string;
   prescribedBy: string;
   prescriptionNumber: string;
-  payMode: "cash" | "credit";
-  discount: { type: "none" | "percent" | "flat"; value: number };
+  tender: Tender;
+  tenderReference?: string;
+  discount: BillDiscount;
   lines: {
     productId: string;
     batchNo: string;
     qty: number;
-    discount: { type: "none" | "percent" | "flat"; value: number };
+    discount: BillDiscount;
   }[];
 };
 

@@ -1,5 +1,7 @@
 # Pharmacy server module documentation
 
+The rebuild target is [PHARMACY_SERVER_REFACTOR_ARCHITECTURE.md](../architecture/PHARMACY_SERVER_REFACTOR_ARCHITECTURE.md). This folder is the as-is evidence that document relies on.
+
 Evidence date: 2026-12-08. This folder describes what `apps/pharmacy_server` does. The claims in the module documents were sampled against the code: 2,037 claims checked, 2,037 matched, accuracy 100% (`_verification-report.md`). That sample is 1,769 citations, 25.17% of 7,027, plus all 268 section-4 route headings.
 
 The process is one Spring Boot 3.5.6 application on Java 21. The runnable module is `pharmacy_server_app`. It component-scans `in.medmate.pharmacy_server`, so every feature module on the classpath registers its own controllers. There is no second deployable and no Spring Modulith registry. Parent reactor: `apps/pharmacy_server/pom.xml:20-48`. Entry class: `apps/pharmacy_server/pharmacy_server_app/src/main/java/in/medmate/pharmacy_server/MedmateServerApplication.java`.
@@ -55,9 +57,6 @@ Owner is not discoverable. The repo has no `CODEOWNERS` file, and these document
 | reports | 23 named reports and CSV export | M | 0/4/13/7 | [reports.md](reports.md) |
 | dashboard | Pharmacy home figures | L | 0/5/8/6 | [dashboard.md](dashboard.md) |
 | leads | Public lead form and staff follow-up | L | 0/0/4/8 | [leads.md](leads.md) |
-| departments | Department master for hospital pharmacies | L | 0/0/2/10 | [departments.md](departments.md) |
-| wards | Wards and admissions | M | 0/1/8/11 | [wards.md](wards.md) |
-| doctors | Doctor master, photo, and documents | M | 0/1/9/8 | [doctors.md](doctors.md) |
 | oversight | Fleet and per-pharmacy insights for platform staff | M | 0/1/7/4 | [oversight.md](oversight.md) |
 | prep | Inventory preparation sheets and CSV export | L | 0/0/5/7 | [prep.md](prep.md) |
 | customer | Profile, addresses, wallet, nearby pharmacies, shelf, app sections | H | 0/3/11/5 | [customer.md](customer.md) |

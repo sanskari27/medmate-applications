@@ -1,0 +1,41 @@
+meta {
+  name: Request cash-out
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/wallet/cashout
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "amount": "20.00"
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.id) {
+    bru.setVar("cashoutId", res.body.data.id)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq requested
+}
+
+docs {
+  Status starts at requested. An admin marks it paid or rejected. Rejected returns the rupees.
+}

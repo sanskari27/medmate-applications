@@ -1,0 +1,32 @@
+meta {
+  name: Rename prep sheet
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/inventory-prep/{{listId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "City opening stock"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.list.name: eq City opening stock
+}

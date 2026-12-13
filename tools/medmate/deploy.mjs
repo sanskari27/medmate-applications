@@ -1,207 +1,226 @@
-import { execFileSync } from "node:child_process";
-import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { orderedGates, validateConfig } from "./config.mjs";
-import { mergeEnvLines } from "./env.mjs";
-import { assertDomainPointsHere, publicIpv4 } from "./dns.mjs";
+import { execFileSync } from 'node:child_process';
+import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { orderedGates, validateConfig } from './config.mjs';
+import { assertDomainPointsHere, publicIpv4 } from './dns.mjs';
+import { mergeEnvLines } from './env.mjs';
 
-const RESOLVERS = ["1.1.1.1", "8.8.8.8"];
-const CADDY_SITES = "/opt/stack/caddy/sites";
-const CREATE_DB = "/opt/stack/postgres/create-app-db.sh";
-const DB_ENV_DIR = "/opt/stack/postgres/apps";
-const STORAGE_ENV_DIR = "/opt/stack/storage/apps";
+const RESOLVERS = ['1.1.1.1', '8.8.8.8'];
+const CADDY_SITES = '/opt/stack/caddy/sites';
+const CREATE_DB = '/opt/stack/postgres/create-app-db.sh';
+const DB_ENV_DIR = '/opt/stack/postgres/apps';
+const STORAGE_ENV_DIR = '/opt/stack/storage/apps';
 
 export async function loadApps(repoRoot) {
-  const appsDir = path.join(repoRoot, "apps");
-  let entries = [];
-  try {
-    entries = await readdir(appsDir, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return [];
-    throw error;
-  }
-  const apps = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const configPath = path.join(appsDir, entry.name, "medmate.json");
-    try {
-      await access(configPath);
-    } catch {
-      throw new Error(`${entry.name} has no medmate.json`);
-    }
-    const config = JSON.parse(await readFile(configPath, "utf8"));
-    const errors = validateConfig(config, entry.name);
-    if (errors.length > 0) {
-      throw new Error(`${configPath}:\n- ${errors.join("\n- ")}`);
-    }
-    apps.push({ directory: path.join(appsDir, entry.name), config });
-  }
-  const domains = new Map();
-  for (const app of apps) {
-    const previous = domains.get(app.config.domain);
-    if (previous) {
-      throw new Error(
-        `${app.config.name} and ${previous} both use ${app.config.domain}`,
-      );
-    }
-    domains.set(app.config.domain, app.config.name);
-  }
-  return apps;
+	const appsDir = path.join(repoRoot, 'apps');
+	let entries = [];
+	try {
+		entries = await readdir(appsDir, { withFileTypes: true });
+	} catch (error) {
+		if (error.code === 'ENOENT') return [];
+		throw error;
+	}
+	const apps = [];
+	for (const entry of entries) {
+		if (!entry.isDirectory()) continue;
+		const configPath = path.join(appsDir, entry.name, 'medmate.json');
+		try {
+			await access(configPath);
+		} catch {
+			throw new Error(`${entry.name} has no medmate.json`);
+		}
+		const config = JSON.parse(await readFile(configPath, 'utf8'));
+		const errors = validateConfig(config, entry.name);
+		if (errors.length > 0) {
+			throw new Error(`${configPath}:\n- ${errors.join('\n- ')}`);
+		}
+		apps.push({ directory: path.join(appsDir, entry.name), config });
+	}
+	const domains = new Map();
+	for (const app of apps) {
+		const previous = domains.get(app.config.domain);
+		if (previous) {
+			throw new Error(
+				`${app.config.name} and ${previous} both use ${app.config.domain}`,
+			);
+		}
+		domains.set(app.config.domain, app.config.name);
+	}
+	return apps;
 }
 
 export async function deploy(repoRoot) {
-  const apps = await loadApps(repoRoot);
-  if (apps.length === 0) {
-    console.log("No apps to deploy.");
-    return;
-  }
-  const address = publicIpv4();
-  for (const app of apps) {
-    assertDomainPointsHere(app.config.domain, RESOLVERS, address);
-    console.log(`${app.config.domain} points at ${address}`);
-  }
-  for (const app of apps) {
-    for (const gate of orderedGates(app.config.qualityGates)) {
-      console.log(`Running ${app.config.name}:${gate}`);
-      execFileSync("pnpm", ["exec", "nx", "run", `${app.config.name}:${gate}`], {
-        cwd: repoRoot,
-        stdio: "inherit",
-      });
-    }
-  }
-  for (const app of apps) {
-    if (app.config.database) await ensureDatabase(repoRoot, app.config.name);
-    await ensureStorage(repoRoot, app.config.name);
-    await writeCompose(app);
-    removeLegacyContainer(app.config.name);
-    // Every compose file lives in apps/<app>/.medmate. Without -p, Compose
-    // names that project "medmate" for every app, and --remove-orphans
-    // deletes the other apps.
-    const secretFile = path.join(repoRoot, ".secrets", `${app.config.name}.env`);
-    const composeArgs = [
-      "compose",
-      "-p",
-      app.config.name,
-      "-f",
-      composePath(app),
-    ];
-    try {
-      await access(secretFile);
-      composeArgs.push("--env-file", secretFile);
-    } catch {
-      // App may have no secrets yet.
-    }
-    composeArgs.push("up", "-d", "--build", "--remove-orphans");
-    execFileSync("docker", composeArgs, { cwd: repoRoot, stdio: "inherit" });
-    await writeCaddySite(app.config);
-  }
-  execFileSync(
-    "docker",
-    ["exec", "caddy-caddy-1", "caddy", "reload", "--config", "/etc/caddy/Caddyfile"],
-    { stdio: "inherit" },
-  );
-  console.log(`Deployed ${apps.map((app) => app.config.name).join(", ")}`);
+	const apps = await loadApps(repoRoot);
+	if (apps.length === 0) {
+		console.log('No apps to deploy.');
+		return;
+	}
+	const address = publicIpv4();
+	for (const app of apps) {
+		assertDomainPointsHere(app.config.domain, RESOLVERS, address);
+		console.log(`${app.config.domain} points at ${address}`);
+	}
+	for (const app of apps) {
+		for (const gate of orderedGates(app.config.qualityGates)) {
+			console.log(`Running ${app.config.name}:${gate}`);
+			execFileSync(
+				'pnpm',
+				['exec', 'nx', 'run', `${app.config.name}:${gate}`],
+				{
+					cwd: repoRoot,
+					stdio: 'inherit',
+				},
+			);
+		}
+	}
+	for (const app of apps) {
+		if (app.config.database) await ensureDatabase(repoRoot, app.config.name);
+		await ensureStorage(repoRoot, app.config.name);
+		await writeCompose(app);
+		removeLegacyContainer(app.config.name);
+		// Every compose file lives in apps/<app>/.medmate. Without -p, Compose
+		// names that project "medmate" for every app, and --remove-orphans
+		// deletes the other apps.
+		const secretFile = path.join(
+			repoRoot,
+			'.secrets',
+			`${app.config.name}.env`,
+		);
+		const composeArgs = [
+			'compose',
+			'-p',
+			app.config.name,
+			'-f',
+			composePath(app),
+		];
+		try {
+			await access(secretFile);
+			composeArgs.push('--env-file', secretFile);
+		} catch {
+			// App may have no secrets yet.
+		}
+		composeArgs.push('up', '-d', '--build', '--remove-orphans');
+		execFileSync('docker', composeArgs, { cwd: repoRoot, stdio: 'inherit' });
+		await writeCaddySite(app.config);
+	}
+	execFileSync(
+		'docker',
+		[
+			'exec',
+			'caddy-caddy-1',
+			'caddy',
+			'reload',
+			'--config',
+			'/etc/caddy/Caddyfile',
+		],
+		{ stdio: 'inherit' },
+	);
+	console.log(`Deployed ${apps.map((app) => app.config.name).join(', ')}`);
 }
 
 async function ensureDatabase(repoRoot, name) {
-  const dbEnv = path.join(DB_ENV_DIR, `${name}.env`);
-  try {
-    await access(dbEnv);
-  } catch {
-    execFileSync(CREATE_DB, [name], { stdio: "inherit" });
-  }
-  const created = await readFile(dbEnv, "utf8");
-  const url = created.match(/^DATABASE_URL=(.*)$/m)?.[1];
-  if (!url) throw new Error(`${dbEnv} does not contain DATABASE_URL`);
-  const secret = path.join(repoRoot, ".secrets", `${name}.env`);
-  await mkdir(path.dirname(secret), { recursive: true, mode: 0o700 });
-  let current = "";
-  try {
-    current = await readFile(secret, "utf8");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-  if (!/^DATABASE_URL=/m.test(current)) {
-    const next = `${current.trim()}${current.trim() ? "\n" : ""}DATABASE_URL=${url}\n`;
-    await writeFile(secret, next, { mode: 0o600 });
-  }
+	const dbEnv = path.join(DB_ENV_DIR, `${name}.env`);
+	try {
+		await access(dbEnv);
+	} catch {
+		execFileSync(CREATE_DB, [name], { stdio: 'inherit' });
+	}
+	const created = await readFile(dbEnv, 'utf8');
+	const url = created.match(/^DATABASE_URL=(.*)$/m)?.[1];
+	if (!url) throw new Error(`${dbEnv} does not contain DATABASE_URL`);
+	const secret = path.join(repoRoot, '.secrets', `${name}.env`);
+	await mkdir(path.dirname(secret), { recursive: true, mode: 0o700 });
+	let current = '';
+	try {
+		current = await readFile(secret, 'utf8');
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error;
+	}
+	if (!/^DATABASE_URL=/m.test(current)) {
+		const next = `${current.trim()}${current.trim() ? '\n' : ''}DATABASE_URL=${url}\n`;
+		await writeFile(secret, next, { mode: 0o600 });
+	}
 }
 
 async function ensureStorage(repoRoot, name) {
-  const source = path.join(STORAGE_ENV_DIR, `${name}.env`);
-  let incoming = "";
-  try {
-    incoming = await readFile(source, "utf8");
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  const secret = path.join(repoRoot, ".secrets", `${name}.env`);
-  await mkdir(path.dirname(secret), { recursive: true, mode: 0o700 });
-  let current = "";
-  try {
-    current = await readFile(secret, "utf8");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-  const next = mergeEnvLines(current, incoming);
-  if (next !== current && next !== `${current.trim()}\n`) {
-    await writeFile(secret, next, { mode: 0o600 });
-  }
+	const source = path.join(STORAGE_ENV_DIR, `${name}.env`);
+	let incoming = '';
+	try {
+		incoming = await readFile(source, 'utf8');
+	} catch (error) {
+		if (error.code === 'ENOENT') return;
+		throw error;
+	}
+	const secret = path.join(repoRoot, '.secrets', `${name}.env`);
+	await mkdir(path.dirname(secret), { recursive: true, mode: 0o700 });
+	let current = '';
+	try {
+		current = await readFile(secret, 'utf8');
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error;
+	}
+	const next = mergeEnvLines(current, incoming);
+	if (next !== current && next !== `${current.trim()}\n`) {
+		await writeFile(secret, next, { mode: 0o600 });
+	}
 }
 
 function removeLegacyContainer(name) {
-  try {
-    execFileSync("docker", ["rm", "-f", `medmate-${name}-1`], { stdio: "ignore" });
-  } catch {
-    // The shared Compose project is already gone.
-  }
+	try {
+		execFileSync('docker', ['rm', '-f', `medmate-${name}-1`], {
+			stdio: 'ignore',
+		});
+	} catch {
+		// The shared Compose project is already gone.
+	}
 }
 
 function composePath(app) {
-  return path.join(app.directory, ".medmate", "compose.yaml");
+	return path.join(app.directory, '.medmate', 'compose.yaml');
 }
 
 export function composeBuild(dockerCwd, name) {
-  // The compose file lives in apps/<app>/.medmate. A repo-root Docker build is three levels up.
-  if (dockerCwd === "." || dockerCwd === "") {
-    return { context: "../../..", dockerfile: `apps/${name}/Dockerfile` };
-  }
-  return { context: "..", dockerfile: "Dockerfile" };
+	// The compose file lives in apps/<app>/.medmate. A repo-root Docker build is three levels up.
+	if (dockerCwd === '.' || dockerCwd === '') {
+		return { context: '../../..', dockerfile: `apps/${name}/Dockerfile` };
+	}
+	return { context: '..', dockerfile: 'Dockerfile' };
 }
 
 async function dockerCwd(app) {
-  try {
-    const project = JSON.parse(await readFile(path.join(app.directory, "project.json"), "utf8"));
-    return project.targets?.docker?.options?.cwd ?? `apps/${app.config.name}`;
-  } catch (error) {
-    if (error.code === "ENOENT") return `apps/${app.config.name}`;
-    throw error;
-  }
+	try {
+		const project = JSON.parse(
+			await readFile(path.join(app.directory, 'project.json'), 'utf8'),
+		);
+		return project.targets?.docker?.options?.cwd ?? `apps/${app.config.name}`;
+	} catch (error) {
+		if (error.code === 'ENOENT') return `apps/${app.config.name}`;
+		throw error;
+	}
 }
 
 async function writeCompose(app) {
-  const { name, database } = app.config;
-  const build = composeBuild(await dockerCwd(app), name);
-  const networks = database
-    ? `      web:
+	const { name, database } = app.config;
+	const build = composeBuild(await dockerCwd(app), name);
+	const networks = database
+		? `      web:
         aliases:
           - ${name}
       data: {}`
-    : `      web:
+		: `      web:
         aliases:
           - ${name}`;
-  const networkDefs = database
-    ? `  web:
+	const networkDefs = database
+		? `  web:
     external: true
     name: web
   data:
     external: true
     name: data`
-    : `  web:
+		: `  web:
     external: true
     name: web`;
-  const yaml = `name: ${name}
+	const yaml = `name: ${name}
 services:
   ${name}:
     build:
@@ -220,14 +239,14 @@ ${networks}
 networks:
 ${networkDefs}
 `;
-  const file = composePath(app);
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, yaml);
+	const file = composePath(app);
+	await mkdir(path.dirname(file), { recursive: true });
+	await writeFile(file, yaml);
 }
 
 async function writeCaddySite(config) {
-  const file = path.join(CADDY_SITES, `${config.domain}.caddy`);
-  const body = `${config.domain} {
+	const file = path.join(CADDY_SITES, `${config.domain}.caddy`);
+	const body = `${config.domain} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
@@ -244,5 +263,5 @@ async function writeCaddySite(config) {
 	reverse_proxy ${config.name}:${config.port}
 }
 `;
-  await writeFile(file, body);
+	await writeFile(file, body);
 }

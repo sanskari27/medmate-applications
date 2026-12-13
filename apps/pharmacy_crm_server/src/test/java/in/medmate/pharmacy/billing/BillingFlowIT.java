@@ -1,0 +1,278 @@
+package in.medmate.pharmacy.billing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
+import java.math.BigDecimal;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("it")
+class BillingFlowIT {
+
+  @DynamicPropertySource
+  static void register(DynamicPropertyRegistry registry) {
+    registry.add("app.security.bootstrap-token", () -> "it-bootstrap-token");
+    if (System.getenv("SPRING_DATASOURCE_URL") != null) {
+      return;
+    }
+    if ("testcontainers".equals(System.getenv("PHARMACY_CRM_IT_DATABASE"))) {
+      PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+      postgres.start();
+      registry.add("spring.datasource.url", postgres::getJdbcUrl);
+      registry.add("spring.datasource.username", postgres::getUsername);
+      registry.add("spring.datasource.password", postgres::getPassword);
+      return;
+    }
+    registry.add(
+        "spring.datasource.url", () -> "jdbc:postgresql://127.0.0.1:5433/pharmacy_crm_server");
+    registry.add("spring.datasource.username", () -> "postgres");
+    registry.add("spring.datasource.password", () -> "postgres");
+  }
+
+  @Autowired private MockMvc mvc;
+  @Autowired private RecordingSmsSender sms;
+  @Autowired private ObjectMapper json;
+  @Autowired private JdbcTemplate jdbc;
+
+  @Test
+  void cashBillFallsStockRetriesAndReturnsPartOfTheLine() throws Exception {
+    SignedIn owner = owner();
+    String productId = "bill" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    String admin = admin();
+    mvc.perform(
+            post("/api/v1/catalog/drugs")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(drug(productId)))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/distributors")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"North Wind Wholesale\",\"phone\":\"9000000000\"}"))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/purchases")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(purchase(productId)))
+        .andExpect(status().isCreated());
+    assertThat(qty(owner, productId)).isEqualTo(5);
+    jdbc.update("update pharmacy set invoice_prefix = 'INV-' where id = ?", owner.pharmacyId());
+
+    String bearer = bearer(owner.token());
+    mvc.perform(
+            post("/pharmacy/bills")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .header("Idempotency-Key", "bill-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(bill(productId, 2)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.bill.number").value("INV-0001"))
+        .andExpect(jsonPath("$.data.bill.tender").value("cash"))
+        .andExpect(jsonPath("$.data.bill.payable").value("60.00"))
+        .andExpect(jsonPath("$.data.bill.subtotal").value("60.00"))
+        .andExpect(jsonPath("$.data.bill.fee").value("0.00"))
+        .andExpect(jsonPath("$.data.bill.lines[0].rate").value("10.00"))
+        .andExpect(jsonPath("$.data.bill.lines[0].unitPrice").value("30.00"))
+        .andExpect(jsonPath("$.data.bill.lines[0].qty").value(2));
+    assertThat(qty(owner, productId)).isEqualTo(3);
+    assertThat(movements(owner, "sale")).isEqualTo(1L);
+
+    mvc.perform(
+            post("/pharmacy/bills")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .header("Idempotency-Key", "bill-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(bill(productId, 1)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.bill.number").value("INV-0001"))
+        .andExpect(jsonPath("$.data.bill.payable").value("60.00"));
+    assertThat(qty(owner, productId)).isEqualTo(3);
+    assertThat(movements(owner, "sale")).isEqualTo(1L);
+    assertThat(bills(owner)).isEqualTo(1L);
+
+    mvc.perform(
+            post("/pharmacy/bills/INV-0001/returns")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lines\":[{\"position\":0,\"qty\":1}]}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.saleReturn.number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.saleReturn.amount").value("30.00"))
+        .andExpect(jsonPath("$.data.saleReturn.lines[0].billPosition").value(0))
+        .andExpect(jsonPath("$.data.saleReturn.lines[0].qty").value(1));
+    assertThat(qty(owner, productId)).isEqualTo(4);
+    assertThat(movements(owner, "sale_return")).isEqualTo(1L);
+    assertThat(
+            jdbc.queryForObject(
+                "select rate from bill_line where pharmacy_id = ?",
+                BigDecimal.class,
+                owner.pharmacyId()))
+        .isEqualByComparingTo("10.00");
+    assertThat(
+            jdbc.queryForObject(
+                "select e_invoicing from pharmacy where id = ?", Boolean.class, owner.pharmacyId()))
+        .isFalse();
+
+    mvc.perform(get("/pharmacy/bills/INV-0001").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bill.lines[0].returnedQty").value(1))
+        .andExpect(jsonPath("$.data.bill.tender").value("cash"));
+    mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bills[0].number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.bills[0].payable").value("30.00"))
+        .andExpect(jsonPath("$.data.bills[1].number").value("INV-0001"))
+        .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"));
+    mvc.perform(
+            post("/pharmacy/bills/INV-0001/returns")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lines\":[{\"position\":0,\"qty\":2}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Return is more than the quantity sold"));
+    assertThat(qty(owner, productId)).isEqualTo(4);
+  }
+
+  private int qty(SignedIn owner, String productId) {
+    return jdbc.queryForObject(
+        "select qty from inventory_batch where pharmacy_id = ? and product_id = ?",
+        Integer.class,
+        owner.pharmacyId(),
+        productId);
+  }
+
+  private long movements(SignedIn owner, String kind) {
+    return jdbc.queryForObject(
+        "select count(*) from inventory_movement where pharmacy_id = ? and kind = ?",
+        Long.class,
+        owner.pharmacyId(),
+        kind);
+  }
+
+  private long bills(SignedIn owner) {
+    return jdbc.queryForObject(
+        "select count(*) from bill where pharmacy_id = ?", Long.class, owner.pharmacyId());
+  }
+
+  private static String bill(String productId, int qty) {
+    return "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\""
+        + productId
+        + "\",\"batchNo\":\"B1\",\"qty\":"
+        + qty
+        + "}]}";
+  }
+
+  private static String purchase(String productId) {
+    return "{\"distributorId\":\"DST-001\",\"invoiceNo\":\"BILL-1\",\"invoiceDate\":\"2026-12-01\",\"lines\":[{\"productId\":\""
+        + productId
+        + "\",\"batchNo\":\"B1\",\"expiry\":\"2027-06\",\"qty\":5,\"freeQty\":0,\"rate\":\"10.00\",\"mrp\":\"30.00\",\"gst\":12}]}";
+  }
+
+  private static String drug(String id) {
+    return """
+        {"productId":"%s","productName":"Para","marketerName":"GSK","prescriptionRequired":false,"package":"Strip","mrp":30,"categories":["Pain"],"ingredients":[{"name":"Paracetamol","strength":"500 mg"}]}
+        """
+        .formatted(id);
+  }
+
+  private SignedIn owner() throws Exception {
+    String national = phone();
+    mvc.perform(json(post("/auth/otp/send"), otp(national, "pharmacy", "signup")))
+        .andExpect(status().isOk());
+    JsonNode signedUp = verify(national, "pharmacy", "signup");
+    String token = signedUp.path("accessToken").asText();
+    UUID pharmacyId = UUID.fromString(signedUp.path("account").path("pharmacyId").asText());
+    UUID accountId = UUID.fromString(signedUp.path("account").path("id").asText());
+    jdbc.update(
+        "update pharmacy set verification_status = 'approved', pharmacy_type = 'pharmacy' where id = ?",
+        pharmacyId);
+    return new SignedIn(token, pharmacyId, accountId);
+  }
+
+  private String admin() throws Exception {
+    String national = phone();
+    mvc.perform(
+            post("/auth/admin-bootstrap")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"" + national + "\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(json(post("/auth/otp/send"), otp(national, "admin", "login")))
+        .andExpect(status().isOk());
+    return verify(national, "admin", "login").path("accessToken").asText();
+  }
+
+  private JsonNode verify(String national, String type, String purpose) throws Exception {
+    String code = sms.lastCode("+91" + national, purpose);
+    return body(
+        mvc.perform(json(post("/auth/otp/verify"), verifyBody(national, type, purpose, code)))
+            .andExpect(status().isOk())
+            .andReturn());
+  }
+
+  private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder json(
+      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+      String payload) {
+    return request.contentType(MediaType.APPLICATION_JSON).content(payload);
+  }
+
+  private JsonNode body(MvcResult result) throws Exception {
+    return json.readTree(result.getResponse().getContentAsString()).path("data");
+  }
+
+  private static String bearer(String token) {
+    return "Bearer " + token;
+  }
+
+  private static String otp(String phone, String type, String purpose) {
+    return "{\"phone\":\""
+        + phone
+        + "\",\"accountType\":\""
+        + type
+        + "\",\"purpose\":\""
+        + purpose
+        + "\"}";
+  }
+
+  private static String verifyBody(String phone, String type, String purpose, String code) {
+    return "{\"phone\":\""
+        + phone
+        + "\",\"accountType\":\""
+        + type
+        + "\",\"purpose\":\""
+        + purpose
+        + "\",\"code\":\""
+        + code
+        + "\"}";
+  }
+
+  private static String phone() {
+    long value = Math.floorMod(UUID.randomUUID().getMostSignificantBits(), 1_000_000_000L);
+    return "9" + "%09d".formatted(value);
+  }
+
+  private record SignedIn(String token, UUID pharmacyId, UUID accountId) {}
+}

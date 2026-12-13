@@ -66,10 +66,8 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
       receiverName: "Ada",
       receiverPhone: "9886012345",
     },
-    deliveryInstructions: "Ring the bell",
-    customer: { accountId: "c1", phone: "9886012345", displayName: "Ada Lovelace" },
     merchandise: "15.00",
-    delivery: "10.00",
+    deliveryFee: "10.00",
     discount: "5.00",
     payable: "20.00",
     createdAt: "2026-11-13T09:00:00Z",
@@ -132,9 +130,8 @@ afterEach(() => {
 describe("OnlineOrderDetailPage", () => {
   it("accepts a pending order and rejects with a reason", async () => {
     renderAt("/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", order());
-    expect(await screen.findByText(/Ada Lovelace/)).toBeTruthy();
+    expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Rx required")).toBeTruthy();
-    expect(screen.getByText("Ring the bell")).toBeTruthy();
     expect(screen.getByText("Home")).toBeTruthy();
     expect(screen.getByText("Out of one pack")).toBeTruthy();
     expect(screen.getByText(/Discount/)).toBeTruthy();
@@ -188,8 +185,6 @@ describe("OnlineOrderDetailPage", () => {
           receiverName: "Bea",
           receiverPhone: "9999999999",
         },
-        deliveryInstructions: null,
-        customer: null,
       }),
       { role: "staff", permissions: [] },
     );
@@ -200,7 +195,6 @@ describe("OnlineOrderDetailPage", () => {
     renderAt(
       "/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       order({
-        customer: null,
         address: null,
         discount: "0.00",
       }),

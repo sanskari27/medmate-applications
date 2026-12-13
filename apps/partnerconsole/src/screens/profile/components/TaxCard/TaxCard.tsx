@@ -1,6 +1,6 @@
-import { Field, Input, Stack, Text } from "@medmate/ui";
 import type { DocumentSlot, ProfileDocument, ProfileForm } from "@/libs/utils/profileUtils/model";
 import { DOCUMENT_ACCEPT } from "@/screens/profile/model/options";
+import { Field, Input, Stack, Text } from "@medmate/ui";
 import { CardTitle, ToggleRow } from "../controls";
 import { DocumentField } from "../DocumentField";
 import { cardClass, onValue } from "../formStyles";
@@ -122,7 +122,7 @@ export function TaxCard({
           onToggle={() => onChange({ enableTcs: !draft.enableTcs })}
         />
       </Stack>
-      <div className="grid grid-cols-1 items-center gap-3 border-t border-line pt-4 md:grid-cols-[minmax(0,1fr)_135px]">
+      <div className="grid grid-cols-1 items-center gap-3 border-t border-line pt-4 md:grid-cols-[minmax(0,1fr)_180px]">
         <Field label="Registered pharmacist (on invoice)" htmlFor="profile-pharmacist">
           <Input
             id="profile-pharmacist"

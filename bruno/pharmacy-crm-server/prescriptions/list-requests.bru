@@ -1,0 +1,29 @@
+meta {
+  name: Review medicine requests
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/medicine-requests?status=pending
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{pharmacistToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Platform pharmacist or admin. Pharmacy members are not reviewers.
+  status may be pending, completed, rejected, or cancelled.
+}

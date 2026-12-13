@@ -1,0 +1,31 @@
+meta {
+  name: Cashfree webhook
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/webhooks/cashfree
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  x-webhook-timestamp: 1710000000
+  x-webhook-signature: {{cashfreeSignature}}
+}
+
+body:json {
+  {
+    "orderId": "{{orderId}}",
+    "amount": "105.00",
+    "status": "PAID"
+  }
+}
+
+docs {
+  The signature is HMAC-SHA256 of the timestamp plus the raw body, Base64, using the configured secret.
+  A missing secret rejects the body. The event is stored only after the signature verifies, then the status changes.
+  PAID on a cancelled order asks the port to refund.
+}

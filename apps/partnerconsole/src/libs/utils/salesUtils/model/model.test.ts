@@ -5,13 +5,13 @@ import {
   channelLabel,
   channelTone,
   filterSales,
+  visibleBills,
   inr2,
   payLabel,
   refundAmount,
   returnBlockReason,
   returnDraft,
   saleDate,
-  typeLabel,
   type SaleLine,
   type SaleRow,
 } from "./model";
@@ -39,22 +39,37 @@ describe("sale refund", () => {
 
 const rows: SaleRow[] = [
   {
-    id: "INV-0001",
     type: "sale",
-    invoiceNumber: "INV-0001",
+    number: "INV-0001",
     patientName: "Ada",
-    recordedAt: "2026-11-12T05:00:00Z",
+    patientPhone: "",
+    tender: "cash",
+    channel: "counter",
+    soldAt: "2026-11-12T05:00:00Z",
     items: 2,
-    amount: "72.00",
+    payable: "72.00",
   },
   {
-    id: "RET-001",
-    type: "return",
-    invoiceNumber: "INV-0001",
+    type: "sale",
+    number: "INV-0002",
     patientName: "Bea",
-    recordedAt: "2026-11-12T06:00:00Z",
+    patientPhone: "",
+    tender: "udhaar",
+    channel: "online",
+    soldAt: "2026-11-12T06:00:00Z",
     items: 1,
-    amount: "24.00",
+    payable: "24.00",
+  },
+  {
+    type: "return",
+    number: "SRT-001",
+    patientName: "Ada",
+    patientPhone: "",
+    tender: null,
+    channel: "counter",
+    soldAt: "2026-11-12T07:00:00Z",
+    items: 1,
+    payable: "3.00",
   },
 ];
 
@@ -67,8 +82,6 @@ describe("sale labels", () => {
     expect(canReturnSale("owner", undefined)).toBe(true);
     expect(canReturnSale("staff", undefined)).toBe(false);
     expect(canReturnSale("staff", ["sales:return"])).toBe(true);
-    expect(typeLabel("return")).toBe("Return");
-    expect(typeLabel("sale")).toBe("Sale");
     expect(channelLabel("online")).toBe("Online");
     expect(channelLabel("counter")).toBe("Counter");
     expect(channelLabel(null)).toBe("Counter");
@@ -76,8 +89,11 @@ describe("sale labels", () => {
     expect(channelTone("online")).toContain("bg-wash");
     expect(channelTone(null)).toContain("bg-gray-pill");
     expect(payLabel("cash")).toBe("Cash");
-    expect(payLabel("credit")).toBe("Credit");
-    expect(payLabel("upi")).toBe("—");
+    expect(payLabel("udhaar")).toBe("Udhaar");
+    expect(payLabel("upi")).toBe("UPI");
+    expect(payLabel("card")).toBe("Card");
+    expect(payLabel("cod")).toBe("Cash on delivery");
+    expect(payLabel("credit")).toBe("—");
     expect(payLabel(null)).toBe("—");
     expect(payLabel(undefined)).toBe("—");
     expect(inr2("1000.5")).toBe("₹1,000.50");
@@ -166,15 +182,30 @@ describe("sale return draft", () => {
 });
 
 describe("sale search", () => {
-  it("matches invoice, patient, return number, and type", () => {
-    expect(filterSales(rows, "  ").map((row) => row.id)).toEqual(["INV-0001", "RET-001"]);
-    expect(filterSales(rows, "inv-0001").map((row) => row.id)).toEqual(["INV-0001", "RET-001"]);
-    expect(filterSales(rows, "bea").map((row) => row.id)).toEqual(["RET-001"]);
-    expect(filterSales(rows, "RET-001").map((row) => row.id)).toEqual(["RET-001"]);
-    expect(filterSales(rows, "sale").map((row) => row.id)).toEqual(["INV-0001"]);
+  it("matches invoice, patient, phone, and tender", () => {
+    expect(filterSales(rows, "  ").map((row) => row.number)).toEqual([
+      "INV-0001",
+      "INV-0002",
+      "SRT-001",
+    ]);
+    expect(filterSales(rows, "srt").map((row) => row.number)).toEqual(["SRT-001"]);
+    expect(filterSales(rows, "inv-0001").map((row) => row.number)).toEqual(["INV-0001"]);
+    expect(filterSales(rows, "bea").map((row) => row.number)).toEqual(["INV-0002"]);
+    expect(filterSales(rows, "udhaar").map((row) => row.number)).toEqual(["INV-0002"]);
     expect(filterSales(rows, "nobody")).toEqual([]);
+    expect(visibleBills(rows, "", "counter", "", "").map((row) => row.number)).toEqual([
+      "INV-0001",
+      "SRT-001",
+    ]);
+    expect(visibleBills(rows, "", "", "2026-11-13", "").map((row) => row.number)).toEqual([]);
+    expect(visibleBills(rows, "", "", "", "2026-11-01").map((row) => row.number)).toEqual([]);
+    expect(visibleBills(rows, "", "", "2026-11-01", "2026-11-30").map((row) => row.number)).toEqual(
+      ["INV-0001", "INV-0002", "SRT-001"],
+    );
     expect(
-      filterSales([{ ...rows[0], patientPhone: "9886012345" }], "9886012345").map((row) => row.id),
+      filterSales([{ ...rows[0], patientPhone: "9886012345" }], "9886012345").map(
+        (row) => row.number,
+      ),
     ).toEqual(["INV-0001"]);
   });
 });

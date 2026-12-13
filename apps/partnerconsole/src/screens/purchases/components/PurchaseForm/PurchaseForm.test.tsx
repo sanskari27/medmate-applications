@@ -48,8 +48,8 @@ function baseDistributor(id: string, name: string, active: boolean, showInPurcha
     city: null,
     state: null,
     paymentTerms: "7",
-    openingBalance: 0,
-    outstanding: 0,
+    openingBalanceRupees: 0,
+    outstandingRupees: 0,
     active,
     showInPurchases,
   };
@@ -169,8 +169,8 @@ describe("PurchaseForm", () => {
     searches[1]?.resolve(
       json({
         medicines: [
-          { productId: "DR100", name: "Crocin", marketer: "GSK", pack: "Strip", mrp: 18 },
-          { productId: "DR2", name: "Plain", marketer: null, pack: null, mrp: null },
+          { productId: "DR100", name: "Crocin", marketer: "GSK", pack: "Strip", mrp: "18.00" },
+          { productId: "DR2", name: "Plain", marketer: null, pack: null, mrp: "" },
         ],
       }),
     );
@@ -181,16 +181,16 @@ describe("PurchaseForm", () => {
     fireEvent.keyDown(medicine, { key: "ArrowUp" });
     fireEvent.keyDown(medicine, { key: "ArrowUp" });
     fireEvent.keyDown(medicine, { key: "Enter" });
-    expect((screen.getByLabelText("MRP 1") as HTMLInputElement).value).toBe("18");
+    expect((screen.getByLabelText("MRP 1") as HTMLInputElement).value).toBe("18.00");
     fireEvent.change(medicine, { target: { value: "pl" } });
     await waitFor(() => expect(searches).toHaveLength(3));
     searches[2]?.resolve(
       json({
-        medicines: [{ productId: "DR2", name: "Plain", marketer: null, pack: null, mrp: null }],
+        medicines: [{ productId: "DR2", name: "Plain", marketer: null, pack: null, mrp: "" }],
       }),
     );
     fireEvent.click(await screen.findByRole("option", { name: "Plain" }));
-    expect((screen.getByLabelText("MRP 1") as HTMLInputElement).value).toBe("18");
+    expect((screen.getByLabelText("MRP 1") as HTMLInputElement).value).toBe("18.00");
     fireEvent.change(screen.getByLabelText("Batch 1"), { target: { value: "B1" } });
     fireEvent.change(screen.getByLabelText("Expiry 1"), { target: { value: "2027-06" } });
     fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "2" } });
@@ -220,7 +220,7 @@ describe("PurchaseForm", () => {
     await waitFor(() => expect(searches).toHaveLength(2));
     searches[0]?.resolve(
       json({
-        medicines: [{ productId: "OLD", name: "Stale", marketer: null, pack: null, mrp: 1 }],
+        medicines: [{ productId: "OLD", name: "Stale", marketer: null, pack: null, mrp: "1.00" }],
       }),
     );
     searches[1]?.reject(new Error("nope"));
@@ -277,7 +277,7 @@ describe("PurchaseForm", () => {
     searches[0]?.resolve(
       json({
         medicines: [
-          { productId: "DR100", name: "Crocin", marketer: "GSK", pack: "Strip", mrp: 18 },
+          { productId: "DR100", name: "Crocin", marketer: "GSK", pack: "Strip", mrp: "18.00" },
         ],
       }),
     );
@@ -364,7 +364,9 @@ describe("PurchaseForm", () => {
     await waitFor(() => expect(searches).toHaveLength(1));
     searches[0]?.resolve(
       json({
-        medicines: [{ productId: "DR100", name: "Crocin", marketer: null, pack: null, mrp: 4 }],
+        medicines: [
+          { productId: "DR100", name: "Crocin", marketer: null, pack: null, mrp: "4.00" },
+        ],
       }),
     );
     await act(async () => {
@@ -397,7 +399,9 @@ describe("PurchaseForm", () => {
     await waitFor(() => expect(searches).toHaveLength(2));
     searches[1]?.resolve(
       json({
-        medicines: [{ productId: "DR100", name: "Crocin", marketer: null, pack: null, mrp: 4 }],
+        medicines: [
+          { productId: "DR100", name: "Crocin", marketer: null, pack: null, mrp: "4.00" },
+        ],
       }),
     );
     expect(await screen.findByRole("listbox")).toBeTruthy();

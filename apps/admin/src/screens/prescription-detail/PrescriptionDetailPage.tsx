@@ -1,23 +1,19 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import {
   decidePrescription,
-  fetchPrescription,
+  fetchPrescriptions,
   readPrescriptionFile,
-  searchPrescriptionMedicines,
   selectPrescription,
   selectPrescriptionDecision,
-  selectPrescriptionMedicines,
+  selectPrescriptions,
 } from "@/store/slices/prescriptions";
 import { Link, useParams } from "react-router-dom";
 import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import { formatWhen, statusLabel, statusTone } from "@/libs/utils/prescriptions/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { StockedMedicine } from "@/libs/types/prescriptions";
-
-type Chosen = StockedMedicine & { qty: number };
 
 function StatusPill({ status }: { status: string }) {
   return (
@@ -57,56 +53,35 @@ function FilePreview({
   contentType: string;
 }) {
   const dispatch = useAppDispatch();
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [blobError, setBlobError] = useState<string | null>(null);
-  const [blobLoading, setBlobLoading] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    setBlob(null);
-    setBlobLoading(true);
-    setBlobError(null);
+    let objectUrl = "";
+    setSrc(null);
+    setFailed(null);
     void dispatch(readPrescriptionFile(id))
       .unwrap()
-      .then((next: Blob) => {
-        if (!cancelled) setBlob(next);
+      .then((blob: Blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
       })
       .catch((error: unknown) => {
-        if (!cancelled)
-          setBlobError(typeof error === "string" ? error : "Could not open this file");
-      })
-      .finally(() => {
-        if (!cancelled) setBlobLoading(false);
+        if (cancelled) return;
+        setFailed(problemMessage(error, "Could not open this file"));
       });
     return () => {
       cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [dispatch, id]);
-  const query = {
-    data: blob,
-    currentData: blob,
-    error: blobError,
-    isError: blobError != null,
-    isLoading: blobLoading,
-    isFetching: blobLoading,
-  };
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!query.data) {
-      setSrc(null);
-      return;
-    }
-    const next = URL.createObjectURL(query.data);
-    setSrc(next);
-    return () => URL.revokeObjectURL(next);
-  }, [query.data]);
 
   return (
     <Box className="grid min-h-[320px] place-items-center overflow-hidden rounded-md border border-line bg-wash-2">
-      {query.isError ? (
-        <Text className="px-4 text-center text-[13px] font-bold text-rose">
-          {problemMessage(query.error, "Could not open this file")}
-        </Text>
-      ) : query.isLoading || !src ? (
+      {failed ? (
+        <Text className="px-4 text-center text-[13px] font-bold text-rose">{failed}</Text>
+      ) : !src ? (
         <Text className="text-[13px] text-muted">Opening file</Text>
       ) : contentType.startsWith("image/") ? (
         <img src={src} alt={label} className="max-h-[520px] w-full object-contain" />
@@ -121,99 +96,92 @@ function FilePreview({
   );
 }
 
+function wholeQty(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+  const qty = Number(value);
+  if (qty < 1 || qty > 99) return null;
+  return qty;
+}
+
 export function PrescriptionDetailPage() {
   const { prescriptionId = "" } = useParams();
   const id = prescriptionId;
   const dispatch = useAppDispatch();
-  const detail = useAppSelector(selectPrescription);
-  useEffect(() => {
-    if (id.length === 0) return;
-    void dispatch(fetchPrescription(id));
-  }, [dispatch, id]);
-  const search = useAppSelector(selectPrescriptionMedicines);
-  const searchMedicines = (arg: Parameters<typeof searchPrescriptionMedicines>[0]) =>
-    dispatch(searchPrescriptionMedicines(arg));
+  const list = useAppSelector(selectPrescriptions);
+  const reviewed = useAppSelector(selectPrescription);
   const decision = useAppSelector(selectPrescriptionDecision);
-  const decide = (arg: Parameters<typeof decidePrescription>[0]) =>
-    dispatch(decidePrescription(arg));
-  const [query, setQuery] = useState("");
-  const [chosen, setChosen] = useState<Chosen[]>([]);
+  const [productId, setProductId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [expiresOn, setExpiresOn] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const upload = detail.data;
-  const pending = upload?.status === "pending";
+  useEffect(() => {
+    if (id.length === 0) return;
+    void dispatch(fetchPrescriptions("all"));
+  }, [dispatch, id]);
 
-  async function findMedicines(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    const result = await searchMedicines(query.trim());
-    if ("error" in result) {
-      setError(
-        problemMessage(
-          typeof result.payload === "string" ? result.payload : result.error,
-          "Could not search medicines",
-        ),
-      );
-    }
-  }
-
-  function addMedicine(medicine: StockedMedicine) {
-    setChosen((current) =>
-      current.some((line) => line.productId === medicine.productId)
-        ? current
-        : [...current, { ...medicine, qty: 1 }],
-    );
-  }
+  const upload = list.data?.uploads.find((row) => row.id === id);
+  const result = reviewed.data?.id === id ? reviewed.data : null;
+  const qty = wholeQty(quantity);
+  const canApprove =
+    productId.trim().length > 0 &&
+    qty != null &&
+    expiresOn.length > 0 &&
+    decision.status !== "loading";
+  const decide = (arg: Parameters<typeof decidePrescription>[0]) =>
+    dispatch(decidePrescription(arg));
 
   async function approve() {
     setError(null);
-    const result = await decide({
+    const outcome = await decide({
       id,
       body: {
         decision: "approve",
-        lines: chosen.map((line) => ({ productId: line.productId, qty: line.qty })),
+        expiresOn,
+        lines: [{ productId: productId.trim(), qty: qty! }],
       },
     });
-    if ("error" in result) {
-      setError(
-        problemMessage(
-          typeof result.payload === "string" ? result.payload : result.error,
-          "Could not approve this prescription",
-        ),
-      );
+    if ("error" in outcome) {
+      setError(problemMessage(outcome.payload, "Could not approve this prescription"));
     }
   }
 
   async function reject() {
     setError(null);
-    const result = await decide({ id, body: { decision: "reject", reason: reason.trim() } });
-    if ("error" in result) {
-      setError(
-        problemMessage(
-          typeof result.payload === "string" ? result.payload : result.error,
-          "Could not reject this prescription",
-        ),
-      );
+    const outcome = await decide({ id, body: { decision: "reject", reason: reason.trim() } });
+    if ("error" in outcome) {
+      setError(problemMessage(outcome.payload, "Could not reject this prescription"));
     }
   }
 
-  if (detail.status === "failed") {
-    return (
-      <Box className="mx-auto max-w-[1100px]">
-        <Text className="text-[12.5px] font-bold text-rose">
-          {problemMessage(detail.error, "Could not load this prescription")}
-        </Text>
-      </Box>
-    );
-  }
-
-  if (awaitingData(detail) || !upload) {
+  if (id.length === 0 || (awaitingData(list) && !upload)) {
     return (
       <Box className="mx-auto max-w-[1100px]">
         <Text className="text-[13.5px] text-muted">Loading prescription</Text>
       </Box>
     );
   }
+
+  if (list.status === "failed") {
+    return (
+      <Box className="mx-auto max-w-[1100px]">
+        <Text className="text-[12.5px] font-bold text-rose">
+          {problemMessage(list.error, "Could not load this prescription")}
+        </Text>
+      </Box>
+    );
+  }
+
+  if (!upload) {
+    return (
+      <Box className="mx-auto max-w-[1100px]">
+        <Text className="text-[13.5px] text-ink">This prescription is not in the upload list.</Text>
+      </Box>
+    );
+  }
+
+  const status = result?.status ?? upload.status;
+  const pending = status === "pending";
 
   return (
     <Box className="mx-auto max-w-[1100px]">
@@ -222,15 +190,13 @@ export function PrescriptionDetailPage() {
           <Link to="/prescriptions">← Prescriptions</Link>
         </Button>
       </Box>
-
       <Box className="mb-1.5 flex flex-wrap items-baseline gap-2.5">
         <Text className="font-display text-[20px] font-extrabold text-dark">
           {upload.customerPhone}
         </Text>
-        <StatusPill status={upload.status} />
+        <StatusPill status={status} />
       </Box>
       <Text className="mb-5 text-[13px] text-muted">{formatWhen(upload.createdAt)}</Text>
-
       <Stack className="gap-4">
         <Section title="Prescription">
           <Stack className="gap-3">
@@ -244,17 +210,15 @@ export function PrescriptionDetailPage() {
             <FilePreview id={upload.id} label={upload.fileName} contentType={upload.contentType} />
           </Stack>
         </Section>
-
-        {upload.rejectionReason ? (
+        {result?.rejectionReason ? (
           <Box className="rounded-md border border-line bg-rose-bg/40 px-[18px] py-3.5 shadow-sm">
             <Text className="text-[12px] font-bold tracking-[0.06em] text-rose uppercase">
               Rejection reason
             </Text>
-            <Text className="mt-1 text-[13.5px] text-ink">{upload.rejectionReason}</Text>
+            <Text className="mt-1 text-[13.5px] text-ink">{result.rejectionReason}</Text>
           </Box>
         ) : null}
-
-        {upload.lines.length > 0 ? (
+        {result && result.lines.length > 0 ? (
           <Section title="Approved medicines">
             <Box className="overflow-x-auto">
               <table className="w-full border-separate border-spacing-0 text-[13.5px]">
@@ -274,7 +238,7 @@ export function PrescriptionDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {upload.lines.map((line) => (
+                  {result.lines.map((line) => (
                     <tr key={line.productId}>
                       <td className="border-t border-line px-3.5 py-[11px] font-bold text-ink">
                         {line.name}
@@ -289,7 +253,6 @@ export function PrescriptionDetailPage() {
             </Box>
           </Section>
         ) : null}
-
         {pending ? (
           <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
             <Box className="border-b border-line px-[18px] py-[15px]">
@@ -297,84 +260,43 @@ export function PrescriptionDetailPage() {
                 Review
               </Heading>
               <Text className="mt-1 text-[12.5px] text-muted">
-                Attach stocked medicines to approve, or reject with a reason for the customer.
+                Enter a stocked product id to approve, or reject with a reason. The server does not
+                provide a medicine list.
               </Text>
             </Box>
-            <Box className="p-[18px]">
-              <Stack className="gap-4">
-                <form
-                  className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
-                  onSubmit={findMedicines}
-                >
-                  <Field label="Medicine" htmlFor="medicine-query">
-                    <Input
-                      id="medicine-query"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Search stocked medicines"
-                    />
-                  </Field>
-                  <Button type="submit" variant="secondary">
-                    Search
-                  </Button>
-                </form>
-                {search.data?.medicines.length ? (
-                  <Stack className="gap-2">
-                    {search.data.medicines.map((medicine) => (
-                      <Button
-                        key={medicine.productId}
-                        type="button"
-                        variant="line"
-                        className="justify-start"
-                        onClick={() => addMedicine(medicine)}
-                      >
-                        {medicine.name}
-                      </Button>
-                    ))}
-                  </Stack>
-                ) : null}
-                {chosen.length > 0 ? (
-                  <Stack className="gap-2">
-                    {chosen.map((line) => (
-                      <label
-                        key={line.productId}
-                        className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-3"
-                      >
-                        <Text className="truncate text-[13.5px] font-bold text-dark">
-                          {line.name}
-                        </Text>
-                        <Input
-                          aria-label={`Quantity for ${line.name}`}
-                          inputMode="numeric"
-                          value={String(line.qty)}
-                          onChange={(event) => {
-                            const qty = Number(event.target.value);
-                            setChosen((current) =>
-                              current.map((item) =>
-                                item.productId === line.productId
-                                  ? {
-                                      ...item,
-                                      qty: Number.isInteger(qty) && qty > 0 ? qty : item.qty,
-                                    }
-                                  : item,
-                              ),
-                            );
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </Stack>
-                ) : null}
-                <Field label="Rejection reason" htmlFor="rejection-reason">
-                  <Input
-                    id="rejection-reason"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    placeholder="Tell the customer why this was rejected"
-                  />
-                </Field>
-                {error ? <Text className="text-[12.5px] font-bold text-rose">{error}</Text> : null}
-              </Stack>
+            <Box className="grid gap-4 p-[18px]">
+              <Field label="Product id" htmlFor="medicine-product">
+                <Input
+                  id="medicine-product"
+                  value={productId}
+                  onChange={(event) => setProductId(event.target.value)}
+                />
+              </Field>
+              <Field label="Quantity" htmlFor="medicine-qty">
+                <Input
+                  id="medicine-qty"
+                  inputMode="numeric"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                />
+              </Field>
+              <Field label="Expiry" htmlFor="medicine-expiry">
+                <Input
+                  id="medicine-expiry"
+                  type="date"
+                  value={expiresOn}
+                  onChange={(event) => setExpiresOn(event.target.value)}
+                />
+              </Field>
+              <Field label="Rejection reason" htmlFor="rejection-reason">
+                <Input
+                  id="rejection-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Tell the customer why this was rejected"
+                />
+              </Field>
+              {error ? <Text className="text-[12.5px] font-bold text-rose">{error}</Text> : null}
             </Box>
             <Stack
               direction="row"
@@ -390,11 +312,7 @@ export function PrescriptionDetailPage() {
               >
                 Reject
               </Button>
-              <Button
-                type="button"
-                disabled={chosen.length === 0 || decision.status === "loading"}
-                onClick={() => void approve()}
-              >
+              <Button type="button" disabled={!canApprove} onClick={() => void approve()}>
                 Approve
               </Button>
             </Stack>

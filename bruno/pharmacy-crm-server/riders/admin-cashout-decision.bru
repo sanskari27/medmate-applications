@@ -1,0 +1,35 @@
+meta {
+  name: Decide cash-out
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/rider-cashouts/{{cashoutId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "paid"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq paid
+}
+
+docs {
+  paid keeps the debit. rejected returns the rupees to the wallet. A request cannot stay without one of these.
+}

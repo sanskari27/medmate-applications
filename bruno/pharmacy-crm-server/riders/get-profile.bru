@@ -1,0 +1,34 @@
+meta {
+  name: Get rider profile
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/profile
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.accountId) {
+    bru.setVar("riderAccountId", res.body.data.accountId)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  The access token must belong to a rider. The first read creates an incomplete offline profile.
+}

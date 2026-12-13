@@ -1,0 +1,32 @@
+meta {
+  name: Pharmacy decision
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/pharmacy/online-orders/{{orderId}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "accept"
+  }
+}
+
+docs {
+  Accept re-checks quantity, expiry, and GST, calls the online sale, and opens rider offers.
+  Accept is when stock leaves. Cancel after accept is refused, so stock is not restored.
+  Reject needs a reason and is only allowed from CONFIRMATION_PENDING.
+}

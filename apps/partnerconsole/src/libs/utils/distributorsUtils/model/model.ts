@@ -32,11 +32,12 @@ export type TransactionType = "purchase" | "payment" | "return";
 export type DistributorTransaction = {
   id: string;
   type: TransactionType;
-  amount: number;
+  amountRupees: number;
   reference: string | null;
   note: string | null;
   mode: PaymentMode | null;
   recordedAt: string;
+  runningBalanceRupees: number;
 };
 
 export type Distributor = {
@@ -51,8 +52,8 @@ export type Distributor = {
   city: string | null;
   state: string | null;
   paymentTerms: string;
-  openingBalance: number;
-  outstanding: number;
+  openingBalanceRupees: number;
+  outstandingRupees: number;
   active: boolean;
   showInPurchases: boolean;
   transactions?: DistributorTransaction[];
@@ -63,9 +64,10 @@ export type PaymentList = {
   page: number;
   size: number;
   total: number;
-  purchaseTotal?: number;
-  paymentTotal?: number;
-  returnTotal?: number;
+  openingBalanceRupees?: number;
+  purchaseTotalRupees?: number;
+  paymentTotalRupees?: number;
+  returnTotalRupees?: number;
 };
 
 export type DistributorList = { distributors: Distributor[] };
@@ -98,13 +100,13 @@ export type DistributorPayload = {
   city: string | null;
   state: string | null;
   paymentTerms: string;
-  openingBalance: number;
+  openingBalanceRupees: number;
   active: boolean;
   showInPurchases: boolean;
 };
 
 export type PaymentPayload = {
-  amount: number;
+  amountRupees: number;
   mode: PaymentMode;
   note: string | null;
 };
@@ -214,7 +216,7 @@ export function draftFromDistributor(distributor: Distributor): DistributorDraft
     city: distributor.city ?? "",
     state: distributor.state ?? "",
     paymentTerms: distributor.paymentTerms,
-    openingBalance: String(distributor.openingBalance),
+    openingBalance: String(distributor.openingBalanceRupees),
     active: distributor.active,
     showInPurchases: distributor.showInPurchases,
   };
@@ -242,7 +244,7 @@ export function payload(draft: DistributorDraft): DistributorPayload {
     city: emptyToNull(draft.city),
     state: emptyToNull(draft.state),
     paymentTerms: draft.paymentTerms,
-    openingBalance: Number.isInteger(opening) && opening >= 0 ? opening : 0,
+    openingBalanceRupees: Number.isInteger(opening) && opening >= 0 ? opening : 0,
     active: draft.active,
     showInPurchases: draft.showInPurchases,
   };
@@ -263,7 +265,7 @@ export function activeCount(rows: Distributor[]): number {
 }
 
 export function totalOutstanding(rows: Distributor[]): number {
-  return rows.reduce((sum, row) => sum + row.outstanding, 0);
+  return rows.reduce((sum, row) => sum + row.outstandingRupees, 0);
 }
 
 export function creditCount(rows: Distributor[]): number {
@@ -321,7 +323,6 @@ export type StatementRow = {
 
 export function statementRows(distributor: Distributor): StatementRow[] {
   const lines = distributor.transactions ?? [];
-  let balance = distributor.openingBalance;
   const rows: StatementRow[] = [
     {
       id: "opening",
@@ -329,13 +330,12 @@ export function statementRows(distributor: Distributor): StatementRow[] {
       type: "Opening balance",
       reference: "—",
       details: "—",
-      amount: inr(distributor.openingBalance),
-      balance: inr(balance),
+      amount: inr(distributor.openingBalanceRupees),
+      balance: inr(distributor.openingBalanceRupees),
     },
   ];
   for (const line of lines) {
     const increase = line.type === "purchase";
-    balance += increase ? line.amount : -line.amount;
     const detail = [modeLabel(line.mode), line.note].filter(Boolean).join(" · ");
     rows.push({
       id: line.id,
@@ -343,8 +343,8 @@ export function statementRows(distributor: Distributor): StatementRow[] {
       type: typeLabel(line.type),
       reference: line.reference || "—",
       details: detail || "—",
-      amount: `${increase ? "+" : "−"}${inr(line.amount)}`,
-      balance: inr(balance),
+      amount: `${increase ? "+" : "−"}${inr(line.amountRupees)}`,
+      balance: inr(line.runningBalanceRupees),
       href:
         (line.type === "purchase" || line.type === "return") && line.reference
           ? `/purchases?id=${encodeURIComponent(line.reference)}`
@@ -358,12 +358,12 @@ export function ledgerTotals(distributor: Distributor) {
   const lines = distributor.transactions ?? [];
   const purchases = lines
     .filter((line) => line.type === "purchase")
-    .reduce((sum, line) => sum + line.amount, 0);
+    .reduce((sum, line) => sum + line.amountRupees, 0);
   const payments = lines
     .filter((line) => line.type === "payment")
-    .reduce((sum, line) => sum + line.amount, 0);
+    .reduce((sum, line) => sum + line.amountRupees, 0);
   const returns = lines
     .filter((line) => line.type === "return")
-    .reduce((sum, line) => sum + line.amount, 0);
-  return { opening: distributor.openingBalance, purchases, payments, returns };
+    .reduce((sum, line) => sum + line.amountRupees, 0);
+  return { opening: distributor.openingBalanceRupees, purchases, payments, returns };
 }

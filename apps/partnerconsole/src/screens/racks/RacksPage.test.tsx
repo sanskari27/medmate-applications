@@ -62,13 +62,23 @@ function renderPage(permissions: string[] = ["racks:read"]) {
   writeSession({ ...session, account: { ...session.account, permissions } });
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify(racks), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-    ),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const body = url.includes("/pharmacy/inventory")
+        ? { total: racks.products.length, products: racks.products }
+        : {
+            ...racks,
+            products: [
+              ...racks.products,
+              { id: "ghost", name: "Shelf only", rack: "A1" },
+              { name: "Nameless", rack: null },
+            ],
+          };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }),
   );
   return render(
     <Provider store={createAppStore()}>
@@ -113,13 +123,13 @@ describe("RacksPage", () => {
 
   it("shows loading and a load error", async () => {
     writeSession(session);
-    let release: (response: Response) => void = () => undefined;
+    const pending: ((response: Response) => void)[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(
         () =>
           new Promise<Response>((resolve) => {
-            release = resolve;
+            pending.push(resolve);
           }),
       ),
     );
@@ -131,7 +141,9 @@ describe("RacksPage", () => {
       </Provider>,
     );
     expect(screen.getByText("Loading racks")).toBeTruthy();
-    release(new Response(JSON.stringify({ detail: "down" }), { status: 500 }));
+    for (const release of pending) {
+      release(new Response(JSON.stringify({ detail: "down" }), { status: 500 }));
+    }
     expect(await screen.findByText("down")).toBeTruthy();
   });
 

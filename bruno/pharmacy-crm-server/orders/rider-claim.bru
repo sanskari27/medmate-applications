@@ -1,0 +1,24 @@
+meta {
+  name: Rider claim
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/{{orderId}}/claim
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  A rider claims one active order. Denial of an offer blocks that rider for 300 seconds.
+  The rider is marked busy until delivery.
+}

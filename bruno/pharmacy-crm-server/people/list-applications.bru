@@ -1,0 +1,15 @@
+meta {
+  name: List pharmacy applications
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy-applications
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

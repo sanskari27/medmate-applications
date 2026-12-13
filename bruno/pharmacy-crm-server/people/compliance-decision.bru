@@ -1,0 +1,27 @@
+meta {
+  name: Compliance decision
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/pharmacy-applications/{{pharmacyId}}/compliance-decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "approve",
+    "comment": "ok"
+  }
+}

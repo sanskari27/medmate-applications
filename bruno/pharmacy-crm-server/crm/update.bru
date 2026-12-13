@@ -1,0 +1,44 @@
+meta {
+  name: Update patient
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/patients/9999999999
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "age": 40,
+    "gender": "Female",
+    "bloodGroup": "O+",
+    "conditions": "asthma",
+    "allergies": "pollen",
+    "note": "morning dose",
+    "consent": true,
+    "chronic": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.patient.profile.chronic: eq true
+  res.body.data.patient.profile.note: eq morning dose
+}
+
+docs {
+  patients:update. Clinical notes stay on this counter file. They are not merged into a care chart.
+}

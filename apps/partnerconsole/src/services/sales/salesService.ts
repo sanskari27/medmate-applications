@@ -1,36 +1,16 @@
-import type { SaleList, SaleOne } from "@/libs/utils/salesUtils/model";
-import { request, withQuery } from "@/services/http";
+import type { SaleList, SaleOne, SaleReturnBody } from "@/libs/utils/salesUtils/model";
+import { request } from "@/services/http";
 
-export type SaleQuery = {
-  page: number;
-  size: number;
-  q?: string;
-  from?: string;
-  to?: string;
-  type?: string;
-  channel?: string;
-};
-
-export function listSales(query: SaleQuery) {
-  return request<SaleList>(
-    withQuery("/pharmacy/sales", {
-      page: query.page,
-      size: query.size,
-      q: query.q,
-      from: query.from,
-      to: query.to,
-      type: query.type,
-      channel: query.channel,
-    }),
-  );
+export function listSales() {
+  return request<SaleList>("/pharmacy/bills");
 }
 
-export function readSale(id: string) {
-  return request<SaleOne>(`/pharmacy/sales/${encodeURIComponent(id)}`);
+export function readSale(number: string) {
+  return request<SaleOne>(`/pharmacy/bills/${encodeURIComponent(number)}`);
 }
 
-export function createSaleReturn(id: string, body: unknown) {
-  return request<SaleOne>(`/pharmacy/sales/${encodeURIComponent(id)}/returns`, {
+export function createSaleReturn(number: string, body: unknown) {
+  return request<SaleReturnBody>(`/pharmacy/bills/${encodeURIComponent(number)}/returns`, {
     method: "POST",
     body,
   });

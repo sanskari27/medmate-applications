@@ -1,0 +1,28 @@
+meta {
+  name: List riders
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/riders?status=pending&page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  The token must be an admin or compliance staff. The list does not return identity or payout numbers.
+}

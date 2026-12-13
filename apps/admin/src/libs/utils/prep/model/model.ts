@@ -13,8 +13,8 @@ export type PrepLine = {
   expiry: string | null;
   qty: number | null;
   free: number | null;
-  rate: number | null;
-  mrp: number | null;
+  rate: string | null;
+  mrp: string | null;
   gst: number | null;
 };
 
@@ -36,8 +36,8 @@ export type LineBody = {
   expiry: string | null;
   qty: number | null;
   free: number | null;
-  rate: number | null;
-  mrp: number | null;
+  rate: string | null;
+  mrp: string | null;
   gst: number | null;
 };
 
@@ -46,14 +46,14 @@ export type CatalogHit = {
   productId: string;
   productName: string;
   marketerName: string | null;
-  mrp: number | null;
+  mrp: string | null;
 };
 
 type Summary = {
   productId: string;
   productName: string;
   marketerName: string | null;
-  mrp: number | null;
+  mrp: string | null;
 };
 
 export type SearchResponse = {

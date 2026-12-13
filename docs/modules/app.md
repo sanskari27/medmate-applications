@@ -69,9 +69,6 @@ Feature business rules stay in the feature documents. The routes below are inbou
 | `ReportIT` | Two named reports and an export | `/pharmacy/reports/gstr1`, `/pharmacy/reports/gstr1/export`, `/pharmacy/reports/party-outstanding` |
 | `DashboardIT` | Dashboard | `/pharmacy/dashboard` |
 | `LeadIT` | Public leads | `/api/v1/leads` |
-| `DepartmentsFlowIT` | Departments | `/pharmacy/departments` |
-| `WardsFlowIT` | Wards and admissions | `/pharmacy/wards`, `/pharmacy/admissions` |
-| `DoctorsFlowIT` | Doctors and departments | `/pharmacy/doctors`, `/pharmacy/departments` |
 | `InsightIT` | Pharmacy insights | `/pharmacy-insights`, `/pharmacy-owners` |
 | `PrepExportIT` | Inventory prep and export | `/api/v1/inventory-prep`, `/api/v1/catalog/drugs` |
 | `AvailableCatalogIT` | Customer catalog | `/api/v1/customer/catalog`, `/api/v1/catalog/categories` |

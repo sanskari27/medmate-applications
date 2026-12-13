@@ -201,7 +201,7 @@ export function PurchasesPage() {
         <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
           <Stat
             label="Purchases this month"
-            value={inr(stats.purchasesThisMonth)}
+            value={inr2(stats.purchasesThisMonth)}
             hint={`${stats.purchaseCount} bills`}
           />
           <Stat
@@ -211,7 +211,7 @@ export function PurchasesPage() {
           />
           <Stat
             label="Returns this month"
-            value={inr(stats.returnsThisMonth)}
+            value={inr2(stats.returnsThisMonth)}
             hint={`${stats.returnCount} returns`}
           />
         </Box>

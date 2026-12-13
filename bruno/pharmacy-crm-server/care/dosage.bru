@@ -1,0 +1,32 @@
+meta {
+  name: Dose board
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/dosage
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-res {
+  const groups = res.body.data && res.body.data.groups
+  if (groups && groups.length && groups[0].doses.length) {
+    bru.setVar("doseId", groups[0].doses[0].id)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.week.length: eq 7
+}

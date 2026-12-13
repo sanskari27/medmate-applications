@@ -1,0 +1,15 @@
+meta {
+  name: List platform staff
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/staff
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -1,0 +1,319 @@
+package in.medmate.pharmacy.domain.reports;
+
+import in.medmate.pharmacy.domain.billing.BillRules;
+import in.medmate.pharmacy.domain.stock.StockRules;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+public final class ReportMoney {
+
+  public static final String READ = "reports:read";
+  public static final String EXPORT = "reports:export";
+  public static final String CANNOT_READ = "Reports cannot be read";
+  public static final String CANNOT_EXPORT = "Reports cannot be exported";
+  public static final String MISSING = "This report is not available.";
+  public static final String RANGE = "The date range is not valid.";
+  public static final String PHARMACY_MISSING = "Pharmacy was not found";
+  public static final String DISCLAIMER =
+      "These figures are a management worksheet, not a filed return.";
+  public static final String UDHAAR = "udhaar";
+
+  public static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
+  private static final BigDecimal HUNDRED = new BigDecimal("100");
+  private static final DateTimeFormatter DAY =
+      DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH);
+  private static final DateTimeFormatter SHORT_DAY =
+      DateTimeFormatter.ofPattern("dd MMM yy", Locale.ENGLISH);
+  private static final Map<String, Meta> CATALOG = catalog();
+
+  public static final class Invalid extends RuntimeException {
+    public Invalid(String message) {
+      super(message);
+    }
+  }
+
+  public record Window(LocalDate from, LocalDate to) {}
+
+  public record Meta(String id, String name, String description, boolean snapshot) {}
+
+  public record Split(
+      BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal tax, BigDecimal total) {}
+
+  public record Charge(
+      String tender,
+      String phone,
+      String name,
+      String number,
+      LocalDate soldOn,
+      BigDecimal payable,
+      BigDecimal returned) {}
+
+  public record Open(
+      String phone,
+      String name,
+      String number,
+      BigDecimal outstanding,
+      int ageDays,
+      String bucket) {}
+
+  ReportMoney() {}
+
+  public static Meta meta(String id) {
+    return CATALOG.get(id);
+  }
+
+  public static boolean expenses(String id) {
+    return "expense-category".equals(id) || "expense-transaction".equals(id);
+  }
+
+  public static Window window(String from, String to, LocalDate today) {
+    String start = from == null ? "" : from.trim();
+    String end = to == null ? "" : to.trim();
+    if (start.isEmpty() && end.isEmpty()) {
+      YearMonth month = YearMonth.from(today);
+      return new Window(month.atDay(1), month.atEndOfMonth());
+    }
+    if (start.isEmpty() || end.isEmpty()) {
+      throw new Invalid(RANGE);
+    }
+    LocalDate first;
+    LocalDate last;
+    try {
+      first = LocalDate.parse(start);
+      last = LocalDate.parse(end);
+    } catch (DateTimeParseException exception) {
+      throw new Invalid(RANGE);
+    }
+    if (first.isAfter(last)) {
+      throw new Invalid(RANGE);
+    }
+    return new Window(first, last);
+  }
+
+  public static String label(LocalDate from, LocalDate to) {
+    if (from.equals(to)) {
+      return DAY.format(from);
+    }
+    return DAY.format(from) + " – " + DAY.format(to);
+  }
+
+  public static String day(LocalDate date) {
+    return DAY.format(date);
+  }
+
+  public static String shortDay(LocalDate date) {
+    return SHORT_DAY.format(date);
+  }
+
+  public static int bankSlot(String mode) {
+    return switch (mode == null ? "" : mode) {
+      case "cash" -> 0;
+      case "upi" -> 1;
+      case "card" -> 2;
+      default -> -1;
+    };
+  }
+
+  public static BigDecimal money(BigDecimal value) {
+    if (value == null) {
+      return ZERO;
+    }
+    return value.setScale(2, RoundingMode.HALF_UP);
+  }
+
+  public static String text(BigDecimal value) {
+    return money(value).toPlainString();
+  }
+
+  public static Split sale(BigDecimal inclusive, int gst) {
+    BigDecimal amount = money(inclusive);
+    if (gst <= 0) {
+      return new Split(amount, ZERO, ZERO, ZERO, amount);
+    }
+    BigDecimal taxable =
+        money(
+            amount.divide(
+                BigDecimal.ONE.add(BigDecimal.valueOf(gst).movePointLeft(2)),
+                2,
+                RoundingMode.HALF_UP));
+    return finish(taxable, money(amount.subtract(taxable)), amount);
+  }
+
+  // freeQty is stock given away. Purchase GST is charged on paidQty only.
+  @SuppressWarnings("unused")
+  public static Split purchase(BigDecimal rate, int paidQty, int freeQty, int gst) {
+    BigDecimal taxable = money(money(rate).multiply(BigDecimal.valueOf(paidQty)));
+    if (gst <= 0) {
+      return new Split(taxable, ZERO, ZERO, ZERO, taxable);
+    }
+    BigDecimal tax =
+        money(taxable.multiply(BigDecimal.valueOf(gst)).divide(HUNDRED, 2, RoundingMode.HALF_UP));
+    return finish(taxable, tax, money(taxable.add(tax)));
+  }
+
+  public static BigDecimal cogs(BigDecimal frozenRate, int qty) {
+    if (frozenRate == null || qty == 0) {
+      return ZERO;
+    }
+    return money(frozenRate.multiply(BigDecimal.valueOf(qty)));
+  }
+
+  public static BigDecimal kept(BigDecimal inclusive, int qty, int returnedQty) {
+    BigDecimal amount = money(inclusive);
+    if (qty <= 0 || returnedQty >= qty) {
+      return ZERO;
+    }
+    if (returnedQty <= 0) {
+      return amount;
+    }
+    return money(amount.subtract(BillRules.refund(amount, qty, 0, returnedQty)));
+  }
+
+  public static boolean low(long units, int reorderLevel) {
+    return StockRules.low(units, reorderLevel);
+  }
+
+  public static boolean out(long units) {
+    return StockRules.out(units);
+  }
+
+  public static int age(LocalDate soldOn, LocalDate today) {
+    long days = ChronoUnit.DAYS.between(soldOn, today);
+    if (days < 0) {
+      return 0;
+    }
+    return (int) days;
+  }
+
+  public static String bucket(int ageDays) {
+    if (ageDays <= 30) {
+      return "0–30";
+    }
+    if (ageDays <= 60) {
+      return "31–60";
+    }
+    if (ageDays <= 90) {
+      return "61–90";
+    }
+    return "90+";
+  }
+
+  public static List<Open> udhaar(
+      List<Charge> charges, Map<String, BigDecimal> repaid, LocalDate today) {
+    Map<String, List<Charge>> byPhone = new LinkedHashMap<>();
+    for (Charge charge : charges) {
+      if (!UDHAAR.equals(charge.tender())) {
+        continue;
+      }
+      byPhone.computeIfAbsent(charge.phone(), ignored -> new ArrayList<>()).add(charge);
+    }
+    List<Open> open = new ArrayList<>();
+    for (List<Charge> bills : byPhone.values()) {
+      bills.sort(Comparator.comparing(Charge::soldOn).thenComparing(Charge::number));
+      BigDecimal pool = money(repaid.getOrDefault(bills.get(0).phone(), ZERO));
+      for (Charge bill : bills) {
+        BigDecimal net = money(money(bill.payable()).subtract(money(bill.returned()))).max(ZERO);
+        BigDecimal left = money(net.subtract(pool)).max(ZERO);
+        pool = money(pool.subtract(net)).max(ZERO);
+        if (left.signum() > 0) {
+          int days = age(bill.soldOn(), today);
+          open.add(new Open(bill.phone(), bill.name(), bill.number(), left, days, bucket(days)));
+        }
+      }
+    }
+    return List.copyOf(open);
+  }
+
+  public static String dash(String value) {
+    if (value == null || value.isBlank()) {
+      return "—";
+    }
+    return value;
+  }
+
+  public static String mode(String mode) {
+    String value = mode == null ? "" : mode;
+    return switch (value) {
+      case "cash" -> "Cash";
+      case "upi" -> "UPI";
+      case "card" -> "Card";
+      case "cod" -> "Cash on Delivery";
+      case "bank_transfer" -> "Bank transfer";
+      case "udhaar" -> "Udhaar";
+      default -> value.isBlank() ? "Recorded" : value;
+    };
+  }
+
+  public static String csv(String value) {
+    if (value == null) {
+      return "";
+    }
+    if (value.indexOf(',') >= 0
+        || value.indexOf('"') >= 0
+        || value.indexOf('\n') >= 0
+        || value.indexOf('\r') >= 0) {
+      return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+    return value;
+  }
+
+  private static Split finish(BigDecimal taxable, BigDecimal tax, BigDecimal total) {
+    BigDecimal cgst = money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+    BigDecimal sgst = money(tax.subtract(cgst));
+    return new Split(taxable, cgst, sgst, tax, total);
+  }
+
+  private static Map<String, Meta> catalog() {
+    Map<String, Meta> rows = new LinkedHashMap<>();
+    add(rows, "gstr1", "GSTR-1 (Sales)", "Outward supplies by HSN, slab-wise", false);
+    add(rows, "gstr2", "GSTR-2 (Purchase)", "Inward supplies, slab-wise", false);
+    add(rows, "gstr3b", "GSTR-3B", "Output vs input — net GST", false);
+    add(rows, "pnl", "Profit And Loss Report", "Income, COGS & gross profit", false);
+    add(rows, "sales-summary", "Sales Summary", "Sales dashboard & trends", false);
+    add(rows, "audit-trail", "Audit Trail", "Every document, time-stamped", false);
+    add(rows, "bill-wise-profit", "Bill Wise Profit", "Profit & margin per invoice", false);
+    add(rows, "cash-bank", "Cash and Bank Report (All Payments)", "Collections by mode", false);
+    add(rows, "daybook", "Daybook", "Net sales vs purchases per day", false);
+    add(rows, "expense-category", "Expense Category Report", "Expenses grouped by head", false);
+    add(rows, "expense-transaction", "Expense Transaction Report", "Every expense entry", false);
+    add(rows, "purchase-summary", "Purchase Summary", "GRN-wise inward purchases", false);
+    add(rows, "item-by-party", "Item Report By Party", "Who bought each item", false);
+    add(rows, "party-by-item", "Party Report By Item", "What each party bought", false);
+    add(
+        rows,
+        "item-sales-purchase",
+        "Item Sales and Purchase Summary",
+        "Sold vs purchased per item",
+        false);
+    add(rows, "low-stock", "Low Stock Summary", "Items at/under reorder level", true);
+    add(rows, "rate-list", "Rate List", "MRP & sale price per item", true);
+    add(rows, "stock-detail", "Stock Detail Report", "Batch-wise stock & expiry", true);
+    add(rows, "stock-summary", "Stock Summary", "Stock & value per item", true);
+    add(rows, "receivable-ageing", "Receivable Ageing Report", "Outstanding by age bucket", true);
+    add(rows, "party-ledger", "Party Statement (Ledger)", "Billed, paid & outstanding", false);
+    add(rows, "party-outstanding", "Party Wise Outstanding", "Dues per party", true);
+    add(
+        rows,
+        "sales-category-wise",
+        "Sales Summary - Category Wise",
+        "Sales grouped by category",
+        false);
+    return Map.copyOf(rows);
+  }
+
+  private static void add(
+      Map<String, Meta> rows, String id, String name, String description, boolean snapshot) {
+    rows.put(id, new Meta(id, name, description, snapshot));
+  }
+}

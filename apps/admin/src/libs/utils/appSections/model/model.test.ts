@@ -1,30 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { sectionProblem, toFormData, type SectionDraft } from "./model";
+import {
+  draftFrom,
+  sectionProblem,
+  toSectionBody,
+  type AppSection,
+  type SectionDraft,
+} from "./model";
 
 function draft(overrides: Partial<SectionDraft> = {}): SectionDraft {
   return {
     title: "Everyday care",
     position: "1",
-    image: new File([new Uint8Array([1])], "section.png", { type: "image/png" }),
-    banner: new File([new Uint8Array([2])], "banner.png", { type: "image/png" }),
+    published: false,
     categories: [
       {
         key: "pain",
-        category: "Pain",
-        images: [
-          {
-            key: "kept",
-            id: "image-1",
-            file: null,
-            url: "http://127.0.0.1/pain.png",
-          },
-          {
-            key: "new",
-            id: null,
-            file: new File([new Uint8Array([3])], "tile.png", { type: "image/png" }),
-            url: null,
-          },
-        ],
+        name: "Pain",
+        images: ["http://127.0.0.1/pain.png", "  "],
       },
     ],
     ...overrides,
@@ -32,67 +24,124 @@ function draft(overrides: Partial<SectionDraft> = {}): SectionDraft {
 }
 
 describe("section drafts", () => {
-  it("requires a name, section media, and a category image", () => {
-    expect(sectionProblem(draft({ title: "  " }), true)).toBe("Name is required");
-    expect(sectionProblem(draft({ image: null }), true)).toBe("Image is required");
-    expect(sectionProblem(draft({ banner: null }), true)).toBe("Banner is required");
-    expect(sectionProblem(draft({ image: null, banner: null }), false)).toBeNull();
-    expect(sectionProblem(draft({ position: "-1" }), true)).toBe("Position is not valid");
-    expect(sectionProblem(draft({ categories: [] }), true)).toBe("Add a category");
+  it("requires a name and a category, and allows a category with no images", () => {
+    expect(sectionProblem(draft({ title: "  " }))).toBe("Name is required");
+    expect(sectionProblem(draft({ position: "-1" }))).toBe("Position is not valid");
+    expect(sectionProblem(draft({ categories: [] }))).toBe("Add a category");
     expect(
-      sectionProblem(
-        draft({
-          categories: [{ key: "pain", category: "Pain", images: [] }],
-        }),
-        true,
-      ),
-    ).toBe("Each category needs an image");
+      sectionProblem(draft({ categories: [{ key: "pain", name: "Pain", images: [] }] })),
+    ).toBeNull();
+    expect(
+      sectionProblem(draft({ categories: [{ key: "pain", name: "Pain", images: ["   "] }] })),
+    ).toBeNull();
   });
 
-  it("packs the section json, banner, and category images into form data", async () => {
-    const body = toFormData(draft());
-    const section = body.get("section");
-    expect(section).toBeInstanceOf(Blob);
-    expect(JSON.parse(await (section as Blob).text())).toEqual({
+  it("sends title, position, published, and category image urls", () => {
+    expect(toSectionBody(draft())).toEqual({
       title: "Everyday care",
       position: 1,
-      categories: [
-        {
-          category: "Pain",
-          images: [{ id: "image-1" }, { file: true }],
-        },
-      ],
+      published: false,
+      categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
     });
-    expect(body.get("image")).toBeInstanceOf(File);
-    expect(body.get("banner")).toBeInstanceOf(File);
-    expect(body.getAll("categoryImage")).toHaveLength(1);
-    expect(toFormData(draft({ image: null, banner: null })).get("banner")).toBeNull();
-    const blankPosition = toFormData(draft({ position: "  " }));
-    expect(JSON.parse(await (blankPosition.get("section") as Blob).text())).toMatchObject({
+    expect(toSectionBody(draft({ position: "  ", title: "  Seasonal  " }))).toMatchObject({
+      title: "Seasonal",
       position: 0,
     });
+    expect(
+      toSectionBody(
+        draft({
+          published: true,
+          categories: [
+            {
+              key: "pain",
+              name: " Pain ",
+              images: [" http://127.0.0.1/pain.png ", ""],
+            },
+          ],
+        }),
+      ),
+    ).toEqual({
+      title: "Everyday care",
+      position: 1,
+      published: true,
+      categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
+    });
+  });
+
+  it("keeps a published section and the urls already on the draft", () => {
+    const section: AppSection = {
+      id: "section-1",
+      title: "Seasonal",
+      position: 2,
+      published: true,
+      categories: [
+        {
+          name: "Pain",
+          images: [" http://127.0.0.1/pain.png "],
+        },
+      ],
+    };
+    expect(toSectionBody(draftFrom(section))).toEqual({
+      title: "Seasonal",
+      position: 2,
+      published: true,
+      categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
+    });
+    const omitted: AppSection = {
+      id: "section-2",
+      title: "Draft",
+      position: 0,
+      categories: [],
+    };
+    expect(draftFrom(omitted).published).toBe(false);
+  });
+
+  it("reads an image url from the list object", () => {
+    const section: AppSection = {
+      id: "section-3",
+      title: "Care",
+      position: 2,
+      published: true,
+      categories: [
+        {
+          name: "Pain",
+          images: [{ id: "img-1", url: " http://127.0.0.1/pain.png " }, { url: "  " }, "ok.png"],
+        },
+      ],
+    };
+    expect(draftFrom(section).categories[0].images).toEqual([
+      "http://127.0.0.1/pain.png",
+      "ok.png",
+    ]);
+    expect(
+      draftFrom({ ...section, categories: [{ name: "Pain", images: null as never }] }).categories[0]
+        .images,
+    ).toEqual([]);
+    const missingUrl: AppSection = {
+      ...section,
+      categories: [{ name: "Pain", images: [{ id: "img-2" }] }],
+    };
+    expect(draftFrom(missingUrl).categories[0].images).toEqual([]);
   });
 
   it("rejects duplicate, empty, and oversized categories", () => {
-    const image = { key: "a", id: "1", file: null, url: "http://127.0.0.1/a.png" };
     const categories = Array.from({ length: 13 }, (_, index) => ({
       key: String(index),
-      category: `Category ${index}`,
-      images: [image],
+      name: `Category ${index}`,
+      images: ["http://127.0.0.1/a.png"],
     }));
-    expect(sectionProblem(draft({ categories }), false)).toBe("Too many categories");
-    expect(
-      sectionProblem(draft({ categories: [{ key: "a", category: "  ", images: [image] }] }), false),
-    ).toBe("Category is required");
+    expect(sectionProblem(draft({ categories }))).toBe("Too many categories");
+    expect(sectionProblem(draft({ categories: [{ key: "a", name: "  ", images: [] }] }))).toBe(
+      "Category is required",
+    );
     expect(
       sectionProblem(
         draft({
           categories: [
-            { key: "a", category: "Pain", images: [image] },
-            { key: "b", category: " pain ", images: [image] },
+            { key: "a", name: "Pain", images: [] },
+            { key: "b", name: " pain ", images: [] },
           ],
         }),
-        false,
       ),
     ).toBe("Category is already listed");
     expect(
@@ -101,14 +150,20 @@ describe("section drafts", () => {
           categories: [
             {
               key: "a",
-              category: "Pain",
-              images: Array.from({ length: 7 }, (_, index) => ({ ...image, key: String(index) })),
+              name: "Pain",
+              images: Array.from({ length: 7 }, () => "http://127.0.0.1/a.png"),
             },
           ],
         }),
-        false,
       ),
     ).toBe("Too many category images");
-    expect(sectionProblem(draft({ position: "10001" }), false)).toBe("Position is not valid");
+    expect(
+      sectionProblem(
+        draft({
+          categories: [{ key: "a", name: "Pain", images: [`http://127.0.0.1/${"a".repeat(500)}`] }],
+        }),
+      ),
+    ).toBe("Category image is not valid");
+    expect(sectionProblem(draft({ position: "10001" }))).toBe("Position is not valid");
   });
 });

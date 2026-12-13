@@ -1,10 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { idle, type AsyncState } from "@/libs/types/asyncState";
-import type { RackList } from "@/services/racks";
+import type { RackPage } from "@/services/racks";
 import { bindRacks } from "./racksThunks";
 
 export type RacksState = {
-  list: AsyncState<RackList>;
+  list: AsyncState<RackPage>;
   save: AsyncState<null>;
 };
 

@@ -1,0 +1,30 @@
+meta {
+  name: Update drug
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v1/catalog/drugs/DR100
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "productId": "DR100",
+    "productName": "Crocin Advance",
+    "prescriptionRequired": false,
+    "package": "Strip",
+    "mrp": 25
+  }
+}

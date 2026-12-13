@@ -4,14 +4,12 @@ import {
   IconCash,
   IconCredit,
   IconDashboard,
-  IconDoc,
   IconHistory,
   IconReports,
   IconHelp,
   IconTruck,
   IconOffer,
   IconReceipt,
-  IconRx,
   IconSettings,
   IconStore,
   IconTag,
@@ -20,9 +18,7 @@ import {
 } from "@/components/atoms/Icon";
 import { BillingPage } from "@/screens/billing";
 import { DashboardPage } from "@/screens/dashboard";
-import { DepartmentsPage } from "@/screens/departments";
 import { DistributorsPage } from "@/screens/distributors";
-import { DoctorsPage } from "@/screens/doctors";
 import { EmployeesPage } from "@/screens/employees";
 import { ExpensesPage } from "@/screens/expenses";
 import { InventoryPage } from "@/screens/inventory";
@@ -37,7 +33,6 @@ import { ReportsPage } from "@/screens/reports";
 import { SalesPage } from "@/screens/sales";
 import { SupportPage } from "@/screens/support";
 import { UsersPage } from "@/screens/users";
-import { WardsPage } from "@/screens/wards";
 import type { NavEntry } from "@/components/organisms/shell";
 
 export type AppRoute = NavEntry & { element: ReactNode };
@@ -83,31 +78,6 @@ export const appRoutes: AppRoute[] = [
     sub: "Customers and khata",
     icon: <IconCredit size={19} />,
     element: <PatientsPage />,
-  },
-  {
-    path: "/doctors",
-    label: "Doctors",
-    title: "Doctors",
-    sub: "Registration, consultation and documents",
-    group: "Hospital",
-    icon: <IconRx size={19} />,
-    element: <DoctorsPage />,
-  },
-  {
-    path: "/departments",
-    label: "Departments",
-    title: "Departments",
-    sub: "Names, codes and hierarchy",
-    icon: <IconDoc size={19} />,
-    element: <DepartmentsPage />,
-  },
-  {
-    path: "/wards",
-    label: "IPD · Wards",
-    title: "IPD · Wards",
-    sub: "In-patient wards, beds & dispensing",
-    icon: <IconStore size={19} />,
-    element: <WardsPage />,
   },
   {
     path: "/distributors",

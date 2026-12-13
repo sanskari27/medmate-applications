@@ -1,0 +1,15 @@
+meta {
+  name: Read application
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/application
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

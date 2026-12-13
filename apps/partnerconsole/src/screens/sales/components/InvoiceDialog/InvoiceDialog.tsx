@@ -64,7 +64,7 @@ export function InvoiceDialog({
           className="shrink-0 border-b border-line bg-dark px-3 py-2 text-white print:hidden"
         >
           <Text as="span" className="text-[13px] font-bold text-white">
-            Invoice {sale.invoiceNumber}
+            Invoice {sale.number}
           </Text>
           <Stack direction="row" gap={2}>
             {canReturn && remaining ? (
@@ -102,7 +102,7 @@ export function InvoiceDialog({
             )
           ) : (
             <Text as="span" className="font-bold">
-              {sale.invoiceNumber}
+              {sale.number}
             </Text>
           )}
         </Box>
@@ -127,12 +127,12 @@ function billAdjustments(
 
 function toPaper(sale: SaleDocument): InvoiceSale {
   return {
-    number: sale.invoiceNumber,
-    soldAt: Date.parse(sale.recordedAt),
+    number: sale.number,
+    soldAt: Date.parse(sale.soldAt),
     patientName: sale.patientName,
     patientPhone: sale.patientPhone,
     prescribedBy: sale.prescribedBy,
-    payMode: sale.payMode,
+    tender: sale.tender,
     ...billAdjustments(sale),
     lines: sale.lines.map((line) => ({
       name: line.name,

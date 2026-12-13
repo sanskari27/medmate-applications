@@ -26,10 +26,6 @@ export type ExpenseList = {
   total: number;
 };
 
-export type ExpenseExport = {
-  expenses: ExpenseRow[];
-};
-
 export type ExpenseDraft = {
   spentOn: string;
   party: string;
@@ -190,6 +186,52 @@ export function expenseTax(amount: string, gst: number) {
   if (paise <= 0 || gst <= 0) return { taxable: fromPaise(Math.max(paise, 0)), tax: "0.00" };
   const taxable = Math.round((paise * 100) / (100 + gst));
   return { taxable: fromPaise(taxable), tax: fromPaise(paise - taxable) };
+}
+
+export function expensesFromCsv(csv: string): ExpenseRow[] {
+  const lines = csv
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((line) => line.length > 0);
+  return lines.slice(1).map((line) => {
+    const cells = splitCsv(line);
+    const mode = cells[4] ?? "";
+    const paymentMode: PaymentMode =
+      mode === "upi" || mode === "card" || mode === "cod" ? mode : "cash";
+    const note = cells[8] ?? "";
+    return {
+      number: cells[0],
+      spentOn: cells[1] ?? "",
+      party: cells[2] ?? "",
+      category: cells[3] ?? "",
+      paymentMode,
+      amount: cells[5] ?? "0.00",
+      gst: Number(cells[6] ?? 0),
+      note: note.length > 0 ? note : null,
+    };
+  });
+}
+
+function splitCsv(line: string) {
+  const cells: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quoted) {
+      if (char === '"' && line[index + 1] === '"') {
+        current += '"';
+        index += 1;
+      } else if (char === '"') quoted = false;
+      else current += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ",") {
+      cells.push(current);
+      current = "";
+    } else current += char;
+  }
+  cells.push(current);
+  return cells;
 }
 
 export function expenseCsv(rows: ExpenseRow[]) {

@@ -1,0 +1,24 @@
+meta {
+  name: PIN login
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/pin
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "9800000001",
+    "accountType": "pharmacy",
+    "pin": "2580"
+  }
+}

@@ -47,11 +47,18 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
         requiresPrescription: false,
       },
     ],
-    address: null,
-    deliveryInstructions: null,
-    customer: { accountId: "c1", phone: "9886012345", displayName: "Ada" },
+    address: {
+      label: "Home",
+      line1: "12 Market",
+      line2: null,
+      landmark: null,
+      city: "Bengaluru",
+      pincode: "560001",
+      receiverName: "Ada",
+      receiverPhone: "9886012345",
+    },
     merchandise: "10.00",
-    delivery: "0.00",
+    deliveryFee: "0.00",
     discount: "0.00",
     payable: "10.00",
     createdAt: "2026-11-13T09:00:00Z",
@@ -61,12 +68,26 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
 }
 
 function renderPage(body: unknown, status = 200) {
+  const payload =
+    status < 400 && Array.isArray(body)
+      ? {
+          success: true,
+          data: {
+            orders: body,
+            stats: {
+              orders: body.length,
+              active: body.length,
+              spentOnDelivered: "0.00",
+            },
+          },
+        }
+      : body;
   writeSession(session);
   vi.stubGlobal(
     "fetch",
     vi.fn(
       async () =>
-        new Response(JSON.stringify(body), {
+        new Response(JSON.stringify(payload), {
           status,
           headers: { "content-type": "application/json" },
         }),
@@ -89,22 +110,18 @@ afterEach(() => {
 
 describe("OnlineOrdersPage", () => {
   it("lists one named order and an unknown customer", async () => {
-    renderPage({
-      orders: [
-        order(),
-        order({
-          id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
-          customer: null,
-          address: { receiverPhone: "9999999999", receiverName: "Bea" } as OnlineOrder["address"],
-          payable: "",
-        }),
-        order({
-          id: "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
-          customer: null,
-          address: null,
-        }),
-      ],
-    });
+    renderPage([
+      order(),
+      order({
+        id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+        address: { receiverPhone: "9999999999", receiverName: "Bea" } as OnlineOrder["address"],
+        payable: "",
+      }),
+      order({
+        id: "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
+        address: null,
+      }),
+    ]);
     expect(await screen.findByText("Ada")).toBeTruthy();
     expect(screen.getByText("9999999999")).toBeTruthy();
     expect(screen.getByText("Bea")).toBeTruthy();
@@ -113,10 +130,10 @@ describe("OnlineOrdersPage", () => {
   });
 
   it("shows the empty queue and a load error", async () => {
-    renderPage({ orders: [order()] });
+    renderPage([order()]);
     expect(await screen.findByText("1 order in queue")).toBeTruthy();
     cleanup();
-    renderPage({ orders: [] });
+    renderPage([]);
     expect(await screen.findByText("No online orders waiting")).toBeTruthy();
     cleanup();
     renderPage({ detail: "Down" }, 500);
@@ -125,7 +142,7 @@ describe("OnlineOrdersPage", () => {
 
   it("reloads the queue on a timer", async () => {
     vi.useFakeTimers();
-    renderPage({ orders: [] });
+    renderPage([]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });

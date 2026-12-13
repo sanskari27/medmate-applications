@@ -1,0 +1,28 @@
+meta {
+  name: Review uploads
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/prescription-uploads?status=pending
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{pharmacistToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Platform pharmacist or admin. status may be pending, approved, or rejected. Omit it to list every status.
+}

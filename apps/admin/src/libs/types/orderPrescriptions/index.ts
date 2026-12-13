@@ -50,6 +50,7 @@ export type StaffOrder = {
   currency: string;
   merchandise: string;
   delivery: string;
+  deliveryFee?: string;
   discount: string;
   payable: string;
   createdAt: string;

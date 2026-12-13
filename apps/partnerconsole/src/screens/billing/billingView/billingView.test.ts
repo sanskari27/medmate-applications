@@ -27,7 +27,7 @@ function offer(): Offer {
     title: "Ten percent",
     code: "TEN",
     type: "pct",
-    value: 10,
+    value: "10.00",
     scope: "all",
     target: null,
     active: true,

@@ -1,0 +1,20 @@
+meta {
+  name: Search catalog
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/search?q=crocin&limit=20
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

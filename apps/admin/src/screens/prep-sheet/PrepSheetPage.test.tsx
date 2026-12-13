@@ -200,10 +200,9 @@ describe("PrepSheetPage", () => {
   it("shows an export problem for a saved row", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
-        const method = requestMethod(input, init);
-        if (method === "POST" && url.includes("/export")) {
+        if (url.includes("/export")) {
           return json({ detail: "Row 1: Product was not found" }, 400);
         }
         if (url.includes("/api/v1/inventory-prep/list-1")) {
@@ -350,7 +349,7 @@ describe("PrepSheetPage", () => {
             },
           });
         }
-        if (method === "POST" && url.includes("/export")) return csvResponse();
+        if (url.includes("/export")) return csvResponse();
         if (url.includes("/api/v1/inventory-prep/list-1")) {
           return json({
             list: {
@@ -587,7 +586,7 @@ describe("PrepSheetPage", () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = requestUrl(input);
         const method = requestMethod(input, init).toUpperCase();
-        if (method === "PUT" || (method === "POST" && url.includes("/export"))) {
+        if (method === "PUT" || url.includes("/export")) {
           return json({ detail: problems.shift() ?? "Nope" }, 400);
         }
         if (url.includes("/api/v1/inventory-prep/list-1")) {
@@ -647,7 +646,7 @@ describe("PrepSheetPage", () => {
   });
 
   it("ignores a search hit that disappears before enter", async () => {
-    const hit = { kind: "drug" as const, ...crocin };
+    const hit = { kind: "drug" as const, ...crocin, mrp: "25.00" };
     const hits = new Proxy([hit], {
       get(target, prop, receiver) {
         if (prop === "0" && new Error().stack?.includes("onSearchKey")) return undefined;

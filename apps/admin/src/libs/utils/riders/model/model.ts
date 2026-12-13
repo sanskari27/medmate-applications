@@ -49,12 +49,12 @@ export type RiderDetail = {
 
 export type DailyBonusStage = {
   orderCount: number;
-  bonusRupees: number;
+  bonusRupees: string;
 };
 
 export type RiderWorkRates = {
-  perOrderRupees: number | null;
-  perKmRupees: number | null;
+  perOrderRupees: string | null;
+  perKmRupees: string | null;
   dailyBonuses: DailyBonusStage[];
 };
 

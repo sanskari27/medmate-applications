@@ -1,6 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button, Field, Heading, Input, inputVariants, Stack, Text } from "@medmate/ui";
-import { cn } from "@/libs/utils/className";
 import { DialogClose, useModalDialog } from "@/libs/hooks/useDialog";
 import {
   blankCategory,
@@ -12,8 +11,6 @@ import {
 
 const dialogClass =
   "m-auto max-h-[min(92dvh,860px)] w-[min(920px,calc(100%-2rem))] overflow-hidden overscroll-contain rounded-xl border-0 bg-paper p-0 text-ink shadow-pop open:flex open:flex-col backdrop:overflow-hidden backdrop:bg-[rgba(13,32,21,0.5)] backdrop:backdrop-blur-[3px] backdrop:overscroll-contain";
-
-const accept = "image/jpeg,image/png,image/webp";
 
 export function SectionDialog({
   section,
@@ -52,7 +49,7 @@ export function SectionDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = sectionProblem(current, creating);
+    const problem = sectionProblem(current);
     if (problem) {
       setLocalError(problem);
       return;
@@ -79,7 +76,7 @@ export function SectionDialog({
                 {creating ? "Add section" : "Edit section"}
               </Heading>
               <Text variant="muted" className="mt-1">
-                Name, artwork, and the categories shown in this home row.
+                Name, position, and the categories shown in this home row.
               </Text>
             </div>
             <Button type="button" variant="ghost" size="sm" onClick={close}>
@@ -119,39 +116,21 @@ export function SectionDialog({
                 />
               </Field>
             </div>
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_11rem]">
-              <MediaField
-                id="section-banner"
-                name="banner"
-                label="Banner"
-                hint={
-                  creating
-                    ? "JPEG, PNG, or WebP, up to 2 MB. Wide image across the top of the row."
-                    : "Leave empty to keep the current banner"
-                }
-                required={creating}
-                file={current.banner}
-                url={section?.banner.url}
-                frameClass="h-36 w-full"
-                onChange={(file) => {
+            <div className="flex items-center gap-2">
+              <input
+                id="section-published"
+                name="published"
+                type="checkbox"
+                className="size-4 accent-mid"
+                checked={current.published}
+                onChange={(event) => {
                   setLocalError(null);
-                  setCurrent((value) => ({ ...value, banner: file }));
+                  setCurrent((value) => ({ ...value, published: event.target.checked }));
                 }}
               />
-              <MediaField
-                id="section-image"
-                name="image"
-                label="Image"
-                hint={creating ? "Square icon beside the name." : "Leave empty to keep it"}
-                required={creating}
-                file={current.image}
-                url={section?.image.url}
-                frameClass="size-28"
-                onChange={(file) => {
-                  setLocalError(null);
-                  setCurrent((value) => ({ ...value, image: file }));
-                }}
-              />
+              <label htmlFor="section-published" className="text-[13.5px] text-ink">
+                Published
+              </label>
             </div>
             <section className="grid gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
@@ -160,7 +139,7 @@ export function SectionDialog({
                     Categories
                   </Heading>
                   <Text variant="muted" className="mt-0.5">
-                    Each category needs at least one image. Extra images rotate in the app.
+                    A category is a name plus any image links you want to show.
                   </Text>
                 </div>
                 <Button
@@ -186,7 +165,7 @@ export function SectionDialog({
                   categories={categories}
                   taken={current.categories
                     .filter((item) => item.key !== category.key)
-                    .map((item) => item.category)}
+                    .map((item) => item.name)}
                   categoriesLoading={categoriesLoading}
                   removable={current.categories.length > 1}
                   onChange={(next) => updateCategory(category.key, next)}
@@ -227,48 +206,6 @@ export function SectionDialog({
   );
 }
 
-function MediaField({
-  id,
-  name,
-  label,
-  hint,
-  required,
-  file,
-  url,
-  frameClass,
-  onChange,
-}: {
-  id: string;
-  name: string;
-  label: string;
-  hint: string;
-  required: boolean;
-  file: File | null;
-  url?: string | null;
-  frameClass: string;
-  onChange: (file: File | null) => void;
-}) {
-  return (
-    <Field label={label} htmlFor={id} hint={hint}>
-      <div className="relative overflow-hidden rounded-md border border-dashed border-line-2 bg-canvas">
-        <MediaPreview file={file} url={url} className={cn(frameClass, "object-cover")} />
-        <Input
-          id={id}
-          name={name}
-          type="file"
-          accept={accept}
-          required={required}
-          className="absolute inset-0 h-full cursor-pointer opacity-0 file:hidden"
-          onChange={(event) => onChange(event.target.files?.[0] ?? null)}
-        />
-        <span className="pointer-events-none absolute right-2 bottom-2 rounded-xs bg-paper/95 px-2 py-1 text-[11px] font-bold text-ink-2 shadow-sm">
-          {file || url ? "Replace" : "Upload"}
-        </span>
-      </div>
-    </Field>
-  );
-}
-
 function CategoryFields({
   index,
   category,
@@ -291,9 +228,7 @@ function CategoryFields({
   const blocked = new Set(taken.filter(Boolean));
   const available = categories.filter((name) => !blocked.has(name));
   const choices =
-    category.category && !available.includes(category.category)
-      ? [category.category, ...available]
-      : available;
+    category.name && !available.includes(category.name) ? [category.name, ...available] : available;
   const selectId = `section-category-${category.key}`;
   const imagesId = `section-category-images-${category.key}`;
 
@@ -314,12 +249,13 @@ function CategoryFields({
         >
           <select
             id={selectId}
+            name={selectId}
             data-slot="select"
             className={inputVariants()}
             required
-            value={category.category}
+            value={category.name}
             disabled={categoriesLoading || choices.length === 0}
-            onChange={(event) => onChange({ ...category, category: event.target.value })}
+            onChange={(event) => onChange({ ...category, name: event.target.value })}
           >
             <option value="">
               {categoriesLoading ? "Loading categories" : "Choose a category"}
@@ -337,103 +273,62 @@ function CategoryFields({
           </Button>
         ) : null}
       </div>
-      <div className="grid gap-1.5 pl-9">
-        <label htmlFor={imagesId} className="text-[11.5px] font-bold tracking-wide text-ink-2">
-          Images
-        </label>
-        <div className="flex flex-wrap items-start gap-2">
-          {category.images.map((image) => (
-            <div key={image.key} className="relative">
-              <MediaPreview
-                file={image.file}
-                url={image.url}
-                className="size-16 rounded-md object-cover"
-              />
+      <fieldset className="grid gap-2 border-0 p-0 pl-9">
+        <legend className="text-[11.5px] font-bold tracking-wide text-ink-2">Image URLs</legend>
+        {category.images.map((url, imageIndex) => {
+          const inputId = `${imagesId}-${imageIndex}`;
+          return (
+            <div key={inputId} className="flex items-end gap-2">
+              <Field
+                className="min-w-0 flex-1"
+                label={`Image URL ${imageIndex + 1}`}
+                htmlFor={inputId}
+              >
+                <Input
+                  id={inputId}
+                  name={inputId}
+                  type="url"
+                  inputMode="url"
+                  maxLength={500}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={url}
+                  onChange={(event) => {
+                    const images = category.images.slice();
+                    images[imageIndex] = event.target.value;
+                    onChange({ ...category, images });
+                  }}
+                />
+              </Field>
               <Button
                 type="button"
                 size="sm"
-                variant="rose"
-                aria-label="Remove image"
-                className="absolute -top-2 -right-2 size-6 rounded-full p-0"
+                variant="ghost"
+                className="mb-1"
                 onClick={() =>
                   onChange({
                     ...category,
-                    images: category.images.filter((item) => item.key !== image.key),
+                    images: category.images.filter((_, index) => index !== imageIndex),
                   })
                 }
               >
-                ×
+                Remove image
               </Button>
             </div>
-          ))}
-          <label
-            htmlFor={imagesId}
-            className="grid size-16 cursor-pointer place-items-center rounded-md border border-dashed border-line-2 bg-canvas text-[12px] font-bold text-mid transition-colors duration-200 hover:border-mid hover:bg-wash"
-          >
-            Add
-            <input
-              id={imagesId}
-              className="sr-only"
-              type="file"
-              accept={accept}
-              multiple
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                if (files.length === 0) return;
-                onChange({
-                  ...category,
-                  images: [
-                    ...category.images,
-                    ...files.map((file) => ({
-                      key: crypto.randomUUID(),
-                      id: null,
-                      file,
-                      url: null,
-                    })),
-                  ],
-                });
-              }}
-            />
-          </label>
-        </div>
-        <Text variant="caption">JPEG, PNG, or WebP, up to 2 MB each.</Text>
-      </div>
+          );
+        })}
+        <Button
+          type="button"
+          size="sm"
+          variant="line"
+          className="justify-self-start"
+          onClick={() => onChange({ ...category, images: [...category.images, ""] })}
+        >
+          Add image URL
+        </Button>
+        <Text variant="caption">Optional. Paste a link for each image.</Text>
+      </fieldset>
     </div>
   );
-}
-
-function MediaPreview({
-  file,
-  url,
-  className,
-}: {
-  file: File | null;
-  url?: string | null;
-  className: string;
-}) {
-  const [local, setLocal] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file || typeof URL.createObjectURL !== "function") {
-      setLocal(null);
-      return;
-    }
-    const next = URL.createObjectURL(file);
-    setLocal(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
-  const shown = local ?? url;
-  if (!shown) {
-    return (
-      <div
-        className={cn(
-          className,
-          "grid place-items-center bg-canvas text-[12px] font-bold text-muted",
-        )}
-      >
-        No image
-      </div>
-    );
-  }
-  return <img src={shown} alt="" className={className} />;
 }

@@ -322,7 +322,7 @@ export function OrderPrescriptionDetailPage() {
             <Stack direction="row" justify="between" className="text-[13px] text-muted">
               <Text as="span">Delivery</Text>
               <Text as="span" className="tabular-nums">
-                {money(order.delivery)}
+                {money(order.deliveryFee ?? order.delivery)}
               </Text>
             </Stack>
             {order.discount && order.discount !== "0" && order.discount !== "0.00" ? (

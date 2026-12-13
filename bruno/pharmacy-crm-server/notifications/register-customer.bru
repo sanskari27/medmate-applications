@@ -1,0 +1,32 @@
+meta {
+  name: Register customer push token
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/push-token
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "token": "integration-test-token-1",
+    "platform": "android"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

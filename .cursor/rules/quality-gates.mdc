@@ -18,6 +18,16 @@ From `apps/admin` or `apps/partnerconsole`:
 - `build`: `npm run build`
 - `docker`: from the repo root, `pnpm exec nx run <app>:docker`
 
+From `apps/pharmacy_crm_server`:
+
+- `format`: `make format`, then `make format-check`
+- `lint`: `make format-check`
+- `typecheck`: `./mvnw -B -DskipTests compile` (Java 21)
+- `unit`: `make test`
+- `integration`: `./mvnw -B verify`
+- `build`: `make package`
+- `docker`: from the repo root, `pnpm exec nx run pharmacy_crm_server:docker`
+
 From `apps/pharmacy_server`:
 
 - `format`: `make format`, then `make format-check`

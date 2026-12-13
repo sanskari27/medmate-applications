@@ -1,7 +1,13 @@
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
-import { inr2, saleDate, type SaleDocument } from "@/libs/utils/salesUtils/model";
+import { inr2, type SaleReturn } from "@/libs/utils/salesUtils/model";
 
-export function ReturnSummary({ sale, onClose }: { sale: SaleDocument; onClose: () => void }) {
+export function ReturnSummary({
+  saleReturn,
+  onClose,
+}: {
+  saleReturn: SaleReturn;
+  onClose: () => void;
+}) {
   return (
     <Box
       role="dialog"
@@ -17,9 +23,9 @@ export function ReturnSummary({ sale, onClose }: { sale: SaleDocument; onClose: 
           className="border-b border-line px-5 py-4"
         >
           <Box>
-            <Heading level={3}>{sale.id}</Heading>
+            <Heading level={3}>{saleReturn.number}</Heading>
             <Text variant="caption">
-              {sale.patientName} · {sale.invoiceNumber} · {saleDate(sale.recordedAt)}
+              {saleReturn.patientName} · {saleReturn.billNumber}
             </Text>
           </Box>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
@@ -27,7 +33,7 @@ export function ReturnSummary({ sale, onClose }: { sale: SaleDocument; onClose: 
           </Button>
         </Stack>
         <Box className="px-5 py-3">
-          {sale.lines.map((line) => (
+          {saleReturn.lines.map((line) => (
             <Stack
               key={line.position}
               direction="row"
@@ -49,7 +55,7 @@ export function ReturnSummary({ sale, onClose }: { sale: SaleDocument; onClose: 
           >
             <Text className="font-bold">Amount</Text>
             <Text className="shrink-0 font-bold whitespace-nowrap tabular-nums">
-              {inr2(sale.amount)}
+              {inr2(saleReturn.amount)}
             </Text>
           </Stack>
         </Box>

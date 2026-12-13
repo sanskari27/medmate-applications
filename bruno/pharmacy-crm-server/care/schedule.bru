@@ -1,0 +1,43 @@
+meta {
+  name: Schedule prescription line
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/prescriptions/{{prescriptionId}}/schedules
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "memberId": "{{memberId}}",
+    "lines": [
+      {
+        "lineId": "{{lineId}}",
+        "doseAmount": 1,
+        "doseUnit": "tablet",
+        "food": "after",
+        "weekdays": "1111111",
+        "days": 5,
+        "stockUnits": 5,
+        "times": ["08:00"]
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.scheduled: eq 1
+}

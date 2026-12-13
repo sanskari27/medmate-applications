@@ -5,22 +5,21 @@ import { ReturnDialog } from ".";
 
 function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
   return {
-    type: "sale",
-    id: "INV-1",
-    invoiceNumber: "INV-1",
+    number: "INV-1",
+    channel: "counter",
     patientName: "Ada",
     patientPhone: "9886012345",
     prescribedBy: null,
     prescriptionNumber: null,
-    payMode: "cash",
-    recordedAt: "2026-11-12T05:00:00Z",
+    tender: "cash",
+    soldAt: "2026-11-12T05:00:00Z",
     subtotal: "48.00",
     discount: "0.00",
+    fee: "0.00",
     payable: "48.00",
     extraType: null,
     extraValue: null,
     extraAmount: null,
-    amount: "48.00",
     lines: [
       {
         position: 0,

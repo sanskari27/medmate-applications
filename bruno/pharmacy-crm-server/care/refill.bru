@@ -1,0 +1,29 @@
+meta {
+  name: Refill soon
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicines/{{medicineId}}/refill
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Creates a CRM refill reminder only when the customer profile has health consent
+  and the account phone matches a patient in a pharmacy. Otherwise created is false.
+}

@@ -28,6 +28,9 @@ describe("supportSocketUrl", () => {
   it("rewrites an http api origin to a ws stream", () => {
     vi.mocked(apiBaseUrl).mockReturnValue("http://127.0.0.1:8080");
     expect(supportSocketUrl()).toBe("ws://127.0.0.1:8080/support/stream");
+    expect(supportSocketUrl("access")).toBe(
+      "ws://127.0.0.1:8080/support/stream?accessToken=access",
+    );
   });
 
   it("uses wss when the page is https and the api base is empty", () => {

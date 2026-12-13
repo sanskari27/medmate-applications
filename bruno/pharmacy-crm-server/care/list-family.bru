@@ -1,0 +1,31 @@
+meta {
+  name: List family
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/family
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.members && res.body.data.members.length) {
+    bru.setVar("memberId", res.body.data.members[0].id)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.members[0].relation: eq self
+}

@@ -46,9 +46,14 @@ describe("listOnlineOrders", () => {
     authed();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ orders: [] })),
+      vi.fn(async () =>
+        json({
+          success: true,
+          data: { orders: [], stats: { orders: 0, active: 0, spentOnDelivered: "0.00" } },
+        }),
+      ),
     );
-    await expect(listOnlineOrders()).resolves.toEqual({ orders: [] });
+    await expect(listOnlineOrders()).resolves.toEqual([]);
   });
 
   it("throws the problem detail when the server rejects the call", async () => {

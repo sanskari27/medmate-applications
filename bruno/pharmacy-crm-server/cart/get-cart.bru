@@ -1,0 +1,31 @@
+meta {
+  name: Get cart
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/cart
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.totals.currency: eq INR
+}
+
+docs {
+  Reads the signed-in customer's cart. Does not create a row.
+  Handling, platform, tax, COD, and instant fees come from app.cart.fees.
+  Fees are added only when merchandise is above zero.
+}

@@ -1,1 +1,0 @@
-export { DepartmentForm } from "./DepartmentForm";

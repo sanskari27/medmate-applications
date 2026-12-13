@@ -9,7 +9,6 @@ export {
 export type { AuthState } from "./authSlice";
 export {
   selectAuth,
-  selectCanReadDoctors,
   selectOtpSend,
   selectOtpVerify,
   selectPinLogin,

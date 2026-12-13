@@ -1,7 +1,7 @@
 import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Account, Session } from "@/libs/types";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -177,7 +177,7 @@ describe("SupportCasePage", () => {
           authorId: "owner",
           authorName: "",
           body: "See this",
-          imageUrl: "https://example.test/photo.jpg",
+          hasImage: true,
           createdAt: "2026-11-12T10:05:00Z",
         },
       ],
@@ -186,6 +186,12 @@ describe("SupportCasePage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo) => {
         const url = requestUrl(input);
+        if (url.includes("/messages/") && url.endsWith("/image")) {
+          return new Response(new Blob(["img"], { type: "image/jpeg" }), {
+            status: 200,
+            headers: { "content-type": "image/jpeg" },
+          });
+        }
         if (url.endsWith("/messages")) return json({ detail: "Could not update this case" }, 500);
         return json(withPhoto);
       }),
@@ -198,6 +204,78 @@ describe("SupportCasePage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Could not update this case")).toBeTruthy();
+  });
+
+  it("skips a photo the server cannot open and one that arrives too late", async () => {
+    vi.stubGlobal("WebSocket", Socket);
+    const withPhoto = {
+      ...detail,
+      messages: [
+        {
+          id: "m-photo",
+          authorId: "owner",
+          authorName: "",
+          body: "See this",
+          hasImage: true,
+          createdAt: "2026-11-12T10:05:00Z",
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = requestUrl(input);
+        if (url.includes("/image")) return json({ detail: "no" }, 500);
+        return json(withPhoto);
+      }),
+    );
+    renderPage({ accountType: "staff", subtypes: ["support"] });
+    expect(await screen.findByText("See this")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Photo" })).toBeNull();
+    cleanup();
+
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        if (requestUrl(input).includes("/image")) return pending;
+        return json(withPhoto);
+      }),
+    );
+    const view = renderPage({ accountType: "staff", subtypes: ["support"] });
+    expect(await screen.findByText("See this")).toBeTruthy();
+    view.unmount();
+    release(
+      new Response(new Blob(["img"], { type: "image/jpeg" }), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
+    );
+    await act(async () => {
+      await pending;
+    });
+
+    let rejectRelease: (response: Response) => void = () => {};
+    const rejected = new Promise<Response>((resolve) => {
+      rejectRelease = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        if (requestUrl(input).includes("/image")) return rejected;
+        return json(withPhoto);
+      }),
+    );
+    const late = renderPage({ accountType: "staff", subtypes: ["support"] });
+    expect(await screen.findByText("See this")).toBeTruthy();
+    late.unmount();
+    rejectRelease(json({ detail: "no" }, 500));
+    await act(async () => {
+      await rejected;
+    });
   });
 
   it("shows the load error", async () => {

@@ -114,7 +114,7 @@ export function PurchaseForm({
     updateLine(line.key, {
       productId: hit.productId,
       name: hit.name,
-      mrp: hit.mrp == null ? line.mrp : String(hit.mrp),
+      mrp: hit.mrp || line.mrp,
     });
     setHits({});
     setMenuBox(null);

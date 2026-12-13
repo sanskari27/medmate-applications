@@ -1,0 +1,37 @@
+meta {
+  name: Save rider profile
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/rider/profile
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  name: Asha Rao
+  email: asha@example.com
+  whatsappNumber: 9876543210
+  partnerType: DELIVERY_PARTNER
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.name: eq Asha Rao
+}
+
+docs {
+  Omitted fields stay as they are. A complete profile moves from incomplete to pending.
+  Documents and photos are sniffed and capped at 2 MB.
+}

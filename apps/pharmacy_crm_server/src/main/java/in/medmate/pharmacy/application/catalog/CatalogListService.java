@@ -1,0 +1,123 @@
+package in.medmate.pharmacy.application.catalog;
+
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.CatalogList;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.Categories;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPage;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPage;
+import in.medmate.pharmacy.domain.catalog.CatalogRules;
+import in.medmate.pharmacy.domain.catalog.CatalogRules.Listing;
+import in.medmate.pharmacy.persistence.catalog.DrugRepository;
+import in.medmate.pharmacy.persistence.catalog.FmcgRepository;
+import in.medmate.pharmacy.shared.security.Principal;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class CatalogListService {
+
+  private static final Sort DRUG_SORT =
+      Sort.by(Sort.Order.asc("productName"), Sort.Order.asc("productId"));
+  private static final Sort FMCG_SORT =
+      Sort.by(Sort.Order.asc("productName").nullsLast(), Sort.Order.asc("productId"));
+
+  private final DrugRepository drugs;
+  private final FmcgRepository fmcg;
+
+  public CatalogListService(DrugRepository drugs, FmcgRepository fmcg) {
+    this.drugs = drugs;
+    this.fmcg = fmcg;
+  }
+
+  @Transactional(transactionManager = "catalogTransactionManager", readOnly = true)
+  public CatalogList list(
+      Principal principal,
+      String kind,
+      String q,
+      String displayName,
+      String prescription,
+      String form,
+      String medicineType,
+      String fmcgType,
+      String marketer,
+      String page,
+      String size) {
+    CatalogIo.requireEditor(principal);
+    Listing listing =
+        CatalogIo.parse(
+            () ->
+                CatalogRules.listing(
+                    kind,
+                    q,
+                    displayName,
+                    prescription,
+                    form,
+                    medicineType,
+                    fmcgType,
+                    marketer,
+                    page,
+                    size));
+    try {
+      return new CatalogList(drugs(listing), fmcg(listing));
+    } catch (DataAccessException ex) {
+      throw CatalogIo.fail(ex);
+    }
+  }
+
+  @Transactional(transactionManager = "catalogTransactionManager", readOnly = true)
+  public Categories categories(Principal principal) {
+    CatalogIo.requireEditor(principal);
+    try {
+      return new Categories(drugs.categoryLabels());
+    } catch (DataAccessException ex) {
+      throw CatalogIo.fail(ex);
+    }
+  }
+
+  private DrugPage drugs(Listing listing) {
+    if (!listing.drugs()) {
+      return new DrugPage(java.util.List.of(), listing.page(), listing.size(), 0);
+    }
+    var page =
+        drugs.list(
+            listing.hasText(),
+            listing.exact(),
+            listing.contains(),
+            listing.prefix(),
+            listing.displayToken(),
+            listing.prescriptionToken(),
+            listing.formLike(),
+            listing.medicineTypeLike(),
+            listing.marketerLike(),
+            PageRequest.of(listing.page() - 1, listing.size(), DRUG_SORT));
+    return new DrugPage(
+        page.getContent().stream().map(CatalogViews::drugSummary).toList(),
+        listing.page(),
+        listing.size(),
+        page.getTotalElements());
+  }
+
+  private FmcgPage fmcg(Listing listing) {
+    if (!listing.fmcg()) {
+      return new FmcgPage(java.util.List.of(), listing.page(), listing.size(), 0);
+    }
+    var page =
+        fmcg.list(
+            listing.hasText(),
+            listing.exact(),
+            listing.contains(),
+            listing.prefix(),
+            listing.displayToken(),
+            listing.formLike(),
+            listing.fmcgTypeLike(),
+            listing.marketerLike(),
+            PageRequest.of(listing.page() - 1, listing.size(), FMCG_SORT));
+    return new FmcgPage(
+        page.getContent().stream().map(CatalogViews::fmcgSummary).toList(),
+        listing.page(),
+        listing.size(),
+        page.getTotalElements());
+  }
+}

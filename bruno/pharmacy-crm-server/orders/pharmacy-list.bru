@@ -1,0 +1,23 @@
+meta {
+  name: Pharmacy online orders
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/pharmacy/online-orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  CONFIRMATION_PENDING orders for the signed-in pharmacy. Needs online-orders:read. The owner bypasses the key.
+}

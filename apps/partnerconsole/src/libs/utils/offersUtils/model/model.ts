@@ -6,7 +6,7 @@ export type Offer = {
   title: string;
   code: string;
   type: OfferType;
-  value: number;
+  value: string;
   scope: OfferScope;
   target: string | null;
   active: boolean;
@@ -37,7 +37,7 @@ export type OfferPayload = {
   title: string;
   code: string;
   type: OfferType;
-  value: number;
+  value: string;
   scope: OfferScope;
   target: string | null;
 };
@@ -112,15 +112,14 @@ export function payload(draft: OfferDraft): OfferPayload {
     title: draft.title.trim(),
     code: draft.code.trim().toUpperCase(),
     type: draft.type,
-    value: Number(draft.value),
+    value: Number(draft.value).toFixed(2),
     scope: draft.scope,
     target: draft.scope === "product" ? draft.target : null,
   };
 }
 
-export function discountLabel(type: OfferType, value: number): string {
-  const shown = Number.isInteger(value) ? String(value) : String(value);
-  return type === "pct" ? `${shown}% OFF` : `₹${shown} OFF`;
+export function discountLabel(type: OfferType, value: string): string {
+  return type === "pct" ? `${value}% OFF` : `₹${value} OFF`;
 }
 
 export function appliesLabel(scope: OfferScope): string {

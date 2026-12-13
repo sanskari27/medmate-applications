@@ -49,8 +49,8 @@ describe("billing slice", () => {
         patientPhone: "9886012345",
         prescribedBy: "",
         prescriptionNumber: "",
-        payMode: "cash",
-        discount: { type: "none", value: 0 },
+        tender: "cash",
+        discount: { type: "none", value: "0.00" },
         lines: [],
       }),
     );
@@ -70,8 +70,8 @@ describe("billing slice", () => {
         patientPhone: "9886012345",
         prescribedBy: "",
         prescriptionNumber: "",
-        payMode: "cash",
-        discount: { type: "none", value: 0 },
+        tender: "cash",
+        discount: { type: "none", value: "0.00" },
         lines: [],
       }),
     );

@@ -43,15 +43,15 @@ export default defineConfig({
     port: 3205,
     proxy: {
       "/auth": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
       "/pharmacy-applications": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
       "/pharmacies": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
         bypass(req) {
           const accept = req.headers.accept ?? "";
@@ -59,19 +59,19 @@ export default defineConfig({
         },
       },
       "/pharmacy-owners": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
       "/pharmacy-insights": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
       "/staff": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
       "/support": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
         ws: true,
         bypass(req) {
@@ -80,7 +80,7 @@ export default defineConfig({
         },
       },
       "/api": {
-        target: "http://127.0.0.1:8080",
+        target: "http://127.0.0.1:8082",
         changeOrigin: true,
       },
     },

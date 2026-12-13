@@ -1,0 +1,42 @@
+meta {
+  name: Save privacy
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/privacy
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "permissions": {
+      "location": true,
+      "notifications": false,
+      "camera": false
+    },
+    "consents": {
+      "health": false,
+      "usage": false,
+      "offers": false,
+      "payments": false
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.privacy.permissions.location: eq true
+}

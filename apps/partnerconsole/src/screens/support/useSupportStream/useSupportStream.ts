@@ -24,7 +24,7 @@ export function useSupportStream() {
     let timer = 0;
 
     const connect = () => {
-      socket = new WebSocket(supportSocketUrl());
+      socket = new WebSocket(supportSocketUrl(token));
       socket.onopen = () => {
         attempt = 0;
         socket?.send(JSON.stringify({ type: "auth", accessToken: tokenRef.current }));

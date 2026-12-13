@@ -1,0 +1,25 @@
+meta {
+  name: Get bill
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/bills/INV-0001
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.bill.number: eq INV-0001
+  res.body.data.bill.tender: eq cash
+}

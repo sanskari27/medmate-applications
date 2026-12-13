@@ -1,0 +1,26 @@
+meta {
+  name: Admin bootstrap
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/auth/admin-bootstrap
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bootstrapToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "9800000002"
+  }
+}

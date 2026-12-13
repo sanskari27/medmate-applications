@@ -1,0 +1,46 @@
+meta {
+  name: Create purchase
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/purchases
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "distributorId": "DST-001",
+    "invoiceNo": "INV-1",
+    "invoiceDate": "2026-12-13",
+    "lines": [
+      {
+        "productId": "DR100",
+        "batchNo": "B1",
+        "expiry": "2027-06",
+        "qty": 2,
+        "freeQty": 1,
+        "rate": "10.50",
+        "mrp": "18.00",
+        "gst": 0
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.purchase.ledgerAmount: eq 21
+}

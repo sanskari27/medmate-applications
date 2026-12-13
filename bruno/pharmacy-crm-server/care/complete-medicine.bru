@@ -1,0 +1,24 @@
+meta {
+  name: Complete medicine
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicines/{{medicineId}}/complete
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.medicine.reminders: eq false
+}

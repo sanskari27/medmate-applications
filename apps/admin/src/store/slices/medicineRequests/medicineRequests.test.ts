@@ -25,15 +25,24 @@ describe("medicineRequests slice", () => {
     vi.mocked(medicineRequestsService.decide).mockResolvedValue({ id: "r1" } as never);
     const store = configureStore({ reducer: { medicineRequests: medicineRequestsReducer } });
     await store.dispatch(
-      decideMedicineRequest({ id: "r1", body: { decision: "complete", productId: "p1" } }),
+      decideMedicineRequest({
+        id: "r1",
+        body: { decision: "complete", productId: "p1", expiresOn: "2026-12-31" },
+      }),
     );
     await store.dispatch(fetchMedicineRequests("pending"));
     await store.dispatch(
-      decideMedicineRequest({ id: "r1", body: { decision: "complete", productId: "p1" } }),
+      decideMedicineRequest({
+        id: "r1",
+        body: { decision: "complete", productId: "p1", expiresOn: "2026-12-31" },
+      }),
     );
     vi.mocked(medicineRequestsService.decide).mockRejectedValue(new Error("down"));
     await store.dispatch(
-      decideMedicineRequest({ id: "r1", body: { decision: "complete", productId: "p1" } }),
+      decideMedicineRequest({
+        id: "r1",
+        body: { decision: "complete", productId: "p1", expiresOn: "2026-12-31" },
+      }),
     );
     expect(store.getState().medicineRequests.decide.error).toBe("Could not complete this request");
     await store.dispatch(

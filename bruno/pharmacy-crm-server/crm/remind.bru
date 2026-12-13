@@ -1,0 +1,39 @@
+meta {
+  name: Schedule reminder
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/patients/9999999999/reminders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "kind": "refill",
+    "channel": "whatsapp",
+    "runAt": "2026-12-20T04:30:00Z"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.reminder.status: eq pending
+  res.body.data.reminder.sentAt: eq null
+}
+
+docs {
+  patients:update. The row stays pending. Nothing in this slice sends SMS or WhatsApp.
+}

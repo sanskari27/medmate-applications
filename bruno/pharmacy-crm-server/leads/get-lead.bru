@@ -1,0 +1,19 @@
+meta {
+  name: Get lead
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/leads/00000000-0000-4000-8000-000000000211
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

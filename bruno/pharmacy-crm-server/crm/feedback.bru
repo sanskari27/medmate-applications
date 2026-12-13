@@ -1,0 +1,38 @@
+meta {
+  name: Record feedback
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/patients/9999999999/feedback
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "rating": 5,
+    "nps": 9,
+    "comment": "Quick billing"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.feedback.rating: eq 5
+}
+
+docs {
+  patients:update.
+}

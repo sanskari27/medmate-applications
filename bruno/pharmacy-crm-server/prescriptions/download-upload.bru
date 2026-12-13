@@ -1,0 +1,25 @@
+meta {
+  name: Download upload
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/prescription-uploads/{{uploadId}}/file
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: eq application/pdf
+}
+
+docs {
+  The customer who uploaded the file, a platform pharmacist, or an admin.
+  An approved pharmacy member receives 403. The response is the bytes, with Cache-Control: no-store.
+}

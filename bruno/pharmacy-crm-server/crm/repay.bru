@@ -1,0 +1,40 @@
+meta {
+  name: Repay udhaar
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/patients/9999999999/repayments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  Idempotency-Key: repay-1001
+}
+
+body:json {
+  {
+    "amount": "10.00",
+    "mode": "upi",
+    "note": "Counter"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.repayment.code: eq CR-001
+  res.body.data.repayment.amount: eq 10.00
+}
+
+docs {
+  patients:update. Idempotency-Key is unique per pharmacy and phone. A retry returns this repayment and does not insert a second row. Tender is cash, upi, or card, and the amount cannot exceed outstanding.
+}

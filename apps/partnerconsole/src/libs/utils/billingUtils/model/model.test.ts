@@ -47,7 +47,7 @@ function offer(overrides: Partial<Offer>): Offer {
     title: "Ten percent",
     code: "TEN",
     type: "pct",
-    value: 10,
+    value: "10.00",
     scope: "all",
     target: null,
     active: true,
@@ -145,7 +145,7 @@ describe("billing counter math", () => {
     expect(full.error).toBe("Only 5 left");
 
     const priced = priceLine(
-      [offer({ type: "flat", value: 40, title: "Too big" })],
+      [offer({ type: "flat", value: "40.00", title: "Too big" })],
       "med-a",
       30,
       2,
@@ -156,11 +156,11 @@ describe("billing counter math", () => {
 
   it("keeps the offer that saves the most, then the product offer, then the higher number", () => {
     const offers = [
-      offer({ id: "OFR-001", type: "pct", value: 10, title: "Ten percent" }),
+      offer({ id: "OFR-001", type: "pct", value: "10.00", title: "Ten percent" }),
       offer({
         id: "OFR-002",
         type: "flat",
-        value: 6,
+        value: "6.00",
         scope: "product",
         target: "med-a",
         title: "Six off",
@@ -170,11 +170,11 @@ describe("billing counter math", () => {
     expect(priceLine(offers, "med-a", 30, 2).discount).toBe(12);
 
     const tied = [
-      offer({ id: "OFR-010", type: "flat", value: 6, title: "Storewide" }),
+      offer({ id: "OFR-010", type: "flat", value: "6.00", title: "Storewide" }),
       offer({
         id: "OFR-002",
         type: "flat",
-        value: 6,
+        value: "6.00",
         scope: "product",
         target: "med-a",
         title: "This medicine",
@@ -183,11 +183,11 @@ describe("billing counter math", () => {
     expect(winningOffer(tied, "med-a", 30)?.id).toBe("OFR-002");
 
     const newer = [
-      offer({ id: "OFR-002", type: "flat", value: 6, scope: "product", target: "med-a" }),
+      offer({ id: "OFR-002", type: "flat", value: "6.00", scope: "product", target: "med-a" }),
       offer({
         id: "OFR-010",
         type: "flat",
-        value: 6,
+        value: "6.00",
         scope: "product",
         target: "med-a",
         title: "Newer",
@@ -203,6 +203,7 @@ describe("billing counter math", () => {
     expect(priced.extraDiscount).toBe(2.7);
     expect(discountAmount({ type: "flat", value: 100 }, priced.net)).toBe(24.3);
     expect(priceLine([], "med-a", 30, 1, { type: "flat", value: 40 }).unitPrice).toBe(0);
+    expect(priceLine([offer({ value: "nope" })], "med-a", 30, 1).unitPrice).toBe(30);
     expect(includedGst(27, 12)).toEqual({ gst: 2.89, cgst: 1.45, sgst: 1.44 });
     expect(includedGst(0, 12)).toEqual({ gst: 0, cgst: 0, sgst: 0 });
   });

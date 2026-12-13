@@ -10,7 +10,6 @@ import {
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
-import { canOpenDepartments, departmentAccess } from "@/libs/utils/departmentsUtils/model";
 import {
   distributorAccess,
   draftFromDistributor,
@@ -18,15 +17,6 @@ import {
   statementRows,
   type Distributor,
 } from "@/libs/utils/distributorsUtils/model";
-import {
-  blankDraft,
-  canOpenDoctors,
-  doctorAccess,
-  draftFromDoctor,
-  draftIsValid,
-  relationshipLabel,
-  type Doctor,
-} from "@/libs/utils/doctorsUtils/model";
 import {
   canCreateExpense,
   expenseCsv,
@@ -56,7 +46,6 @@ import {
   refundAmount,
   returnBlockReason,
 } from "@/libs/utils/salesUtils/model";
-import { canOpenWards, inr as wardInr, wardAccess } from "@/libs/utils/wardsUtils/model";
 import { groupByLocation, rackZone, racksAccess } from "@/screens/racks/model/model";
 import { parsePurchaseCsv } from "@/screens/purchases/model/csv";
 import { applyPatch, emptyDraft } from "@/screens/setup/model/draft";
@@ -84,57 +73,12 @@ const line = (key: string): CartLine => ({
   discountValue: 0,
 });
 
-const doctor = {
-  id: "doc-1",
-  code: "DR",
-  firstName: "Anu",
-  lastName: "Rao",
-  displayName: "Dr Anu",
-  gender: "female",
-  status: "active",
-  registrationNumber: "KMC",
-  registrationCouncil: "KMC",
-  registrationState: "Karnataka",
-  qualification: "MBBS",
-  specialization: "Medicine",
-  subSpecialization: "Heart",
-  yearsExperience: 12,
-  primaryMobile: "9886011111",
-  alternateMobile: "9886011112",
-  email: "a@b.co",
-  whatsapp: "9886011111",
-  relationshipStatus: null,
-  notes: "Note",
-  workplaceName: "City",
-  workplaceType: "Hospital",
-  address: "Road",
-  city: "Bengaluru",
-  state: "Karnataka",
-  pinCode: "560001",
-  workplacePhone: "080",
-  photo: null,
-  windows: [{ type: "offline", days: ["monday"], start: "09:00", end: "13:00", fee: "0" }],
-  documents: [],
-  department: { id: "med", name: "Medicine", code: "MED", isActive: true },
-} satisfies Doctor;
-
 describe("access and leftover branches", () => {
   it("reads staff permissions and owner shortcuts", () => {
     expect(canCharge("owner", undefined)).toBe(true);
     expect(canCharge("staff", undefined)).toBe(false);
     expect(canCharge("staff", ["billing:create"])).toBe(true);
-    expect(canOpenDepartments("staff", undefined, "pharmacy")).toBe(false);
-    expect(canOpenDepartments("staff", undefined, "hospital")).toBe(false);
-    expect(canOpenDepartments("owner", undefined, "hospital")).toBe(true);
-    expect(canOpenDepartments("staff", ["departments:read"], "hospital")).toBe(true);
-    expect(canOpenDoctors("staff", undefined, "hospital")).toBe(false);
-    expect(canOpenDoctors("owner", undefined, "hospital")).toBe(true);
-    expect(canOpenDoctors("staff", ["doctors:read"], "hospital")).toBe(true);
-    expect(departmentAccess("staff", undefined).create).toBe(false);
-    expect(departmentAccess("owner", undefined).create).toBe(true);
     expect(distributorAccess("staff", undefined).pay).toBe(false);
-    expect(canOpenDoctors("staff", undefined, undefined)).toBe(false);
-    expect(doctorAccess("staff", undefined).update).toBe(false);
     expect(canCreateExpense("staff", undefined)).toBe(false);
     expect(inventoryAccess("staff", undefined).purchase).toBe(false);
     expect(inventoryAccess("staff", ["purchases:read", "purchases:create"]).purchase).toBe(true);
@@ -142,8 +86,6 @@ describe("access and leftover branches", () => {
     expect(purchaseAccess("staff", undefined).create).toBe(false);
     expect(canExportReports("staff", undefined)).toBe(false);
     expect(canReturnSale("staff", undefined)).toBe(false);
-    expect(canOpenWards("staff", undefined, "hospital")).toBe(false);
-    expect(wardAccess("staff", undefined).admit).toBe(false);
     expect(racksAccess("staff", undefined).export).toBe(false);
     expect(hintBatch(product)).toBeNull();
     expect(priceAfterOffer([], "med-a", 30)).toBe(30);
@@ -152,7 +94,7 @@ describe("access and leftover branches", () => {
       title: "Ten",
       code: "TEN",
       type: "pct",
-      value: 10,
+      value: "10.00",
       scope: "all",
       target: null,
       active: true,
@@ -177,40 +119,6 @@ describe("access and leftover branches", () => {
   });
 
   it("fills the remaining pure helpers", () => {
-    const filled = {
-      ...blankDraft(),
-      code: "DR",
-      firstName: "Anu",
-      lastName: "Rao",
-      displayName: "Dr Anu",
-      gender: "female",
-      primaryMobile: "9886011111",
-      registrationNumber: "KMC",
-      qualification: "MBBS",
-      specialization: "Medicine",
-      workplaceName: "City",
-      city: "Bengaluru",
-      state: "Karnataka",
-      pinCode: "560001",
-    };
-    expect(draftIsValid({ ...filled, yearsExperience: "12", email: "a@b.co" })).toBe(true);
-    expect(draftIsValid({ ...filled, yearsExperience: "100" })).toBe(false);
-    expect(draftIsValid({ ...filled, yearsExperience: "no" })).toBe(false);
-    expect(draftIsValid({ ...filled, email: "bad" })).toBe(false);
-    expect(draftFromDoctor(doctor).departmentId).toBe("med");
-    expect(
-      draftFromDoctor({
-        ...doctor,
-        windows: [],
-        yearsExperience: null,
-        department: null,
-        relationshipStatus: "visiting",
-      }).windows,
-    ).toHaveLength(1);
-    expect(relationshipLabel("visiting")).toBe("Visiting");
-    expect(relationshipLabel("nope")).toBe("");
-    expect(relationshipLabel(null)).toBe("");
-
     const distributor: Distributor = {
       id: "d1",
       name: "Med",
@@ -223,8 +131,8 @@ describe("access and leftover branches", () => {
       city: "Bengaluru",
       state: "Karnataka",
       paymentTerms: "Advance",
-      openingBalance: 10,
-      outstanding: 10,
+      openingBalanceRupees: 10,
+      outstandingRupees: 10,
       active: true,
       showInPurchases: true,
     };
@@ -237,7 +145,8 @@ describe("access and leftover branches", () => {
         {
           id: "t1",
           type: "purchase",
-          amount: 20,
+          amountRupees: 20,
+          runningBalanceRupees: 30,
           reference: "P1",
           note: null,
           mode: null,
@@ -246,7 +155,8 @@ describe("access and leftover branches", () => {
         {
           id: "t2",
           type: "payment",
-          amount: 5,
+          amountRupees: 5,
+          runningBalanceRupees: 25,
           reference: "",
           note: "upi",
           mode: "upi",
@@ -255,7 +165,8 @@ describe("access and leftover branches", () => {
         {
           id: "t3",
           type: "return",
-          amount: 2,
+          amountRupees: 2,
+          runningBalanceRupees: 23,
           reference: "R1",
           note: "",
           mode: "cash",
@@ -374,8 +285,6 @@ describe("access and leftover branches", () => {
         ],
       ),
     ).toBeTruthy();
-    expect(wardInr("nope")).toBe("₹0");
-    expect(wardInr("12")).toBe("₹12");
 
     const online = { ...blankOnlineDraft(), code: "SAVE10", title: "Save", discountValue: "10" };
     expect(onlineProblem({ ...online, maxDiscount: "abc" }, false)?.id).toBe("online-max");

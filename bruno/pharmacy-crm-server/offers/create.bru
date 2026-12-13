@@ -1,0 +1,39 @@
+meta {
+  name: Create offer
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/offers
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "title": "Monsoon Health Sale",
+    "code": "namma25",
+    "type": "pct",
+    "value": "10.00",
+    "scope": "all"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.offer.id: eq OFR-001
+  res.body.data.offer.code: eq NAMMA25
+  res.body.data.offer.value: eq 10.00
+  res.body.data.offer.active: eq true
+}

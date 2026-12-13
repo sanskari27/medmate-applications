@@ -38,10 +38,10 @@ export type PurchaseDocument = {
 };
 
 export type PurchaseStats = {
-  purchasesThisMonth: number;
+  purchasesThisMonth: string;
   purchaseCount: number;
   outstanding: number;
-  returnsThisMonth: number;
+  returnsThisMonth: string;
   returnCount: number;
 };
 
@@ -60,7 +60,7 @@ export type MedicineHit = {
   name: string;
   marketer: string | null;
   pack: string | null;
-  mrp: number | null;
+  mrp: string;
 };
 
 export type MedicineSnapshot = MedicineHit & {

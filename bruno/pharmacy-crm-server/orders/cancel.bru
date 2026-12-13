@@ -1,0 +1,25 @@
+meta {
+  name: Cancel order
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/orders/{{orderId}}/cancel
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Allowed only from PAYMENT_PENDING, PRESCRIPTION_PENDING, or CONFIRMATION_PENDING.
+  A paid card or UPI capture is refunded for payable minus the platform fee. COD is not refunded.
+  A success webhook that arrives after cancel is refunded too. The cancelled order is never left charged.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Resolve case
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/support/cases/{{caseId}}/resolve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq resolved
+}

@@ -1,0 +1,28 @@
+meta {
+  name: List customer coupons
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/pharmacies/{{pharmacyId}}/coupons
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Signed-in customer. Active coupons in their window, for every pharmacy or this one.
+}

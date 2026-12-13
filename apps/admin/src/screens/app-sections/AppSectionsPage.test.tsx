@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
@@ -29,16 +29,8 @@ const everyday = {
   id: "section-1",
   title: "Everyday care",
   position: 1,
-  image: { contentType: "image/png", url: "http://127.0.0.1/section.png" },
-  banner: { contentType: "image/webp", url: "http://127.0.0.1/banner.png" },
-  categories: [
-    {
-      id: "category-1",
-      category: "Pain",
-      position: 0,
-      images: [{ id: "image-1", contentType: "image/jpeg", url: "http://127.0.0.1/pain.png" }],
-    },
-  ],
+  published: false,
+  categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
 };
 
 function requestUrl(input: RequestInfo | URL) {
@@ -78,31 +70,7 @@ describe("AppSectionsPage", () => {
           return Response.json({ categories: ["Pain", "Skin"] });
         }
         if (url.includes("/api/v1/app-sections")) {
-          return Response.json({
-            sections: [
-              {
-                id: "section-1",
-                title: "Everyday care",
-                position: 1,
-                image: { contentType: "image/png", url: "http://127.0.0.1/section.png" },
-                banner: { contentType: "image/webp", url: "http://127.0.0.1/banner.png" },
-                categories: [
-                  {
-                    id: "category-1",
-                    category: "Pain",
-                    position: 0,
-                    images: [
-                      {
-                        id: "image-1",
-                        contentType: "image/jpeg",
-                        url: "http://127.0.0.1/pain.png",
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          });
+          return Response.json({ sections: [everyday] });
         }
         return Response.json({ detail: "Not found" }, { status: 404 });
       }),
@@ -116,13 +84,21 @@ describe("AppSectionsPage", () => {
 
     expect(await screen.findByText("Everyday care")).toBeTruthy();
     expect(screen.getByText("Pain")).toBeTruthy();
-    expect(screen.getByText("Position 1")).toBeTruthy();
-    expect(document.querySelectorAll("article img")).toHaveLength(3);
+    expect(screen.getByText(/Position 1/)).toBeTruthy();
+    expect(screen.getByText(/Not published/)).toBeTruthy();
+    expect(document.querySelectorAll("article img")).toHaveLength(1);
+    expect(document.querySelector("article img")?.getAttribute("src")).toBe(
+      "http://127.0.0.1/pain.png",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(await screen.findByRole("heading", { name: "Edit section" })).toBeTruthy();
     expect(screen.getByLabelText("Name")).toBeTruthy();
-    expect(screen.getByLabelText("Banner")).toBeTruthy();
+    expect(screen.queryByLabelText("Banner")).toBeNull();
+    expect(screen.queryByLabelText("Image")).toBeNull();
     expect((screen.getByLabelText("Category") as HTMLSelectElement).value).toBe("Pain");
+    expect((screen.getByLabelText("Image URL 1") as HTMLInputElement).value).toBe(
+      "http://127.0.0.1/pain.png",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Edit section" })).toBeNull();
@@ -150,25 +126,13 @@ describe("AppSectionsPage", () => {
                 id: "section-2",
                 title: "Skin care",
                 position: 4,
+                published: true,
                 categories: [
                   {
-                    id: "category-2",
-                    category: "Skin",
-                    position: 0,
-                    images: [
-                      {
-                        id: "image-2",
-                        contentType: "image/jpeg",
-                        url: "http://127.0.0.1/skin.png",
-                      },
-                      {
-                        id: "image-3",
-                        contentType: "image/jpeg",
-                        url: "http://127.0.0.1/skin-2.png",
-                      },
-                    ],
+                    name: "Skin",
+                    images: [" ", "http://127.0.0.1/skin.png", "http://127.0.0.1/skin-2.png"],
                   },
-                  { id: "category-3", category: "Bath", position: 1, images: [] },
+                  { name: "Bath", images: ["  "] },
                 ],
               },
             ],
@@ -178,10 +142,13 @@ describe("AppSectionsPage", () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText("0 categories")).toBeTruthy();
-    expect(screen.getByText("2 categories")).toBeTruthy();
+    expect(await screen.findByText(/Position 1 · Not published · 0 categories/)).toBeTruthy();
+    expect(screen.getByText(/Position 4 · Published · 2 categories/)).toBeTruthy();
     expect(screen.getByText("+1")).toBeTruthy();
     expect(screen.getByText("Bath")).toBeTruthy();
+    expect(
+      [...document.querySelectorAll("article img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["http://127.0.0.1/skin.png"]);
     fireEvent.click(screen.getAllByRole("button", { name: "Add section" })[0]);
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     expect((screen.getByLabelText("Position") as HTMLInputElement).value).toBe("5");
@@ -209,11 +176,10 @@ describe("AppSectionsPage", () => {
     expect(screen.getByRole("alert").textContent).toBe("Sections are down");
   });
 
-  it("saves a new section, reports a save problem, and deletes a row", async () => {
-    const png = new File(["img"], "row.png", { type: "image/png" });
-    let sections = [everyday];
+  it("saves a new section and reports a save problem", async () => {
+    const sections = [everyday];
     let failSave = false;
-    let failDelete = false;
+    const saved: unknown[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -223,13 +189,11 @@ describe("AppSectionsPage", () => {
           return Response.json({ categories: ["Pain", "Skin"] });
         }
         if (url.includes("/api/v1/app-sections") && (method === "POST" || method === "PUT")) {
+          const request = input instanceof Request ? input : new Request(input, init);
+          expect(request.headers.get("content-type")).toBe("application/json");
+          saved.push(JSON.parse(await request.text()));
           if (failSave) return Response.json({ detail: "Too big" }, { status: 400 });
           return Response.json({ section: everyday });
-        }
-        if (url.includes("/api/v1/app-sections") && method === "DELETE") {
-          if (failDelete) return Response.json({ detail: "Busy" }, { status: 409 });
-          sections = [];
-          return new Response(null, { status: 204 });
         }
         if (url.includes("/api/v1/app-sections")) return Response.json({ sections });
         return Response.json({ detail: "Not found" }, { status: 404 });
@@ -252,35 +216,36 @@ describe("AppSectionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add section" }));
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Night care" } });
-    fireEvent.change(screen.getByLabelText("Banner"), { target: { files: [png] } });
-    fireEvent.change(screen.getByLabelText("Image"), { target: { files: [png] } });
+    fireEvent.click(screen.getByLabelText("Published"));
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Skin" } });
-    fireEvent.change(screen.getByLabelText("Images"), { target: { files: [png] } });
+    fireEvent.click(screen.getByRole("button", { name: "Add image URL" }));
+    fireEvent.change(screen.getByLabelText("Image URL 1"), {
+      target: { value: " http://127.0.0.1/skin.png " },
+    });
     fireEvent.submit(document.querySelector("dialog form")!);
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Add section" })).toBeNull();
     });
-
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete Everyday care?" });
-    fireEvent.click(document.querySelector("[data-slot=modal-overlay]")!);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    failDelete = true;
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
-    );
-    expect(await screen.findByText("Busy")).toBeTruthy();
-    failDelete = false;
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
-    await waitFor(() => {
-      expect(screen.queryByText("Everyday care")).toBeNull();
-    });
-    expect(dialog).toBeTruthy();
+    expect(saved).toEqual([
+      {
+        title: "Evening care",
+        position: 1,
+        published: false,
+        categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
+      },
+      {
+        title: "Evening care",
+        position: 1,
+        published: false,
+        categories: [{ name: "Pain", images: ["http://127.0.0.1/pain.png"] }],
+      },
+      {
+        title: "Night care",
+        position: 2,
+        published: true,
+        categories: [{ name: "Skin", images: ["http://127.0.0.1/skin.png"] }],
+      },
+    ]);
   });
 
   it("shows the empty state", async () => {
@@ -298,7 +263,7 @@ describe("AppSectionsPage", () => {
     expect(await screen.findByText("No sections yet")).toBeTruthy();
   });
 
-  it("reports a save and delete failure when the payload is not text", async () => {
+  it("reports a save failure when the payload is not text", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -315,10 +280,7 @@ describe("AppSectionsPage", () => {
       const result = dispatch(action as never) as Promise<{ type?: string; error?: unknown }>;
       if (result && typeof result.then === "function") {
         return result.then((done) => {
-          if (
-            done?.type?.includes("appSections/save") ||
-            done?.type?.includes("appSections/delete")
-          ) {
+          if (done?.type?.includes("appSections/save")) {
             return {
               ...done,
               payload: { nope: true },
@@ -340,11 +302,5 @@ describe("AppSectionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save section" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Could not save this section");
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
-    );
-    expect(await screen.findByText("Could not delete this section")).toBeTruthy();
   });
 });

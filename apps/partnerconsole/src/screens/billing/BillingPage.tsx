@@ -38,6 +38,7 @@ import {
   stockWarning,
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
+import type { Tender } from "@/services/billing";
 import { billTotals } from "./billingView";
 import { BillingCart } from "./components/BillingCart";
 import { BillingSearch } from "./components/BillingSearch";
@@ -59,7 +60,8 @@ export function BillingPage() {
   const [highlight, setHighlight] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [cashReceived, setCashReceived] = useState("");
-  const [payMode, setPayMode] = useState<"cash" | "credit">("cash");
+  const [tender, setTender] = useState<Tender>("cash");
+  const [tenderReference, setTenderReference] = useState("");
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
   const [focusTick, setFocusTick] = useState(0);
   const scanRef = useRef<HTMLInputElement>(null);
@@ -425,13 +427,16 @@ export function BillingPage() {
           patientPhone: cart.patientPhone,
           prescribedBy: needsRx ? cart.prescribedBy.trim() : "",
           prescriptionNumber: needsRx ? cart.prescriptionNumber.trim() : "",
-          payMode,
-          discount: { type: cart.discountType, value: cart.discountValue },
+          tender,
+          ...(tender === "card" || tender === "upi"
+            ? { tenderReference: tenderReference.trim() }
+            : {}),
+          discount: { type: cart.discountType, value: scale2(cart.discountValue) },
           lines: cart.lines.map((line) => ({
             productId: line.productId,
             batchNo: line.batchNo!,
             qty: line.qty,
-            discount: { type: line.discountType, value: line.discountValue },
+            discount: { type: line.discountType, value: scale2(line.discountValue) },
           })),
         }),
       ).unwrap();
@@ -537,8 +542,13 @@ export function BillingPage() {
           dispatch(discountSet(cleanDiscount(cart.discountType, value)));
         }}
         onCash={setCashReceived}
-        payMode={payMode}
-        onPayMode={setPayMode}
+        tender={tender}
+        tenderReference={tenderReference}
+        onTender={(next) => {
+          setTender(next);
+          if (next !== "card" && next !== "upi") setTenderReference("");
+        }}
+        onTenderReference={setTenderReference}
         onCharge={() => void charge()}
       />
       {cart.posted ? (
@@ -560,6 +570,10 @@ function mergeProducts(current: InventoryProduct[], incoming: InventoryProduct[]
     else next.push(product);
   }
   return next;
+}
+
+function scale2(value: number) {
+  return value.toFixed(2);
 }
 
 function cartPosted() {

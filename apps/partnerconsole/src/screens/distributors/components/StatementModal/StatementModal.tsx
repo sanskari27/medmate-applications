@@ -74,10 +74,10 @@ export function StatementModal({
   const rows = statementRows(distributor);
   const parsed = Number(amount);
   const payable =
-    distributor.outstanding > 0 &&
+    distributor.outstandingRupees > 0 &&
     Number.isInteger(parsed) &&
     parsed >= 1 &&
-    parsed <= distributor.outstanding;
+    parsed <= distributor.outstandingRupees;
 
   return (
     <Box
@@ -121,11 +121,11 @@ export function StatementModal({
             <Figure label="Returns" value={inr(totals.returns)} />
             <Figure
               label="Outstanding"
-              value={inr(distributor.outstanding)}
+              value={inr(distributor.outstandingRupees)}
               tone={
-                distributor.outstanding > 0
+                distributor.outstandingRupees > 0
                   ? "text-[#b4232a]"
-                  : distributor.outstanding < 0
+                  : distributor.outstandingRupees < 0
                     ? "text-green"
                     : "text-dark"
               }
@@ -225,7 +225,7 @@ export function StatementModal({
                   disabled={!payable || saving}
                   onClick={() =>
                     onPay({
-                      amount: parsed,
+                      amountRupees: parsed,
                       mode,
                       note: note.trim() ? note.trim() : null,
                     })

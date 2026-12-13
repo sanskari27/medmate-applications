@@ -1,0 +1,41 @@
+meta {
+  name: Decide medicine request
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/medicine-requests/{{requestId}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{pharmacistToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "complete",
+    "productId": "DRUG1",
+    "expiresOn": "2027-01-15"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.status: eq completed
+}
+
+docs {
+  complete needs one catalog product that is stocked this month, and an expiry date of today or later.
+  reject needs a reason: { "decision": "reject", "reason": "Not available" }.
+  approve is not a decision on this route.
+  The reviewer account id is stored. A request that is no longer pending is 400.
+}

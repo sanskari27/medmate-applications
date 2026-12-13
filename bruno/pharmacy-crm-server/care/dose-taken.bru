@@ -1,0 +1,24 @@
+meta {
+  name: Mark dose taken
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/dosage/doses/{{doseId}}/taken
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.dose.status: eq taken
+}

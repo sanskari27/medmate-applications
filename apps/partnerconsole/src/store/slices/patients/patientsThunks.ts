@@ -1,5 +1,5 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type { PatientDetail, PatientList, PatientRow } from "@/libs/utils/patientsUtils/model";
+import type { PatientDetail, PatientList } from "@/libs/utils/patientsUtils/model";
 import {
   beginList,
   beginTask,
@@ -55,7 +55,7 @@ export const repayPatientRequest = createAsyncThunk<
 });
 
 export const exportPatientsRequest = createAsyncThunk<
-  { patients: PatientRow[] },
+  string,
   Omit<PatientQuery, "page">,
   { rejectValue: string }
 >("patients/export", (query, thunkApi) =>

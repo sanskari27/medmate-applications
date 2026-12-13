@@ -40,14 +40,7 @@ import {
   selectPatientRows,
   selectPatients,
 } from "@/store/slices/patients";
-import {
-  download,
-  exportCsv,
-  exportText,
-  rupee,
-  segmentLabel,
-  visitDate,
-} from "@/screens/patients/model/patientsView";
+import { download, rupee, segmentLabel, visitDate } from "@/screens/patients/model/patientsView";
 
 export function PatientsPage() {
   const { session } = useAuthState();
@@ -92,10 +85,9 @@ export function PatientsPage() {
     setCreditOpen(true);
   }
 
-  async function downloadExport(kind: "csv" | "pdf") {
-    const result = await dispatch(exportPatientsRequest({ q: needle, sort, segment })).unwrap();
-    if (kind === "csv") download("patients.csv", exportCsv(result.patients), "text/csv");
-    else download("patients.txt", exportText(result.patients), "text/plain");
+  async function downloadExport() {
+    const csv = await dispatch(exportPatientsRequest({ q: needle, sort, segment })).unwrap();
+    download("patients.csv", csv, "text/csv");
   }
 
   return (
@@ -170,11 +162,8 @@ export function PatientsPage() {
         </FilterField>
         {canUpdate ? (
           <>
-            <Button type="button" variant="secondary" onClick={() => void downloadExport("csv")}>
+            <Button type="button" variant="secondary" onClick={() => void downloadExport()}>
               CSV
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => void downloadExport("pdf")}>
-              Text
             </Button>
           </>
         ) : null}

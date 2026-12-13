@@ -1,0 +1,32 @@
+meta {
+  name: Set online price
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/pharmacy/inventory/DR100/online-price
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "onlineMrp": "120.00",
+    "onlinePrice": "99.00"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.product.onlinePrice: eq 99.00
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Add request to cart
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicine-requests/{{requestId}}/cart
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Only a completed request that has not passed expiresOn, and only for that customer.
+  Adds the one product through the cart. It does not change the cart's prescription upload.
+}

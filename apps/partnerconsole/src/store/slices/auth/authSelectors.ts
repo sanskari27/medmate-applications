@@ -1,4 +1,3 @@
-import { createSelector } from "@reduxjs/toolkit";
 import type { AuthState } from "./authSlice";
 
 export function selectAuth(state: { auth: AuthState }): AuthState {
@@ -8,14 +7,6 @@ export function selectAuth(state: { auth: AuthState }): AuthState {
 export function selectSession(state: { auth: AuthState }) {
   return state.auth.session;
 }
-
-/** Owner accounts can read doctors; staff need the doctors:read permission. */
-export const selectCanReadDoctors = createSelector(selectSession, (session) => {
-  return (
-    session?.account.pharmacyRole === "owner" ||
-    (session?.account.permissions ?? []).includes("doctors:read")
-  );
-});
 
 export function selectOtpSend(state: { auth: AuthState }) {
   return state.auth.otpSend;

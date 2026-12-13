@@ -1,12 +1,14 @@
-import type {
-  DecisionBody,
-  OnlineOrder,
-  OnlineOrderList,
-} from "@/libs/utils/onlineOrdersUtils/types";
+import type { DecisionBody, OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 import { request } from "@/services/http";
 
-export function listOnlineOrders() {
-  return request<OnlineOrderList>("/api/v1/pharmacy/online-orders");
+type OrderListBody = {
+  orders: OnlineOrder[];
+  stats: { orders: number; active: number; spentOnDelivered: string };
+};
+
+export async function listOnlineOrders() {
+  const body = await request<OrderListBody>("/api/v1/pharmacy/online-orders");
+  return body.orders;
 }
 
 export function readOnlineOrder(id: string) {

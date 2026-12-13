@@ -1,0 +1,57 @@
+package in.medmate.pharmacy.domain.identity;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+public final class StaffRules {
+
+  public static final Set<String> SUBTYPES =
+      Set.of("finance", "support", "sales", "compliance", "pharmacist");
+
+  StaffRules() {}
+
+  public static String displayName(String raw) {
+    if (raw == null || raw.isBlank() || raw.trim().length() > 80) {
+      return null;
+    }
+    return raw.trim();
+  }
+
+  public static String subtypesProblem(List<String> subtypes) {
+    if (subtypes == null || subtypes.isEmpty()) {
+      return "Choose a staff subtype";
+    }
+    for (String subtype : subtypes) {
+      if (!SUBTYPES.contains(subtype)) {
+        return "Staff subtype is not recognised";
+      }
+    }
+    return null;
+  }
+
+  public static String permissionsProblem(List<String> permissions) {
+    if (permissions == null) {
+      return null;
+    }
+    for (String key : permissions) {
+      if (!PermissionCatalog.valid(key)) {
+        return "Permission key is invalid";
+      }
+    }
+    return null;
+  }
+
+  public static List<String> distinct(List<String> values) {
+    if (values == null) {
+      return List.of();
+    }
+    LinkedHashSet<String> unique = new LinkedHashSet<>();
+    for (String value : values) {
+      if (value != null) {
+        unique.add(value);
+      }
+    }
+    return List.copyOf(unique);
+  }
+}

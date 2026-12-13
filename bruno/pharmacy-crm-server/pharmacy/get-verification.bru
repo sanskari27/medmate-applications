@@ -1,0 +1,15 @@
+meta {
+  name: Read verification
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/verification
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

@@ -77,13 +77,16 @@ function renderPage(permissions: string[], body: ExpenseList = empty) {
           headers: { "content-type": "application/json" },
         });
       }
-      return new Response(
-        JSON.stringify(request.url.includes("/export") ? { expenses: listed.expenses } : body),
-        {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        },
-      );
+      if (request.url.includes("/export")) {
+        return new Response(
+          "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\nEXP-1001,2026-01-15,Landlord,Rent Expense,cash,118.00,18,18.00,\n",
+          { status: 200, headers: { "content-type": "text/csv" } },
+        );
+      }
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     }),
   );
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:expenses");

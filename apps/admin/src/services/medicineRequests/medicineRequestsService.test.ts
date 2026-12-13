@@ -31,4 +31,23 @@ describe("medicineRequestsService", () => {
       status: 403,
     });
   });
+
+  it("posts a decision and does not read a detail", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = input instanceof Request ? input : new Request(input);
+        urls.push(`${next.method} ${next.url}`);
+        return json({});
+      }),
+    );
+    await medicineRequestsService.decide("rq-1", {
+      decision: "reject",
+      reason: "Not stocked",
+    });
+    expect(urls[0]).toContain("POST");
+    expect(urls[0]).toContain("/api/v1/medicine-requests/rq-1/decision");
+    expect(urls.join(" ")).not.toContain("/medicines");
+  });
 });

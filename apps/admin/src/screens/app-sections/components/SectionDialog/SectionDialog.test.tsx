@@ -7,37 +7,18 @@ const section: AppSection = {
   id: "section-1",
   title: "Everyday care",
   position: 1,
-  image: { contentType: "image/png", url: "http://127.0.0.1/section.png" },
-  banner: { contentType: "image/webp", url: "http://127.0.0.1/banner.png" },
+  published: true,
   categories: [
     {
-      id: "category-1",
-      category: "Pain",
-      position: 0,
-      images: [
-        { id: "image-1", contentType: "image/jpeg", url: "http://127.0.0.1/pain.png" },
-        { id: "image-2", contentType: "image/jpeg", url: "http://127.0.0.1/pain-2.png" },
-      ],
+      name: "Pain",
+      images: ["http://127.0.0.1/pain.png", "http://127.0.0.1/pain-2.png"],
     },
     {
-      id: "category-2",
-      category: "Legacy",
-      position: 1,
+      name: "Legacy",
       images: [],
     },
   ],
 };
-
-const png = (name: string) => new File(["img"], name, { type: "image/png" });
-
-function chooseFiles(input: HTMLElement, files: File[] | null) {
-  const value =
-    files === null
-      ? null
-      : Object.assign([...files], { item: (index: number) => files[index] ?? null });
-  Object.defineProperty(input, "files", { configurable: true, value });
-  fireEvent.change(input);
-}
 
 function submitDialog() {
   const form = document.querySelector("dialog form");
@@ -79,12 +60,10 @@ describe("SectionDialog", () => {
     ).toBe(true);
   });
 
-  it("edits fields, artwork, and categories, then saves or shows a problem", async () => {
-    URL.createObjectURL = vi.fn(() => "blob:preview");
-    URL.revokeObjectURL = vi.fn();
+  it("edits fields and categories, then saves or shows a problem", async () => {
     const onSave = vi.fn();
     const onClose = vi.fn();
-    const view = render(
+    render(
       <SectionDialog
         section={null}
         categories={["Pain", "Skin"]}
@@ -98,44 +77,44 @@ describe("SectionDialog", () => {
     );
     await flushDialog();
     expect(screen.getByRole("alert").textContent).toBe("Could not save this section");
+    expect(screen.queryByLabelText("Banner")).toBeNull();
+    expect(screen.queryByLabelText("Image")).toBeNull();
     submitDialog();
     expect(screen.getByRole("alert").textContent).toBe("Name is required");
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Night care" } });
     fireEvent.change(screen.getByLabelText("Position"), { target: { value: "3" } });
-    chooseFiles(screen.getByLabelText("Banner"), [png("banner.png")]);
-    chooseFiles(screen.getByLabelText("Banner"), []);
-    chooseFiles(screen.getByLabelText("Banner"), null);
-    chooseFiles(screen.getByLabelText("Banner"), [png("banner.png")]);
-    chooseFiles(screen.getByLabelText("Image"), [png("icon.png")]);
-    expect((await screen.findAllByText("Replace")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByLabelText("Published"));
 
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
     const selects = screen.getAllByLabelText("Category");
     fireEvent.change(selects[0], { target: { value: "Pain" } });
     fireEvent.change(selects[1], { target: { value: "Skin" } });
-    const imageInputs = screen.getAllByLabelText("Images");
-    chooseFiles(imageInputs[0], null);
-    chooseFiles(imageInputs[0], []);
-    chooseFiles(imageInputs[0], [png("pain.png"), png("pain-2.png")]);
-    chooseFiles(imageInputs[1], [png("skin.png")]);
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove image" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Add image URL" })[0]);
+    fireEvent.change(screen.getByLabelText("Image URL 1"), {
+      target: { value: "http://127.0.0.1/pain.png" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
 
     submitDialog();
     expect(onSave).toHaveBeenCalledTimes(1);
-    const saved = onSave.mock.calls[0][0] as { title: string; categories: { category: string }[] };
+    const saved = onSave.mock.calls[0][0] as {
+      title: string;
+      published: boolean;
+      categories: { name: string; images: string[] }[];
+    };
     expect(saved.title).toBe("Night care");
-    expect(saved.categories.map((category) => category.category)).toEqual(["Skin"]);
+    expect(saved.published).toBe(true);
+    expect(saved.categories.map((category) => category.name)).toEqual(["Skin"]);
+    expect(saved.categories[0].images).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
-    view.unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalled();
   });
 
-  it("keeps a category that is not on the list and previews an existing image", async () => {
+  it("keeps a category that is not on the list and an existing image url", async () => {
     const onSave = vi.fn();
     render(
       <SectionDialog
@@ -150,13 +129,22 @@ describe("SectionDialog", () => {
       />,
     );
     expect(await screen.findByRole("heading", { name: "Edit section" })).toBeTruthy();
-    expect(screen.getByText("Leave empty to keep the current banner")).toBeTruthy();
+    expect(screen.queryByLabelText("Banner")).toBeNull();
     expect(screen.getAllByRole("option", { name: "Legacy" }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Save section" }));
-    expect(screen.getByRole("alert").textContent).toBe("Each category needs an image");
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[1]);
+    expect((screen.getByLabelText("Image URL 1") as HTMLInputElement).value).toBe(
+      "http://127.0.0.1/pain.png",
+    );
+    expect((screen.getByLabelText("Image URL 2") as HTMLInputElement).value).toBe(
+      "http://127.0.0.1/pain-2.png",
+    );
+    expect((screen.getByLabelText("Published") as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Save section" }));
     expect(onSave).toHaveBeenCalledTimes(1);
+    const saved = onSave.mock.calls[0][0] as {
+      categories: { name: string; images: string[] }[];
+    };
+    expect(saved.categories.map((category) => category.name)).toEqual(["Pain", "Legacy"]);
+    expect(saved.categories[1].images).toEqual([]);
   });
 
   it("shows a loading category list and disables save while a save is in flight", async () => {

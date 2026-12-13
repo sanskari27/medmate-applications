@@ -1,0 +1,36 @@
+meta {
+  name: Register rider push token
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/rider/push-token
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "token": "integration-test-token-1",
+    "platform": "ios"
+  }
+}
+
+docs {
+  The access token must belong to a rider account.
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

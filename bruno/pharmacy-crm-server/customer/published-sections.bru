@@ -1,0 +1,24 @@
+meta {
+  name: Published app sections
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/app-sections
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

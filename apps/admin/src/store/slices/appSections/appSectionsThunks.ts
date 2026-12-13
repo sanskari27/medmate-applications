@@ -1,5 +1,6 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import type { SectionSaveBody } from "@/libs/utils/appSections/model";
 import { appSectionsService } from "@/services/appSections";
 import { loadThunk } from "@/store/loadThunk";
 
@@ -15,7 +16,7 @@ export const fetchCatalogCategories = loadThunk(
 );
 export const saveAppSection = createAsyncThunk(
   "appSections/save",
-  async (arg: { id?: string; body: FormData }, api) => {
+  async (arg: { id?: string; body: SectionSaveBody }, api) => {
     try {
       const saved = await appSectionsService.save(arg.body, arg.id);
       await api.dispatch(fetchAppSections());
@@ -25,12 +26,3 @@ export const saveAppSection = createAsyncThunk(
     }
   },
 );
-export const deleteAppSection = createAsyncThunk("appSections/delete", async (id: string, api) => {
-  try {
-    await appSectionsService.remove(id);
-    await api.dispatch(fetchAppSections());
-    return null;
-  } catch (error) {
-    return api.rejectWithValue(problemMessage(error, "Could not delete this section"));
-  }
-});

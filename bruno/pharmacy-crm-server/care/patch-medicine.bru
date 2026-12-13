@@ -1,0 +1,32 @@
+meta {
+  name: Update medicine
+  type: http
+  seq: 10
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/customer/medicines/{{medicineId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "note": "After dinner"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.medicine.note: eq After dinner
+}

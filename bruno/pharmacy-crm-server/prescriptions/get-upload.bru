@@ -1,0 +1,29 @@
+meta {
+  name: Get my upload
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads/{{uploadId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.id: eq {{uploadId}}
+}
+
+docs {
+  After approval, lines contains the medicines and expiresOn is the last valid day.
+}

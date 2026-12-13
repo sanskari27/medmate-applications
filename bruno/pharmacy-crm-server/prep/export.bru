@@ -1,0 +1,32 @@
+meta {
+  name: Export prep sheet
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/inventory-prep/{{listId}}/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+  res.body: contains This file is not a goods receipt.
+}
+
+docs {
+  The product name and MRP are read from the catalog when the file is built, not from the saved line.
+  The catalog has no GST rate, so the gst column is empty.
+  A missing catalog id, or an id that is both a drug and an FMCG row, is 409 and returns no file.
+  A catalog outage is 503.
+}

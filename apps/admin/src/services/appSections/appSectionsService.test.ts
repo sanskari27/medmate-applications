@@ -32,21 +32,38 @@ describe("appSectionsService", () => {
     });
   });
 
-  it("saves a new section, updates one, and deletes", async () => {
+  it("saves a new section, updates one, and does not delete", async () => {
     const methods: string[] = [];
+    const urls: string[] = [];
+    const bodies: unknown[] = [];
+    const types: Array<string | null> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const next = input instanceof Request ? input : new Request(input);
         methods.push(next.method);
+        urls.push(next.url);
+        if (next.method === "POST" || next.method === "PUT") {
+          types.push(next.headers.get("content-type"));
+          bodies.push(JSON.parse(await next.text()));
+        }
         return json({ section: { id: "s1" }, categories: [] });
       }),
     );
-    const body = new FormData();
+    const body = {
+      title: "Seasonal",
+      position: 1,
+      published: false,
+      categories: [{ name: "Pain", images: ["https://cdn.example/a.png"] }],
+    };
     await appSectionsService.categories();
     await appSectionsService.save(body);
     await appSectionsService.save(body, "s1");
-    await appSectionsService.remove("s1");
-    expect(methods).toEqual(["GET", "POST", "PUT", "DELETE"]);
+    expect(methods).toEqual(["GET", "POST", "PUT"]);
+    expect(methods).not.toContain("DELETE");
+    expect(urls[1]).toContain("/api/v1/app-sections");
+    expect(urls[2]).toContain("/api/v1/app-sections/s1");
+    expect(types).toEqual(["application/json", "application/json"]);
+    expect(bodies).toEqual([body, body]);
   });
 });

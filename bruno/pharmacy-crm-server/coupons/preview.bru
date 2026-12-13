@@ -1,0 +1,41 @@
+meta {
+  name: Preview coupon
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/coupons/preview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "welcome10",
+    "orderTotal": "500.00",
+    "pharmacyId": "{{pharmacyId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.code: eq WELCOME10
+  res.body.data.discount: eq 50.00
+  res.body.data.payable: eq 450.00
+}
+
+docs {
+  Quotes the discount. Does not insert coupon_redemption.
+  A flat discount cannot exceed the order total. A percent cannot exceed 100.
+}

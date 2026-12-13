@@ -15,9 +15,6 @@ COPY pharmacy_server_expenses/pom.xml pharmacy_server_expenses/pom.xml
 COPY pharmacy_server_reports/pom.xml pharmacy_server_reports/pom.xml
 COPY pharmacy_server_dashboard/pom.xml pharmacy_server_dashboard/pom.xml
 COPY pharmacy_server_leads/pom.xml pharmacy_server_leads/pom.xml
-COPY pharmacy_server_departments/pom.xml pharmacy_server_departments/pom.xml
-COPY pharmacy_server_wards/pom.xml pharmacy_server_wards/pom.xml
-COPY pharmacy_server_doctors/pom.xml pharmacy_server_doctors/pom.xml
 COPY pharmacy_server_oversight/pom.xml pharmacy_server_oversight/pom.xml
 COPY pharmacy_server_prep/pom.xml pharmacy_server_prep/pom.xml
 COPY pharmacy_server_customer/pom.xml pharmacy_server_customer/pom.xml
@@ -43,9 +40,6 @@ COPY pharmacy_server_expenses/src pharmacy_server_expenses/src
 COPY pharmacy_server_reports/src pharmacy_server_reports/src
 COPY pharmacy_server_dashboard/src pharmacy_server_dashboard/src
 COPY pharmacy_server_leads/src pharmacy_server_leads/src
-COPY pharmacy_server_departments/src pharmacy_server_departments/src
-COPY pharmacy_server_wards/src pharmacy_server_wards/src
-COPY pharmacy_server_doctors/src pharmacy_server_doctors/src
 COPY pharmacy_server_oversight/src pharmacy_server_oversight/src
 COPY pharmacy_server_prep/src pharmacy_server_prep/src
 COPY pharmacy_server_customer/src pharmacy_server_customer/src

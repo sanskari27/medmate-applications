@@ -11,7 +11,7 @@ const offer: Offer = {
   title: "Monsoon",
   code: "NAMMA25",
   type: "pct",
-  value: 10,
+  value: "10.00",
   scope: "product",
   target: "med-a",
   active: true,

@@ -119,8 +119,8 @@ export function OnlineOrderDetailPage() {
     );
   }
 
-  const phone = order.customer?.phone ?? order.address?.receiverPhone ?? "Unknown";
-  const name = order.customer?.displayName ?? order.address?.receiverName ?? null;
+  const phone = order.address?.receiverPhone ?? "Unknown";
+  const name = order.address?.receiverName ?? null;
 
   return (
     <Box className="mx-auto max-w-[1100px]">
@@ -169,11 +169,6 @@ export function OnlineOrderDetailPage() {
                   className="mt-1 inline-flex w-fit items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
                 >
                   {order.address.label}
-                </Text>
-              ) : null}
-              {order.deliveryInstructions ? (
-                <Text className="mt-2 rounded-sm border border-line bg-wash-2 px-3 py-2.5 text-[13px] text-ink-2">
-                  {order.deliveryInstructions}
                 </Text>
               ) : null}
             </Stack>
@@ -236,7 +231,7 @@ export function OnlineOrderDetailPage() {
             <Stack direction="row" justify="between" className="text-[13px] text-muted">
               <Text as="span">Delivery</Text>
               <Text as="span" className="tabular-nums">
-                {money(order.delivery)}
+                {money(order.deliveryFee)}
               </Text>
             </Stack>
             {order.discount && order.discount !== "0" && order.discount !== "0.00" ? (

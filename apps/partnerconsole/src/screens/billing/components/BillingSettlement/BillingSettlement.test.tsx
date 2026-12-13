@@ -3,6 +3,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import type { Tender } from "@/services/billing";
 import type { BillTotals } from "../../billingView";
 import { BillingSettlement } from ".";
 
@@ -48,7 +49,8 @@ function Harness({
   const [discountType, setDiscountType] = useState<DiscountKind>("none");
   const [discountValue, setDiscountValue] = useState(0);
   const [cash, setCash] = useState("");
-  const [payMode, setPayMode] = useState<"cash" | "credit">("cash");
+  const [tender, setTender] = useState<Tender>("cash");
+  const [tenderReference, setTenderReference] = useState("");
   const onCharge = vi.fn();
   return (
     <BillingSettlement
@@ -80,8 +82,13 @@ function Harness({
       onDiscountValue={setDiscountValue}
       onCash={setCash}
       onCharge={onCharge}
-      payMode={payMode}
-      onPayMode={setPayMode}
+      tender={tender}
+      tenderReference={tenderReference}
+      onTender={(next) => {
+        setTender(next);
+        if (next !== "card" && next !== "upi") setTenderReference("");
+      }}
+      onTenderReference={setTenderReference}
     />
   );
 }
@@ -103,9 +110,15 @@ describe("BillingSettlement", () => {
       screen.getByRole("link", { name: "Find this phone in sales" }).getAttribute("href"),
     ).toBe("/sales?q=9886012345");
     expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "UPI — not available yet" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Card — not available yet" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Credit" }));
+    fireEvent.click(screen.getByRole("radio", { name: "COD" }));
+    expect(screen.getByText("Collected with the tender chosen for this bill.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
+    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UPI-1" } });
+    expect((screen.getByLabelText("Reference number") as HTMLInputElement).value).toBe("UPI-1");
+    fireEvent.click(screen.getByRole("radio", { name: "Card" }));
+    expect(screen.getByLabelText("Reference number")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
+    expect(screen.queryByLabelText("Reference number")).toBeNull();
     expect(screen.getByText("On the customer's khata. Settled later.")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
     expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();

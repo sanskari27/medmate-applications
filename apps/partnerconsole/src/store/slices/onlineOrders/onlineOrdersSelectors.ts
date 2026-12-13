@@ -2,9 +2,8 @@ import { createSelector } from "@reduxjs/toolkit";
 import type { OnlineOrdersState } from "./onlineOrdersSlice";
 export const selectOnlineOrders = (state: { onlineOrders: OnlineOrdersState }) =>
   state.onlineOrders.list;
-export const selectOnlineOrderRows = createSelector(
-  selectOnlineOrders,
-  (list) => list.data?.orders ?? [],
+export const selectOnlineOrderRows = createSelector(selectOnlineOrders, (list) =>
+  Array.isArray(list.data) ? list.data : [],
 );
 export const selectOnlineOrder = (state: { onlineOrders: OnlineOrdersState }) =>
   state.onlineOrders.detail;

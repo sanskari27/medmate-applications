@@ -1,0 +1,48 @@
+meta {
+  name: Create medicine
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicines
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "memberId": "{{memberId}}",
+    "name": "Example Tablet 5 mg",
+    "doseAmount": 1,
+    "doseUnit": "tablet",
+    "food": "after",
+    "weekdays": "1111111",
+    "startsOn": "2026-12-08",
+    "stockUnits": 10,
+    "reminders": true,
+    "times": ["08:00", "20:00"]
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.medicine) {
+    bru.setVar("medicineId", res.body.data.medicine.id)
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.medicine.doseUnit: eq tablet
+  res.body.data.medicine.reminders: eq true
+}

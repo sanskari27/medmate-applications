@@ -11,7 +11,7 @@ const posted: PostedBill = {
   patientPhone: "9886012345",
   prescribedBy: null,
   prescriptionNumber: null,
-  payMode: "cash",
+  tender: "cash",
   soldAt: "2026-11-12T05:00:00Z",
   subtotal: "30.00",
   discount: "0.00",
@@ -86,7 +86,7 @@ describe("PostedInvoice", () => {
     render(
       <MemoryRouter>
         <PostedInvoice
-          posted={{ ...posted, extraAmount: "2.00", payMode: "credit" }}
+          posted={{ ...posted, extraAmount: "2.00", tender: "udhaar" }}
           settings={settings({
             showLogo: true,
             showStamp: true,

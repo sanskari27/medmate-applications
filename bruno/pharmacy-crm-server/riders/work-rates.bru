@@ -1,0 +1,28 @@
+meta {
+  name: Get rider work rates
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/work-rates
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Amounts are whole rupees as strings with two decimal places. Null means the rate is not set.
+}

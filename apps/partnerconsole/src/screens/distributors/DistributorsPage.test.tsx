@@ -40,8 +40,8 @@ const list = {
       city: "Bengaluru",
       state: "Karnataka",
       paymentTerms: "30 days credit",
-      openingBalance: 18400,
-      outstanding: 18400,
+      openingBalanceRupees: 18400,
+      outstandingRupees: 18400,
       active: true,
       showInPurchases: true,
       transactions: [],
@@ -58,15 +58,16 @@ const list = {
       city: "Bengaluru",
       state: "Karnataka",
       paymentTerms: "Advance",
-      openingBalance: 10000,
-      outstanding: 12500,
+      openingBalanceRupees: 10000,
+      outstandingRupees: 12500,
       active: true,
       showInPurchases: true,
       transactions: [
         {
           id: "TXN-001",
           type: "purchase",
-          amount: 5000,
+          amountRupees: 5000,
+          runningBalanceRupees: 23400,
           reference: "BILL-1",
           note: "Opening stock",
           mode: null,
@@ -75,7 +76,8 @@ const list = {
         {
           id: "TXN-002",
           type: "payment",
-          amount: 2000,
+          amountRupees: 2000,
+          runningBalanceRupees: 21400,
           reference: null,
           note: "Part payment",
           mode: "upi",
@@ -84,7 +86,8 @@ const list = {
         {
           id: "TXN-003",
           type: "return",
-          amount: 500,
+          amountRupees: 500,
+          runningBalanceRupees: 20900,
           reference: "RET-1",
           note: null,
           mode: null,
@@ -191,13 +194,14 @@ describe("DistributorsPage", () => {
     const lines = Array.from({ length: 26 }, (_, index) => ({
       id: `TXN-${index}`,
       type: "payment",
-      amount: 1,
+      amountRupees: 1,
+      runningBalanceRupees: 1,
       reference: null,
       note: null,
       mode: "cash",
       recordedAt: "2026-11-01T09:00:00Z",
     }));
-    const apollo = { ...list.distributors[1], outstanding: 100, transactions: lines };
+    const apollo = { ...list.distributors[1], outstandingRupees: 100, transactions: lines };
     writeSession({
       ...session,
       account: { ...session.account, pharmacyRole: "owner", permissions: [] },
@@ -275,9 +279,15 @@ describe("DistributorsPage", () => {
               drugLicenceNumber: null,
               paymentTerms: "",
               contactPerson: null,
-              outstanding: 100,
+              outstandingRupees: 100,
             },
-            { ...list.distributors[1], active: false, outstanding: -10, phone: "", email: null },
+            {
+              ...list.distributors[1],
+              active: false,
+              outstandingRupees: -10,
+              phone: "",
+              email: null,
+            },
           ],
         });
       }),
@@ -386,7 +396,7 @@ describe("DistributorsPage", () => {
     );
     expect(await screen.findByText("Distributors are down")).toBeTruthy();
     failed.unmount();
-    const source = { ...list.distributors[0], outstanding: 100 };
+    const source = { ...list.distributors[0], outstandingRupees: 100 };
     delete (source as { transactions?: unknown }).transactions;
     let withTotal = false;
     vi.stubGlobal(

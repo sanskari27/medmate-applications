@@ -1,0 +1,41 @@
+meta {
+  name: Save profile
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/profile
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "displayName": "Asha Rao",
+    "email": "Asha.Rao@Example.com",
+    "birthday": "1992-04-03",
+    "gender": "Female",
+    "bloodGroup": "B+",
+    "allergies": ["penicillin"],
+    "emergencyName": "Ravi Rao",
+    "emergencyPhone": "9800011122"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.profile.displayName: eq Asha Rao
+  res.body.data.profile.email: eq asha.rao@example.com
+  res.body.data.profile.gender: eq female
+}

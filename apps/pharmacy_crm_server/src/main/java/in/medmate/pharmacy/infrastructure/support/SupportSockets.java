@@ -1,0 +1,171 @@
+package in.medmate.pharmacy.infrastructure.support;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
+import in.medmate.pharmacy.application.support.SupportEvents;
+import in.medmate.pharmacy.domain.support.SupportRules;
+import in.medmate.pharmacy.infrastructure.security.AccessTokenCodec;
+import in.medmate.pharmacy.shared.security.Principal;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.http.HttpHeaders;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+@Component
+public class SupportSockets extends TextWebSocketHandler implements SupportEvents {
+
+  private final AccessTokenCodec tokens;
+  private final AccountDirectory accounts;
+  private final ObjectMapper json;
+  private final ConcurrentHashMap<String, Connection> connections = new ConcurrentHashMap<>();
+
+  public SupportSockets(AccessTokenCodec tokens, AccountDirectory accounts, ObjectMapper json) {
+    this.tokens = tokens;
+    this.accounts = accounts;
+    this.json = json;
+  }
+
+  @Override
+  public void afterConnectionEstablished(WebSocketSession session) {
+    accept(session, headerToken(session), queryToken(session));
+  }
+
+  @Override
+  protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
+    if (connections.containsKey(session.getId())) {
+      return;
+    }
+    JsonNode body;
+    try {
+      body = json.readTree(message.getPayload());
+    } catch (IOException exception) {
+      session.close(CloseStatus.POLICY_VIOLATION);
+      return;
+    }
+    if (!"auth".equals(body.path("type").asText())
+        || !accept(session, body.path("accessToken").asText(""), null)) {
+      session.close(CloseStatus.POLICY_VIOLATION);
+    }
+  }
+
+  @Override
+  public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+    connections.remove(session.getId());
+  }
+
+  @Override
+  public void caseUpdated(UUID caseId, UUID pharmacyId, UUID openedBy) {
+    defer(() -> send("case.updated", caseId, pharmacyId, openedBy));
+  }
+
+  @Override
+  public void messageCreated(UUID caseId, UUID pharmacyId, UUID openedBy) {
+    defer(() -> send("message.created", caseId, pharmacyId, openedBy));
+  }
+
+  private void send(String type, UUID caseId, UUID pharmacyId, UUID openedBy) {
+    String payload;
+    try {
+      Map<String, Object> body = new LinkedHashMap<>();
+      body.put("type", type);
+      body.put("caseId", caseId.toString());
+      body.put("pharmacyId", pharmacyId == null ? null : pharmacyId.toString());
+      body.put("openedBy", openedBy == null ? null : openedBy.toString());
+      payload = json.writeValueAsString(body);
+    } catch (IOException exception) {
+      return;
+    }
+    for (Connection connection : connections.values()) {
+      if (!SupportRules.readCase(connection.principal, pharmacyId, openedBy)) {
+        continue;
+      }
+      try {
+        connection.session.sendMessage(new TextMessage(payload));
+      } catch (IOException | IllegalStateException exception) {
+        connections.remove(connection.session.getId());
+      }
+    }
+  }
+
+  private boolean accept(WebSocketSession session, String header, String query) {
+    Principal principal = principal(header, query);
+    if (principal == null) {
+      return false;
+    }
+    connections.put(session.getId(), new Connection(session, principal));
+    return true;
+  }
+
+  private Principal principal(String header, String query) {
+    String raw = header != null && !header.isBlank() ? header : query;
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      Principal principal = accounts.load(tokens.parse(raw));
+      if (principal.disabled()) {
+        return null;
+      }
+      return principal;
+    } catch (RuntimeException exception) {
+      return null;
+    }
+  }
+
+  private static String headerToken(WebSocketSession session) {
+    String header = session.getHandshakeHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+    if (header == null || !header.startsWith("Bearer ")) {
+      return null;
+    }
+    String raw = header.substring("Bearer ".length()).trim();
+    return raw.isEmpty() ? null : raw;
+  }
+
+  private static String queryToken(WebSocketSession session) {
+    URI uri = session.getUri();
+    if (uri == null || uri.getQuery() == null) {
+      return null;
+    }
+    for (String part : uri.getQuery().split("&")) {
+      int eq = part.indexOf('=');
+      if (eq < 1) {
+        continue;
+      }
+      String key = URLDecoder.decode(part.substring(0, eq), StandardCharsets.UTF_8);
+      if (!"accessToken".equals(key)) {
+        continue;
+      }
+      return URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
+    }
+    return null;
+  }
+
+  private static void defer(Runnable job) {
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              job.run();
+            }
+          });
+      return;
+    }
+    job.run();
+  }
+
+  private record Connection(WebSocketSession session, Principal principal) {}
+}

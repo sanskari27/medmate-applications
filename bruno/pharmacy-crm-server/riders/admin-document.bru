@@ -1,0 +1,23 @@
+meta {
+  name: Admin rider document
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/documents/pan
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Only the reviewing admin or compliance staff can read the bytes.
+}

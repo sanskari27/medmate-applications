@@ -1,0 +1,1550 @@
+package in.medmate.pharmacy.application.reports;
+
+import in.medmate.pharmacy.application.reports.PurchaseLines.Move;
+import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
+import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
+import in.medmate.pharmacy.application.reports.ReportBooks.Expense;
+import in.medmate.pharmacy.application.reports.ReportBooks.Line;
+import in.medmate.pharmacy.application.reports.ReportBooks.Payment;
+import in.medmate.pharmacy.application.reports.ReportBooks.Product;
+import in.medmate.pharmacy.application.reports.ReportBooks.Purchase;
+import in.medmate.pharmacy.application.reports.ReportBooks.Repayment;
+import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
+import in.medmate.pharmacy.application.reports.ReportSheet.Column;
+import in.medmate.pharmacy.application.reports.SaleLines.Totals;
+import in.medmate.pharmacy.domain.offers.OfferWinner;
+import in.medmate.pharmacy.domain.reports.ReportMoney;
+import in.medmate.pharmacy.domain.reports.ReportMoney.Charge;
+import in.medmate.pharmacy.domain.reports.ReportMoney.Open;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+public final class ReportWorksheets {
+
+  private static final DateTimeFormatter TIME =
+      DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
+
+  public record View(
+      List<Column> columns,
+      List<Map<String, Object>> rows,
+      Map<String, Object> totals,
+      String note) {}
+
+  ReportWorksheets() {}
+
+  public static View build(
+      String id, ReportBooks books, LocalDate from, LocalDate to, LocalDate today, ZoneId zone) {
+    return switch (id) {
+      case "gstr1" -> gstr1(books, from, to);
+      case "gstr2" -> gstr2(books, from, to);
+      case "gstr3b" -> gstr3b(books, from, to);
+      case "pnl" -> pnl(books, from, to);
+      case "sales-summary" -> salesSummary(books, from, to);
+      case "audit-trail" -> audit(books, from, to, zone);
+      case "bill-wise-profit" -> billProfit(books, from, to);
+      case "cash-bank" -> cashBank(books, from, to);
+      case "daybook" -> daybook(books, from, to);
+      case "expense-category" -> expenseCategory(books, from, to);
+      case "expense-transaction" -> expenseTransaction(books, from, to);
+      case "purchase-summary" -> purchaseSummary(books, from, to);
+      case "item-by-party" -> itemParty(books, from, to, false);
+      case "party-by-item" -> itemParty(books, from, to, true);
+      case "item-sales-purchase" -> itemFlow(books, from, to);
+      case "low-stock" -> lowStock(books);
+      case "rate-list" -> rateList(books);
+      case "stock-detail" -> stockDetail(books, today);
+      case "stock-summary" -> stockSummary(books, today);
+      case "receivable-ageing" -> ageing(books, today);
+      case "party-ledger" -> partyLedger(books, from, to, today);
+      case "party-outstanding" -> partyOutstanding(books, today);
+      case "sales-category-wise" -> salesCategory(books, from, to);
+      default -> throw new IllegalStateException(id);
+    };
+  }
+
+  private static View gstr1(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns = hsnColumns();
+    Map<String, List<SaleLines.Move>> groups = new TreeMap<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to)) {
+        continue;
+      }
+      groups
+          .computeIfAbsent(
+              hsn(books, move.productId()) + "\n" + move.gst(), ignored -> new ArrayList<>())
+          .add(move);
+    }
+    List<Map<String, Object>> rows = new ArrayList<>();
+    List<SaleLines.Move> all = new ArrayList<>();
+    for (Map.Entry<String, List<SaleLines.Move>> entry : groups.entrySet()) {
+      Totals totals = SaleLines.sum(entry.getValue());
+      if (totals.qty() == 0 && totals.inclusive().signum() == 0) {
+        continue;
+      }
+      int split = entry.getKey().indexOf('\n');
+      rows.add(
+          cells(
+              columns,
+              entry.getKey().substring(0, split),
+              entry.getKey().substring(split + 1) + "%",
+              totals.qty(),
+              ReportMoney.text(totals.taxable()),
+              ReportMoney.text(totals.cgst()),
+              ReportMoney.text(totals.sgst()),
+              ReportMoney.text(totals.tax()),
+              ReportMoney.text(totals.inclusive())));
+      all.addAll(entry.getValue());
+    }
+    Totals total = SaleLines.sum(all);
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : hsnTotal(columns, total),
+        rows.isEmpty() ? "No outward supplies in this period." : null);
+  }
+
+  private static View gstr2(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns = gstColumns();
+    Map<Integer, List<Move>> groups = new TreeMap<>();
+    for (Move move : PurchaseLines.moves(books)) {
+      if (inRange(move.day(), from, to)) {
+        groups.computeIfAbsent(move.gst(), ignored -> new ArrayList<>()).add(move);
+      }
+    }
+    List<Map<String, Object>> rows = new ArrayList<>();
+    List<Move> all = new ArrayList<>();
+    for (Map.Entry<Integer, List<Move>> entry : groups.entrySet()) {
+      PurchaseLines.Totals totals = PurchaseLines.sum(entry.getValue());
+      if (totals.qty() == 0) {
+        continue;
+      }
+      rows.add(slab(columns, entry.getKey() + "%", totals));
+      all.addAll(entry.getValue());
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : slab(columns, "TOTAL", PurchaseLines.sum(all)),
+        rows.isEmpty() ? "No inward supplies in this period." : null);
+  }
+
+  private static View gstr3b(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("description", "Description", false, false),
+            column("taxable", "Taxable value", true, false),
+            column("tax", "Tax", true, false));
+    Totals outward = SaleLines.sum(between(books, from, to));
+    PurchaseLines.Totals inward = PurchaseLines.sum(purchased(books, from, to));
+    BigDecimal net = ReportMoney.money(outward.tax().subtract(inward.tax()));
+    String label = net.signum() >= 0 ? "Net GST payable" : "Net GST credit";
+    return view(
+        columns,
+        List.of(
+            cells(
+                columns,
+                "3.1 Outward taxable supplies",
+                ReportMoney.text(outward.taxable()),
+                ReportMoney.text(outward.tax())),
+            cells(
+                columns,
+                "4. Eligible ITC (inward)",
+                ReportMoney.text(inward.taxable()),
+                ReportMoney.text(inward.tax()))),
+        cells(columns, label, "", ReportMoney.text(net.abs())),
+        null);
+  }
+
+  private static View pnl(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns = statement();
+    Totals sales = SaleLines.sum(between(books, from, to));
+    BigDecimal expenses = ReportMoney.ZERO;
+    for (Expense expense : books.expenses()) {
+      if (inRange(expense.spentOn(), from, to)) {
+        expenses = ReportMoney.money(expenses.add(expense.amount()));
+      }
+    }
+    BigDecimal gross = ReportMoney.money(sales.taxable().subtract(sales.cogs()));
+    return view(
+        columns,
+        List.of(
+            cells(columns, "Taxable sales", ReportMoney.text(sales.taxable())),
+            cells(columns, "COGS", ReportMoney.text(sales.cogs())),
+            cells(columns, "Gross profit", ReportMoney.text(gross)),
+            cells(columns, "Expenses", ReportMoney.text(expenses)),
+            cells(columns, "Net profit", ReportMoney.text(gross.subtract(expenses)))),
+        null,
+        "COGS uses the sold batch rate.");
+  }
+
+  private static View salesSummary(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns = statement();
+    BigDecimal cash = ReportMoney.ZERO;
+    BigDecimal credit = ReportMoney.ZERO;
+    int units = 0;
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to)) {
+        continue;
+      }
+      units += move.qty();
+      if (ReportMoney.UDHAAR.equals(move.tender())) {
+        credit = ReportMoney.money(credit.add(move.inclusive()));
+      } else {
+        cash = ReportMoney.money(cash.add(move.inclusive()));
+      }
+    }
+    int bills = 0;
+    for (Bill bill : books.bills()) {
+      if (inRange(bill.soldOn(), from, to)) {
+        bills++;
+      }
+    }
+    BigDecimal total = ReportMoney.money(cash.add(credit));
+    BigDecimal average =
+        bills == 0
+            ? ReportMoney.ZERO
+            : ReportMoney.money(total.divide(BigDecimal.valueOf(bills), 2, RoundingMode.HALF_UP));
+    return view(
+        columns,
+        List.of(
+            cells(columns, "Cash sales", ReportMoney.text(cash)),
+            cells(columns, "Credit sales", ReportMoney.text(credit)),
+            cells(columns, "Total sales", ReportMoney.text(total)),
+            cells(columns, "Average bill", ReportMoney.text(average))),
+        null,
+        bills + " bills · " + units + " units");
+  }
+
+  private static View audit(ReportBooks books, LocalDate from, LocalDate to, ZoneId zone) {
+    List<Column> columns =
+        List.of(
+            column("time", "Time", false, false),
+            column("document", "Document", false, false),
+            column("type", "Type", false, false),
+            column("party", "Party", false, false),
+            column("amount", "Amount", true, false),
+            column("status", "Status", false, false));
+    List<Event> events = new ArrayList<>();
+    Map<String, String> names = names(books);
+    for (Bill bill : books.bills()) {
+      if (inRange(bill.soldOn(), from, to)) {
+        events.add(
+            new Event(
+                bill.soldAt(),
+                bill.number(),
+                time(bill.soldAt(), zone),
+                bill.number(),
+                "Sale",
+                bill.party(),
+                bill.payable(),
+                ReportMoney.mode(bill.tender())));
+      }
+    }
+    for (SaleReturn returned : books.saleReturns()) {
+      if (inRange(returned.on(), from, to)) {
+        events.add(
+            new Event(
+                returned.at(),
+                returned.code(),
+                time(returned.at(), zone),
+                returned.code(),
+                "Sale return",
+                returned.party().isBlank() ? returned.billNumber() : returned.party(),
+                returned.amount(),
+                "Return"));
+      }
+    }
+    for (Purchase purchase : books.purchases()) {
+      if (inRange(purchase.on(), from, to)) {
+        events.add(
+            new Event(
+                purchase.at(),
+                purchase.code(),
+                time(purchase.at(), zone),
+                purchase.code(),
+                "Purchase",
+                purchase.supplier(),
+                BigDecimal.valueOf(purchase.ledger()),
+                "Recorded"));
+      }
+    }
+    for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {
+      if (inRange(returned.on(), from, to)) {
+        events.add(
+            new Event(
+                returned.at(),
+                returned.code(),
+                time(returned.at(), zone),
+                returned.code(),
+                "Purchase return",
+                returned.supplier(),
+                BigDecimal.valueOf(returned.ledger()),
+                "Return"));
+      }
+    }
+    for (Expense expense : books.expenses()) {
+      if (inRange(expense.spentOn(), from, to)) {
+        Instant at = expense.spentOn().atStartOfDay(zone).toInstant();
+        events.add(
+            new Event(
+                at,
+                expense.number(),
+                time(at, zone),
+                expense.number(),
+                "Expense",
+                expense.party(),
+                expense.amount(),
+                ReportMoney.mode(expense.mode())));
+      }
+    }
+    for (Repayment repayment : books.repayments()) {
+      if (inRange(repayment.on(), from, to)) {
+        events.add(
+            new Event(
+                repayment.at(),
+                repayment.code(),
+                time(repayment.at(), zone),
+                repayment.code(),
+                "Repayment",
+                names.getOrDefault(repayment.phone(), repayment.phone()),
+                repayment.amount(),
+                ReportMoney.mode(repayment.mode())));
+      }
+    }
+    for (Payment payment : books.payments()) {
+      if (inRange(payment.on(), from, to)) {
+        events.add(
+            new Event(
+                payment.at(),
+                payment.code(),
+                time(payment.at(), zone),
+                payment.code(),
+                "Distributor payment",
+                payment.party(),
+                payment.amount(),
+                ReportMoney.mode(payment.mode())));
+      }
+    }
+    events.sort(Comparator.comparing(Event::at).reversed().thenComparing(Event::id));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Event event : events) {
+      rows.add(
+          cells(
+              columns,
+              event.when(),
+              event.document(),
+              event.type(),
+              event.party(),
+              ReportMoney.text(event.amount()),
+              event.status()));
+    }
+    return view(columns, rows, null, rows.isEmpty() ? "No documents in this period." : null);
+  }
+
+  private static View billProfit(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("invoice", "Invoice", false, false),
+            column("date", "Date", false, false),
+            column("party", "Party", false, false),
+            column("sale", "Sale (ex-GST)", true, false),
+            column("cogs", "COGS", true, false),
+            column("profit", "Profit", true, false),
+            column("margin", "Margin", false, false));
+    List<Bill> bills = new ArrayList<>();
+    for (Bill bill : books.bills()) {
+      if (inRange(bill.soldOn(), from, to)) {
+        bills.add(bill);
+      }
+    }
+    bills.sort(Comparator.comparing(Bill::soldOn).thenComparing(Bill::number));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    BigDecimal sale = ReportMoney.ZERO;
+    BigDecimal cogs = ReportMoney.ZERO;
+    BigDecimal profit = ReportMoney.ZERO;
+    for (Bill bill : bills) {
+      BigDecimal leftSale = ReportMoney.ZERO;
+      BigDecimal leftCogs = ReportMoney.ZERO;
+      for (Line line : bill.lines()) {
+        BigDecimal kept = ReportMoney.kept(line.amount(), line.qty(), line.returnedQty());
+        leftSale = ReportMoney.money(leftSale.add(ReportMoney.sale(kept, line.gst()).taxable()));
+        int leftQty = line.qty() - line.returnedQty();
+        if (leftQty < 0) {
+          leftQty = 0;
+        }
+        leftCogs = ReportMoney.money(leftCogs.add(ReportMoney.cogs(line.rate(), leftQty)));
+      }
+      BigDecimal lineProfit = ReportMoney.money(leftSale.subtract(leftCogs));
+      rows.add(
+          cells(
+              columns,
+              bill.number(),
+              ReportMoney.day(bill.soldOn()),
+              bill.party(),
+              ReportMoney.text(leftSale),
+              ReportMoney.text(leftCogs),
+              ReportMoney.text(lineProfit),
+              percent(lineProfit, leftSale)));
+      sale = ReportMoney.money(sale.add(leftSale));
+      cogs = ReportMoney.money(cogs.add(leftCogs));
+      profit = ReportMoney.money(profit.add(lineProfit));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                "",
+                "",
+                ReportMoney.text(sale),
+                ReportMoney.text(cogs),
+                ReportMoney.text(profit),
+                ""),
+        rows.isEmpty() ? "No sales in this period." : null);
+  }
+
+  private static View cashBank(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("mode", "Payment mode", false, false),
+            column("account", "Account", false, false),
+            column("bills", "Bills", false, true),
+            column("collected", "Collected", true, false));
+    int cashBills = 0;
+    BigDecimal cashSales = ReportMoney.ZERO;
+    for (Bill bill : books.bills()) {
+      if ("cash".equals(bill.tender()) && inRange(bill.soldOn(), from, to)) {
+        cashBills++;
+      }
+    }
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (inRange(move.day(), from, to) && !ReportMoney.UDHAAR.equals(move.tender())) {
+        cashSales = ReportMoney.money(cashSales.add(move.inclusive()));
+      }
+    }
+    int[] counts = new int[3];
+    BigDecimal[] amounts = {ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO};
+    for (Repayment repayment : books.repayments()) {
+      if (!inRange(repayment.on(), from, to)) {
+        continue;
+      }
+      int index = ReportMoney.bankSlot(repayment.mode());
+      if (index >= 0) {
+        counts[index]++;
+        amounts[index] = ReportMoney.money(amounts[index].add(repayment.amount()));
+      }
+    }
+    List<Map<String, Object>> rows =
+        List.of(
+            cells(columns, "Cash sales", "Cash", cashBills, ReportMoney.text(cashSales)),
+            cells(columns, "Cash repayments", "Cash", counts[0], ReportMoney.text(amounts[0])),
+            cells(columns, "UPI", "Bank", counts[1], ReportMoney.text(amounts[1])),
+            cells(columns, "Card", "Bank", counts[2], ReportMoney.text(amounts[2])));
+    int bills = cashBills + counts[0] + counts[1] + counts[2];
+    BigDecimal collected =
+        ReportMoney.money(cashSales.add(amounts[0]).add(amounts[1]).add(amounts[2]));
+    return view(
+        columns, rows, cells(columns, "TOTAL", "", bills, ReportMoney.text(collected)), null);
+  }
+
+  private static View daybook(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("day", "Day", false, false),
+            column("sales", "Net sales", true, false),
+            column("purchases", "Purchases", true, false),
+            column("flow", "Net cash flow", true, false));
+    Map<LocalDate, BigDecimal> sales = new TreeMap<>();
+    Map<LocalDate, BigDecimal> purchases = new TreeMap<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (inRange(move.day(), from, to)) {
+        sales.merge(
+            move.day(), move.inclusive(), (left, right) -> ReportMoney.money(left.add(right)));
+      }
+    }
+    for (Move move : PurchaseLines.moves(books)) {
+      if (inRange(move.day(), from, to)) {
+        purchases.merge(
+            move.day(),
+            PurchaseLines.of(move).total(),
+            (left, right) -> ReportMoney.money(left.add(right)));
+      }
+    }
+    List<LocalDate> days = new ArrayList<>(sales.keySet());
+    for (LocalDate day : purchases.keySet()) {
+      if (!sales.containsKey(day)) {
+        days.add(day);
+      }
+    }
+    days.sort(Comparator.naturalOrder());
+    List<Map<String, Object>> rows = new ArrayList<>();
+    BigDecimal sale = ReportMoney.ZERO;
+    BigDecimal purchase = ReportMoney.ZERO;
+    for (LocalDate day : days) {
+      BigDecimal daySales = sales.getOrDefault(day, ReportMoney.ZERO);
+      BigDecimal dayPurchases = purchases.getOrDefault(day, ReportMoney.ZERO);
+      rows.add(
+          cells(
+              columns,
+              ReportMoney.shortDay(day),
+              ReportMoney.text(daySales),
+              ReportMoney.text(dayPurchases),
+              ReportMoney.text(daySales.subtract(dayPurchases))));
+      sale = ReportMoney.money(sale.add(daySales));
+      purchase = ReportMoney.money(purchase.add(dayPurchases));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                ReportMoney.text(sale),
+                ReportMoney.text(purchase),
+                ReportMoney.text(sale.subtract(purchase))),
+        rows.isEmpty() ? "No activity in this period." : null);
+  }
+
+  private static View expenseCategory(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("category", "Category", false, false),
+            column("entries", "Entries", false, true),
+            column("taxable", "Taxable", true, false),
+            column("gst", "GST", true, false),
+            column("amount", "Amount", true, false));
+    Map<String, ExpenseAcc> groups = new TreeMap<>();
+    for (Expense expense : books.expenses()) {
+      if (!inRange(expense.spentOn(), from, to)) {
+        continue;
+      }
+      ExpenseAcc acc = groups.computeIfAbsent(expense.category(), ignored -> new ExpenseAcc());
+      acc.count++;
+      acc.tax =
+          ReportMoney.money(acc.tax.add(ReportMoney.sale(expense.amount(), expense.gst()).tax()));
+      acc.amount = ReportMoney.money(acc.amount.add(expense.amount()));
+    }
+    List<Map.Entry<String, ExpenseAcc>> entries = new ArrayList<>(groups.entrySet());
+    entries.sort(
+        Comparator.<Map.Entry<String, ExpenseAcc>, BigDecimal>comparing(
+                entry -> entry.getValue().amount)
+            .reversed()
+            .thenComparing(Map.Entry::getKey));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    ExpenseAcc total = new ExpenseAcc();
+    for (Map.Entry<String, ExpenseAcc> entry : entries) {
+      ExpenseAcc acc = entry.getValue();
+      BigDecimal taxable = ReportMoney.money(acc.amount.subtract(acc.tax));
+      rows.add(
+          cells(
+              columns,
+              entry.getKey(),
+              acc.count,
+              ReportMoney.text(taxable),
+              ReportMoney.text(acc.tax),
+              ReportMoney.text(acc.amount)));
+      total.count += acc.count;
+      total.tax = ReportMoney.money(total.tax.add(acc.tax));
+      total.amount = ReportMoney.money(total.amount.add(acc.amount));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                total.count,
+                ReportMoney.text(total.amount.subtract(total.tax)),
+                ReportMoney.text(total.tax),
+                ReportMoney.text(total.amount)),
+        rows.isEmpty() ? "No expenses recorded in this period." : null);
+  }
+
+  private static View expenseTransaction(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("number", "Expense no", false, false),
+            column("date", "Date", false, false),
+            column("party", "Paid to", false, false),
+            column("category", "Category", false, false),
+            column("mode", "Mode", false, false),
+            column("amount", "Amount", true, false));
+    List<Expense> expenses = new ArrayList<>();
+    for (Expense expense : books.expenses()) {
+      if (inRange(expense.spentOn(), from, to)) {
+        expenses.add(expense);
+      }
+    }
+    expenses.sort(
+        Comparator.comparing(Expense::spentOn)
+            .reversed()
+            .thenComparing(Comparator.comparing(Expense::number).reversed()));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    BigDecimal total = ReportMoney.ZERO;
+    for (Expense expense : expenses) {
+      rows.add(
+          cells(
+              columns,
+              expense.number(),
+              ReportMoney.day(expense.spentOn()),
+              expense.party(),
+              expense.category(),
+              ReportMoney.mode(expense.mode()),
+              ReportMoney.text(expense.amount())));
+      total = ReportMoney.money(total.add(expense.amount()));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", "", "", "", ReportMoney.text(total)),
+        rows.isEmpty() ? "No expenses recorded in this period." : null);
+  }
+
+  private static View purchaseSummary(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("grn", "GRN", false, false),
+            column("date", "Date", false, false),
+            column("supplier", "Supplier", false, false),
+            column("invoice", "Invoice no", false, false),
+            column("items", "Items", false, true),
+            column("taxable", "Taxable", true, false),
+            column("gst", "GST", true, false),
+            column("total", "Total", true, false));
+    List<Purchase> purchases = new ArrayList<>();
+    for (Purchase purchase : books.purchases()) {
+      if (inRange(purchase.on(), from, to)) {
+        purchases.add(purchase);
+      }
+    }
+    purchases.sort(Comparator.comparing(Purchase::on).thenComparing(Purchase::code));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int items = 0;
+    BigDecimal taxable = ReportMoney.ZERO;
+    BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal total = ReportMoney.ZERO;
+    for (Purchase purchase : purchases) {
+      List<Move> lines = new ArrayList<>();
+      for (ReportBooks.PurchaseLine line : purchase.lines()) {
+        lines.add(
+            new Move(
+                purchase.on(),
+                line.productId(),
+                line.qty(),
+                line.freeQty(),
+                line.gst(),
+                line.rate()));
+      }
+      PurchaseLines.Totals sums = PurchaseLines.sum(lines);
+      rows.add(
+          cells(
+              columns,
+              purchase.code(),
+              ReportMoney.day(purchase.on()),
+              purchase.supplier(),
+              purchase.invoiceNo(),
+              purchase.lines().size(),
+              ReportMoney.text(sums.taxable()),
+              ReportMoney.text(sums.tax()),
+              ReportMoney.text(sums.total())));
+      items += purchase.lines().size();
+      taxable = ReportMoney.money(taxable.add(sums.taxable()));
+      tax = ReportMoney.money(tax.add(sums.tax()));
+      total = ReportMoney.money(total.add(sums.total()));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                "",
+                "",
+                "",
+                items,
+                ReportMoney.text(taxable),
+                ReportMoney.text(tax),
+                ReportMoney.text(total)),
+        rows.isEmpty() ? "No purchases in this period." : null);
+  }
+
+  private static View itemParty(
+      ReportBooks books, LocalDate from, LocalDate to, boolean partyFirst) {
+    List<Column> columns =
+        partyFirst
+            ? List.of(
+                column("party", "Party", false, false),
+                column("item", "Item", false, false),
+                column("qty", "Qty", false, true),
+                column("value", "Value (ex-GST)", true, false))
+            : List.of(
+                column("item", "Item", false, false),
+                column("party", "Party", false, false),
+                column("qty", "Qty", false, true),
+                column("value", "Value (ex-GST)", true, false));
+    Map<String, PartyAcc> groups = new LinkedHashMap<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to) || move.productId().isEmpty()) {
+        continue;
+      }
+      String key = move.productId() + "\n" + move.phone();
+      PartyAcc acc =
+          groups.computeIfAbsent(key, ignored -> new PartyAcc(move.name(), move.party()));
+      acc.qty += move.qty();
+      acc.value = ReportMoney.money(acc.value.add(SaleLines.of(move).taxable()));
+    }
+    List<PartyAcc> entries = new ArrayList<>(groups.values());
+    entries.sort(
+        Comparator.comparing((PartyAcc acc) -> acc.value)
+            .reversed()
+            .thenComparing(acc -> partyFirst ? acc.party : acc.item));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int qty = 0;
+    BigDecimal value = ReportMoney.ZERO;
+    for (PartyAcc acc : entries) {
+      rows.add(
+          partyFirst
+              ? cells(columns, acc.party, acc.item, acc.qty, ReportMoney.text(acc.value))
+              : cells(columns, acc.item, acc.party, acc.qty, ReportMoney.text(acc.value)));
+      qty += acc.qty;
+      value = ReportMoney.money(value.add(acc.value));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", qty, ReportMoney.text(value)),
+        rows.isEmpty() ? "No sales in this period." : null);
+  }
+
+  private static View itemFlow(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("item", "Item", false, false),
+            column("soldQty", "Sold qty", false, true),
+            column("sold", "Sold value", true, false),
+            column("purchQty", "Purch qty", false, true),
+            column("purch", "Purch value", true, false),
+            column("stock", "In stock", false, true));
+    Map<String, Flow> groups = new LinkedHashMap<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to) || move.productId().isEmpty()) {
+        continue;
+      }
+      Flow flow =
+          groups.computeIfAbsent(move.productId(), ignored -> new Flow(itemName(books, move)));
+      flow.soldQty += move.qty();
+      flow.sold = ReportMoney.money(flow.sold.add(SaleLines.of(move).taxable()));
+    }
+    for (Move move : PurchaseLines.moves(books)) {
+      if (!inRange(move.day(), from, to) || move.productId().isEmpty()) {
+        continue;
+      }
+      Flow flow =
+          groups.computeIfAbsent(
+              move.productId(), ignored -> new Flow(itemName(books, move.productId(), "")));
+      flow.purchQty += move.qty();
+      flow.purch = ReportMoney.money(flow.purch.add(PurchaseLines.of(move).taxable()));
+    }
+    List<Map.Entry<String, Flow>> entries = new ArrayList<>(groups.entrySet());
+    entries.sort(
+        Comparator.<Map.Entry<String, Flow>, BigDecimal>comparing(entry -> entry.getValue().sold)
+            .reversed()
+            .thenComparing(entry -> entry.getValue().name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int soldQty = 0;
+    int purchQty = 0;
+    BigDecimal sold = ReportMoney.ZERO;
+    BigDecimal purch = ReportMoney.ZERO;
+    for (Map.Entry<String, Flow> entry : entries) {
+      Flow flow = entry.getValue();
+      if (flow.soldQty == 0 && flow.purchQty == 0 && flow.sold.signum() == 0) {
+        continue;
+      }
+      rows.add(
+          cells(
+              columns,
+              flow.name,
+              flow.soldQty,
+              ReportMoney.text(flow.sold),
+              flow.purchQty,
+              ReportMoney.text(flow.purch),
+              units(product(books, entry.getKey()))));
+      soldQty += flow.soldQty;
+      purchQty += flow.purchQty;
+      sold = ReportMoney.money(sold.add(flow.sold));
+      purch = ReportMoney.money(purch.add(flow.purch));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                soldQty,
+                ReportMoney.text(sold),
+                purchQty,
+                ReportMoney.text(purch),
+                ""),
+        rows.isEmpty() ? "No item movement in this period." : null);
+  }
+
+  private static View lowStock(ReportBooks books) {
+    List<Column> columns =
+        List.of(
+            column("item", "Item", false, false),
+            column("category", "Category", false, false),
+            column("stock", "In stock", false, true),
+            column("reorder", "Reorder level", false, true),
+            column("rack", "Rack", false, false),
+            column("status", "Status", false, false));
+    List<Product> products = new ArrayList<>(books.products());
+    products.sort(Comparator.comparing(Product::name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Product product : products) {
+      int onHand = units(product);
+      if (!ReportMoney.low(onHand, product.reorder()) && !ReportMoney.out(onHand)) {
+        continue;
+      }
+      rows.add(
+          cells(
+              columns,
+              product.name(),
+              ReportMoney.dash(product.type()),
+              onHand,
+              product.reorder(),
+              ReportMoney.dash(product.rack()),
+              ReportMoney.out(onHand) ? "Out of stock" : "Low"));
+    }
+    return view(columns, rows, null, rows.isEmpty() ? "No items at or below reorder level." : null);
+  }
+
+  private static View rateList(ReportBooks books) {
+    List<Column> columns =
+        List.of(
+            column("item", "Item", false, false),
+            column("pack", "Pack", false, false),
+            column("gst", "GST", false, false),
+            column("mrp", "MRP", true, false),
+            column("sale", "Sale price", true, false),
+            column("rack", "Rack", false, false));
+    List<OfferWinner.Candidate> offers = new ArrayList<>();
+    for (ReportBooks.Offer offer : books.offers()) {
+      offers.add(
+          new OfferWinner.Candidate(
+              offer.code(), offer.type(), offer.value(), offer.scope(), offer.productId()));
+    }
+    List<Product> products = new ArrayList<>(books.products());
+    products.sort(Comparator.comparing(Product::name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Product product : products) {
+      Batch batch = earliest(product, true);
+      if (batch == null) {
+        batch = earliest(product, false);
+      }
+      BigDecimal mrp = batch == null ? ReportMoney.ZERO : ReportMoney.money(batch.mrp());
+      OfferWinner.Saving saving = OfferWinner.choose(mrp, product.id(), offers);
+      BigDecimal sale = saving == null ? mrp : saving.unitPrice();
+      rows.add(
+          cells(
+              columns,
+              product.name(),
+              ReportMoney.dash(product.pack()),
+              batch == null ? "—" : batch.gst() + "%",
+              ReportMoney.text(mrp),
+              ReportMoney.text(sale),
+              ReportMoney.dash(product.rack())));
+    }
+    return view(columns, rows, null, rows.isEmpty() ? "No items in stock." : null);
+  }
+
+  private static View stockDetail(ReportBooks books, LocalDate today) {
+    List<Column> columns =
+        List.of(
+            column("item", "Item", false, false),
+            column("batch", "Batch", false, false),
+            column("expiry", "Expiry", false, false),
+            column("left", "To expiry", false, false),
+            column("qty", "Qty", false, true),
+            column("mrp", "MRP", true, false),
+            column("ptr", "PTR", true, false),
+            column("value", "Value", true, false));
+    YearMonth month = YearMonth.from(today);
+    List<Product> products = new ArrayList<>(books.products());
+    products.sort(Comparator.comparing(Product::name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int qty = 0;
+    BigDecimal value = ReportMoney.ZERO;
+    for (Product product : products) {
+      List<Batch> batches = new ArrayList<>(product.batches());
+      batches.sort(Comparator.comparing(Batch::batchNo));
+      for (Batch batch : batches) {
+        if (batch.qty() <= 0) {
+          continue;
+        }
+        BigDecimal line =
+            ReportMoney.money(
+                ReportMoney.money(batch.rate()).multiply(BigDecimal.valueOf(batch.qty())));
+        rows.add(
+            cells(
+                columns,
+                product.name(),
+                batch.batchNo(),
+                ReportMoney.dash(batch.expiry()),
+                toExpiry(batch.expiry(), month),
+                batch.qty(),
+                ReportMoney.text(batch.mrp()),
+                ReportMoney.text(batch.rate()),
+                ReportMoney.text(line)));
+        qty += batch.qty();
+        value = ReportMoney.money(value.add(line));
+      }
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(columns, "TOTAL", "", "", "", qty, "", "", ReportMoney.text(value)),
+        rows.isEmpty() ? "No batches in stock." : null);
+  }
+
+  private static View stockSummary(ReportBooks books, LocalDate today) {
+    List<Column> columns =
+        List.of(
+            column("item", "Item", false, false),
+            column("category", "Category", false, false),
+            column("stock", "In stock", false, true),
+            column("mrp", "MRP", true, false),
+            column("value", "Stock value", true, false),
+            column("status", "Status", false, false));
+    YearMonth month = YearMonth.from(today);
+    List<Product> products = new ArrayList<>(books.products());
+    products.sort(Comparator.comparing(Product::name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int stock = 0;
+    BigDecimal value = ReportMoney.ZERO;
+    for (Product product : products) {
+      int onHand = units(product);
+      Batch batch = earliest(product, true);
+      BigDecimal line = ReportMoney.ZERO;
+      for (Batch held : product.batches()) {
+        if (held.qty() > 0) {
+          line =
+              ReportMoney.money(
+                  line.add(
+                      ReportMoney.money(held.rate()).multiply(BigDecimal.valueOf(held.qty()))));
+        }
+      }
+      String status;
+      if (ReportMoney.out(onHand)) {
+        status = "Out";
+      } else if (expired(batch.expiry(), month)) {
+        status = "Expired";
+      } else if (ReportMoney.low(onHand, product.reorder())) {
+        status = "Low";
+      } else {
+        status = "OK";
+      }
+      rows.add(
+          cells(
+              columns,
+              product.name(),
+              ReportMoney.dash(product.type()),
+              onHand,
+              ReportMoney.text(batch == null ? ReportMoney.ZERO : batch.mrp()),
+              ReportMoney.text(line),
+              status));
+      stock += onHand;
+      value = ReportMoney.money(value.add(line));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", stock, "", ReportMoney.text(value), ""),
+        rows.isEmpty() ? "No items in stock." : null);
+  }
+
+  private static View ageing(ReportBooks books, LocalDate today) {
+    List<Column> columns =
+        List.of(
+            column("party", "Party", false, false),
+            column("invoice", "Invoice", false, false),
+            column("outstanding", "Outstanding", true, false),
+            column("age", "Age (days)", false, true),
+            column("bucket", "Bucket", false, false));
+    List<Open> open = new ArrayList<>(open(books, today));
+    open.sort(Comparator.comparingInt(Open::ageDays).reversed().thenComparing(Open::number));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    BigDecimal total = ReportMoney.ZERO;
+    Map<String, String> names = names(books);
+    for (Open bill : open) {
+      rows.add(
+          cells(
+              columns,
+              names.getOrDefault(bill.phone(), bill.name()),
+              bill.number(),
+              ReportMoney.text(bill.outstanding()),
+              bill.ageDays(),
+              bill.bucket()));
+      total = ReportMoney.money(total.add(bill.outstanding()));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", ReportMoney.text(total), "", ""),
+        rows.isEmpty() ? "No outstanding receivables." : null);
+  }
+
+  private static View partyLedger(
+      ReportBooks books, LocalDate from, LocalDate to, LocalDate today) {
+    List<Column> columns =
+        List.of(
+            column("party", "Party", false, false),
+            column("phone", "Phone", false, false),
+            column("bills", "Bills", false, true),
+            column("billed", "Total billed", true, false),
+            column("received", "Received", true, false),
+            column("outstanding", "Outstanding", true, false));
+    Map<String, Open> owed = owed(books, today);
+    Map<String, String> names = names(books);
+    Map<String, Ledger> ledgers = new LinkedHashMap<>();
+    for (Bill bill : books.bills()) {
+      ledgers.computeIfAbsent(
+          bill.phone(), ignored -> ledger(bill.phone(), names, owed, bill.party()));
+    }
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to) || move.phone().isEmpty()) {
+        continue;
+      }
+      Ledger ledger =
+          ledgers.computeIfAbsent(
+              move.phone(), ignored -> ledger(move.phone(), names, owed, move.party()));
+      ledger.billed = ReportMoney.money(ledger.billed.add(move.inclusive()));
+      if (!ReportMoney.UDHAAR.equals(move.tender())) {
+        ledger.received = ReportMoney.money(ledger.received.add(move.inclusive()));
+      }
+    }
+    for (Bill bill : books.bills()) {
+      if (inRange(bill.soldOn(), from, to)) {
+        ledgers.get(bill.phone()).bills++;
+      }
+    }
+    for (Repayment repayment : books.repayments()) {
+      if (!inRange(repayment.on(), from, to)) {
+        continue;
+      }
+      Ledger ledger =
+          ledgers.computeIfAbsent(
+              repayment.phone(),
+              ignored -> ledger(repayment.phone(), names, owed, repayment.phone()));
+      ledger.received = ReportMoney.money(ledger.received.add(repayment.amount()));
+    }
+    List<Ledger> source = new ArrayList<>();
+    for (Ledger ledger : ledgers.values()) {
+      if (ledger.bills > 0 || ledger.outstanding.signum() > 0) {
+        source.add(ledger);
+      }
+    }
+    source.sort(
+        Comparator.comparing((Ledger ledger) -> ledger.billed)
+            .reversed()
+            .thenComparing(ledger -> ledger.name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    int bills = 0;
+    BigDecimal billed = ReportMoney.ZERO;
+    BigDecimal received = ReportMoney.ZERO;
+    BigDecimal outstanding = ReportMoney.ZERO;
+    for (Ledger ledger : source) {
+      rows.add(
+          cells(
+              columns,
+              ledger.name,
+              ledger.phone,
+              ledger.bills,
+              ReportMoney.text(ledger.billed),
+              ReportMoney.text(ledger.received),
+              ReportMoney.text(ledger.outstanding)));
+      bills += ledger.bills;
+      billed = ReportMoney.money(billed.add(ledger.billed));
+      received = ReportMoney.money(received.add(ledger.received));
+      outstanding = ReportMoney.money(outstanding.add(ledger.outstanding));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                "",
+                bills,
+                ReportMoney.text(billed),
+                ReportMoney.text(received),
+                ReportMoney.text(outstanding)),
+        rows.isEmpty() ? "No party activity in this period." : null);
+  }
+
+  private static View partyOutstanding(ReportBooks books, LocalDate today) {
+    List<Column> columns =
+        List.of(
+            column("party", "Party", false, false),
+            column("phone", "Phone", false, false),
+            column("outstanding", "Outstanding", true, false),
+            column("oldest", "Oldest due (days)", false, true));
+    Map<String, List<Open>> byPhone = new LinkedHashMap<>();
+    for (Open bill : open(books, today)) {
+      byPhone.computeIfAbsent(bill.phone(), ignored -> new ArrayList<>()).add(bill);
+    }
+    Map<String, String> names = names(books);
+    List<Due> dues = new ArrayList<>();
+    for (Map.Entry<String, List<Open>> entry : byPhone.entrySet()) {
+      BigDecimal outstanding = ReportMoney.ZERO;
+      int oldest = 0;
+      for (Open bill : entry.getValue()) {
+        outstanding = ReportMoney.money(outstanding.add(bill.outstanding()));
+        if (bill.ageDays() > oldest) {
+          oldest = bill.ageDays();
+        }
+      }
+      String name = names.getOrDefault(entry.getKey(), entry.getValue().get(0).name());
+      dues.add(new Due(name, entry.getKey(), outstanding, oldest));
+    }
+    dues.sort(
+        Comparator.comparing((Due due) -> due.outstanding)
+            .reversed()
+            .thenComparing(due -> due.name));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    BigDecimal total = ReportMoney.ZERO;
+    for (Due due : dues) {
+      rows.add(cells(columns, due.name, due.phone, ReportMoney.text(due.outstanding), due.oldest));
+      total = ReportMoney.money(total.add(due.outstanding));
+    }
+    return view(
+        columns,
+        rows,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", ReportMoney.text(total), ""),
+        rows.isEmpty() ? "No party has outstanding dues." : null);
+  }
+
+  private static View salesCategory(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("category", "Category", false, false),
+            column("qty", "Qty", false, true),
+            column("taxable", "Taxable", true, false),
+            column("gst", "GST", true, false),
+            column("total", "Total", true, false));
+    Map<String, List<SaleLines.Move>> groups = new TreeMap<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (!inRange(move.day(), from, to)) {
+        continue;
+      }
+      groups
+          .computeIfAbsent(category(books, move.productId()), ignored -> new ArrayList<>())
+          .add(move);
+    }
+    List<Map.Entry<String, List<SaleLines.Move>>> entries = new ArrayList<>(groups.entrySet());
+    entries.sort(
+        Comparator.<Map.Entry<String, List<SaleLines.Move>>, BigDecimal>comparing(
+                entry -> SaleLines.sum(entry.getValue()).taxable())
+            .reversed()
+            .thenComparing(Map.Entry::getKey));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    List<SaleLines.Move> all = new ArrayList<>();
+    for (Map.Entry<String, List<SaleLines.Move>> entry : entries) {
+      Totals totals = SaleLines.sum(entry.getValue());
+      rows.add(
+          cells(
+              columns,
+              entry.getKey(),
+              totals.qty(),
+              ReportMoney.text(totals.taxable()),
+              ReportMoney.text(totals.tax()),
+              ReportMoney.text(totals.inclusive())));
+      all.addAll(entry.getValue());
+    }
+    Totals total = SaleLines.sum(all);
+    return view(
+        columns,
+        rows,
+        rows.isEmpty()
+            ? null
+            : cells(
+                columns,
+                "TOTAL",
+                total.qty(),
+                ReportMoney.text(total.taxable()),
+                ReportMoney.text(total.tax()),
+                ReportMoney.text(total.inclusive())),
+        rows.isEmpty() ? "No sales in this period." : null);
+  }
+
+  private static List<SaleLines.Move> between(ReportBooks books, LocalDate from, LocalDate to) {
+    List<SaleLines.Move> moves = new ArrayList<>();
+    for (SaleLines.Move move : SaleLines.moves(books)) {
+      if (inRange(move.day(), from, to)) {
+        moves.add(move);
+      }
+    }
+    return moves;
+  }
+
+  private static List<Move> purchased(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Move> moves = new ArrayList<>();
+    for (Move move : PurchaseLines.moves(books)) {
+      if (inRange(move.day(), from, to)) {
+        moves.add(move);
+      }
+    }
+    return moves;
+  }
+
+  public static BigDecimal udhaarOutstanding(ReportBooks books, LocalDate today) {
+    BigDecimal total = ReportMoney.ZERO;
+    for (Open bill : open(books, today)) {
+      total = ReportMoney.money(total.add(bill.outstanding()));
+    }
+    return total;
+  }
+
+  private static List<Open> open(ReportBooks books, LocalDate today) {
+    List<Charge> charges = new ArrayList<>();
+    Map<String, ReportBooks.Udhaar> udhaar = new LinkedHashMap<>();
+    for (ReportBooks.Udhaar bill : books.udhaar()) {
+      udhaar.put(bill.number(), bill);
+    }
+    for (Bill bill : books.bills()) {
+      ReportBooks.Udhaar credit = udhaar.get(bill.number());
+      BigDecimal payable = credit == null ? bill.payable() : credit.payable();
+      BigDecimal returned = credit == null ? ReportMoney.ZERO : credit.returned();
+      charges.add(
+          new Charge(
+              bill.tender(),
+              bill.phone(),
+              bill.party(),
+              bill.number(),
+              bill.soldOn(),
+              payable,
+              returned));
+    }
+    Map<String, BigDecimal> repaid = new LinkedHashMap<>();
+    for (Repayment repayment : books.repayments()) {
+      repaid.merge(
+          repayment.phone(),
+          repayment.amount(),
+          (left, right) -> ReportMoney.money(left.add(right)));
+    }
+    return ReportMoney.udhaar(charges, repaid, today);
+  }
+
+  private static Map<String, Open> owed(ReportBooks books, LocalDate today) {
+    Map<String, Open> rows = new LinkedHashMap<>();
+    for (Open bill : open(books, today)) {
+      Open prior = rows.get(bill.phone());
+      BigDecimal outstanding =
+          ReportMoney.money(
+              (prior == null ? ReportMoney.ZERO : prior.outstanding()).add(bill.outstanding()));
+      rows.put(
+          bill.phone(),
+          new Open(
+              bill.phone(),
+              bill.name(),
+              bill.number(),
+              outstanding,
+              bill.ageDays(),
+              bill.bucket()));
+    }
+    return rows;
+  }
+
+  private static Map<String, String> names(ReportBooks books) {
+    Map<String, Instant> latest = new LinkedHashMap<>();
+    Map<String, String> names = new LinkedHashMap<>();
+    for (Bill bill : books.bills()) {
+      Instant prior = latest.get(bill.phone());
+      if (prior == null || bill.soldAt().isAfter(prior)) {
+        latest.put(bill.phone(), bill.soldAt());
+        names.put(bill.phone(), bill.party());
+      }
+    }
+    return names;
+  }
+
+  private static Ledger ledger(
+      String phone, Map<String, String> names, Map<String, Open> owed, String fallback) {
+    Open open = owed.get(phone);
+    String name = names.get(phone);
+    return new Ledger(
+        phone,
+        name == null ? fallback : name,
+        open == null ? ReportMoney.ZERO : open.outstanding());
+  }
+
+  private static Product product(ReportBooks books, String id) {
+    for (Product product : books.products()) {
+      if (product.id().equals(id)) {
+        return product;
+      }
+    }
+    return null;
+  }
+
+  private static String hsn(ReportBooks books, String productId) {
+    Product product = product(books, productId);
+    if (product == null) {
+      return "—";
+    }
+    return ReportMoney.dash(product.hsn());
+  }
+
+  private static String category(ReportBooks books, String productId) {
+    Product product = product(books, productId);
+    if (product == null) {
+      return "—";
+    }
+    return ReportMoney.dash(product.type());
+  }
+
+  private static String itemName(ReportBooks books, SaleLines.Move move) {
+    return itemName(books, move.productId(), move.name());
+  }
+
+  private static String itemName(ReportBooks books, String productId, String fallback) {
+    Product product = product(books, productId);
+    String name = product == null ? null : product.name();
+    if (name != null && !name.isBlank()) {
+      return name;
+    }
+    if (!fallback.isBlank()) {
+      return fallback;
+    }
+    return productId;
+  }
+
+  private static int units(Product product) {
+    int total = 0;
+    if (product == null) {
+      return 0;
+    }
+    for (Batch batch : product.batches()) {
+      if (batch.qty() > 0) {
+        total += batch.qty();
+      }
+    }
+    return total;
+  }
+
+  private static Batch earliest(Product product, boolean inStock) {
+    Batch best = null;
+    for (Batch batch : product.batches()) {
+      if (inStock && batch.qty() <= 0) {
+        continue;
+      }
+      if (best == null || expiry(batch).compareTo(expiry(best)) < 0) {
+        best = batch;
+      }
+    }
+    return best;
+  }
+
+  private static YearMonth expiry(Batch batch) {
+    try {
+      return YearMonth.parse(batch.expiry());
+    } catch (RuntimeException exception) {
+      return YearMonth.of(1900, 1);
+    }
+  }
+
+  private static boolean expired(String expiry, YearMonth today) {
+    try {
+      return YearMonth.parse(expiry).isBefore(today);
+    } catch (RuntimeException exception) {
+      return true;
+    }
+  }
+
+  private static String toExpiry(String expiry, YearMonth today) {
+    YearMonth month;
+    try {
+      month = YearMonth.parse(expiry);
+    } catch (RuntimeException exception) {
+      return "Expired";
+    }
+    if (month.isBefore(today)) {
+      return "Expired";
+    }
+    int months =
+        (month.getYear() - today.getYear()) * 12 + month.getMonthValue() - today.getMonthValue();
+    return months + "mo";
+  }
+
+  private static String percent(BigDecimal profit, BigDecimal taxable) {
+    if (taxable.signum() == 0) {
+      return "0%";
+    }
+    return profit
+            .multiply(new BigDecimal("100"))
+            .divide(taxable, 0, RoundingMode.HALF_UP)
+            .toPlainString()
+        + "%";
+  }
+
+  private static boolean inRange(LocalDate day, LocalDate from, LocalDate to) {
+    return !day.isBefore(from) && !day.isAfter(to);
+  }
+
+  private static List<Column> statement() {
+    return List.of(
+        column("particulars", "Particulars", false, false),
+        column("amount", "Amount", true, false));
+  }
+
+  private static List<Column> gstColumns() {
+    return List.of(
+        column("slab", "GST slab", false, false),
+        column("qty", "Qty", false, true),
+        column("taxable", "Taxable", true, false),
+        column("cgst", "CGST", true, false),
+        column("sgst", "SGST", true, false),
+        column("tax", "Total tax", true, false),
+        column("total", "Total", true, false));
+  }
+
+  private static List<Column> hsnColumns() {
+    List<Column> columns = new ArrayList<>();
+    columns.add(column("hsn", "HSN", false, false));
+    columns.addAll(gstColumns());
+    return columns;
+  }
+
+  private static Map<String, Object> hsnTotal(List<Column> columns, Totals total) {
+    return cells(
+        columns,
+        "TOTAL",
+        "",
+        total.qty(),
+        ReportMoney.text(total.taxable()),
+        ReportMoney.text(total.cgst()),
+        ReportMoney.text(total.sgst()),
+        ReportMoney.text(total.tax()),
+        ReportMoney.text(total.inclusive()));
+  }
+
+  private static Map<String, Object> slab(
+      List<Column> columns, String label, PurchaseLines.Totals totals) {
+    return cells(
+        columns,
+        label,
+        totals.qty(),
+        ReportMoney.text(totals.taxable()),
+        ReportMoney.text(totals.cgst()),
+        ReportMoney.text(totals.sgst()),
+        ReportMoney.text(totals.tax()),
+        ReportMoney.text(totals.total()));
+  }
+
+  private static Column column(String key, String label, boolean money, boolean num) {
+    return new Column(key, label, money, num);
+  }
+
+  private static Map<String, Object> cells(List<Column> columns, Object... values) {
+    Map<String, Object> row = new LinkedHashMap<>();
+    for (int index = 0; index < columns.size(); index++) {
+      row.put(columns.get(index).key(), values[index]);
+    }
+    return row;
+  }
+
+  private static View view(
+      List<Column> columns,
+      List<Map<String, Object>> rows,
+      Map<String, Object> totals,
+      String note) {
+    return new View(columns, rows, totals, note);
+  }
+
+  private static String time(Instant instant, ZoneId zone) {
+    return TIME.format(instant.atZone(zone));
+  }
+
+  private record Event(
+      Instant at,
+      String id,
+      String when,
+      String document,
+      String type,
+      String party,
+      BigDecimal amount,
+      String status) {}
+
+  private static final class ExpenseAcc {
+    private int count;
+    private BigDecimal tax = ReportMoney.ZERO;
+    private BigDecimal amount = ReportMoney.ZERO;
+  }
+
+  private static final class PartyAcc {
+    private final String item;
+    private final String party;
+    private int qty;
+    private BigDecimal value = ReportMoney.ZERO;
+
+    private PartyAcc(String item, String party) {
+      this.item = item;
+      this.party = party;
+    }
+  }
+
+  private static final class Flow {
+    private final String name;
+    private int soldQty;
+    private int purchQty;
+    private BigDecimal sold = ReportMoney.ZERO;
+    private BigDecimal purch = ReportMoney.ZERO;
+
+    private Flow(String name) {
+      this.name = name;
+    }
+  }
+
+  private static final class Ledger {
+    private final String phone;
+    private final String name;
+    private int bills;
+    private BigDecimal billed = ReportMoney.ZERO;
+    private BigDecimal received = ReportMoney.ZERO;
+    private final BigDecimal outstanding;
+
+    private Ledger(String phone, String name, BigDecimal outstanding) {
+      this.phone = phone;
+      this.name = name;
+      this.outstanding = outstanding;
+    }
+  }
+
+  private record Due(String name, String phone, BigDecimal outstanding, int oldest) {}
+}

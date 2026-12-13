@@ -1,0 +1,33 @@
+meta {
+  name: Update pharmacy coupon
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/coupons/{{couponId}}
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  coupon: {"code":"SHOP10","title":"Shop offer","discountType":"pct","discountValue":"10.00","active":false}
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.coupon.active: eq false
+}
+
+docs {
+  Staff need offers:update. The coupon must belong to the signed-in pharmacy.
+}

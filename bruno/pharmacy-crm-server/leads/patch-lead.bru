@@ -1,0 +1,26 @@
+meta {
+  name: Mark lead
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/leads/00000000-0000-4000-8000-000000000211
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "status": "contacted"
+  }
+}

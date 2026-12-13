@@ -1,0 +1,29 @@
+meta {
+  name: Delete cart coupon
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/customer/cart/coupon
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.coupon: eq null
+}
+
+docs {
+  Clears the stored code. Does not redeem or restore a redemption.
+}

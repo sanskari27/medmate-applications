@@ -6,24 +6,24 @@ function detailFrom(data: unknown): string | null {
       return null;
     }
   }
-  if (typeof data === "object" && data && "detail" in data) {
-    const detail = (data as { detail?: unknown }).detail;
-    if (typeof detail === "string" && detail.length > 0) return detail;
+  if (typeof data !== "object" || !data || Array.isArray(data)) return null;
+  const record = data as { success?: unknown; message?: unknown; detail?: unknown };
+  if (record.success === false && typeof record.message === "string" && record.message.length > 0) {
+    return record.message;
   }
+  if (typeof record.detail === "string" && record.detail.length > 0) return record.detail;
   return null;
 }
 
-/** The sentence a person reads: problem `detail`, a rejectWithValue string, or the caller's fallback. */
+/** The sentence a person reads: an ApiResponse message, a problem detail, a rejectWithValue string, or the caller's fallback. */
 export function problemMessage(error: unknown, fallback: string): string {
   if (typeof error === "string" && error.length > 0) return error;
   if (typeof error === "object" && error && "data" in error) {
     const detail = detailFrom((error as { data?: unknown }).data);
     if (detail) return detail;
   }
-  if (typeof error === "object" && error && "detail" in error) {
-    const detail = (error as { detail?: unknown }).detail;
-    if (typeof detail === "string" && detail.length > 0) return detail;
-  }
+  const detail = detailFrom(error);
+  if (detail) return detail;
   return fallback;
 }
 

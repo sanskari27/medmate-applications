@@ -47,8 +47,8 @@ describe("createBill", () => {
         patientPhone: "9886012345",
         prescribedBy: "",
         prescriptionNumber: "",
-        payMode: "cash",
-        discount: { type: "none", value: 0 },
+        tender: "cash",
+        discount: { type: "none", value: "0.00" },
         lines: [],
       }),
     ).resolves.toEqual({ bill: { number: "INV-1" } });
@@ -67,8 +67,8 @@ describe("createBill", () => {
         patientPhone: "9886012345",
         prescribedBy: "",
         prescriptionNumber: "",
-        payMode: "cash",
-        discount: { type: "none", value: 0 },
+        tender: "cash",
+        discount: { type: "none", value: "0.00" },
         lines: [],
       }),
     ).rejects.toMatchObject({ detail: "The pharmacy server rejected this request. Try again." });

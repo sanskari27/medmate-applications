@@ -38,11 +38,11 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function customerLabel(row: OnlineOrder) {
-  return row.customer?.phone ?? row.address?.receiverPhone ?? "Unknown customer";
+  return row.address?.receiverPhone ?? "Unknown customer";
 }
 
 function customerName(row: OnlineOrder) {
-  return row.customer?.displayName ?? row.address?.receiverName ?? null;
+  return row.address?.receiverName ?? null;
 }
 
 export function OnlineOrdersPage() {

@@ -1,0 +1,25 @@
+meta {
+  name: Verify OTP
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/auth/otp/verify
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "9800000001",
+    "accountType": "pharmacy",
+    "purpose": "signup",
+    "code": "000000"
+  }
+}

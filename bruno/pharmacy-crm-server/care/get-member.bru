@@ -1,0 +1,24 @@
+meta {
+  name: Get family member
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/family/{{memberId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

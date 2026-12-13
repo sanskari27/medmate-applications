@@ -1,0 +1,32 @@
+meta {
+  name: Update distributor
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/distributors/DST-001
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "city": "Mysuru"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.distributor.city: eq Mysuru
+}

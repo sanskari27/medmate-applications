@@ -1,0 +1,34 @@
+meta {
+  name: Update coupon
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/coupons/{{couponId}}
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  coupon: {"code":"WELCOME10","title":"Welcome offer","discountType":"pct","discountValue":"10.00","active":false}
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.coupon.code: eq WELCOME10
+  res.body.data.coupon.active: eq false
+}
+
+docs {
+  Banner is optional. Omitted fields are replaced with their defaults, except the code, which cannot change.
+}

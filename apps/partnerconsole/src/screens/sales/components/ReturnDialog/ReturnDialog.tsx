@@ -51,7 +51,7 @@ export function ReturnDialog({
           <Box>
             <Heading level={3}>Create return</Heading>
             <Text variant="caption">
-              {sale.invoiceNumber} · {saleDate(sale.recordedAt)}
+              {sale.number} · {saleDate(sale.soldAt)}
             </Text>
           </Box>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>

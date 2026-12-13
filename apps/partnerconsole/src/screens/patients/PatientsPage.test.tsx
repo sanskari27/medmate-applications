@@ -106,7 +106,7 @@ const detail = {
         number: "INV-0001",
         soldAt: "2026-11-13T09:00:00Z",
         payable: "24.00",
-        payMode: "credit",
+        tender: "udhaar",
         units: 1,
       },
     ],
@@ -150,7 +150,12 @@ function renderPage(permissions: string[]) {
       if (url.includes("/repayments") && method === "POST")
         return json({ repayment: { code: "R-1" } }, 201);
       if (url.includes("/pharmacy/patients/9886012345")) return json(detail);
-      if (url.includes("/pharmacy/patients/export")) return json({ patients: list.patients });
+      if (url.includes("/pharmacy/patients/export")) {
+        return new Response("phone,name\n9886012345,Ada\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (url.includes("/pharmacy/patients")) return json(list);
       if (url.includes("/pharmacy/crm/"))
         return json({ campaigns: [], reminders: [], feedback: [], leaders: [] });
@@ -244,7 +249,12 @@ describe("PatientsPage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes("/export")) return json({ patients: list.patients });
+        if (url.includes("/export")) {
+          return new Response("phone,name\n9886012345,Ada\n", {
+            status: 200,
+            headers: { "content-type": "text/csv" },
+          });
+        }
         if (url.includes("q=9886012345")) {
           return json({ patients: [], page: 1, size: 25, total: 0 });
         }
@@ -274,7 +284,6 @@ describe("PatientsPage", () => {
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "orders" } });
     fireEvent.change(screen.getByLabelText("Segment"), { target: { value: "lapsed" } });
     fireEvent.click(screen.getByRole("button", { name: "CSV" }));
-    fireEvent.click(screen.getByRole("button", { name: "Text" }));
     await waitFor(() => {
       expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(
         false,

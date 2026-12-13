@@ -1,0 +1,45 @@
+meta {
+  name: Replace prep lines
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/inventory-prep/{{listId}}/lines
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "lines": [
+      {
+        "productId": "DR100",
+        "productName": "Crocin Advance",
+        "batchNo": "B1",
+        "expiry": "2027-08",
+        "qty": 4,
+        "free": 2,
+        "rate": "9.50",
+        "mrp": "1.00",
+        "gst": 12
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.list.lines[0].productId: eq DR100
+  res.body.data.list.lines[0].rate: eq 9.50
+}

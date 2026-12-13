@@ -1,0 +1,32 @@
+meta {
+  name: Update address
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/customer/addresses/{{addressId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "riderNote": "Leave at the door"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.address.riderNote: eq Leave at the door
+}

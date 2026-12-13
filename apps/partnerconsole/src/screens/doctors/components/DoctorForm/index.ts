@@ -1,1 +1,0 @@
-export { DoctorForm } from "./DoctorForm";

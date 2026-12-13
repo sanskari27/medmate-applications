@@ -1,0 +1,149 @@
+package in.medmate.pharmacy.application.reports;
+
+import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
+import in.medmate.pharmacy.application.reports.ReportBooks.Line;
+import in.medmate.pharmacy.application.reports.ReportBooks.ReturnLine;
+import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
+import in.medmate.pharmacy.domain.reports.ReportMoney;
+import in.medmate.pharmacy.domain.reports.ReportMoney.Split;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SaleLines {
+
+  public record Move(
+      LocalDate day,
+      String number,
+      String phone,
+      String party,
+      String tender,
+      String productId,
+      String name,
+      int qty,
+      int gst,
+      BigDecimal inclusive,
+      BigDecimal frozenRate) {}
+
+  public record Totals(
+      BigDecimal taxable,
+      BigDecimal cgst,
+      BigDecimal sgst,
+      BigDecimal tax,
+      BigDecimal inclusive,
+      BigDecimal cogs,
+      int qty) {}
+
+  SaleLines() {}
+
+  public static List<Move> moves(ReportBooks books) {
+    List<Move> moves = new ArrayList<>();
+    for (Bill bill : books.bills()) {
+      for (Line line : bill.lines()) {
+        moves.add(move(bill, line));
+      }
+    }
+    for (SaleReturn returned : books.saleReturns()) {
+      if (returned.lines().isEmpty()) {
+        moves.add(
+            new Move(
+                returned.on(),
+                returned.billNumber(),
+                returned.phone(),
+                returned.party(),
+                returned.tender(),
+                "",
+                "",
+                0,
+                0,
+                returned.amount().negate(),
+                null));
+        continue;
+      }
+      Bill bill = bill(books, returned.billId());
+      for (ReturnLine line : returned.lines()) {
+        Line sold = bill == null ? null : line(bill, line.billPosition());
+        moves.add(
+            new Move(
+                returned.on(),
+                returned.billNumber(),
+                returned.phone(),
+                returned.party(),
+                returned.tender(),
+                sold == null ? "" : sold.productId(),
+                sold == null ? "" : sold.name(),
+                -line.qty(),
+                sold == null ? 0 : sold.gst(),
+                line.amount().negate(),
+                sold == null ? null : sold.rate()));
+      }
+    }
+    return List.copyOf(moves);
+  }
+
+  public static Totals of(Move move) {
+    Split split = ReportMoney.sale(move.inclusive(), move.gst());
+    return new Totals(
+        split.taxable(),
+        split.cgst(),
+        split.sgst(),
+        split.tax(),
+        split.total(),
+        ReportMoney.cogs(move.frozenRate(), move.qty()),
+        move.qty());
+  }
+
+  public static Totals sum(List<Move> moves) {
+    BigDecimal taxable = ReportMoney.ZERO;
+    BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal inclusive = ReportMoney.ZERO;
+    BigDecimal cogs = ReportMoney.ZERO;
+    int qty = 0;
+    for (Move move : moves) {
+      Totals one = of(move);
+      taxable = ReportMoney.money(taxable.add(one.taxable()));
+      tax = ReportMoney.money(tax.add(one.tax()));
+      inclusive = ReportMoney.money(inclusive.add(one.inclusive()));
+      cogs = ReportMoney.money(cogs.add(one.cogs()));
+      qty += one.qty();
+    }
+    BigDecimal cgst = ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+    BigDecimal sgst = ReportMoney.money(tax.subtract(cgst));
+    return new Totals(taxable, cgst, sgst, tax, inclusive, cogs, qty);
+  }
+
+  private static Move move(Bill bill, Line line) {
+    return new Move(
+        bill.soldOn(),
+        bill.number(),
+        bill.phone(),
+        bill.party(),
+        bill.tender(),
+        line.productId(),
+        line.name(),
+        line.qty(),
+        line.gst(),
+        line.amount(),
+        line.rate());
+  }
+
+  private static Bill bill(ReportBooks books, java.util.UUID id) {
+    for (Bill bill : books.bills()) {
+      if (bill.id().equals(id)) {
+        return bill;
+      }
+    }
+    return null;
+  }
+
+  private static Line line(Bill bill, int position) {
+    for (Line line : bill.lines()) {
+      if (line.position() == position) {
+        return line;
+      }
+    }
+    return null;
+  }
+}

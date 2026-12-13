@@ -1,4 +1,4 @@
-import type { ExpenseDraft, ExpenseExport, ExpenseList } from "@/libs/utils/expensesUtils/model";
+import type { ExpenseDraft, ExpenseList } from "@/libs/utils/expensesUtils/model";
 import { savedCategory } from "@/libs/utils/expensesUtils/model";
 import { request, withQuery } from "@/services/http";
 
@@ -25,7 +25,7 @@ export function listExpenses(query: ExpenseQuery) {
 }
 
 export function exportExpenses(query: Omit<ExpenseQuery, "page" | "size">) {
-  return request<ExpenseExport>(
+  return request<string>(
     withQuery("/pharmacy/expenses/export", {
       from: query.from,
       to: query.to,

@@ -3,11 +3,5 @@ export {
   selectMedicineRequest,
   selectMedicineRequests,
   selectRequestDecision,
-  selectRequestMedicines,
 } from "./medicineRequestsSelectors";
-export {
-  decideMedicineRequest,
-  fetchMedicineRequest,
-  fetchMedicineRequests,
-  searchRequestMedicines,
-} from "./medicineRequestsThunks";
+export { decideMedicineRequest, fetchMedicineRequests } from "./medicineRequestsThunks";

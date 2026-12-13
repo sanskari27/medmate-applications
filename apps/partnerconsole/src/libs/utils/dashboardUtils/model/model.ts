@@ -1,58 +1,72 @@
 export type DashboardRange = "7d" | "30d" | "12m";
 
+export type DashboardSales = {
+  taxable: string;
+  cgst: string;
+  sgst: string;
+  tax: string;
+  inclusive: string;
+  cogs: string;
+  qty: number;
+};
+
+export type DashboardPurchases = {
+  taxable: string;
+  cgst: string;
+  sgst: string;
+  tax: string;
+  total: string;
+  qty: number;
+};
+
+export type DashboardPeriod = {
+  sales: DashboardSales;
+  purchases: DashboardPurchases;
+  expenses: string;
+};
+
 export type DashboardBucket = {
   label: string;
   cash: string;
-  credit: string;
+  udhaar: string;
   cashBills: number;
-  creditBills: number;
+  udhaarBills: number;
   sales: string;
   purchases: string;
 };
 
+export type DashboardBill = {
+  number: string;
+  patient: string;
+  tender: string;
+  payable: string;
+};
+
+export type DashboardSeller = {
+  name: string;
+  qty: number;
+  amount: string;
+};
+
 export type DashboardSnapshot = {
+  worksheet: boolean;
+  disclaimer: string;
   range: DashboardRange;
   from: string;
   to: string;
-  today: {
-    netSales: string;
-    bills: number;
-    averageBill: string;
-    units: number;
-    cash: string;
-    credit: string;
-    spark: string[];
-    returns: string;
-    returnCount: number;
+  today: DashboardPeriod & {
+    netSales?: string;
+    cash?: string;
+    udhaar?: string;
+    averageBill?: string;
+    returns?: string;
   };
-  month: { netSales: string; purchases: string; expenses: string };
-  dues: { bills: number; outstanding: string };
-  stock: {
-    low: number;
-    expiring: number;
-    out: number;
-    cost: string;
-    retail: string;
-    attention: { name: string; onHand: number; reorder: number }[];
-    expiringSoon: {
-      name: string;
-      batchNo: string;
-      expiry: string;
-      qty: number;
-      months: number;
-      expired: boolean;
-    }[];
-  };
-  recent: { number: string; patient: string; payMode: string; payable: string }[];
-  window: {
-    buckets: DashboardBucket[];
-    profit: { taxable: string; cogs: string; gross: string };
-    expenses: { category: string; amount: string }[];
-    collected: { cash: string; upi: string; card: string };
-    topSellers: { name: string; qty: number; revenue: string }[];
-    returns: string;
-    margin: string;
-  };
+  window: DashboardPeriod & { buckets?: DashboardBucket[] };
+  month?: { netSales: string; purchases: string; expenses: string };
+  dues: { patients: string; distributors: number };
+  stock: { low: number; out: number; expiring: number; expired: number };
+  recent?: DashboardBill[];
+  topSellers?: DashboardSeller[];
 };
 
 export function moneyNumber(amount: string) {
@@ -73,6 +87,7 @@ export function inr(amount: string | number) {
 export function payLabel(mode: string) {
   if (mode === "cash") return "Cash";
   if (mode === "credit") return "Credit";
+  if (mode === "udhaar") return "Udhaar";
   return mode;
 }
 

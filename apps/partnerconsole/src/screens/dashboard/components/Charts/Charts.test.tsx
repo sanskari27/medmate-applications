@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { HBar, PurchaseChart, SalesChart, Spark } from "./Charts";
+import { HBar, PurchaseChart, SalesChart, Spark } from ".";
 
 const format = (value: number) => String(value);
 

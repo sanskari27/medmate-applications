@@ -245,9 +245,9 @@ export function DistributorsPage() {
                     {distributor.paymentTerms || "—"}
                   </td>
                   <td
-                    className={`border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstanding)}`}
+                    className={`border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`}
                   >
-                    {inr(distributor.outstanding)}
+                    {inr(distributor.outstandingRupees)}
                   </td>
                   <td className="border-t border-line px-3.5 py-3">
                     <Text
@@ -329,9 +329,9 @@ export function DistributorsPage() {
           page={paymentPage}
           size={payments.data?.size ?? 25}
           total={payments.data?.total ?? statementView.transactions?.length ?? 0}
-          purchaseTotal={payments.data?.purchaseTotal}
-          paymentTotal={payments.data?.paymentTotal}
-          returnTotal={payments.data?.returnTotal}
+          purchaseTotal={payments.data?.purchaseTotalRupees}
+          paymentTotal={payments.data?.paymentTotalRupees}
+          returnTotal={payments.data?.returnTotalRupees}
           from={register.from}
           to={register.to}
           onRange={(from, to) => {

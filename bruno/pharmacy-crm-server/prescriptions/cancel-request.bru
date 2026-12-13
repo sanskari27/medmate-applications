@@ -1,0 +1,29 @@
+meta {
+  name: Cancel medicine request
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/medicine-requests/{{requestId}}/cancel
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.status: eq cancelled
+}
+
+docs {
+  Only a pending request owned by the customer. A closed request is 400.
+}

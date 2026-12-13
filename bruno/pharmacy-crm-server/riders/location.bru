@@ -1,0 +1,38 @@
+meta {
+  name: Send rider location
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/location
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "latitude": 12.97,
+    "longitude": 77.59,
+    "accuracy": 15
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.nextPingSeconds: eq 10
+}
+
+docs {
+  A rider who is not approved receives 403. The ping does not mark them online.
+  The last fix is stored on rider_location.
+}

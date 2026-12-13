@@ -1,0 +1,24 @@
+meta {
+  name: Get privacy
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/privacy
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

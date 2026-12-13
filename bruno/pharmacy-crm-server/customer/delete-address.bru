@@ -1,0 +1,24 @@
+meta {
+  name: Delete address
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/customer/addresses/{{addressId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

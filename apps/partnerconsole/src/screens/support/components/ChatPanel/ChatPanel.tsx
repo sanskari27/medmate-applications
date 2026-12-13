@@ -7,6 +7,7 @@ import { useAuthState } from "@/store/slices/auth";
 import { Button, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import { statusLabel } from "@/libs/utils/supportUtils/model";
+import { messageImage } from "@/services/support";
 import {
   loadCase,
   resolveCaseRequest,
@@ -14,6 +15,27 @@ import {
   selectSupportSave,
   sendCaseMessageRequest,
 } from "@/store/slices/support";
+
+function MessagePhoto({ messageId }: { messageId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    let live = true;
+    void messageImage(messageId)
+      .then((blob) => {
+        if (!live) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [messageId]);
+  if (!src) return null;
+  return <img src={src} alt="Photo" className="mb-1 max-h-40 rounded-md" />;
+}
 
 export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => void }) {
   const accountId = useAuthState().session?.account.id;
@@ -131,9 +153,7 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
                       : "rounded-[18px] rounded-bl-[4px] bg-paper text-ink shadow-sm",
                   )}
                 >
-                  {message.imageUrl ? (
-                    <img src={message.imageUrl} alt="Photo" className="mb-1 max-h-40 rounded-md" />
-                  ) : null}
+                  {message.hasImage ? <MessagePhoto messageId={message.id} /> : null}
                   {message.body}
                 </div>
               </div>

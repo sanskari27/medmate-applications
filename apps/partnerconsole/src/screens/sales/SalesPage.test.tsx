@@ -28,69 +28,63 @@ const session: Session = {
 };
 
 const list = {
-  sales: [
+  salesThisMonth: "72.00",
+  returnsThisMonth: "24.00",
+  netThisMonth: "48.00",
+  bills: [
     {
-      id: "INV-0001",
       type: "sale",
-      invoiceNumber: "INV-0001",
+      number: "INV-0001",
       patientName: "Ada",
       patientPhone: "9886012345",
-      payMode: "cash",
+      tender: "cash",
       channel: "counter",
-      recordedAt: "2026-11-12T05:00:00Z",
+      soldAt: "2026-11-12T05:00:00Z",
       items: 2,
-      amount: "72.00",
+      payable: "72.00",
     },
     {
-      id: "RET-001",
-      type: "return",
-      invoiceNumber: "INV-0001",
-      patientName: "Ada",
-      payMode: "credit",
-      channel: "online",
-      recordedAt: "2026-11-12T06:00:00Z",
-      items: 1,
-      amount: "24.00",
-    },
-    {
-      id: "INV-0002",
       type: "sale",
-      invoiceNumber: "INV-0002",
+      number: "INV-0002",
       patientName: "Bea",
-      channel: null,
-      payMode: null,
-      recordedAt: "2026-11-12T07:00:00Z",
+      patientPhone: "",
+      tender: "udhaar",
+      channel: "online",
+      soldAt: "2026-11-12T06:00:00Z",
+      payable: "10.00",
+    },
+    {
+      type: "return",
+      number: "SRT-001",
+      patientName: "Ada",
+      patientPhone: "9886012345",
+      tender: null,
+      tenderReference: "UTR-9",
+      channel: "counter",
+      soldAt: "2026-11-12T07:00:00Z",
       items: 1,
-      amount: "10.00",
+      payable: "24.00",
     },
   ],
-  stats: {
-    salesThisMonth: "72.00",
-    saleCount: 1,
-    returnsThisMonth: "24.00",
-    returnCount: 1,
-    netThisMonth: "48.00",
-  },
 };
 
 const sale = {
-  sale: {
-    type: "sale",
-    id: "INV-0001",
-    invoiceNumber: "INV-0001",
+  bill: {
+    number: "INV-0001",
+    channel: "counter",
     patientName: "Ada",
     patientPhone: "9886012345",
     prescribedBy: null,
     prescriptionNumber: null,
-    payMode: "cash",
-    recordedAt: "2026-11-12T05:00:00Z",
+    tender: "cash",
+    soldAt: "2026-11-12T05:00:00Z",
     subtotal: "90.00",
     discount: "18.00",
+    fee: "0.00",
     payable: "72.00",
     extraType: "none",
     extraValue: "0.00",
     extraAmount: "0.00",
-    amount: "72.00",
     lines: [
       {
         position: 0,
@@ -105,43 +99,6 @@ const sale = {
         unitPrice: "24.00",
         gst: 12,
         amount: "48.00",
-      },
-    ],
-  },
-};
-
-const returned = {
-  sale: {
-    type: "return",
-    id: "RET-001",
-    invoiceNumber: "INV-0001",
-    patientName: "Ada",
-    patientPhone: "9886012345",
-    prescribedBy: null,
-    prescriptionNumber: null,
-    payMode: null,
-    recordedAt: "2026-11-12T06:00:00Z",
-    subtotal: null,
-    discount: null,
-    payable: null,
-    extraType: null,
-    extraValue: null,
-    extraAmount: null,
-    amount: "24.00",
-    lines: [
-      {
-        position: 0,
-        productId: null,
-        name: "Crocin Advance",
-        composition: null,
-        batchNo: "B1",
-        expiry: "2027-06",
-        qty: 1,
-        returnedQty: null,
-        mrp: null,
-        unitPrice: null,
-        gst: null,
-        amount: "24.00",
       },
     ],
   },
@@ -190,34 +147,15 @@ function renderPage(permissions: string[], path = "/") {
       requested.push(url);
       if (salesMode === "hang") return new Promise(() => undefined);
       if (salesMode === "error") return json({ detail: "Sales down" }, 500);
-      if (salesMode === "empty") return json({ sales: [] });
+      if (salesMode === "empty") return json({ bills: [] });
       if (salesMode === "return-fail" && url.includes("/returns")) {
         return json({ detail: "Return refused" }, 400);
       }
-      if (url.includes("/pharmacy/sales/RET-001")) return json(returned);
-      if (url.includes("/pharmacy/sales/INV-0001")) return json(sale);
-      if (url.includes("/pharmacy/sales")) {
-        const parsed = new URL(url, "http://localhost");
-        const q = (parsed.searchParams.get("q") ?? "").toLowerCase();
-        const type = parsed.searchParams.get("type") ?? "";
-        const channel = parsed.searchParams.get("channel") ?? "";
-        const sales = list.sales.filter((row) => {
-          if (type && row.type !== type) return false;
-          if (channel && row.channel !== channel) return false;
-          if (!q) return true;
-          return [row.id, row.invoiceNumber, row.patientName, row.type]
-            .join(" ")
-            .toLowerCase()
-            .includes(q);
-        });
-        return json({
-          ...list,
-          sales,
-          page: Number(parsed.searchParams.get("page") ?? 1),
-          size: 25,
-          total: q || type || channel ? sales.length : 50,
-        });
+      if (url.includes("/pharmacy/bills/INV-0001/returns") && !url.endsWith("/returns")) {
+        return json({ saleReturn: { number: "SRT-001" } }, 201);
       }
+      if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
+      if (url.includes("/pharmacy/bills")) return json(list);
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
       return json({ detail: "Not found" }, 404);
     }),
@@ -240,12 +178,14 @@ afterEach(() => {
 });
 
 describe("SalesPage", () => {
-  it("shows the month cards and opens the invoice paper", async () => {
+  it("shows the bills and opens the invoice paper", async () => {
     renderPage(["sales:read", "sales:return"]);
-    expect(await screen.findByText("Sales this month")).toBeTruthy();
-    expect(screen.getByText("Returns this month")).toBeTruthy();
-    expect(screen.getByText("Net this month")).toBeTruthy();
-    expect(screen.getByText("Sales minus returns")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    expect(screen.getByText("SRT-001")).toBeTruthy();
+    expect(screen.getByText(/Sales this month/)).toBeTruthy();
+    expect(screen.getByText(/Returns this month/)).toBeTruthy();
+    expect(screen.getByText(/Net this month/)).toBeTruthy();
+    expect(screen.getByText("Udhaar")).toBeTruthy();
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
@@ -262,10 +202,12 @@ describe("SalesPage", () => {
     expect(screen.getByLabelText("To")).toHaveProperty("value", "2025-05-13");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
+    expect(screen.getByText("No sales match your search.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
+    expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();
     await waitFor(() => {
-      expect(
-        requested.some((url) => url.includes("q=9886012345") && url.includes("from=2025-05-13")),
-      ).toBe(true);
+      expect(requested.some((url) => url.includes("/pharmacy/bills"))).toBe(true);
     });
   });
 
@@ -277,23 +219,18 @@ describe("SalesPage", () => {
     expect(screen.queryByRole("button", { name: "Return" })).toBeNull();
   });
 
-  it("asks the server to filter and leaves the month cards", async () => {
+  it("filters the loaded bills in the browser", async () => {
     renderPage(["sales:read"]);
-    expect(await screen.findByRole("button", { name: "RET-001" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search sales" }), {
       target: { value: "nobody" },
     });
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
-    expect(screen.getByText("Sales this month")).toBeTruthy();
-    expect(screen.getByText("₹72.00")).toBeTruthy();
-    await waitFor(() => {
-      expect(requested.some((url) => url.includes("q=nobody") && url.includes("page=1"))).toBe(
-        true,
-      );
-    });
+    expect(screen.getByText(/Sales this month/)).toBeTruthy();
+    expect(screen.getByText("₹48.00")).toBeTruthy();
   });
 
-  it("asks the server to filter by channel", async () => {
+  it("filters the loaded bills by channel", async () => {
     renderPage(["sales:read"]);
     expect((await screen.findAllByText("Online")).some((node) => node.tagName !== "OPTION")).toBe(
       true,
@@ -305,35 +242,9 @@ describe("SalesPage", () => {
       expect(screen.queryAllByText("Online").every((node) => node.tagName === "OPTION")).toBe(true);
     });
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
-    await waitFor(() => {
-      expect(
-        requested.some((url) => url.includes("channel=counter") && url.includes("page=1")),
-      ).toBe(true);
-    });
   });
 
-  it("jumps to a page from the page field", async () => {
-    renderPage(["sales:read"]);
-    const page = await screen.findByLabelText("Page");
-    fireEvent.change(page, { target: { value: "2" } });
-    fireEvent.blur(page);
-    await waitFor(() => {
-      expect(requested.some((url) => url.includes("page=2"))).toBe(true);
-    });
-  });
-
-  it("opens a return summary without print", async () => {
-    renderPage(["sales:read"]);
-    const returns = await screen.findAllByRole("button", { name: "RET-001" });
-    fireEvent.click(returns[0]!);
-    expect(await screen.findByRole("dialog", { name: "Return summary" })).toBeTruthy();
-    expect(screen.getAllByText("RET-001").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Print" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog", { name: "Return summary" })).toBeNull();
-  });
-
-  it("filters type and channel, and shows an empty register", async () => {
+  it("filters channel and shows an empty register", async () => {
     salesMode = "hang";
     renderPage(["sales:read"]);
     expect(screen.getByText("Loading sales")).toBeTruthy();
@@ -349,17 +260,8 @@ describe("SalesPage", () => {
     cleanup();
     salesMode = "ok";
     renderPage(["sales:read"]);
-    expect(await screen.findByRole("link", { name: "+91 98860 12345" })).toBeTruthy();
+    expect(await screen.findAllByRole("link", { name: "+91 98860 12345" })).toHaveLength(2);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByRole("combobox", { name: "Sale type" }), {
-      target: { value: "return" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Sale type" }), {
-      target: { value: "sale" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Sale type" }), {
-      target: { value: "" },
-    });
     fireEvent.change(screen.getByRole("combobox", { name: "Sale channel" }), {
       target: { value: "online" },
     });
@@ -367,7 +269,7 @@ describe("SalesPage", () => {
       target: { value: "" },
     });
     const returns = await screen.findAllByRole("button", { name: "INV-0001" });
-    fireEvent.click(returns[1]!);
+    fireEvent.click(returns[0]!);
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
   });
 
@@ -384,8 +286,9 @@ describe("SalesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Return" }));
     fireEvent.change(screen.getByLabelText("Return Crocin Advance"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(await screen.findByRole("button", { name: "RET-001" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(requested.some((url) => url.includes("/pharmacy/bills/INV-0001/returns"))).toBe(true);
     print.mockRestore();
     void dialog;
   });
@@ -414,7 +317,7 @@ describe("SalesPage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input instanceof Request ? input.url : input);
-        if (url.includes("/pharmacy/sales/INV-0001")) return json(sale);
+        if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
         if (url.includes("/pharmacy/invoice-settings")) return json(settings);
         return json(list);
       }),
@@ -431,7 +334,7 @@ describe("SalesPage", () => {
     );
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(await screen.findByRole("button", { name: "RET-001" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "INV-0002" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

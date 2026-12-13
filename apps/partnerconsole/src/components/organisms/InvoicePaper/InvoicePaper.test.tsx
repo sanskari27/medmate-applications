@@ -32,7 +32,7 @@ const bill = (patch: Partial<InvoiceSale> = {}): InvoiceSale => ({
   patientName: "Ada",
   patientPhone: "9886012345",
   prescribedBy: "Dr. Rao",
-  payMode: "upi",
+  tender: "upi",
   billDiscount: 5,
   charges: 15,
   payable: 30,
@@ -73,7 +73,7 @@ describe("InvoicePaper", () => {
     view.rerender(
       paper("classic", {
         bill: bill({
-          payMode: "credit",
+          tender: "udhaar",
           prescribedBy: null,
           billDiscount: undefined,
           charges: undefined,
@@ -87,7 +87,7 @@ describe("InvoicePaper", () => {
         terms: "No return",
       }),
     );
-    expect(screen.getByText("Credit")).toBeTruthy();
+    expect(screen.getByText("Udhaar")).toBeTruthy();
     expect(screen.getByText("No return")).toBeTruthy();
     expect(screen.getByText("HDFC 123")).toBeTruthy();
     fireEvent.error(screen.getByRole("img", { name: "logo" }));
@@ -95,7 +95,7 @@ describe("InvoicePaper", () => {
 
     view.rerender(
       paper("thermal", {
-        bill: bill({ payMode: "card" }),
+        bill: bill({ tender: "card" }),
         showLogo: true,
         logoUrl: "/logo.png",
         showStamp: true,
@@ -108,7 +108,7 @@ describe("InvoicePaper", () => {
     expect(screen.getByText("Card")).toBeTruthy();
     view.rerender(
       paper("thermal", {
-        bill: bill({ payMode: "cash", billDiscount: 0, charges: 0, payable: undefined }),
+        bill: bill({ tender: "cash", billDiscount: 0, charges: 0, payable: undefined }),
         showLogo: true,
         logoUrl: null,
         showStamp: false,
@@ -120,12 +120,14 @@ describe("InvoicePaper", () => {
     );
 
     view.rerender(
-      paper("minimal", { bill: bill({ payMode: "cash", charges: -2, payable: undefined }) }),
+      paper("minimal", { bill: bill({ tender: "cash", charges: -2, payable: undefined }) }),
     );
     expect(screen.getByText("Cash")).toBeTruthy();
-    view.rerender(paper("classic", { bill: bill({ payMode: "upi" }) }));
+    view.rerender(paper("classic", { bill: bill({ tender: "upi" }) }));
     expect(screen.getByText("UPI")).toBeTruthy();
-    view.rerender(paper("classic", { bill: bill({ payMode: null }) }));
+    view.rerender(paper("classic", { bill: bill({ tender: "cod" }) }));
+    expect(screen.getByText("Cash on delivery")).toBeTruthy();
+    view.rerender(paper("classic", { bill: bill({ tender: null }) }));
     expect(screen.getAllByText("Cash").length).toBeGreaterThan(0);
   });
 });

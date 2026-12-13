@@ -1,0 +1,29 @@
+meta {
+  name: Get patient
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/patients/9999999999
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.patient.phone: eq 9999999999
+}
+
+docs {
+  patients:read. Outstanding is udhaar payable minus sale returns on those bills, minus repayments, minus point redemptions.
+}

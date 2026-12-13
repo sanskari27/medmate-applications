@@ -1,0 +1,45 @@
+meta {
+  name: Create family member
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/family
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "displayName": "Example Parent",
+    "relation": "mother",
+    "ageYears": 62,
+    "conditions": ["diabetes"],
+    "allergies": [],
+    "mobile": "9000000001",
+    "consent": true
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.member) {
+    bru.setVar("memberId", res.body.data.member.id)
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.member.relation: eq mother
+  res.body.data.member.mobile: eq +919000000001
+}

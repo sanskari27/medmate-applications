@@ -32,9 +32,6 @@
     <module>pharmacy_server_reports</module>
     <module>pharmacy_server_dashboard</module>
     <module>pharmacy_server_leads</module>
-    <module>pharmacy_server_departments</module>
-    <module>pharmacy_server_wards</module>
-    <module>pharmacy_server_doctors</module>
     <module>pharmacy_server_oversight</module>
     <module>pharmacy_server_prep</module>
     <module>pharmacy_server_customer</module>

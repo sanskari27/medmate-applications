@@ -1,0 +1,40 @@
+meta {
+  name: Create drug
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/catalog/drugs
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "productId": "DR100",
+    "productName": "Crocin Advance",
+    "marketerName": "GSK",
+    "marketerAddress": "Mumbai",
+    "prescriptionRequired": false,
+    "package": "Strip",
+    "mrp": 25,
+    "ingredients": [
+      {"name": "Paracetamol", "strength": "500 mg"}
+    ]
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+}

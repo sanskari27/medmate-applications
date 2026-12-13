@@ -1,0 +1,32 @@
+meta {
+  name: Reply
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/support/cases/{{caseId}}/messages
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "We corrected the slab."
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.body: eq We corrected the slab.
+  res.body.data.hasImage: eq false
+}

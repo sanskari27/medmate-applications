@@ -11,6 +11,7 @@ export type SupportMessage = {
   authorId: string;
   authorName: string;
   body: string;
+  hasImage: boolean;
   imageUrl?: string | null;
   createdAt: string;
 };

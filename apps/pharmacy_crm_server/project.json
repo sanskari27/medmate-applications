@@ -1,0 +1,34 @@
+{
+  "name": "pharmacy_crm_server",
+  "projectType": "application",
+  "targets": {
+    "format": {
+      "command": "docker build --target format -t medmate-pharmacy_crm_server-format .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "lint": {
+      "command": "docker build --target lint -t medmate-pharmacy_crm_server-lint .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "typecheck": {
+      "command": "docker build --target typecheck -t medmate-pharmacy_crm_server-typecheck .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "unit": {
+      "command": "docker build --target unit -t medmate-pharmacy_crm_server-unit .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "integration": {
+      "command": "docker build --target integration -t medmate-pharmacy_crm_server-integration .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "build": {
+      "command": "docker build --target build -t medmate-pharmacy_crm_server-build .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    },
+    "docker": {
+      "command": "docker build --target runtime -t medmate-pharmacy_crm_server .",
+      "options": { "cwd": "apps/pharmacy_crm_server" }
+    }
+  }
+}

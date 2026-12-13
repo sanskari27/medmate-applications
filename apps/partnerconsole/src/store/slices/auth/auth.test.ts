@@ -12,7 +12,6 @@ import {
 } from "./authSlice";
 import {
   selectAuth,
-  selectCanReadDoctors,
   selectOtpSend,
   selectOtpVerify,
   selectPinLogin,
@@ -126,53 +125,11 @@ describe("authReducer", () => {
     const state = { auth: authReducer(undefined, sessionStarted({ session, pinReset: false })) };
     expect(selectAuth(state).session?.account.id).toBe("account-id");
     expect(selectSession(state)?.accessToken).toBe("access");
-    expect(selectCanReadDoctors(state)).toBe(true);
     expect(selectOtpSend(state).status).toBe("idle");
     expect(selectOtpVerify(state).status).toBe("idle");
     expect(selectPinLogin(state).status).toBe("idle");
     expect(selectSetPin(state).status).toBe("idle");
     expect(selectSignOut(state).status).toBe("idle");
-    const staff = {
-      auth: authReducer(
-        undefined,
-        sessionStarted({
-          session: {
-            ...session,
-            account: { ...session.account, pharmacyRole: "staff", permissions: ["doctors:read"] },
-          },
-          pinReset: false,
-        }),
-      ),
-    };
-    expect(selectCanReadDoctors(staff)).toBe(true);
-    const blocked = {
-      auth: authReducer(
-        undefined,
-        sessionStarted({
-          session: {
-            ...session,
-            account: { ...session.account, pharmacyRole: "staff", permissions: [] },
-          },
-          pinReset: false,
-        }),
-      ),
-    };
-    expect(selectCanReadDoctors(blocked)).toBe(false);
-    expect(selectCanReadDoctors({ auth: initialAuthState })).toBe(false);
-    const missing = {
-      auth: {
-        ...initialAuthState,
-        session: {
-          ...session,
-          account: {
-            ...session.account,
-            pharmacyRole: "staff" as const,
-            permissions: undefined as unknown as string[],
-          },
-        },
-      },
-    };
-    expect(selectCanReadDoctors(missing)).toBe(false);
   });
 });
 

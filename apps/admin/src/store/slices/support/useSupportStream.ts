@@ -22,7 +22,7 @@ export function useSupportStream(scope: { page?: number; caseId?: string }) {
 
     const connect = () => {
       if (stopped) return;
-      socket = new WebSocket(supportSocketUrl());
+      socket = new WebSocket(supportSocketUrl(token));
       socket.onopen = () => {
         attempt = 0;
         socket?.send(JSON.stringify({ type: "auth", accessToken: tokenRef.current }));

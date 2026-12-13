@@ -1,0 +1,23 @@
+meta {
+  name: Delete offer
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/pharmacy/offers/OFR-001
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 204
+}

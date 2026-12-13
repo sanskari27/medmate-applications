@@ -1,0 +1,24 @@
+meta {
+  name: Distributor statement
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/distributors/DST-001/payments?page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

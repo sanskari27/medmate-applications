@@ -1,0 +1,44 @@
+meta {
+  name: Create employee
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/employees
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Anjali Menon",
+    "phone": "9886012345",
+    "position": "Pharmacist",
+    "department": "Night counter",
+    "pan": "ABCDE1234F",
+    "aadhaar": "234567890123",
+    "accountNumber": "0011223344"
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.employee) {
+    bru.setVar("employeeCode", res.body.data.employee.id)
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.employee.pan: eq ABCDE1234F
+}

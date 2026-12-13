@@ -1,0 +1,24 @@
+meta {
+  name: Claim case
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/support/cases/{{caseId}}/claim
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq open
+}

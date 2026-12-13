@@ -86,21 +86,6 @@
     </dependency>
     <dependency>
       <groupId>in.medmate</groupId>
-      <artifactId>pharmacy_server_departments</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>in.medmate</groupId>
-      <artifactId>pharmacy_server_wards</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>in.medmate</groupId>
-      <artifactId>pharmacy_server_doctors</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>in.medmate</groupId>
       <artifactId>pharmacy_server_oversight</artifactId>
       <version>${project.version}</version>
     </dependency>

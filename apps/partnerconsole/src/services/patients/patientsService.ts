@@ -37,9 +37,7 @@ export function listPatients(query: PatientQuery) {
 }
 
 export function exportPatients(query: Omit<PatientQuery, "page">) {
-  return request<{ patients: import("@/libs/utils/patientsUtils/model").PatientRow[] }>(
-    withQuery("/pharmacy/patients/export", patientParams(query)),
-  );
+  return request<string>(withQuery("/pharmacy/patients/export", patientParams(query)));
 }
 
 export function readPatient(phone: string) {

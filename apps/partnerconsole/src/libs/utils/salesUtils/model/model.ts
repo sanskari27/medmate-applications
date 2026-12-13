@@ -3,16 +3,16 @@ import { displayDate } from "@/libs/utils/dateUtils";
 export type SaleChannel = "counter" | "online";
 
 export type SaleRow = {
-  id: string;
-  type: "sale" | "return";
-  invoiceNumber: string;
+  type?: "sale" | "return";
+  number: string;
   patientName: string;
-  patientPhone?: string;
-  payMode?: string | null;
-  channel?: SaleChannel | null;
-  recordedAt: string;
-  items: number;
-  amount: string;
+  patientPhone: string;
+  tender: string | null;
+  tenderReference?: string | null;
+  channel: string;
+  soldAt: string;
+  items?: number;
+  payable: string;
 };
 
 export type SaleLine = {
@@ -32,44 +32,57 @@ export type SaleLine = {
 };
 
 export type SaleDocument = {
-  type: "sale" | "return";
-  id: string;
-  invoiceNumber: string;
+  number: string;
+  channel: string;
   patientName: string;
   patientPhone: string;
   prescribedBy: string | null;
   prescriptionNumber: string | null;
-  payMode: string | null;
-  channel?: SaleChannel | null;
-  recordedAt: string;
-  subtotal: string | null;
-  discount: string | null;
-  payable: string | null;
+  tender: string | null;
+  tenderReference?: string | null;
+  soldAt: string;
+  subtotal: string;
+  discount: string;
+  fee: string;
+  payable: string;
   extraType: string | null;
   extraValue: string | null;
   extraAmount: string | null;
-  amount: string;
   lines: SaleLine[];
 };
 
-export type SaleStats = {
-  salesThisMonth: string;
-  saleCount: number;
-  returnsThisMonth: string;
-  returnCount: number;
-  netThisMonth: string;
+export type SaleReturnLine = {
+  position: number;
+  billPosition: number;
+  productId: string;
+  name: string;
+  batchNo: string;
+  qty: number;
+  amount: string;
+};
+
+export type SaleReturn = {
+  number: string;
+  billNumber: string;
+  patientName: string;
+  patientPhone: string;
+  amount: string;
+  lines: SaleReturnLine[];
 };
 
 export type SaleList = {
-  sales: SaleRow[];
-  stats: SaleStats;
-  page?: number;
-  size?: number;
-  total?: number;
+  bills: SaleRow[];
+  salesThisMonth?: string;
+  returnsThisMonth?: string;
+  netThisMonth?: string;
 };
 
 export type SaleOne = {
-  sale: SaleDocument;
+  bill: SaleDocument;
+};
+
+export type SaleReturnBody = {
+  saleReturn: SaleReturn;
 };
 
 export function canOpenSales(role: string | null | undefined, permissions: string[] | undefined) {
@@ -80,29 +93,44 @@ export function canReturnSale(role: string | null | undefined, permissions: stri
   return role === "owner" || (permissions ?? []).includes("sales:return");
 }
 
-export function typeLabel(type: SaleRow["type"]) {
-  return type === "return" ? "Return" : "Sale";
-}
-
-export function channelLabel(channel: SaleChannel | null | undefined) {
+export function channelLabel(channel: SaleChannel | string | null | undefined) {
   return channel === "online" ? "Online" : "Counter";
 }
 
-export function channelTone(channel: SaleChannel | null | undefined) {
+export function channelTone(channel: SaleChannel | string | null | undefined) {
   return channel === "online" ? "bg-wash text-mid" : "bg-gray-pill text-muted";
 }
 
 export function payLabel(mode: string | null | undefined) {
   if (mode === "cash") return "Cash";
-  if (mode === "credit") return "Credit";
+  if (mode === "udhaar") return "Udhaar";
+  if (mode === "card") return "Card";
+  if (mode === "upi") return "UPI";
+  if (mode === "cod") return "Cash on delivery";
   return "—";
+}
+
+export function visibleBills(
+  rows: SaleRow[],
+  query: string,
+  channel: string,
+  from: string,
+  to: string,
+) {
+  return filterSales(rows, query).filter((row) => {
+    if (channel && row.channel !== channel) return false;
+    const day = row.soldAt.slice(0, 10);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return true;
+  });
 }
 
 export function filterSales(rows: SaleRow[], query: string): SaleRow[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return rows;
   return rows.filter((row) =>
-    [row.id, row.invoiceNumber, row.patientName, row.patientPhone ?? "", typeLabel(row.type)].some(
+    [row.number, row.patientName, row.patientPhone, row.tender ?? "", payLabel(row.tender)].some(
       (value) => value.toLowerCase().includes(needle),
     ),
   );

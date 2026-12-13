@@ -9,16 +9,16 @@ import {
 } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { setInventoryLocation } from "@/services/inventory";
-import { bulkAssignLocations, createRack, listRacks, type RackList } from "@/services/racks";
+import { bulkAssignLocations, createRack, listRacks, type RackPage } from "@/services/racks";
 import { attempt, writeThen } from "@/store/attempt";
 import type { RacksState } from "./racksSlice";
 
-export const loadRacks = createAsyncThunk<RackList, void, { rejectValue: string }>(
+export const loadRacks = createAsyncThunk<RackPage, void, { rejectValue: string }>(
   "racks/load",
   (_arg, thunkApi) => attempt(() => listRacks(), "Could not load racks", thunkApi.rejectWithValue),
 );
 
-export const addRack = createAsyncThunk<RackList | null, { rack: string }, { rejectValue: string }>(
+export const addRack = createAsyncThunk<RackPage | null, { rack: string }, { rejectValue: string }>(
   "racks/add",
   (body, thunkApi) =>
     writeThen(
@@ -30,7 +30,7 @@ export const addRack = createAsyncThunk<RackList | null, { rack: string }, { rej
 );
 
 export const assignRacks = createAsyncThunk<
-  RackList | null,
+  RackPage | null,
   { ids: string[]; rack: string },
   { rejectValue: string }
 >("racks/assign", (body, thunkApi) =>
@@ -43,7 +43,7 @@ export const assignRacks = createAsyncThunk<
 );
 
 export const placeProduct = createAsyncThunk<
-  RackList | null,
+  RackPage | null,
   { productId: string; rack?: string; rackAlt?: string },
   { rejectValue: string }
 >("racks/place", async (input, thunkApi) => {
@@ -52,7 +52,7 @@ export const placeProduct = createAsyncThunk<
   } catch (error) {
     return thunkApi.rejectWithValue(
       problemMessage(error, "Could not set the location"),
-    ) as unknown as RackList | null;
+    ) as unknown as RackPage | null;
   }
   try {
     return await listRacks();
@@ -63,7 +63,7 @@ export const placeProduct = createAsyncThunk<
 
 function saved<Arg>(
   builder: ActionReducerMapBuilder<RacksState>,
-  thunk: AsyncThunk<RackList | null, Arg, { rejectValue: string }>,
+  thunk: AsyncThunk<RackPage | null, Arg, { rejectValue: string }>,
   fallback: string,
 ) {
   builder

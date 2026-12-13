@@ -6,11 +6,11 @@ import { ratesInvalid } from "@/libs/utils/riders/workRatesForm";
 import { RiderWorkRatesCard } from "./RiderWorkRatesCard";
 
 const rates = {
-  perOrderRupees: 10,
+  perOrderRupees: "10.00",
   perKmRupees: null,
   dailyBonuses: [
-    { orderCount: 4, bonusRupees: 8 },
-    { orderCount: 2, bonusRupees: 5 },
+    { orderCount: 4, bonusRupees: "8.00" },
+    { orderCount: 2, bonusRupees: "5.00" },
   ],
 };
 

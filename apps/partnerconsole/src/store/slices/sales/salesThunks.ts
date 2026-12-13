@@ -10,14 +10,13 @@ import {
   succeedTask,
 } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import { createSaleReturn, listSales, readSale, type SaleQuery } from "@/services/sales";
+import { createSaleReturn, listSales, readSale } from "@/services/sales";
 import { attempt } from "@/store/attempt";
 import type { SalesState } from "./salesSlice";
 
-export const loadSales = createAsyncThunk<SaleList, SaleQuery, { rejectValue: string }>(
+export const loadSales = createAsyncThunk<SaleList, void, { rejectValue: string }>(
   "sales/load",
-  (query, thunkApi) =>
-    attempt(() => listSales(query), "Could not load sales", thunkApi.rejectWithValue),
+  (_arg, thunkApi) => attempt(() => listSales(), "Could not load sales", thunkApi.rejectWithValue),
 );
 
 export const readSaleDetail = createAsyncThunk<SaleOne, string, { rejectValue: string }>(
@@ -37,12 +36,10 @@ export const createSaleReturnRequest = createAsyncThunk<
       problemMessage(error, "Could not save this return"),
     ) as unknown as SaleList | null;
   }
-  const query = (thunkApi.getState() as unknown as { sales: SalesState }).sales.query;
-  const id = (thunkApi.getState() as unknown as { sales: SalesState }).sales.detailId;
+  const id = (thunkApi.getState() as { sales: SalesState }).sales.detailId;
   if (id) void thunkApi.dispatch(readSaleDetail(id));
-  if (!query) return null;
   try {
-    return await listSales(query);
+    return await listSales();
   } catch {
     return null;
   }
@@ -50,10 +47,7 @@ export const createSaleReturnRequest = createAsyncThunk<
 
 export function bindSales(builder: ActionReducerMapBuilder<SalesState>) {
   builder
-    .addCase(loadSales.pending, (state, action) => {
-      state.query = action.meta.arg;
-      beginList(state.list);
-    })
+    .addCase(loadSales.pending, (state) => beginList(state.list))
     .addCase(loadSales.fulfilled, (state, action) => succeed(state.list, action.payload))
     .addCase(loadSales.rejected, (state, action) => {
       fail(state.list, rejectedText(action.payload, "Could not load sales"));

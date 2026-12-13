@@ -51,7 +51,26 @@ describe("readDashboard", () => {
           range: "7d",
           from: "",
           to: "",
-          today: { netSales: "0", bills: 0, averageBill: "0" },
+          today: {
+            sales: {
+              taxable: "0.00",
+              cgst: "0.00",
+              sgst: "0.00",
+              tax: "0.00",
+              inclusive: "0.00",
+              cogs: "0.00",
+              qty: 0,
+            },
+            purchases: {
+              taxable: "0.00",
+              cgst: "0.00",
+              sgst: "0.00",
+              tax: "0.00",
+              total: "0.00",
+              qty: 0,
+            },
+            expenses: "0.00",
+          },
         }),
       ),
     );
@@ -59,7 +78,26 @@ describe("readDashboard", () => {
       range: "7d",
       from: "",
       to: "",
-      today: { netSales: "0", bills: 0, averageBill: "0" },
+      today: {
+        sales: {
+          taxable: "0.00",
+          cgst: "0.00",
+          sgst: "0.00",
+          tax: "0.00",
+          inclusive: "0.00",
+          cogs: "0.00",
+          qty: 0,
+        },
+        purchases: {
+          taxable: "0.00",
+          cgst: "0.00",
+          sgst: "0.00",
+          tax: "0.00",
+          total: "0.00",
+          qty: 0,
+        },
+        expenses: "0.00",
+      },
     });
   });
 

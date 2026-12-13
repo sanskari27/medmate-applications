@@ -659,6 +659,12 @@ export function PrepSheetPage() {
   );
 }
 
+function moneyText(value: string): string | null {
+  if (!value) return null;
+  const [whole, frac = ""] = value.split(".");
+  return `${whole}.${(frac + "00").slice(0, 2)}`;
+}
+
 function fromServer(line: PrepLine): DraftLine {
   return {
     key: `saved-${line.position}-${line.productId}`,
@@ -682,8 +688,8 @@ function bodyOf(lines: DraftLine[]): LineBody[] {
     expiry: line.expiry || null,
     qty: line.qty === "" ? null : Number(line.qty),
     free: line.free === "" ? null : Number(line.free),
-    rate: line.rate === "" ? null : Number(line.rate),
-    mrp: line.mrp === "" ? null : Number(line.mrp),
+    rate: moneyText(line.rate),
+    mrp: moneyText(line.mrp),
     gst: line.gst === "" ? null : Number(line.gst),
   }));
 }

@@ -92,18 +92,9 @@ class AccessTest {
         assertThat(Access.validKey("expenses:create")).isTrue();
         assertThat(Access.validKey("reports:read")).isTrue();
         assertThat(Access.validKey("reports:export")).isTrue();
-        assertThat(Access.validKey("doctors:read")).isTrue();
-        assertThat(Access.validKey("doctors:create")).isTrue();
-        assertThat(Access.validKey("doctors:update")).isTrue();
-        assertThat(Access.validKey("departments:read")).isTrue();
-        assertThat(Access.validKey("departments:create")).isTrue();
-        assertThat(Access.validKey("departments:update")).isTrue();
-        assertThat(Access.validKey("wards:read")).isTrue();
-        assertThat(Access.validKey("wards:create")).isTrue();
-        assertThat(Access.validKey("wards:update")).isTrue();
-        assertThat(Access.validKey("wards:admit")).isTrue();
-        assertThat(Access.validKey("wards:transfer")).isTrue();
-        assertThat(Access.validKey("wards:discharge")).isTrue();
+        assertThat(Access.validKey("doctors:read")).isFalse();
+        assertThat(Access.validKey("departments:read")).isFalse();
+        assertThat(Access.validKey("wards:read")).isFalse();
         assertThat(Access.pharmacyMember(
                         AccountType.PHARMACY,
                         false,

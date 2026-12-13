@@ -3,6 +3,7 @@ import { Box, Button, FitText, Heading, Input, Label, Select, Stack, Text } from
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import type { Tender } from "@/services/billing";
 import { rupee, type BillTotals } from "../../billingView";
 
 export function BillingSettlement({
@@ -28,8 +29,10 @@ export function BillingSettlement({
   onDiscountValue,
   onCash,
   onCharge,
-  payMode,
-  onPayMode,
+  tender,
+  tenderReference,
+  onTender,
+  onTenderReference,
 }: {
   patientName: string;
   patientPhone: string;
@@ -53,8 +56,10 @@ export function BillingSettlement({
   onDiscountValue: (value: number) => void;
   onCash: (value: string) => void;
   onCharge: () => void;
-  payMode: "cash" | "credit";
-  onPayMode: (mode: "cash" | "credit") => void;
+  tender: Tender;
+  tenderReference: string;
+  onTender: (tender: Tender) => void;
+  onTenderReference: (value: string) => void;
 }) {
   return (
     <Box className="shrink-0 rounded-md border border-line bg-paper p-3 shadow-sm">
@@ -132,30 +137,45 @@ export function BillingSettlement({
           <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-1">
             <PayOption
               label="Cash"
-              selected={payMode === "cash"}
-              onSelect={() => onPayMode("cash")}
+              selected={tender === "cash"}
+              onSelect={() => onTender("cash")}
             />
-            <PayOption
-              label="UPI"
-              title="UPI payment is not available on counter billing yet"
-              aria-label="UPI — not available yet"
-            />
+            <PayOption label="UPI" selected={tender === "upi"} onSelect={() => onTender("upi")} />
             <PayOption
               label="Card"
-              title="Card payment is not available on counter billing yet"
-              aria-label="Card — not available yet"
+              selected={tender === "card"}
+              onSelect={() => onTender("card")}
             />
             <PayOption
-              label="Credit"
-              selected={payMode === "credit"}
-              onSelect={() => onPayMode("credit")}
+              label="Udhaar"
+              selected={tender === "udhaar"}
+              onSelect={() => onTender("udhaar")}
             />
+            <PayOption label="COD" selected={tender === "cod"} onSelect={() => onTender("cod")} />
           </Stack>
           <Text as="span" className="text-[12.5px] text-muted">
-            {payMode === "credit"
+            {tender === "udhaar"
               ? "On the customer's khata. Settled later."
-              : "Cash is collected at the counter. UPI and card are not taken on this bill."}
+              : tender === "cash"
+                ? "Cash is collected at the counter."
+                : "Collected with the tender chosen for this bill."}
           </Text>
+          {tender === "card" || tender === "upi" ? (
+            <Field id="tender-reference" label="Reference number">
+              <Input
+                id="tender-reference"
+                name="tenderReference"
+                value={tenderReference}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={40}
+                required
+                onChange={(event) => onTenderReference(event.target.value)}
+                controlSize="sm"
+              />
+            </Field>
+          ) : null}
           <Box className="grid grid-cols-2 gap-2">
             <Field id="bill-extra" label="Bill discount">
               <Select
@@ -198,7 +218,7 @@ export function BillingSettlement({
             </Field>
             <Readout label="Change to return" value={rupee(change)} strong />
             <Readout label="Balance due" value={rupee(balance)} />
-            <Readout label="Pay mode" value={payMode === "credit" ? "Credit" : "Cash"} />
+            <Readout label="Tender" value={tenderLabel(tender)} />
           </Box>
         </Box>
 
@@ -326,32 +346,34 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
+function tenderLabel(tender: Tender) {
+  if (tender === "udhaar") return "Udhaar";
+  if (tender === "upi") return "UPI";
+  if (tender === "card") return "Card";
+  if (tender === "cod") return "COD";
+  return "Cash";
+}
+
 function PayOption({
   label,
   selected,
   onSelect,
-  // title,
-  "aria-label": ariaLabel,
 }: {
   label: string;
   selected?: boolean;
-  onSelect?: () => void;
-  title?: string;
-  "aria-label"?: string;
+  onSelect: () => void;
 }) {
-  const enabled = Boolean(onSelect);
   return (
     <label
-      className={`flex-1 rounded-sm px-2 py-1.5 text-center text-[13px] font-semibold ${selected ? "bg-dark text-white" : "text-muted"} ${enabled ? "cursor-pointer" : ""}`}
+      className={`flex-1 cursor-pointer rounded-sm px-2 py-1.5 text-center text-[13px] font-semibold ${selected ? "bg-dark text-white" : "text-muted"}`}
     >
       <input
         type="radio"
         name="pay"
         value={label.toLowerCase()}
         checked={selected === true}
-        disabled={!enabled}
-        aria-label={ariaLabel ?? label}
-        onChange={() => onSelect?.()}
+        aria-label={label}
+        onChange={onSelect}
         className="sr-only"
       />
       {label}

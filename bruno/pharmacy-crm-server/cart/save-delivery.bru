@@ -1,0 +1,36 @@
+meta {
+  name: Save cart delivery
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/delivery-type
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "type": "instant"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.deliveryType: eq INSTANT
+}
+
+docs {
+  Stores STANDARD or INSTANT. The instant fee is added on the quote when merchandise is above zero.
+}

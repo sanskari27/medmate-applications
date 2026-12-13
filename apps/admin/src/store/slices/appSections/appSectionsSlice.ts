@@ -1,12 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { bindAsync } from "@/store/bindAsync";
 import { appSectionsInitialState } from "./appSectionsTypes";
-import {
-  deleteAppSection,
-  fetchAppSections,
-  fetchCatalogCategories,
-  saveAppSection,
-} from "./appSectionsThunks";
+import { fetchAppSections, fetchCatalogCategories, saveAppSection } from "./appSectionsThunks";
 const slice = createSlice({
   name: "appSections",
   initialState: appSectionsInitialState,
@@ -20,7 +15,6 @@ const slice = createSlice({
       "Could not load sections",
     );
     bindAsync(builder, saveAppSection, (state) => state.save, "Could not save this section");
-    bindAsync(builder, deleteAppSection, (state) => state.remove, "Could not delete this section");
   },
 });
 export const appSectionsReducer = slice.reducer;

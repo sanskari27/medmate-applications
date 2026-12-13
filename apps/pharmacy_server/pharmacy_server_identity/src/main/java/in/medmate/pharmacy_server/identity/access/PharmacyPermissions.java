@@ -47,19 +47,7 @@ public final class PharmacyPermissions {
             "expenses:read",
             "expenses:create",
             "reports:read",
-            "reports:export",
-            "doctors:read",
-            "doctors:create",
-            "doctors:update",
-            "departments:read",
-            "departments:create",
-            "departments:update",
-            "wards:read",
-            "wards:create",
-            "wards:update",
-            "wards:admit",
-            "wards:transfer",
-            "wards:discharge");
+            "reports:export");
 
     private PharmacyPermissions() {}
 

@@ -1,0 +1,30 @@
+meta {
+  name: Add upload to cart
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/prescription-uploads/{{uploadId}}/cart
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.prescriptionUploadId: eq {{uploadId}}
+}
+
+docs {
+  Only an approved upload that has not passed expiresOn, and only for the customer who uploaded it.
+  Lines are written through the cart. Quantity already in the cart is added, up to 99.
+}

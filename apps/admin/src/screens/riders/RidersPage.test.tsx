@@ -115,9 +115,9 @@ describe("RidersPage", () => {
           return json(JSON.parse(String(raw)));
         }
         return json({
-          perOrderRupees: 25,
+          perOrderRupees: "25.00",
           perKmRupees: null,
-          dailyBonuses: [{ orderCount: 8, bonusRupees: 50 }],
+          dailyBonuses: [{ orderCount: 8, bonusRupees: "50.00" }],
         });
       }
       return json({ riders: [pending], page: 1, size: 25, total: 1 });
@@ -147,11 +147,11 @@ describe("RidersPage", () => {
       saveCall?.[1]?.body ??
       (saveCall?.[0] instanceof Request ? await saveCall[0].clone().text() : "");
     expect(JSON.parse(String(raw))).toEqual({
-      perOrderRupees: 25,
-      perKmRupees: 6,
+      perOrderRupees: "25",
+      perKmRupees: "6",
       dailyBonuses: [
-        { orderCount: 8, bonusRupees: 80 },
-        { orderCount: 15, bonusRupees: 200 },
+        { orderCount: 8, bonusRupees: "80" },
+        { orderCount: 15, bonusRupees: "200" },
       ],
     });
 

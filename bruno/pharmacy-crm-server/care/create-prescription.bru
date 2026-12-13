@@ -1,0 +1,48 @@
+meta {
+  name: Create prescription
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/prescriptions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "source": "Example Clinic",
+    "issuedOn": "2026-12-01",
+    "lines": [
+      {
+        "name": "Example Tablet 5 mg",
+        "doseLabel": "1 tablet"
+      }
+    ]
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.prescription) {
+    bru.setVar("prescriptionId", res.body.data.prescription.id)
+    if (res.body.data.prescription.lines.length) {
+      bru.setVar("lineId", res.body.data.prescription.lines[0].id)
+    }
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.prescription.lines[0].scheduled: eq false
+}

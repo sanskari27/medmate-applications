@@ -1,5 +1,5 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type { ExpenseDraft, ExpenseExport, ExpenseList } from "@/libs/utils/expensesUtils/model";
+import type { ExpenseDraft, ExpenseList } from "@/libs/utils/expensesUtils/model";
 import {
   beginList,
   beginTask,
@@ -46,7 +46,7 @@ export const createExpenseRequest = createAsyncThunk<
 });
 
 export const exportExpensesRequest = createAsyncThunk<
-  ExpenseExport,
+  string,
   Omit<ExpenseQuery, "page" | "size">,
   { rejectValue: string }
 >("expenses/export", (query, thunkApi) =>

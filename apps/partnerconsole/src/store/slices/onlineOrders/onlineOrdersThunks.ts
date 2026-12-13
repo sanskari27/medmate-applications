@@ -1,9 +1,5 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type {
-  DecisionBody,
-  OnlineOrder,
-  OnlineOrderList,
-} from "@/libs/utils/onlineOrdersUtils/types";
+import type { DecisionBody, OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 import {
   beginList,
   beginTask,
@@ -17,7 +13,7 @@ import { problemMessage } from "@/libs/utils/problemMessage";
 import { decideOnlineOrder, listOnlineOrders, readOnlineOrder } from "@/services/onlineOrders";
 import { attempt } from "@/store/attempt";
 
-export const loadOnlineOrders = createAsyncThunk<OnlineOrderList, void, { rejectValue: string }>(
+export const loadOnlineOrders = createAsyncThunk<OnlineOrder[], void, { rejectValue: string }>(
   "onlineOrders/load",
   (_arg, thunkApi) =>
     attempt(() => listOnlineOrders(), "Could not load online orders", thunkApi.rejectWithValue),

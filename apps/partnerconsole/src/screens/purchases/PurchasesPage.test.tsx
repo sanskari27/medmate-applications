@@ -64,10 +64,10 @@ const purchases = {
     },
   ],
   stats: {
-    purchasesThisMonth: 21,
+    purchasesThisMonth: "21.00",
     purchaseCount: 1,
     outstanding: -11,
-    returnsThisMonth: 11,
+    returnsThisMonth: "11.00",
     returnCount: 1,
   },
 };
@@ -134,7 +134,7 @@ function renderPage(
               name: "Crocin Advance",
               marketer: "GSK",
               pack: "Strip",
-              mrp: 18,
+              mrp: "18.00",
               composition: "Paracetamol 500 mg",
               form: "Tablet",
               type: "Tablet",
@@ -178,8 +178,8 @@ function renderPage(
               city: null,
               state: null,
               paymentTerms: "7",
-              openingBalance: 0,
-              outstanding: 0,
+              openingBalanceRupees: 0,
+              outstandingRupees: 0,
               active: true,
               showInPurchases: true,
             },
@@ -216,7 +216,7 @@ describe("PurchasesPage", () => {
     expect(await screen.findByText("Purchases this month")).toBeTruthy();
     expect(screen.getByText("Total outstanding payable")).toBeTruthy();
     expect(screen.getByText("Returns this month")).toBeTruthy();
-    expect(screen.getAllByText("₹21").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("₹21.00").length).toBeGreaterThan(0);
     expect(screen.getByText("1 bills")).toBeTruthy();
     expect(screen.getByText("1 returns")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More ways to add a purchase" })).toBeNull();

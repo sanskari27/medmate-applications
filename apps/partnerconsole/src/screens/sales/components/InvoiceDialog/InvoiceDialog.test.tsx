@@ -55,23 +55,21 @@ function line(patch: Partial<SaleLine> = {}): SaleLine {
 
 function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
   return {
-    type: "sale",
-    id: "INV-1",
-    invoiceNumber: "INV-1",
+    number: "INV-1",
     patientName: "Ada",
     patientPhone: "9886012345",
     prescribedBy: "Rao",
     prescriptionNumber: "RX-1",
-    payMode: "cash",
+    tender: "cash",
     channel: "counter",
-    recordedAt: "2026-11-12T05:00:00Z",
+    soldAt: "2026-11-12T05:00:00Z",
     subtotal: "90.00",
     discount: "18.00",
+    fee: "0.00",
     payable: "72.00",
     extraType: "flat",
     extraValue: "2.00",
     extraAmount: "2.00",
-    amount: "72.00",
     lines: [
       line(),
       line({
@@ -154,7 +152,7 @@ describe("InvoiceDialog", () => {
         <InvoiceDialog
           sale={sale({
             channel: "online",
-            payable: null,
+            payable: "72.00",
             lines: [line({ qty: 1, returnedQty: 1 })],
           })}
           settings={settings({

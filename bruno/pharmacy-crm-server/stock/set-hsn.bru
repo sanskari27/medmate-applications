@@ -1,0 +1,31 @@
+meta {
+  name: Set HSN
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/pharmacy/inventory/DR100/hsn
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "hsn": "300490"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.product.hsn: eq 300490
+}

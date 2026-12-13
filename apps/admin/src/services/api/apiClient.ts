@@ -109,20 +109,66 @@ function buildRequest(path: string, options: RequestOptions): Request {
   return new Request(resolveUrl(path, options.params), { method, headers, body });
 }
 
+function mediaType(response: Response) {
+  const header = response.headers.get("content-type");
+  if (!header) return "";
+  return header.split(";")[0].trim().toLowerCase();
+}
+
+function rawBody(type: string): "text" | "blob" | null {
+  if (type === "text/csv" || type === "application/csv") return "text";
+  if (
+    type === "application/octet-stream" ||
+    type === "application/pdf" ||
+    type.startsWith("image/") ||
+    type.startsWith("audio/") ||
+    type.startsWith("video/")
+  ) {
+    return "blob";
+  }
+  return null;
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function unwrapData(value: unknown): unknown {
+  const record = recordOf(value);
+  if (record && record.success === true && "data" in record) return record.data;
+  return value;
+}
+
+function errorSentence(value: unknown): string | null {
+  const record = recordOf(value);
+  if (!record) return null;
+  if (record.success === false && typeof record.message === "string" && record.message.length > 0) {
+    return record.message;
+  }
+  if (typeof record.detail === "string" && record.detail.length > 0) return record.detail;
+  return null;
+}
+
+function envelopeFailure(value: unknown): string | null | undefined {
+  const record = recordOf(value);
+  if (!record || record.success !== false) return undefined;
+  if (!("data" in record) && !("code" in record)) return undefined;
+  return errorSentence(value);
+}
+
 async function readDetail(response: Response): Promise<string> {
   try {
     const text = await response.text();
     if (!text) return "";
     try {
-      const parsed = JSON.parse(text) as { detail?: unknown };
-      if (typeof parsed.detail === "string") return parsed.detail;
+      return errorSentence(JSON.parse(text) as unknown) ?? "";
     } catch {
       return "";
     }
   } catch {
     return "";
   }
-  return "";
 }
 
 async function readSuccess<T>(
@@ -131,12 +177,19 @@ async function readSuccess<T>(
 ): Promise<T> {
   if (responseType === "blob") return (await response.blob()) as T;
   if (responseType === "text") return (await response.text()) as T;
+  const raw = rawBody(mediaType(response));
+  if (raw === "text") return (await response.text()) as T;
+  if (raw === "blob") return (await response.blob()) as T;
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   if (!text) return undefined as T;
   try {
-    return JSON.parse(text) as T;
-  } catch {
+    const parsed = JSON.parse(text) as unknown;
+    const failed = envelopeFailure(parsed);
+    if (failed !== undefined) throw new RequestError(response.status, failed ?? "");
+    return unwrapData(parsed) as T;
+  } catch (error) {
+    if (error instanceof RequestError) throw error;
     return text as T;
   }
 }
@@ -159,7 +212,7 @@ async function refreshSession(): Promise<boolean> {
       appStore.dispatch({ type: AUTH_SESSION_CLEARED });
       return false;
     }
-    const data: unknown = await response.json();
+    const data = unwrapData(await response.json());
     if (!isSession(data)) {
       appStore.dispatch({ type: AUTH_SESSION_CLEARED });
       return false;

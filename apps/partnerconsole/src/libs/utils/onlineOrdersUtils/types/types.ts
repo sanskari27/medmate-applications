@@ -20,12 +20,6 @@ export type OrderAddress = {
   receiverPhone: string;
 };
 
-export type OrderCustomer = {
-  accountId: string;
-  phone: string;
-  displayName: string | null;
-};
-
 export type OnlineOrder = {
   id: string;
   status: string;
@@ -34,18 +28,12 @@ export type OnlineOrder = {
   deliveryType: string;
   lines: OrderLine[];
   address: OrderAddress | null;
-  deliveryInstructions: string | null;
-  customer: OrderCustomer | null;
   merchandise: string;
-  delivery: string;
+  deliveryFee: string;
   discount: string;
   payable: string;
   createdAt: string;
   updatedAt: string;
-};
-
-export type OnlineOrderList = {
-  orders: OnlineOrder[];
 };
 
 export type DecisionBody = { decision: "accept" } | { decision: "reject"; reason: string };

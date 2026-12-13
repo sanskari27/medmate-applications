@@ -1,0 +1,31 @@
+meta {
+  name: Validate medicines
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/medicines/validate
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "ids": ["DR100"]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

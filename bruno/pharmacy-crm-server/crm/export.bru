@@ -1,0 +1,28 @@
+meta {
+  name: Export patients
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/patients/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  patients:update. The body is text/csv. The server stores who exported it and when.
+}

@@ -12,14 +12,18 @@ export type StageFields = {
   rupees: string;
 };
 
-export function amountField(value: number | null | undefined): string {
-  return typeof value === "number" ? String(value) : "";
+export function amountField(value: string | null | undefined): string {
+  if (value == null || value.trim() === "") return "";
+  const trimmed = value.trim();
+  const [whole, frac = ""] = trimmed.split(".");
+  if (/^\d+$/.test(whole) && [...frac].every((digit) => digit === "0")) return whole;
+  return trimmed;
 }
 
 export function stageFields(stages: DailyBonusStage[] | null | undefined): StageFields[] {
   return (stages ?? []).map((stage) => ({
     orders: String(stage.orderCount),
-    rupees: String(stage.bonusRupees),
+    rupees: amountField(stage.bonusRupees),
   }));
 }
 
@@ -46,13 +50,12 @@ export function parseWorkRates(fields: {
   return { perOrderRupees, perKmRupees, dailyBonuses };
 }
 
-function parseAmount(value: string): number | null | "invalid" {
+function parseAmount(value: string): string | null | "invalid" {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (!/^\d+$/.test(trimmed)) return "invalid";
-  const amount = Number(trimmed);
-  if (amount > RATE_MAX) return "invalid";
-  return amount;
+  if (Number(trimmed) > RATE_MAX) return "invalid";
+  return trimmed;
 }
 
 function parseCount(value: string): number | "invalid" {

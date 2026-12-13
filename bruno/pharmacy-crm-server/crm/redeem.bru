@@ -1,0 +1,28 @@
+meta {
+  name: Redeem points
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/patients/9999999999/redemptions
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+}
+
+docs {
+  patients:update. Burns min(available, 50) points at 1 rupee per point and reduces udhaar outstanding. It does not rewrite a bill. No points, or outstanding 0, is 400.
+}

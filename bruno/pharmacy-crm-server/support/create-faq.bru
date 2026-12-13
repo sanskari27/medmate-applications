@@ -1,0 +1,33 @@
+meta {
+  name: Create FAQ
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/support/faqs
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "question": "How do I renew?",
+    "answer": "Open Subscription."
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.published: eq true
+}

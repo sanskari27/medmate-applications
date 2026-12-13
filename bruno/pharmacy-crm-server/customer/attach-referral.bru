@@ -1,0 +1,31 @@
+meta {
+  name: Attach referral
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/wallet/referral
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "AB23CD45"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

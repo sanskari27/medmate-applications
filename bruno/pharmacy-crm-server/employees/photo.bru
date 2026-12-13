@@ -1,0 +1,23 @@
+meta {
+  name: Get employee photo
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/employees/{{employeeCode}}/photo
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: image/png
+}
+
+assert {
+  res.status: eq 200
+}

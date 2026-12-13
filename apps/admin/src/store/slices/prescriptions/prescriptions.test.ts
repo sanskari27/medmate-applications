@@ -25,15 +25,24 @@ describe("prescriptions slice", () => {
     vi.mocked(prescriptionsService.decide).mockResolvedValue({ id: "rx-1" } as never);
     const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
     await store.dispatch(
-      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+      decidePrescription({
+        id: "rx-1",
+        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+      }),
     );
     await store.dispatch(fetchPrescriptions("pending"));
     await store.dispatch(
-      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+      decidePrescription({
+        id: "rx-1",
+        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+      }),
     );
     vi.mocked(prescriptionsService.decide).mockRejectedValue(new Error("down"));
     await store.dispatch(
-      decidePrescription({ id: "rx-1", body: { decision: "approve", lines: [] } }),
+      decidePrescription({
+        id: "rx-1",
+        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+      }),
     );
     expect(store.getState().prescriptions.decide.error).toBe("Could not approve this prescription");
     await store.dispatch(

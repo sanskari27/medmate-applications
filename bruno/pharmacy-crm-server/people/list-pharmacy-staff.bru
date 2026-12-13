@@ -1,0 +1,15 @@
+meta {
+  name: List pharmacy staff
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/staff
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

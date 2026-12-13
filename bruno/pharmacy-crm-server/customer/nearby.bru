@@ -1,0 +1,30 @@
+meta {
+  name: Nearby pharmacies
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/pharmacies/nearby
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.pharmacies && res.body.data.pharmacies.length) {
+    bru.setVar("pharmacyId", res.body.data.pharmacies[0].pharmacyId)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

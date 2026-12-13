@@ -1,0 +1,28 @@
+meta {
+  name: CRM analytics
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/crm/analytics
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  patients:read. Campaign sales add each phone's later sales once per campaign, using the audience stored when the campaign was created.
+}

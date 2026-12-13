@@ -1,0 +1,38 @@
+meta {
+  name: Review rider
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/review
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "reject",
+    "comment": "Upload a clearer licence"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.verificationStatus: eq rejected
+  res.body.data.online: eq false
+}
+
+docs {
+  Reject sets the rider offline and clears the last location in the same transaction.
+  A missing push credential does not fail the review.
+}

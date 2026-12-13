@@ -1,0 +1,23 @@
+meta {
+  name: Get rider photo
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/photos/{{photoId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Copy photoId from the profile photos array.
+}

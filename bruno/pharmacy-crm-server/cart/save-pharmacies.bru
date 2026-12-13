@@ -1,0 +1,36 @@
+meta {
+  name: Save cart pharmacies
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/pharmacies
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "pharmacyIds": ["{{pharmacyId}}"]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Replaces the chosen pharmacies. An id that is not a pharmacy is 400 and nothing is inserted.
+  pharmacies[].payable matches the priced stack. It is not left at 0.00.
+}

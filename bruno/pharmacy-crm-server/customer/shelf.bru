@@ -1,0 +1,24 @@
+meta {
+  name: Pharmacy shelf
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/pharmacies/{{pharmacyId}}/catalog?page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

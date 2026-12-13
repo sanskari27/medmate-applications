@@ -48,38 +48,6 @@ export const PERMISSION_AREAS: PermissionArea[] = [
     ],
   },
   {
-    area: "Hospital",
-    modules: [
-      {
-        module: "Doctors",
-        actions: [
-          { key: "doctors:read", label: "Read" },
-          { key: "doctors:create", label: "Create" },
-          { key: "doctors:update", label: "Update" },
-        ],
-      },
-      {
-        module: "Departments",
-        actions: [
-          { key: "departments:read", label: "Read" },
-          { key: "departments:create", label: "Create" },
-          { key: "departments:update", label: "Update" },
-        ],
-      },
-      {
-        module: "Wards",
-        actions: [
-          { key: "wards:read", label: "Read" },
-          { key: "wards:create", label: "Create" },
-          { key: "wards:update", label: "Update" },
-          { key: "wards:admit", label: "Admit" },
-          { key: "wards:transfer", label: "Transfer" },
-          { key: "wards:discharge", label: "Discharge" },
-        ],
-      },
-    ],
-  },
-  {
     area: "Management",
     modules: [
       {

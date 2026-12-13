@@ -1,0 +1,33 @@
+meta {
+  name: Create prep list
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/inventory-prep
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "City opening"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.list.name: eq City opening
+  res.body.data.list.lineCount: eq 0
+}

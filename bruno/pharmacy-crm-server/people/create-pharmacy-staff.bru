@@ -1,0 +1,29 @@
+meta {
+  name: Create pharmacy staff
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/staff
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "9800000004",
+    "displayName": "Counter",
+    "pin": "2580",
+    "permissions": ["invoice-settings:read"]
+  }
+}

@@ -45,6 +45,7 @@ function patient(patch: Partial<PatientDetail> = {}): PatientDetail {
     given: "2500.00",
     repaid: "0.00",
     outstanding: "2500.00",
+    creditLimit: "0.00",
     profile: {
       age: null,
       gender: null,
@@ -55,6 +56,8 @@ function patient(patch: Partial<PatientDetail> = {}): PatientDetail {
       allergies: null,
       note: null,
       consent: false,
+      chronic: false,
+      creditLimit: "0.00",
     },
     purchases: [],
     ledger: [

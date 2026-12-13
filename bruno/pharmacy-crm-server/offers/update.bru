@@ -1,0 +1,36 @@
+meta {
+  name: Update offer
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/offers/OFR-001
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "title": "Winter Sale",
+    "active": false
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.offer.id: eq OFR-001
+  res.body.data.offer.title: eq Winter Sale
+  res.body.data.offer.active: eq false
+  res.body.data.offer.code: eq NAMMA25
+}

@@ -1,0 +1,34 @@
+meta {
+  name: Create lead
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/leads
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "site": "nammamedmate",
+    "type": "contact",
+    "name": "Example Person",
+    "email": "person@example.com",
+    "subject": "Order issue",
+    "message": "Need help",
+    "companyWebsite": ""
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.lead.status: eq new
+}

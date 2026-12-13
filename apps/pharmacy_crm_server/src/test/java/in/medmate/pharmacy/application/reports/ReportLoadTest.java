@@ -1,0 +1,325 @@
+package in.medmate.pharmacy.application.reports;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import in.medmate.pharmacy.application.reports.ReportLoad.Rows;
+import in.medmate.pharmacy.domain.billing.Bill;
+import in.medmate.pharmacy.domain.billing.BillLine;
+import in.medmate.pharmacy.domain.billing.BillRules.Priced;
+import in.medmate.pharmacy.domain.billing.BillRules.PricedLine;
+import in.medmate.pharmacy.domain.billing.BillRules.Take;
+import in.medmate.pharmacy.domain.billing.SaleReturn;
+import in.medmate.pharmacy.domain.billing.SaleReturnLine;
+import in.medmate.pharmacy.domain.crm.CreditRepayment;
+import in.medmate.pharmacy.domain.crm.PatientRules.Repayment;
+import in.medmate.pharmacy.domain.crm.PatientUdhaar;
+import in.medmate.pharmacy.domain.distributors.Distributor;
+import in.medmate.pharmacy.domain.distributors.DistributorRules.Draft;
+import in.medmate.pharmacy.domain.distributors.DistributorTransaction;
+import in.medmate.pharmacy.domain.expenses.Expense;
+import in.medmate.pharmacy.domain.expenses.ExpenseRules;
+import in.medmate.pharmacy.domain.offers.Offer;
+import in.medmate.pharmacy.domain.offers.OfferRules;
+import in.medmate.pharmacy.domain.stock.InventoryBatch;
+import in.medmate.pharmacy.domain.stock.InventoryProduct;
+import in.medmate.pharmacy.domain.stock.Purchase;
+import in.medmate.pharmacy.domain.stock.PurchaseLine;
+import in.medmate.pharmacy.domain.stock.PurchaseReturn;
+import in.medmate.pharmacy.domain.stock.PurchaseReturnLine;
+import in.medmate.pharmacy.domain.stock.StockRules;
+import in.medmate.pharmacy.shared.clock.AppClock;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class ReportLoadTest {
+
+  private static final Instant NOW = Instant.parse("2026-11-13T08:00:00Z");
+  private static final AppClock CLOCK = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
+
+  @Test
+  void rowsBecomeBooksAndSkipInactiveOffersAndOtherLedgerTypes() {
+    new ReportLoad();
+    UUID pharmacyId = UUID.randomUUID();
+    UUID actor = UUID.randomUUID();
+    PricedLine priced =
+        new PricedLine(
+            0,
+            "med-a",
+            "Crocin",
+            null,
+            "B1",
+            "2027-06",
+            2,
+            new BigDecimal("118.00"),
+            new BigDecimal("118.00"),
+            18,
+            BigDecimal.ZERO,
+            null,
+            null,
+            new BigDecimal("236.00"));
+    Bill bill =
+        Bill.create(
+            pharmacyId,
+            "INV-1",
+            "counter",
+            null,
+            new Priced(
+                "Ada",
+                "9886012345",
+                "cash",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                new BigDecimal("236.00"),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("236.00"),
+                List.of(priced)),
+            null,
+            actor,
+            NOW);
+    Bill bare =
+        Bill.create(
+            pharmacyId,
+            "INV-0",
+            "counter",
+            null,
+            new Priced(
+                "Beena",
+                "9886011111",
+                "udhaar",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of()),
+            null,
+            actor,
+            NOW);
+    BillLine line = BillLine.create(pharmacyId, bill.getId(), priced, new BigDecimal("50.00"));
+    SaleReturn returned =
+        SaleReturn.create(
+            pharmacyId, bill.getId(), "SRT-001", new BigDecimal("118.00"), actor, NOW);
+    SaleReturn header =
+        SaleReturn.create(
+            pharmacyId, UUID.randomUUID(), "SRT-002", new BigDecimal("1.00"), actor, NOW);
+    SaleReturnLine returnLine =
+        SaleReturnLine.create(
+            pharmacyId,
+            returned.getId(),
+            new Take(0, 0, "med-a", "Crocin", "B1", 1, new BigDecimal("118.00")));
+    Distributor distributor =
+        Distributor.create(
+            pharmacyId,
+            1,
+            new Draft(
+                "Bengaluru",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "30 days credit",
+                0,
+                true,
+                true));
+    StockRules.Bill totals =
+        new StockRules.Bill(
+            new BigDecimal("100.00"), new BigDecimal("12.00"), new BigDecimal("112.00"), 112);
+    Purchase purchase =
+        Purchase.create(
+            pharmacyId,
+            1,
+            new StockRules.PurchaseDraft(
+                "DST-001", "INV-9", LocalDate.of(2026, 11, 3), List.of(), totals),
+            actor,
+            NOW);
+    Purchase missing =
+        Purchase.create(
+            pharmacyId,
+            2,
+            new StockRules.PurchaseDraft(
+                "NOPE", "INV-8", LocalDate.of(2026, 11, 3), List.of(), totals),
+            actor,
+            NOW);
+    PurchaseLine purchaseLine =
+        PurchaseLine.create(
+            pharmacyId,
+            purchase.getId(),
+            0,
+            new StockRules.Line(
+                "med-a",
+                "B1",
+                "2027-06",
+                10,
+                2,
+                new BigDecimal("10.00"),
+                new BigDecimal("30.00"),
+                12,
+                new BigDecimal("100.00")));
+    PurchaseReturn purchaseReturn =
+        PurchaseReturn.create(pharmacyId, 1, purchase, totals, actor, NOW);
+    PurchaseReturn orphanReturn = PurchaseReturn.create(pharmacyId, 2, missing, totals, actor, NOW);
+    PurchaseReturnLine purchaseReturnLine =
+        PurchaseReturnLine.create(
+            pharmacyId, purchaseReturn.getId(), new StockRules.Asked(0, 4, 0));
+    Expense expense =
+        Expense.create(
+            pharmacyId,
+            1001,
+            new ExpenseRules.Draft(
+                LocalDate.of(2026, 11, 10),
+                "Landlord",
+                "Rent Expense",
+                "cash",
+                new BigDecimal("118.00"),
+                18,
+                null),
+            "exp-1",
+            actor,
+            NOW);
+    CreditRepayment repayment =
+        CreditRepayment.create(
+            pharmacyId,
+            "9886011111",
+            "CR-001",
+            new Repayment(new BigDecimal("50.00"), "upi", null),
+            "cr-1",
+            actor,
+            NOW);
+    DistributorTransaction payment =
+        DistributorTransaction.create(
+            pharmacyId,
+            distributor.getId(),
+            1,
+            "payment",
+            20,
+            null,
+            null,
+            "cash",
+            null,
+            actor,
+            NOW);
+    DistributorTransaction purchaseTxn =
+        DistributorTransaction.create(
+            pharmacyId, UUID.randomUUID(), 2, "purchase", 10, null, null, "cash", null, actor, NOW);
+    InventoryProduct product =
+        InventoryProduct.create(
+            pharmacyId, "med-a", "Crocin", null, null, null, "10's", "Tablet", false, 20);
+    product.hsn("300490");
+    product.locate("A1", null);
+    InventoryProduct plain =
+        InventoryProduct.create(pharmacyId, "zinc", "Zinc", null, null, null, null, null, false, 5);
+    InventoryBatch batch =
+        InventoryBatch.open(
+            pharmacyId,
+            new StockRules.Line(
+                "med-a",
+                "B1",
+                "2027-06",
+                5,
+                0,
+                new BigDecimal("999.00"),
+                new BigDecimal("118.00"),
+                18,
+                new BigDecimal("4995.00")));
+    Offer active =
+        Offer.create(
+            pharmacyId,
+            "OFR-002",
+            new OfferRules.Draft(
+                "Flat", "OFF", "flat", new BigDecimal("6.00"), "product", "med-a", true),
+            NOW);
+    Offer inactive =
+        Offer.create(
+            pharmacyId,
+            "OFR-003",
+            new OfferRules.Draft("Off", "OFF2", "flat", new BigDecimal("1.00"), "all", null, false),
+            NOW);
+    PatientUdhaar udhaar =
+        PatientUdhaar.open(pharmacyId, "9886011111", "INV-0", NOW, new BigDecimal("118.00"));
+
+    ReportBooks books =
+        ReportLoad.books(
+            new Rows(
+                List.of(bill, bare),
+                List.of(line),
+                List.of(returned, header),
+                List.of(returnLine),
+                List.of(purchase, missing),
+                List.of(purchaseLine),
+                List.of(purchaseReturn, orphanReturn),
+                List.of(purchaseReturnLine),
+                List.of(expense),
+                List.of(repayment),
+                List.of(distributor),
+                List.of(payment, purchaseTxn),
+                List.of(product, plain),
+                List.of(batch),
+                List.of(active, inactive),
+                List.of(udhaar)),
+            CLOCK);
+
+    assertThat(books.bills()).hasSize(2);
+    assertThat(books.bills().get(0).lines()).hasSize(1);
+    assertThat(books.bills().get(0).lines().get(0).rate()).isEqualByComparingTo("50.00");
+    assertThat(books.bills().get(1).lines()).isEmpty();
+    assertThat(books.saleReturns()).extracting(ReportBooks.SaleReturn::party).contains("Ada", "");
+    assertThat(books.purchases())
+        .extracting(ReportBooks.Purchase::supplier)
+        .contains("Bengaluru", "NOPE");
+    assertThat(books.purchaseReturns())
+        .extracting(ReportBooks.PurchaseReturn::supplier)
+        .contains("Bengaluru", "PUR-002");
+    assertThat(books.purchaseReturns().get(1).lines()).isEmpty();
+    assertThat(books.payments()).hasSize(1);
+    assertThat(books.payments().get(0).party()).isEqualTo("Bengaluru");
+    DistributorTransaction unknown =
+        DistributorTransaction.create(
+            pharmacyId, UUID.randomUUID(), 3, "payment", 5, null, null, "upi", null, actor, NOW);
+    ReportBooks unnamed =
+        ReportLoad.books(
+            new Rows(
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(unknown),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()),
+            CLOCK);
+    assertThat(unnamed.payments().get(0).party()).isEqualTo("Distributor");
+    assertThat(books.offers()).extracting(ReportBooks.Offer::code).containsExactly("OFR-002");
+    assertThat(books.products().get(0).hsn()).isEqualTo("300490");
+    assertThat(books.products().get(1).hsn()).isNull();
+    assertThat(books.products().get(0).batches()).hasSize(1);
+    assertThat(books.products().get(1).batches()).isEmpty();
+    assertThat(books.udhaar()).hasSize(1);
+    assertThat(books.expenses()).hasSize(1);
+    assertThat(books.repayments()).hasSize(1);
+    assertThat(books.bills().get(0).soldOn()).isEqualTo(LocalDate.of(2026, 11, 13));
+  }
+}

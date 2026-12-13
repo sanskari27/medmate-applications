@@ -1,0 +1,33 @@
+meta {
+  name: Checkout
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/customer/cart/checkout
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  Idempotency-Key: checkout-1
+}
+
+body:json {
+  {
+    "applyWallet": false
+  }
+}
+
+docs {
+  Re-reads the online price and stock. COD returns one order per pharmacy and clears the cart.
+  Card or UPI returns one PAYMENT_PENDING order and a Cashfree session. The same Idempotency-Key returns those orders again.
+  Online payable is at least 1.00. A blank Cashfree secret does not invent a charge.
+}

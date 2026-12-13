@@ -1,0 +1,36 @@
+meta {
+  name: Save cart payment
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/payment-method
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "type": "cod"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.paymentMethod: eq COD
+}
+
+docs {
+  Stores COD, CARD, or UPI. The COD fee is added on the quote when merchandise is above zero.
+}

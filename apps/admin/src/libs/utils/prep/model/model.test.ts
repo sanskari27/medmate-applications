@@ -12,11 +12,11 @@ describe("prep helpers", () => {
     expect(hitsOf(undefined)).toEqual([]);
     expect(
       hitsOf({
-        drug: [{ productId: "d1", productName: "Drug", marketerName: null, mrp: 1 }],
+        drug: [{ productId: "d1", productName: "Drug", marketerName: null, mrp: "1.00" }],
         fmcg: [{ productId: "f1", productName: "Soap", marketerName: "Ada", mrp: null }],
       }),
     ).toEqual([
-      { kind: "drug", productId: "d1", productName: "Drug", marketerName: null, mrp: 1 },
+      { kind: "drug", productId: "d1", productName: "Drug", marketerName: null, mrp: "1.00" },
       { kind: "fmcg", productId: "f1", productName: "Soap", marketerName: "Ada", mrp: null },
     ]);
   });

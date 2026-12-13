@@ -1,0 +1,908 @@
+package in.medmate.pharmacy.application.billing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.billing.BillingService.BillBody;
+import in.medmate.pharmacy.application.billing.BillingService.OnlineSale;
+import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
+import in.medmate.pharmacy.application.crm.PatientService;
+import in.medmate.pharmacy.application.stock.ShelfBatch;
+import in.medmate.pharmacy.application.stock.ShelfMoves;
+import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
+import in.medmate.pharmacy.domain.billing.Bill;
+import in.medmate.pharmacy.domain.billing.BillCounter;
+import in.medmate.pharmacy.domain.billing.BillLine;
+import in.medmate.pharmacy.domain.billing.BillRules;
+import in.medmate.pharmacy.domain.billing.BillRules.Priced;
+import in.medmate.pharmacy.domain.billing.BillRules.PricedLine;
+import in.medmate.pharmacy.domain.billing.SaleReturn;
+import in.medmate.pharmacy.domain.billing.SaleReturnLine;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.offers.Offer;
+import in.medmate.pharmacy.domain.offers.OfferRules.Draft;
+import in.medmate.pharmacy.persistence.billing.BillCounterRepository;
+import in.medmate.pharmacy.persistence.billing.BillLineRepository;
+import in.medmate.pharmacy.persistence.billing.BillRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnLineRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnRepository;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.offers.OfferRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
+import in.medmate.pharmacy.shared.exception.ApiException;
+import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.CurrentPrincipal;
+import in.medmate.pharmacy.shared.security.Principal;
+import java.lang.reflect.Constructor;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+
+class BillingServiceTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-13T04:30:00Z");
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private final BillRepository bills = mock(BillRepository.class);
+  private final BillLineRepository billLines = mock(BillLineRepository.class);
+  private final BillCounterRepository counters = mock(BillCounterRepository.class);
+  private final SaleReturnRepository returns = mock(SaleReturnRepository.class);
+  private final SaleReturnLineRepository returnLines = mock(SaleReturnLineRepository.class);
+  private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+  private final OfferRepository offers = mock(OfferRepository.class);
+  private final ShelfMoves moves = mock(ShelfMoves.class);
+  private final PatientService patients = mock(PatientService.class);
+  private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
+  private final BillingService service =
+      new BillingService(
+          bills,
+          billLines,
+          counters,
+          returns,
+          returnLines,
+          pharmacies,
+          offers,
+          moves,
+          patients,
+          clock);
+  private final UUID accountId = UUID.randomUUID();
+  private final UUID pharmacyId = UUID.randomUUID();
+  private final List<BillLine> storedLines = new ArrayList<>();
+  private BillCounter heldCounter;
+  private Pharmacy pharmacy;
+
+  @BeforeEach
+  void setUp() {
+    heldCounter = null;
+    storedLines.clear();
+    pharmacy = pharmacy();
+    when(counters.lock(any())).thenAnswer(invocation -> Optional.ofNullable(heldCounter));
+    when(counters.saveAndFlush(any()))
+        .thenAnswer(
+            invocation -> {
+              heldCounter = invocation.getArgument(0);
+              return heldCounter;
+            });
+    when(bills.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(bills.findByPharmacyIdAndIdempotencyKey(any(), any())).thenReturn(Optional.empty());
+    when(bills.findByPharmacyIdAndOrderId(any(), any())).thenReturn(Optional.empty());
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
+    when(billLines.save(any()))
+        .thenAnswer(
+            invocation -> {
+              BillLine line = invocation.getArgument(0);
+              storedLines.add(line);
+              return line;
+            });
+    when(billLines.findByBillIdOrderByPositionAsc(any()))
+        .thenAnswer(invocation -> List.copyOf(storedLines));
+    when(returns.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(returns.codes(any())).thenReturn(List.of());
+    when(returns.findByPharmacyId(any())).thenReturn(List.of());
+    when(returnLines.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(returnLines.findByPharmacyId(any())).thenReturn(List.of());
+    when(billLines.findByPharmacyId(any())).thenAnswer(invocation -> List.copyOf(storedLines));
+    when(offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(any())).thenReturn(List.of());
+    when(moves.list(pharmacyId)).thenReturn(List.of(shelf("2027-06", "28.00")));
+    when(moves.hsn(any(), any())).thenReturn("300490");
+    when(moves.move(
+            any(), any(), any(), anyInt(), anyBoolean(), anyInt(), anyInt(), any(), any(), any()))
+        .thenAnswer(
+            invocation -> {
+              boolean restoring = invocation.getArgument(4);
+              int units = invocation.getArgument(3);
+              int paid = restoring ? invocation.getArgument(5) : units;
+              int free = restoring ? invocation.getArgument(6) : 0;
+              return new Moved(new BigDecimal("10.00"), paid, free);
+            });
+    when(pharmacies.lockById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+  }
+
+  @AfterEach
+  void clear() {
+    CurrentPrincipal.clear();
+  }
+
+  @Test
+  void ownerPostsACashBillAndARetryDoesNotMoveStockAgain() {
+    owner();
+    BillBody first = service.create(" bill-1 ", json(cash(2)));
+    assertThat(first.bill().number()).isEqualTo("INV-0001");
+    assertThat(first.bill().tender()).isEqualTo("cash");
+    assertThat(first.bill().payable()).isEqualTo("60.00");
+    assertThat(first.bill().subtotal()).isEqualTo("60.00");
+    assertThat(first.bill().discount()).isEqualTo("0.00");
+    assertThat(first.bill().fee()).isEqualTo("0.00");
+    assertThat(first.bill().extraAmount()).isEqualTo("0.00");
+    assertThat(first.bill().channel()).isEqualTo("counter");
+    assertThat(first.bill().lines().get(0).rate()).isEqualTo("10.00");
+    assertThat(first.bill().lines().get(0).unitPrice()).isEqualTo("30.00");
+    assertThat(first.bill().soldAt()).isEqualTo(NOW);
+    ArgumentCaptor<Bill> saved = ArgumentCaptor.forClass(Bill.class);
+    verify(bills).saveAndFlush(saved.capture());
+    Bill bill = saved.getValue();
+    assertThat(bill.getId()).isNotNull();
+    assertThat(bill.getOrderId()).isNull();
+    assertThat(bill.getIdempotencyKey()).isEqualTo("bill-1");
+    assertThat(bill.getActorAccountId()).isEqualTo(accountId);
+    assertThat(bill.getChannel()).isEqualTo("counter");
+    BillLine line = storedLines.get(0);
+    assertThat(line.getId()).isNotNull();
+    assertThat(line.getBillId()).isEqualTo(bill.getId());
+    assertThat(line.getRate()).isEqualByComparingTo("10.00");
+    assertThat(line.getHsn()).isEqualTo("300490");
+    assertThat(line.getPaidQty()).isEqualTo(2);
+    assertThat(line.getFreeQty()).isZero();
+    assertThat(first.bill().lines().get(0).hsn()).isEqualTo("300490");
+    assertThat(first.bill().tenderReference()).isNull();
+    assertThat(bill.getTenderReference()).isNull();
+    verify(moves).move(pharmacyId, "med-a", "B1", 2, false, 0, 0, "INV-0001", accountId, NOW);
+
+    when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "bill-1"))
+        .thenReturn(Optional.of(bill));
+    BillBody retry = service.create("bill-1", null);
+    assertThat(retry.bill().number()).isEqualTo("INV-0001");
+    assertThat(retry.bill().payable()).isEqualTo("60.00");
+    verify(moves, times(1))
+        .move(any(), any(), any(), anyInt(), anyBoolean(), anyInt(), anyInt(), any(), any(), any());
+
+    BillBody second = service.create("bill-2", json(cash(1)));
+    assertThat(second.bill().number()).isEqualTo("INV-0002");
+    assertThat(service.list().bills()).isEmpty();
+    assertThat(service.list().salesThisMonth()).isEqualTo("0.00");
+    assertThat(service.list().netThisMonth()).isEqualTo("0.00");
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)).thenReturn(List.of(bill));
+    assertThat(service.list().bills().get(0).type()).isEqualTo("sale");
+    assertThat(service.list().bills().get(0).number()).isEqualTo("INV-0001");
+    assertThat(service.list().bills().get(0).items()).isEqualTo(2);
+    assertThat(service.list().bills().get(0).tender()).isEqualTo("cash");
+    assertThat(service.list().bills().get(0).payable()).isEqualTo("60.00");
+    assertThat(service.list().salesThisMonth()).isEqualTo("60.00");
+    assertThat(service.list().returnsThisMonth()).isEqualTo("0.00");
+    when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
+    assertThat(service.get("INV-0001").bill().lines().get(0).returnedQty()).isZero();
+  }
+
+  @Test
+  void staffCapAndPermissionsAreCheckedBeforeStockMoves() {
+    signIn(AccountKind.PHARMACY_STAFF, "approved", List.of(BillRules.CREATE));
+    BillBody created = service.create("staff-1", json(cash(1)));
+    assertThat(created.bill().payable()).isEqualTo("30.00");
+    assertStatus(
+        () -> service.create("staff-2", json(percent())), HttpStatus.BAD_REQUEST, BillRules.CAP);
+    verify(moves, times(1))
+        .move(any(), any(), any(), anyInt(), anyBoolean(), anyInt(), anyInt(), any(), any(), any());
+
+    CurrentPrincipal.clear();
+    assertStatus(
+        () -> service.create("bill-1", json(cash(1))),
+        HttpStatus.UNAUTHORIZED,
+        "Sign in to continue.");
+    signIn(AccountKind.PHARMACY_STAFF, "approved", List.of());
+    assertStatus(
+        () -> service.create("bill-1", json(cash(1))),
+        HttpStatus.FORBIDDEN,
+        BillRules.CANNOT_CREATE);
+    assertStatus(() -> service.list(), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
+    assertStatus(() -> service.get("INV-0001"), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
+    assertStatus(
+        () -> service.refund("INV-0001", json("{}")),
+        HttpStatus.FORBIDDEN,
+        BillRules.CANNOT_RETURN);
+    verify(pharmacies, never()).findById(any());
+
+    owner();
+    assertStatus(
+        () -> service.create(null, json(cash(1))), HttpStatus.BAD_REQUEST, BillRules.KEY_REQUIRED);
+    assertStatus(
+        () -> service.create("missing-body", null), HttpStatus.BAD_REQUEST, BillRules.NOT_OBJECT);
+    assertStatus(
+        () -> service.create("array-body", json("[]")),
+        HttpStatus.BAD_REQUEST,
+        BillRules.NOT_OBJECT);
+    assertStatus(
+        () -> service.refund("INV-0001", json("[]")), HttpStatus.BAD_REQUEST, BillRules.NOT_OBJECT);
+    assertStatus(
+        () ->
+            service.create(
+                "bad-phone",
+                json(
+                    "{\"patientName\":\"Ada\",\"patientPhone\":\"12\",\"tender\":\"cash\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}")),
+        HttpStatus.BAD_REQUEST,
+        BillRules.PHONE);
+    assertStatus(
+        () ->
+            service.create(
+                "walk-in",
+                json(
+                    "{\"patientName\":\"Walk-in\",\"patientPhone\":\"9999999999\",\"tender\":\"udhaar\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}")),
+        HttpStatus.BAD_REQUEST,
+        BillRules.UDHAAR);
+    assertStatus(
+        () -> service.create("short", json(cash(9))), HttpStatus.CONFLICT, BillRules.SHORT);
+    assertStatus(
+        () ->
+            service.create(
+                "missing",
+                json(
+                    "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\"nope\",\"batchNo\":\"B1\",\"qty\":1}]}")),
+        HttpStatus.NOT_FOUND,
+        BillRules.BATCH_MISSING);
+    when(pharmacies.lockById(pharmacyId)).thenReturn(Optional.empty());
+    assertStatus(
+        () -> service.create("locked", json(cash(1))),
+        HttpStatus.NOT_FOUND,
+        BillRules.PHARMACY_MISSING);
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
+    assertStatus(() -> service.list(), HttpStatus.NOT_FOUND, BillRules.PHARMACY_MISSING);
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+    assertStatus(() -> service.get("INV-404"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
+  }
+
+  @Test
+  void activeOfferBeatsAnInactiveOne() {
+    owner();
+    Offer active =
+        Offer.create(
+            pharmacyId,
+            "OFR-002",
+            new Draft("Six off", "SIX", "flat", new BigDecimal("6.00"), "product", "med-a", true),
+            NOW);
+    Offer inactive =
+        Offer.create(
+            pharmacyId,
+            "OFR-001",
+            new Draft("Old", "OLD", "pct", new BigDecimal("10.00"), "all", null, false),
+            NOW);
+    when(offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(pharmacyId))
+        .thenReturn(List.of(inactive, active));
+    BillBody body = service.create("offer-1", json(cash(2)));
+    assertThat(body.bill().payable()).isEqualTo("48.00");
+    assertThat(body.bill().lines().get(0).unitPrice()).isEqualTo("24.00");
+    assertThat(body.bill().lines().get(0).offerId()).isEqualTo("OFR-002");
+    assertThat(body.bill().lines().get(0).offerTitle()).isEqualTo("Six off");
+    verify(moves)
+        .move(
+            eq(pharmacyId),
+            eq("med-a"),
+            eq("B1"),
+            eq(2),
+            eq(false),
+            eq(0),
+            eq(0),
+            eq("INV-0001"),
+            eq(accountId),
+            eq(NOW));
+  }
+
+  @Test
+  void duplicateInsertReturnsTheExistingBill() {
+    owner();
+    Bill existing = savedBill();
+    when(billLines.findByBillIdOrderByPositionAsc(existing.getId())).thenReturn(storedLines);
+    when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "race"))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(existing));
+    when(bills.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
+    BillBody raced = service.create("race", json(cash(1)));
+    assertThat(raced.bill().number()).isEqualTo(existing.getNumber());
+    verify(moves, never())
+        .move(any(), any(), any(), anyInt(), anyBoolean(), anyInt(), anyInt(), any(), any(), any());
+
+    when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "race-miss"))
+        .thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.create("race-miss", json(cash(1))))
+        .isInstanceOf(DataIntegrityViolationException.class);
+
+    UUID orderId = UUID.randomUUID();
+    when(bills.findByPharmacyIdAndOrderId(pharmacyId, orderId))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(existing));
+    BillBody online =
+        service.sellOnline(
+            new OnlineSale(
+                pharmacyId,
+                accountId,
+                orderId,
+                "Ada",
+                "9999999999",
+                "card",
+                null,
+                null,
+                List.of(new BillingService.OnlineLine("med-a", "B1", 1))));
+    assertThat(online.bill().number()).isEqualTo(existing.getNumber());
+  }
+
+  @Test
+  void onlineCardSaleIsCardAndASecondOrderCallDoesNotSellAgain() {
+    CurrentPrincipal.clear();
+    UUID orderId = UUID.randomUUID();
+    AtomicReference<Bill> held = new AtomicReference<>();
+    when(bills.saveAndFlush(any()))
+        .thenAnswer(
+            invocation -> {
+              held.set(invocation.getArgument(0));
+              return held.get();
+            });
+    when(bills.findByPharmacyIdAndOrderId(eq(pharmacyId), eq(orderId)))
+        .thenAnswer(invocation -> Optional.ofNullable(held.get()));
+    OnlineSale sale =
+        new OnlineSale(
+            pharmacyId,
+            accountId,
+            orderId,
+            "Ada",
+            "9999999999",
+            "card",
+            new BigDecimal("2.00"),
+            new BigDecimal("1.50"),
+            List.of(new BillingService.OnlineLine("med-a", "B1", 1)));
+    BillBody first = service.sellOnline(sale);
+    assertThat(first.bill().tender()).isEqualTo("card");
+    assertThat(first.bill().tenderReference()).isNull();
+    assertThat(first.bill().lines().get(0).hsn()).isEqualTo("300490");
+    assertThat(first.bill().channel()).isEqualTo("online");
+    assertThat(first.bill().payable()).isEqualTo("27.50");
+    assertThat(first.bill().subtotal()).isEqualTo("28.00");
+    assertThat(first.bill().discount()).isEqualTo("2.00");
+    assertThat(first.bill().fee()).isEqualTo("1.50");
+    assertThat(first.bill().lines().get(0).amount()).isEqualTo("27.50");
+    assertThat(held.get().getTender()).isEqualTo("card");
+    assertThat(held.get().getOrderId()).isEqualTo(orderId);
+    assertThat(held.get().getIdempotencyKey()).isNull();
+    assertThat(held.get().getActorAccountId()).isEqualTo(accountId);
+    verify(offers, never()).findByPharmacyIdOrderByCreatedAtDescCodeDesc(any());
+    verify(moves).move(pharmacyId, "med-a", "B1", 1, false, 0, 0, "INV-0001", accountId, NOW);
+
+    OnlineSale retry =
+        new OnlineSale(
+            pharmacyId, accountId, orderId, "Ada", "9999999999", "udhaar", null, null, List.of());
+    BillBody second = service.sellOnline(retry);
+    assertThat(second.bill().tender()).isEqualTo("card");
+    assertThat(second.bill().number()).isEqualTo("INV-0001");
+    verify(moves, times(1))
+        .move(any(), any(), any(), anyInt(), anyBoolean(), anyInt(), anyInt(), any(), any(), any());
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    null)),
+        HttpStatus.BAD_REQUEST,
+        BillRules.LINES);
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of())),
+        HttpStatus.BAD_REQUEST,
+        BillRules.LINES);
+
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "udhaar",
+                    null,
+                    null,
+                    List.of(new BillingService.OnlineLine("med-a", "B1", 1)))),
+        HttpStatus.BAD_REQUEST,
+        BillRules.TENDER);
+    when(moves.list(pharmacyId)).thenReturn(List.of(shelf("2020-01", "28.00")));
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of(new BillingService.OnlineLine("med-a", "B1", 1)))),
+        HttpStatus.BAD_REQUEST,
+        BillRules.EXPIRED);
+    assertStatus(() -> service.sellOnline(null), HttpStatus.BAD_REQUEST, BillRules.ORDER);
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    accountId,
+                    null,
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of())),
+        HttpStatus.BAD_REQUEST,
+        BillRules.ORDER);
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    pharmacyId,
+                    null,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of())),
+        HttpStatus.BAD_REQUEST,
+        BillRules.ACTOR);
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    null,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of())),
+        HttpStatus.NOT_FOUND,
+        BillRules.PHARMACY_MISSING);
+    UUID missing = UUID.randomUUID();
+    when(pharmacies.lockById(missing)).thenReturn(Optional.empty());
+    assertStatus(
+        () ->
+            service.sellOnline(
+                new OnlineSale(
+                    missing,
+                    accountId,
+                    UUID.randomUUID(),
+                    "Ada",
+                    "9999999999",
+                    "card",
+                    null,
+                    null,
+                    List.of())),
+        HttpStatus.NOT_FOUND,
+        BillRules.PHARMACY_MISSING);
+  }
+
+  @Test
+  void partialReturnRestoresStockAndKeepsTheBillPosition() throws Exception {
+    owner();
+    PricedLine pricedLine =
+        new PricedLine(
+            0,
+            "med-a",
+            "Para",
+            "Paracetamol",
+            "B1",
+            "2027-06",
+            3,
+            new BigDecimal("4.00"),
+            new BigDecimal("4.00"),
+            12,
+            new BigDecimal("0.00"),
+            null,
+            null,
+            new BigDecimal("10.00"));
+    Priced priced =
+        new Priced(
+            "Ada",
+            "9999999999",
+            "cash",
+            null,
+            null,
+            "none",
+            new BigDecimal("0.00"),
+            new BigDecimal("12.00"),
+            new BigDecimal("2.00"),
+            new BigDecimal("0.00"),
+            new BigDecimal("10.00"),
+            List.of(pricedLine));
+    Bill bill =
+        Bill.create(pharmacyId, "INV-0001", "counter", null, priced, "bill-1", accountId, NOW);
+    BillLine line = BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00"));
+    when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
+    when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
+    ReturnBody body = service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":1}]}"));
+    assertThat(body.saleReturn().number()).isEqualTo("SRT-001");
+    assertThat(body.saleReturn().billNumber()).isEqualTo("INV-0001");
+    assertThat(body.saleReturn().amount()).isEqualTo("3.34");
+    assertThat(body.saleReturn().patientName()).isEqualTo("Ada");
+    assertThat(body.saleReturn().lines().get(0).billPosition()).isZero();
+    assertThat(body.saleReturn().lines().get(0).position()).isZero();
+    assertThat(body.saleReturn().lines().get(0).qty()).isEqualTo(1);
+    assertThat(line.getReturnedQty()).isEqualTo(1);
+    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 1, 0, "SRT-001", accountId, NOW);
+    ArgumentCaptor<SaleReturn> saleReturn = ArgumentCaptor.forClass(SaleReturn.class);
+    verify(returns).saveAndFlush(saleReturn.capture());
+    assertThat(saleReturn.getValue().getBillId()).isEqualTo(bill.getId());
+    assertThat(saleReturn.getValue().getActorAccountId()).isEqualTo(accountId);
+    assertThat(saleReturn.getValue().getCode()).isEqualTo("SRT-001");
+    assertThat(saleReturn.getValue().getAmount()).isEqualByComparingTo("3.34");
+    assertThat(saleReturn.getValue().getRecordedAt()).isEqualTo(NOW);
+    assertThat(saleReturn.getValue().getId()).isNotNull();
+    ArgumentCaptor<SaleReturnLine> returnLine = ArgumentCaptor.forClass(SaleReturnLine.class);
+    verify(returnLines).save(returnLine.capture());
+    assertThat(returnLine.getValue().getPosition()).isZero();
+    assertThat(returnLine.getValue().getBillPosition()).isZero();
+    assertThat(returnLine.getValue().getQty()).isEqualTo(1);
+    assertThat(returnLine.getValue().getAmount()).isEqualByComparingTo("3.34");
+    assertStatus(
+        () -> service.refund("INV-0001", null), HttpStatus.BAD_REQUEST, BillRules.NOT_OBJECT);
+    assertStatus(
+        () -> service.refund("INV-404", json("{\"lines\":[{\"position\":0,\"qty\":1}]}")),
+        HttpStatus.NOT_FOUND,
+        BillRules.BILL_MISSING);
+
+    for (Class<?> type :
+        List.of(
+            Bill.class,
+            BillLine.class,
+            BillCounter.class,
+            SaleReturn.class,
+            SaleReturnLine.class)) {
+      Constructor<?> constructor = type.getDeclaredConstructor();
+      constructor.setAccessible(true);
+      constructor.newInstance();
+    }
+  }
+
+  @Test
+  void cardAndUpiStoreAReferenceAndCashDoesNot() {
+    owner();
+    assertStatus(
+        () -> service.create("card-missing", json(tender("card", false, null))),
+        HttpStatus.BAD_REQUEST,
+        BillRules.REFERENCE);
+    assertStatus(
+        () -> service.create("card-blank", json(tender("card", true, "  "))),
+        HttpStatus.BAD_REQUEST,
+        BillRules.REFERENCE);
+    assertStatus(
+        () -> service.create("card-bad", json(tender("card", true, "no space"))),
+        HttpStatus.BAD_REQUEST,
+        BillRules.REFERENCE_BAD);
+    BillBody posted = service.create("card-ok", json(tender("upi", true, " AB-12/3 ")));
+    assertThat(posted.bill().tender()).isEqualTo("upi");
+    assertThat(posted.bill().tenderReference()).isEqualTo("AB-12/3");
+    BillBody cash = service.create("cash-ref", json(tender("cash", true, "KEEP")));
+    assertThat(cash.bill().tenderReference()).isNull();
+    BillBody cod = service.create("cod-ref", json(tender("cod", true, "KEEP")));
+    assertThat(cod.bill().tenderReference()).isNull();
+  }
+
+  @Test
+  void theRegisterIncludesReturnsAndMonthTotalsIgnoreOtherMonths() {
+    owner();
+    PricedLine pricedLine =
+        new PricedLine(
+            0,
+            "med-a",
+            "Para",
+            null,
+            "B1",
+            "2027-06",
+            2,
+            new BigDecimal("30.00"),
+            new BigDecimal("30.00"),
+            12,
+            BigDecimal.ZERO,
+            null,
+            null,
+            new BigDecimal("60.00"));
+    Priced priced =
+        new Priced(
+            "Ada",
+            "9999999999",
+            "cash",
+            null,
+            null,
+            "none",
+            BigDecimal.ZERO,
+            new BigDecimal("60.00"),
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            new BigDecimal("60.00"),
+            List.of(pricedLine));
+    Bill current =
+        Bill.create(pharmacyId, "INV-0001", "counter", null, priced, "a", accountId, NOW, "REF-1");
+    Instant november = Instant.parse("2026-11-15T00:00:00Z");
+    Bill older =
+        Bill.create(pharmacyId, "INV-0002", "online", null, priced, "b", accountId, november, null);
+    SaleReturn inMonth =
+        SaleReturn.create(
+            pharmacyId, current.getId(), "SRT-001", new BigDecimal("70.00"), accountId, NOW);
+    SaleReturn oldReturn =
+        SaleReturn.create(
+            pharmacyId, older.getId(), "SRT-002", new BigDecimal("5.00"), accountId, november);
+    Instant nextYear = Instant.parse("2027-01-01T00:00:00Z");
+    Bill future =
+        Bill.create(
+            pharmacyId, "INV-0003", "counter", null, priced, "c", accountId, nextYear, null);
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId))
+        .thenReturn(List.of(older, current, future));
+    SaleReturn orphan =
+        SaleReturn.create(
+            pharmacyId, UUID.randomUUID(), "SRT-009", new BigDecimal("1.00"), accountId, NOW);
+    SaleReturn later =
+        SaleReturn.create(
+            pharmacyId, current.getId(), "SRT-010", new BigDecimal("1.00"), accountId, nextYear);
+    when(returns.findByPharmacyId(pharmacyId))
+        .thenReturn(List.of(oldReturn, inMonth, orphan, later));
+    when(billLines.findByPharmacyId(pharmacyId))
+        .thenReturn(
+            List.of(
+                BillLine.create(
+                    pharmacyId,
+                    current.getId(),
+                    pricedLine,
+                    new BigDecimal("10.00"),
+                    "3004",
+                    1,
+                    1)));
+    when(returnLines.findByPharmacyId(pharmacyId))
+        .thenReturn(
+            List.of(
+                SaleReturnLine.create(
+                    pharmacyId,
+                    inMonth.getId(),
+                    new BillRules.Take(0, 0, "med-a", "Para", "B1", 1, new BigDecimal("70.00"))),
+                SaleReturnLine.create(
+                    pharmacyId,
+                    oldReturn.getId(),
+                    new BillRules.Take(0, 0, "med-a", "Para", "B1", 2, new BigDecimal("5.00")))));
+    BillingService.BillList list = service.list();
+    assertThat(list.bills()).hasSize(6);
+    assertThat(list.bills().get(0).number()).isEqualTo("SRT-010");
+    assertThat(list.bills().get(0).type()).isEqualTo("return");
+    assertThat(list.bills().get(0).tender()).isNull();
+    assertThat(list.bills().get(0).items()).isZero();
+    assertThat(list.bills().get(0).payable()).isEqualTo("1.00");
+    assertThat(list.bills().get(0).channel()).isEqualTo("counter");
+    assertThat(list.bills())
+        .anyMatch(
+            row ->
+                row.number().equals("INV-0001")
+                    && row.type().equals("sale")
+                    && "cash".equals(row.tender())
+                    && "REF-1".equals(row.tenderReference())
+                    && row.items() == 2);
+    assertThat(list.bills()).anyMatch(row -> row.number().equals("INV-0002"));
+    assertThat(list.salesThisMonth()).isEqualTo("60.00");
+    assertThat(list.returnsThisMonth()).isEqualTo("71.00");
+    assertThat(list.netThisMonth()).isEqualTo("-11.00");
+  }
+
+  @Test
+  void aReturnPutsFreeUnitsBackBeforePaid() {
+    owner();
+    PricedLine pricedLine =
+        new PricedLine(
+            0,
+            "med-a",
+            "Para",
+            null,
+            "B1",
+            "2027-06",
+            3,
+            new BigDecimal("10.00"),
+            new BigDecimal("10.00"),
+            0,
+            BigDecimal.ZERO,
+            null,
+            null,
+            new BigDecimal("30.00"));
+    Priced priced =
+        new Priced(
+            "Ada",
+            "9999999999",
+            "cash",
+            null,
+            null,
+            "none",
+            BigDecimal.ZERO,
+            new BigDecimal("30.00"),
+            BigDecimal.ZERO,
+            BigDecimal.ZERO,
+            new BigDecimal("30.00"),
+            List.of(pricedLine));
+    Bill bill =
+        Bill.create(pharmacyId, "INV-0001", "counter", null, priced, "bill-1", accountId, NOW);
+    BillLine line =
+        BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00"), null, 1, 2);
+    when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
+    when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
+    when(returns.codes(any())).thenReturn(List.of()).thenReturn(List.of("SRT-001"));
+    service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":1}]}"));
+    service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":2}]}"));
+    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "SRT-001", accountId, NOW);
+    verify(moves).move(pharmacyId, "med-a", "B1", 2, true, 1, 1, "SRT-002", accountId, NOW);
+  }
+
+  private Bill savedBill() {
+    PricedLine pricedLine =
+        new PricedLine(
+            0,
+            "med-a",
+            "Para",
+            null,
+            "B1",
+            "2027-06",
+            1,
+            new BigDecimal("30.00"),
+            new BigDecimal("30.00"),
+            12,
+            new BigDecimal("0.00"),
+            null,
+            null,
+            new BigDecimal("30.00"));
+    Priced priced =
+        new Priced(
+            "Ada",
+            "9999999999",
+            "cash",
+            null,
+            null,
+            "none",
+            new BigDecimal("0.00"),
+            new BigDecimal("30.00"),
+            new BigDecimal("0.00"),
+            new BigDecimal("0.00"),
+            new BigDecimal("30.00"),
+            List.of(pricedLine));
+    Bill bill =
+        Bill.create(pharmacyId, "INV-0009", "counter", null, priced, "race", accountId, NOW);
+    storedLines.clear();
+    storedLines.add(BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00")));
+    return bill;
+  }
+
+  private static ShelfBatch shelf(String expiry, String online) {
+    return new ShelfBatch(
+        "med-a",
+        "Para",
+        "Paracetamol",
+        false,
+        "B1",
+        expiry,
+        5,
+        new BigDecimal("10.00"),
+        new BigDecimal("30.00"),
+        12,
+        online == null ? null : new BigDecimal(online));
+  }
+
+  private Pharmacy pharmacy() {
+    Pharmacy row = new Pharmacy(pharmacyId, accountId, NOW);
+    row.applyInvoice(
+        new Pharmacy.InvoiceDraft(
+            "classic",
+            "#1B3D29",
+            "TAX INVOICE",
+            "INV-",
+            "Authorised signatory",
+            "",
+            false,
+            "",
+            true,
+            false),
+        false,
+        NOW);
+    return row;
+  }
+
+  private void owner() {
+    signIn(AccountKind.PHARMACY_OWNER, "approved", List.of());
+  }
+
+  private void signIn(AccountKind kind, String status, List<String> permissions) {
+    CurrentPrincipal.set(
+        new Principal(accountId, kind, pharmacyId, false, false, status, permissions, List.of()));
+  }
+
+  private static JsonNode json(String body) {
+    try {
+      return JSON.readTree(body);
+    } catch (Exception exception) {
+      throw new IllegalStateException(exception);
+    }
+  }
+
+  private static String tender(String tender, boolean present, String reference) {
+    String ref = present ? ",\"tenderReference\":\"" + reference + "\"" : "";
+    return "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\""
+        + tender
+        + "\""
+        + ref
+        + ",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}";
+  }
+
+  private static String cash(int qty) {
+    return "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":"
+        + qty
+        + "}]}";
+  }
+
+  private static String percent() {
+    return "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1,\"discount\":{\"type\":\"percent\",\"value\":\"11.00\"}}]}";
+  }
+
+  private static void assertStatus(
+      org.assertj.core.api.ThrowableAssert.ThrowingCallable call,
+      HttpStatus status,
+      String message) {
+    assertThatThrownBy(call)
+        .isInstanceOf(ApiException.class)
+        .hasMessage(message)
+        .extracting(thrown -> ((ApiException) thrown).getStatus())
+        .isEqualTo(status);
+  }
+}

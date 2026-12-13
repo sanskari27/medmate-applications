@@ -1,0 +1,23 @@
+meta {
+  name: Get employee document
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/employees/{{employeeCode}}/documents/{{documentId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/pdf
+}
+
+assert {
+  res.status: eq 200
+}

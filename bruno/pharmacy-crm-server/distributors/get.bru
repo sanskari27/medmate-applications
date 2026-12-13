@@ -1,0 +1,25 @@
+meta {
+  name: Get distributor
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/distributors/DST-001
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.distributor.id: eq DST-001
+}

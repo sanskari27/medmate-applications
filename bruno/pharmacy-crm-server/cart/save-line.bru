@@ -1,0 +1,37 @@
+meta {
+  name: Save cart line
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/lines
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "productId": "CART1",
+    "qty": 2
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Inserts or replaces one line. Quantity is 1 to 99. A new product is rejected at 50 lines.
+  The price on the next read is the current online price, not a price sent by the client.
+}

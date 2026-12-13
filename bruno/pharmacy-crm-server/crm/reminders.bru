@@ -1,0 +1,28 @@
+meta {
+  name: List reminders
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/crm/reminders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  patients:read. refillsDue counts refill rows whose runAt is still in the future and that are not sent.
+}

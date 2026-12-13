@@ -1,0 +1,15 @@
+meta {
+  name: List pharmacy owners
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/pharmacy-owners
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

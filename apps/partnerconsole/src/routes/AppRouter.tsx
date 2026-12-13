@@ -4,9 +4,7 @@ import { pharmacyRoleLabel } from "@/libs/utils/authUtils/accountRole";
 import { AccountRestrictedPage } from "@/screens/account-restricted";
 import { ApplicationStatusPage } from "@/screens/application-status";
 import { BillingPage, canOpenBilling } from "@/screens/billing";
-import { DepartmentsPage, canOpenDepartments } from "@/screens/departments";
 import { DistributorsPage, canOpenDistributors } from "@/screens/distributors";
-import { DoctorsPage, canOpenDoctors } from "@/screens/doctors";
 import { EmployeesPage, canOpenEmployees } from "@/screens/employees";
 import { ExpensesPage, canOpenExpenses } from "@/screens/expenses";
 import { InventoryPage, canOpenInventory } from "@/screens/inventory";
@@ -26,7 +24,6 @@ import { SalesPage, canOpenSales } from "@/screens/sales";
 import { SetupPage } from "@/screens/setup";
 import { SupportPage } from "@/screens/support";
 import { UsersPage } from "@/screens/users";
-import { WardsPage, canOpenWards } from "@/screens/wards";
 import { useAuthActions, useAuthState } from "@/store/slices/auth";
 import {
   GuestRoute,
@@ -73,21 +70,6 @@ export function AppRouter() {
   );
   const salesOpen = canOpenSales(session?.account.pharmacyRole, session?.account.permissions);
   const patientsOpen = canOpenPatients(session?.account.pharmacyRole, session?.account.permissions);
-  const doctorsOpen = canOpenDoctors(
-    session?.account.pharmacyRole,
-    session?.account.permissions,
-    session?.account.pharmacyType,
-  );
-  const departmentsOpen = canOpenDepartments(
-    session?.account.pharmacyRole,
-    session?.account.permissions,
-    session?.account.pharmacyType,
-  );
-  const wardsOpen = canOpenWards(
-    session?.account.pharmacyRole,
-    session?.account.permissions,
-    session?.account.pharmacyType,
-  );
   const ownerPaths = new Set(["/users", "/support", "/profile"]);
   const managementPaths = new Set([
     "/employees",
@@ -98,8 +80,6 @@ export function AppRouter() {
   ]);
   const counterPaths = new Set(["/billing", "/online-orders", "/sales", "/patients"]);
   let counterLabeled = false;
-  const hospitalPaths = new Set(["/doctors", "/departments", "/wards"]);
-  let hospitalLabeled = false;
   const cataloguePaths = new Set([
     "/distributors",
     "/purchases",
@@ -126,9 +106,6 @@ export function AppRouter() {
       if (route.path === "/online-orders") return onlineOrdersOpen;
       if (route.path === "/sales") return salesOpen;
       if (route.path === "/patients") return patientsOpen;
-      if (route.path === "/doctors") return doctorsOpen;
-      if (route.path === "/departments") return departmentsOpen;
-      if (route.path === "/wards") return wardsOpen;
       return !ownerPaths.has(route.path) || owner;
     })
     .map((route) => {
@@ -136,10 +113,6 @@ export function AppRouter() {
       if (counterPaths.has(route.path)) {
         next = counterLabeled ? { ...route, group: undefined } : { ...route, group: "Counter" };
         counterLabeled = true;
-      }
-      if (hospitalPaths.has(route.path)) {
-        next = hospitalLabeled ? { ...route, group: undefined } : { ...next, group: "Hospital" };
-        hospitalLabeled = true;
       }
       if (cataloguePaths.has(route.path)) {
         next = catalogueLabeled ? { ...route, group: undefined } : { ...route, group: "Catalogue" };
@@ -199,10 +172,7 @@ export function AppRouter() {
                 route.path !== "/billing" &&
                 route.path !== "/online-orders" &&
                 route.path !== "/sales" &&
-                route.path !== "/patients" &&
-                route.path !== "/doctors" &&
-                route.path !== "/departments" &&
-                route.path !== "/wards",
+                route.path !== "/patients",
             )
             .map((route) => (
               <Route key={route.path} path={route.path} element={route.element} />
@@ -252,18 +222,6 @@ export function AppRouter() {
           <Route
             path="/patients"
             element={patientsOpen ? <PatientsPage /> : <Navigate to="/dashboard" replace />}
-          />
-          <Route
-            path="/doctors"
-            element={doctorsOpen ? <DoctorsPage /> : <Navigate to="/dashboard" replace />}
-          />
-          <Route
-            path="/departments"
-            element={departmentsOpen ? <DepartmentsPage /> : <Navigate to="/dashboard" replace />}
-          />
-          <Route
-            path="/wards"
-            element={wardsOpen ? <WardsPage /> : <Navigate to="/dashboard" replace />}
           />
           <Route
             path="/offers"

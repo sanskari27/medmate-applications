@@ -19,14 +19,18 @@ describe("parseWorkRates", () => {
 
   it("rejects blank, non-numeric, oversized, and duplicate stages", () => {
     expect(amountField(null)).toBe("");
-    expect(amountField(12)).toBe("12");
+    expect(amountField("")).toBe("");
+    expect(amountField("12")).toBe("12");
+    expect(amountField("12.00")).toBe("12");
+    expect(amountField("12.50")).toBe("12.50");
+    expect(amountField("x")).toBe("x");
     expect(stageFields(null)).toEqual([]);
-    expect(stageFields([{ orderCount: 2, bonusRupees: 5 }])).toEqual([
+    expect(stageFields([{ orderCount: 2, bonusRupees: "5.00" }])).toEqual([
       { orders: "2", rupees: "5" },
     ]);
     expect(parseWorkRates({ perOrder: " ", perKm: "1", stages: [] })).toEqual({
       perOrderRupees: null,
-      perKmRupees: 1,
+      perKmRupees: "1",
       dailyBonuses: [],
     });
     expect(parseWorkRates({ perOrder: "nope", perKm: "1", stages: [] })).toBeNull();

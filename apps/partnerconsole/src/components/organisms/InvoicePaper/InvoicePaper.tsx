@@ -49,7 +49,7 @@ export type InvoiceSale = {
   patientName: string;
   patientPhone: string;
   prescribedBy: string | null;
-  payMode?: string | null;
+  tender?: string | null;
   billDiscount?: number;
   charges?: number;
   payable?: number;
@@ -72,9 +72,10 @@ type PaperSale = {
 };
 
 function paymentLabel(mode: string | null | undefined) {
-  if (mode === "credit") return "Credit";
+  if (mode === "udhaar") return "Udhaar";
   if (mode === "upi") return "UPI";
   if (mode === "card") return "Card";
+  if (mode === "cod") return "Cash on delivery";
   return "Cash";
 }
 
@@ -102,7 +103,7 @@ function paperSale(props: InvoicePaperProps, fallbackSoldAt: number): PaperSale 
     phone: props.bill.patientPhone,
     doctor: props.bill.prescribedBy ?? "—",
     address: null,
-    payment: paymentLabel(props.bill.payMode),
+    payment: paymentLabel(props.bill.tender),
     who: props.bill.patientName,
     billDiscount: props.bill.billDiscount ?? 0,
     charges: props.bill.charges ?? 0,

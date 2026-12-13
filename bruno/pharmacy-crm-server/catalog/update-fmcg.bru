@@ -1,0 +1,29 @@
+meta {
+  name: Update FMCG
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/catalog/fmcg/OT1
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "productId": "OT1",
+    "productName": "Daily Wash",
+    "type": "Soap",
+    "package": "Bottle"
+  }
+}

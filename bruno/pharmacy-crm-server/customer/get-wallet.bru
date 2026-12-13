@@ -1,0 +1,31 @@
+meta {
+  name: Get wallet
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/wallet
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.wallet) {
+    bru.setVar("referralCode", res.body.data.wallet.referralCode)
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.wallet.balance: isNumber
+}

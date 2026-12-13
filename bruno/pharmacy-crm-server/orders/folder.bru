@@ -1,0 +1,10 @@
+meta {
+  name: orders
+  seq: 23
+}
+
+docs {
+  Checkout through delivery. COD is one order per pharmacy. Card and UPI open one Cashfree session.
+  A capture that arrives after cancel is refunded. The webhook settles payment. The return URL does not.
+  Tracking is a GET snapshot. Heartbeat seconds stay in config until a socket exists.
+}

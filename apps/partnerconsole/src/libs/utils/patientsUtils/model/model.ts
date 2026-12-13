@@ -56,6 +56,8 @@ export type PatientProfile = {
   allergies: string | null;
   note: string | null;
   consent: boolean;
+  chronic: boolean;
+  creditLimit: string;
 };
 
 export type PatientDetail = PatientRow & {
@@ -64,16 +66,25 @@ export type PatientDetail = PatientRow & {
   given: string;
   repaid: string;
   outstanding: string;
+  creditLimit: string;
   profile: PatientProfile;
   purchases: {
     number: string;
     soldAt: string;
     payable: string;
-    payMode: string;
+    tender: string;
     units: number;
   }[];
   ledger: { at: string; kind: string; label: string; amount: string; ref: string }[];
-  reminders: { id: string; phone: string; kind: string; channel: string; at: string }[];
+  reminders: {
+    id: string;
+    phone: string;
+    kind: string;
+    channel: string;
+    runAt: string;
+    status: string;
+    sentAt: string | null;
+  }[];
   feedback: {
     id: string;
     phone: string;
@@ -101,7 +112,9 @@ export type Reminder = {
   phone: string;
   kind: string;
   channel: string;
-  at: string;
+  runAt: string;
+  status: string;
+  sentAt: string | null;
 };
 
 export type Feedback = {

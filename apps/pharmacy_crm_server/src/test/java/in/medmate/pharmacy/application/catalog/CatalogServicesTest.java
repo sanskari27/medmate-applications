@@ -1,0 +1,507 @@
+package in.medmate.pharmacy.application.catalog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.SearchResult;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.StaffProducts;
+import in.medmate.pharmacy.domain.catalog.CatalogProduct;
+import in.medmate.pharmacy.domain.catalog.CatalogRules;
+import in.medmate.pharmacy.domain.catalog.Drug;
+import in.medmate.pharmacy.domain.catalog.Fmcg;
+import in.medmate.pharmacy.persistence.catalog.CatalogProductRepository;
+import in.medmate.pharmacy.persistence.catalog.DrugRepository;
+import in.medmate.pharmacy.persistence.catalog.FmcgRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
+import in.medmate.pharmacy.shared.exception.ApiException;
+import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.Principal;
+import java.lang.reflect.Constructor;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+class CatalogServicesTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
+
+  private final DrugRepository drugs = mock(DrugRepository.class);
+  private final FmcgRepository fmcg = mock(FmcgRepository.class);
+  private final CatalogProductRepository products = mock(CatalogProductRepository.class);
+  private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneOffset.UTC));
+  private final CatalogSearchService search = new CatalogSearchService(drugs, fmcg);
+  private final CatalogListService lists = new CatalogListService(drugs, fmcg);
+  private final CatalogProductService reads = new CatalogProductService(drugs, fmcg);
+  private final CatalogWriteService writes = new CatalogWriteService(drugs, fmcg, products, clock);
+  private final Principal admin =
+      new Principal(
+          UUID.randomUUID(), AccountKind.ADMIN, null, false, false, null, List.of(), List.of());
+  private final Principal customer = new Principal(UUID.randomUUID(), AccountKind.CUSTOMER, null);
+
+  @BeforeEach
+  void stubs() {
+    when(drugs.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+    when(fmcg.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+    when(products.existsById(anyString())).thenReturn(false);
+    when(products.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(drugs.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(fmcg.save(any())).thenAnswer(call -> call.getArgument(0));
+  }
+
+  @Test
+  void searchOrdersEachSideAndFailsTheWholeRequest() throws Exception {
+    assertThat(search.search("ab", null).drug()).isEmpty();
+    assertThat(search.search("ab", "1").fmcg()).isEmpty();
+    Drug drug =
+        Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
+    Fmcg row = Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
+    when(drugs.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(drug)));
+    when(fmcg.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(row)));
+    SearchResult found = search.search("crocin", "7");
+    assertThat(found.drug()).hasSize(1);
+    assertThat(found.drug().get(0).mrp()).isEqualTo("25.00");
+    assertThat(found.drug().get(0).pack()).isEqualTo("Strip");
+    assertThat(found.fmcg()).hasSize(1);
+    ArgumentCaptor<Pageable> drugPages = ArgumentCaptor.forClass(Pageable.class);
+    verify(drugs, times(3))
+        .list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            drugPages.capture());
+    Pageable sized = drugPages.getAllValues().get(2);
+    assertThat(sized.getPageSize()).isEqualTo(7);
+    assertThat(sized.getSort().getOrderFor("productName").getNullHandling())
+        .isEqualTo(Sort.NullHandling.NATIVE);
+    ArgumentCaptor<Pageable> fmcgPages = ArgumentCaptor.forClass(Pageable.class);
+    verify(fmcg, atLeastOnce())
+        .list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            fmcgPages.capture());
+    assertThat(fmcgPages.getValue().getSort().getOrderFor("productName").getNullHandling())
+        .isEqualTo(Sort.NullHandling.NULLS_LAST);
+    assertThat(found.fmcg().get(0).mrp()).isNull();
+
+    when(drugs.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenThrow(new DataRetrievalFailureException("bind secret-value"));
+    Logger logger = (Logger) LoggerFactory.getLogger(CatalogIo.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    MDC.put("request_id", "req-1");
+    org.mockito.Mockito.clearInvocations(fmcg);
+    try {
+      assertThatThrownBy(() -> search.search("crocin", null))
+          .isInstanceOf(ApiException.class)
+          .hasMessage(CatalogIo.UNAVAILABLE);
+      verify(fmcg, never())
+          .list(
+              anyBoolean(),
+              anyString(),
+              anyString(),
+              anyString(),
+              anyString(),
+              nullable(String.class),
+              nullable(String.class),
+              nullable(String.class),
+              any(Pageable.class));
+    } finally {
+      logger.detachAppender(appender);
+      MDC.remove("request_id");
+    }
+    assertThat(appender.list).hasSize(1);
+    assertThat(appender.list.get(0).getFormattedMessage()).contains("req-1");
+    assertThat(appender.list.get(0).getFormattedMessage()).doesNotContain("secret-value");
+    assertThat(appender.list.get(0).getThrowableProxy()).isNull();
+    assertThatThrownBy(() -> search.search("a", null)).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void staffListSkipsASideAndFailsInsteadOfAShortPage() {
+    assertThatThrownBy(
+            () -> lists.list(customer, null, null, null, null, null, null, null, null, null, null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("This action is not allowed.");
+    assertThatThrownBy(
+            () -> lists.list(null, null, null, null, null, null, null, null, null, null, null))
+        .isInstanceOf(ApiException.class);
+    assertThat(
+            lists
+                .list(admin, null, null, null, null, null, null, null, null, null, null)
+                .drug()
+                .items())
+        .isEmpty();
+    Drug drug =
+        Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
+    when(drugs.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(
+            new PageImpl<>(
+                List.of(drug), org.springframework.data.domain.PageRequest.of(0, 25), 4));
+    Fmcg row = Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
+    when(fmcg.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(row)));
+    var both =
+        lists.list(admin, null, "crocin", "present", "no", "tab", "tablet", null, "gsk", "2", "10");
+    assertThat(both.drug().items()).hasSize(1);
+    assertThat(both.drug().total()).isEqualTo(1);
+    assertThat(both.drug().page()).isEqualTo(2);
+    assertThat(both.fmcg().total()).isZero();
+    var fmcgOnly =
+        lists.list(admin, "fmcg", null, "missing", null, null, null, "soap", null, null, null);
+    assertThat(fmcgOnly.drug().items()).isEmpty();
+    assertThat(fmcgOnly.fmcg().items()).hasSize(1);
+    var neither =
+        lists.list(admin, "both", null, null, "yes", null, null, "soap", null, null, null);
+    assertThat(neither.drug().total()).isZero();
+    assertThat(neither.fmcg().total()).isZero();
+    when(drugs.list(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(
+            () -> lists.list(admin, null, null, null, null, null, null, null, null, null, null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogIo.UNAVAILABLE);
+    when(drugs.categoryLabels()).thenReturn(List.of("Pain", "Skin"));
+    assertThat(lists.categories(admin).categories()).containsExactly("Pain", "Skin");
+    when(drugs.categoryLabels()).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> lists.categories(admin)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(
+            () -> lists.list(admin, "nope", null, null, null, null, null, null, null, null, null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogRules.FILTER);
+  }
+
+  @Test
+  void productReadsKeepRequestOrderAndUseThePathLengthRule() throws Exception {
+    Drug drug = Drug.create(CatalogRules.drug(fullDrug()), admin.accountId(), NOW);
+    Fmcg row = Fmcg.create(CatalogRules.fmcg(fullFmcg()), admin.accountId(), NOW);
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of(drug));
+    when(fmcg.findByProductIdIn(any())).thenReturn(List.of(row));
+    var page = reads.many("DR100,missing,OT1");
+    assertThat(page.drug()).extracting(item -> item.productId()).containsExactly("DR100");
+    assertThat(page.fmcg()).extracting(item -> item.productId()).containsExactly("OT1");
+    assertThat(page.missing()).containsExactly("missing");
+    ObjectMapper json = new ObjectMapper();
+    assertThat(json.writeValueAsString(page.drug().get(0)))
+        .doesNotContain("marketerAddress", "sourceFile");
+    assertThat(json.writeValueAsString(page.drug().get(0))).contains("\"package\":\"Strip\"");
+    assertThat(json.writeValueAsString(CatalogViews.staffDrug(drug)))
+        .contains("marketerAddress", "sourceFile");
+    assertThat(json.writeValueAsString(page.fmcg().get(0)))
+        .doesNotContain("marketerAddress", "sourceFile");
+    assertThat(json.writeValueAsString(CatalogViews.staffFmcg(row))).contains("marketerAddress");
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of());
+    when(fmcg.findByProductIdIn(any())).thenReturn(List.of());
+    assertThat(reads.many("gone").missing()).containsExactly("gone");
+    when(drugs.findById("DR100")).thenReturn(Optional.of(drug));
+    when(fmcg.findById("DR100")).thenReturn(Optional.empty());
+    assertThat(reads.one(" DR100 ").drug()).hasSize(1);
+    assertThat(reads.one(" DR100 ").fmcg()).isEmpty();
+    when(drugs.findById("OT1")).thenReturn(Optional.empty());
+    when(fmcg.findById("OT1")).thenReturn(Optional.of(row));
+    assertThat(reads.one("OT1").fmcg()).hasSize(1);
+    when(drugs.findById("BOTH")).thenReturn(Optional.of(drug));
+    when(fmcg.findById("BOTH")).thenReturn(Optional.of(row));
+    assertThat(reads.one("BOTH").drug()).hasSize(1);
+    assertThat(reads.one("BOTH").fmcg()).hasSize(1);
+    when(drugs.findById("NO")).thenReturn(Optional.empty());
+    when(fmcg.findById("NO")).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> reads.one("NO"))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Product was not found");
+    assertThatThrownBy(() -> reads.one(" "))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogRules.PRODUCT);
+    assertThatThrownBy(() -> reads.many(" "))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogRules.IDS);
+    when(drugs.findById("DR100")).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> reads.one("DR100"))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogIo.UNAVAILABLE);
+    when(drugs.findByProductIdIn(any())).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> reads.many("DR100")).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void writesStoreTheActorAndRejectTheSecondKind() {
+    assertThatThrownBy(() -> writes.createDrug(customer, minimalDrug("DR100", "Crocin")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("This action is not allowed.");
+    StaffProducts created = writes.createDrug(admin, fullDrug());
+    assertThat(created.drug()).hasSize(1);
+    assertThat(created.fmcg()).isEmpty();
+    assertThat(created.drug().get(0).mrp()).isEqualTo("25.50");
+    assertThat(created.drug().get(0).ingredients().get(0).name()).isEqualTo("Paracetamol");
+    assertThat(created.drug().get(0).marketerAddress()).isEqualTo("Mumbai");
+    ArgumentCaptor<Drug> saved = ArgumentCaptor.forClass(Drug.class);
+    verify(drugs).save(saved.capture());
+    assertThat(saved.getValue().getCreatedBy()).isEqualTo(admin.accountId());
+    assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
+    assertThat(saved.getValue().getUpdatedBy()).isEqualTo(admin.accountId());
+    ArgumentCaptor<CatalogProduct> id = ArgumentCaptor.forClass(CatalogProduct.class);
+    verify(products).save(id.capture());
+    assertThat(id.getValue().getProductId()).isEqualTo("DR100");
+
+    when(products.existsById("DR100")).thenReturn(true);
+    assertThatThrownBy(() -> writes.createFmcg(admin, minimalFmcg("DR100", "Wash")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Product already exists");
+    when(products.existsById("OT1")).thenReturn(false);
+    doThrow(new DataIntegrityViolationException("duplicate")).when(products).save(any());
+    assertThatThrownBy(() -> writes.createDrug(admin, minimalDrug("OT1", "Other")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Product already exists");
+    doReturn(new CatalogProduct("DR9")).when(products).save(any());
+    doThrow(new DataRetrievalFailureException("down")).when(drugs).save(any());
+    assertThatThrownBy(() -> writes.createDrug(admin, minimalDrug("DR9", "Other")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogIo.UNAVAILABLE);
+
+    when(products.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(fmcg.save(any())).thenAnswer(call -> call.getArgument(0));
+    StaffProducts fmcgCreated = writes.createFmcg(admin, fullFmcg());
+    assertThat(fmcgCreated.fmcg().get(0).pack()).isEqualTo("Bottle");
+    assertThat(fmcgCreated.drug()).isEmpty();
+
+    Drug existing =
+        Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
+    when(drugs.findById("DR100")).thenReturn(Optional.of(existing));
+    org.mockito.Mockito.doAnswer(call -> call.getArgument(0)).when(drugs).save(any());
+    Map<String, Object> renamed = minimalDrug("DR100", "Crocin Plus");
+    StaffProducts updated = writes.updateDrug(admin, " DR100 ", renamed);
+    assertThat(updated.drug().get(0).productName()).isEqualTo("Crocin Plus");
+    assertThat(existing.getCreatedAt()).isEqualTo(NOW);
+    assertThat(existing.getUpdatedAt()).isEqualTo(NOW);
+    when(drugs.findById("NO")).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> writes.updateDrug(admin, "NO", minimalDrug("NO", "Missing")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Product was not found");
+    assertThatThrownBy(() -> writes.updateDrug(admin, "DR100", minimalDrug("OTHER", "Crocin")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogRules.PRODUCT);
+    when(drugs.findById("DR100")).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> writes.updateDrug(admin, "DR100", minimalDrug("DR100", "Crocin")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogIo.UNAVAILABLE);
+
+    Fmcg existingFmcg =
+        Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
+    when(fmcg.findById("OT1")).thenReturn(Optional.of(existingFmcg));
+    StaffProducts fmcgUpdated = writes.updateFmcg(admin, "OT1", minimalFmcg("OT1", "Wash Plus"));
+    assertThat(fmcgUpdated.fmcg().get(0).productName()).isEqualTo("Wash Plus");
+    assertThat(existingFmcg.getCreatedBy()).isEqualTo(admin.accountId());
+    assertThat(existingFmcg.getCreatedAt()).isEqualTo(NOW);
+    assertThat(existingFmcg.getUpdatedBy()).isEqualTo(admin.accountId());
+    assertThat(existingFmcg.getUpdatedAt()).isEqualTo(NOW);
+    when(fmcg.findById("NO")).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> writes.updateFmcg(admin, "NO", minimalFmcg("NO", "Missing")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("Product was not found");
+    when(fmcg.findById("OT1")).thenThrow(new DataIntegrityViolationException("clash"));
+    assertThatThrownBy(() -> writes.updateFmcg(admin, "OT1", minimalFmcg("OT1", "Wash")))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogIo.UNAVAILABLE);
+    assertThatThrownBy(() -> writes.createDrug(admin, Map.of())).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void viewConstructors() throws Exception {
+    for (Class<?> type : List.of(CatalogIo.class, CatalogViews.class, CatalogDocuments.class)) {
+      Constructor<?> constructor = type.getDeclaredConstructor();
+      constructor.setAccessible(true);
+      constructor.newInstance();
+    }
+  }
+
+  private static Map<String, Object> minimalDrug(String id, String name) {
+    return new java.util.LinkedHashMap<>(
+        Map.of(
+            "productId",
+            id,
+            "productName",
+            name,
+            "prescriptionRequired",
+            false,
+            "package",
+            "Strip",
+            "mrp",
+            25));
+  }
+
+  private static Map<String, Object> minimalFmcg(String id, String name) {
+    return Map.of("productId", id, "productName", name, "package", "Bottle", "type", "Soap");
+  }
+
+  private static Map<String, Object> fullDrug() {
+    Map<String, Object> body =
+        new java.util.LinkedHashMap<>(minimalDrug("DR100", "Crocin Advance"));
+    body.put("mrp", 25.5);
+    body.put("marketerAddress", "Mumbai");
+    body.put("sourceFile", "sheet.csv");
+    body.put("categories", List.of("Pain"));
+    body.put("uses", List.of("Pain"));
+    body.put("sideEffects", List.of("Nausea"));
+    body.put("images", List.of("https://img"));
+    body.put(
+        "ingredients",
+        List.of(Map.of("name", "Paracetamol", "strength", "500 mg", "amount", 500, "unit", "mg")));
+    body.put("safety", List.of(Map.of("topic", "Liver", "level", "caution", "detail", "Limit")));
+    body.put("facts", List.of(Map.of("label", "Habit", "value", "no")));
+    body.put("questions", List.of(Map.of("question", "When?", "answer", "Night")));
+    body.put(
+        "interactions",
+        List.of(
+            Map.of(
+                "drug",
+                "Warfarin",
+                "route",
+                "oral",
+                "severity",
+                "moderate",
+                "otherProduct",
+                "OT1",
+                "interactsWith",
+                "blood",
+                "detail",
+                "Monitor")));
+    return body;
+  }
+
+  private static Map<String, Object> fullFmcg() {
+    Map<String, Object> body = new java.util.LinkedHashMap<>(minimalFmcg("OT1", "Daily Wash"));
+    body.put("marketerAddress", "Mumbai");
+    body.put("sourceFile", "fmcg.csv");
+    body.put("categories", List.of("Skin"));
+    body.put("highlights", List.of("Mild"));
+    body.put("ingredients", List.of("Water"));
+    body.put("benefits", List.of("Soft"));
+    body.put("safety", List.of("External"));
+    body.put("images", List.of("https://img"));
+    body.put("mrp", 10);
+    return body;
+  }
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Get message image
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/support/messages/{{messageId}}/image
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: image/png
+}
+
+assert {
+  res.status: eq 200
+}

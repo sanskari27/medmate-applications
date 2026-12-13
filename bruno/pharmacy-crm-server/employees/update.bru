@@ -1,0 +1,32 @@
+meta {
+  name: Update employee
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/employees/{{employeeCode}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "9886012346"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.employee.phone: eq 9886012346
+}

@@ -30,5 +30,26 @@ describe("problemMessage", () => {
     expect(problemMessage("", "fallback")).toBe("fallback");
     expect(problemMessage(null, "fallback")).toBe("fallback");
     expect(problemMessage({ data: '{"detail":""}' }, "fallback")).toBe("fallback");
+    expect(
+      problemMessage(
+        { success: false, data: null, message: "Closed for the day", code: "CLOSED" },
+        "fallback",
+      ),
+    ).toBe("Closed for the day");
+    expect(
+      problemMessage(
+        { data: { success: false, message: "Closed for the day", data: null, code: "CLOSED" } },
+        "fallback",
+      ),
+    ).toBe("Closed for the day");
+    expect(
+      problemMessage({ data: '  {"success":false,"message":"Closed for the day"}  ' }, "fallback"),
+    ).toBe("Closed for the day");
+    expect(
+      problemMessage({ success: false, message: "", detail: "From problem" }, "fallback"),
+    ).toBe("From problem");
+    expect(problemMessage({ message: "Not a failure", detail: "From problem" }, "fallback")).toBe(
+      "From problem",
+    );
   });
 });

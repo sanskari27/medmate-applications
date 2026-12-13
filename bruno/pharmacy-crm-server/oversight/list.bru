@@ -1,0 +1,31 @@
+meta {
+  name: List pharmacy insights
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/pharmacy-insights
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.flagsEnabled.note: eq A flag count is not proof that invoicing or loose selling runs.
+}
+
+docs {
+  An admin or platform staff member may call this. The caller has no pharmacy id.
+  A pharmacy owner or a customer receives 403.
+  eInvoicing and looseSelling under flagsEnabled count pharmacy flags, not live invoicing or loose selling.
+}

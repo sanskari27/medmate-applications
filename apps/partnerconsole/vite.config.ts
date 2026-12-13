@@ -7,7 +7,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, "");
-  const apiTarget = env.MEDMATE_DEV_API || "http://127.0.0.1:8080";
+  const apiTarget = env.MEDMATE_DEV_API || "http://127.0.0.1:8082";
 
   return {
     plugins: [oneReact(import.meta.dirname), react(), tailwindcss()],
@@ -63,6 +63,12 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
           secure: true,
+        },
+        "/api": {
+          target: apiTarget,
+          changeOrigin: true,
+          secure: true,
+          ws: true,
         },
         "/support": {
           target: apiTarget,

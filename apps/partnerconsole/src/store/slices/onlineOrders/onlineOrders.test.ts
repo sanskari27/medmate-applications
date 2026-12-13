@@ -42,7 +42,12 @@ describe("onlineOrders slice", () => {
   it("stores a successful load", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ orders: [] })),
+      vi.fn(async () =>
+        json({
+          success: true,
+          data: { orders: [], stats: { orders: 0, active: 0, spentOnDelivered: "0.00" } },
+        }),
+      ),
     );
     const next = store();
     await next.dispatch(loadOnlineOrders());

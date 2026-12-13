@@ -1,0 +1,39 @@
+meta {
+  name: Update app section
+  type: http
+  seq: 17
+}
+
+put {
+  url: {{baseUrl}}/api/v1/app-sections/{{sectionId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "title": "Seasonal care",
+    "position": 2,
+    "published": true,
+    "categories": [
+      {
+        "name": "Pain relief"
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.section.title: eq Seasonal care
+}

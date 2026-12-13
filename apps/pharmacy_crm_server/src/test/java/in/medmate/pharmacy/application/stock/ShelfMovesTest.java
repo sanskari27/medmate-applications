@@ -1,0 +1,169 @@
+package in.medmate.pharmacy.application.stock;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import in.medmate.pharmacy.domain.stock.InventoryBatch;
+import in.medmate.pharmacy.domain.stock.InventoryMovement;
+import in.medmate.pharmacy.domain.stock.InventoryProduct;
+import in.medmate.pharmacy.domain.stock.StockRules;
+import in.medmate.pharmacy.domain.stock.StockRules.Line;
+import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryMovementRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
+import in.medmate.pharmacy.shared.exception.ApiException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+class ShelfMovesTest {
+
+  private final InventoryProductRepository products = mock(InventoryProductRepository.class);
+  private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
+  private final InventoryMovementRepository movements = mock(InventoryMovementRepository.class);
+  private final ShelfMoves moves = new ShelfMoves(products, batches, movements);
+  private final UUID pharmacyId = UUID.randomUUID();
+  private final Instant now = Instant.parse("2026-12-13T04:30:00Z");
+
+  @Test
+  void listSkipsABatchWhoseProductIsGone() {
+    when(products.findByPharmacyId(pharmacyId)).thenReturn(List.of());
+    when(batches.findByPharmacyId(pharmacyId)).thenReturn(List.of());
+    assertThat(moves.list(pharmacyId)).isEmpty();
+
+    InventoryProduct product =
+        InventoryProduct.create(
+            pharmacyId,
+            "med-a",
+            "Para",
+            "GSK",
+            "Paracetamol",
+            "Tablet",
+            "Strip",
+            "Medicine",
+            false,
+            20);
+    product.online(new BigDecimal("30.00"), new BigDecimal("28.00"));
+    InventoryBatch batch = batch(5, 0);
+    InventoryBatch orphan =
+        InventoryBatch.open(
+            pharmacyId,
+            new Line(
+                "other",
+                "B9",
+                "2027-06",
+                1,
+                0,
+                new BigDecimal("1.00"),
+                new BigDecimal("2.00"),
+                5,
+                new BigDecimal("1.00")));
+    when(products.findByPharmacyId(pharmacyId)).thenReturn(List.of(product));
+    when(batches.findByPharmacyId(pharmacyId)).thenReturn(List.of(orphan, batch));
+    List<ShelfBatch> rows = moves.list(pharmacyId);
+    assertThat(rows).hasSize(1);
+    ShelfBatch row = rows.get(0);
+    assertThat(row.productId()).isEqualTo("med-a");
+    assertThat(row.name()).isEqualTo("Para");
+    assertThat(row.composition()).isEqualTo("Paracetamol");
+    assertThat(row.prescriptionRequired()).isFalse();
+    assertThat(row.batchNo()).isEqualTo("B1");
+    assertThat(row.expiry()).isEqualTo("2027-06");
+    assertThat(row.qty()).isEqualTo(5);
+    assertThat(row.rate()).isEqualByComparingTo("10.00");
+    assertThat(row.mrp()).isEqualByComparingTo("30.00");
+    assertThat(row.gst()).isEqualTo(12);
+    assertThat(row.onlinePrice()).isEqualByComparingTo("28.00");
+  }
+
+  @Test
+  void saleWritesAMovementAndReturnRestoresQuantity() {
+    InventoryBatch batch = batch(5, 1);
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.of(batch));
+    UUID actorId = UUID.randomUUID();
+    ShelfMoves.Moved sold =
+        moves.move(pharmacyId, "med-a", "B1", 2, false, 0, 0, "INV-0001", actorId, now);
+    assertThat(sold.rate()).isEqualByComparingTo("10.00");
+    assertThat(sold.paid()).isEqualTo(2);
+    assertThat(sold.free()).isZero();
+    assertThat(batch.getQty()).isEqualTo(4);
+    ArgumentCaptor<InventoryMovement> saved = ArgumentCaptor.forClass(InventoryMovement.class);
+    verify(movements).save(saved.capture());
+    assertThat(saved.getValue().getKind()).isEqualTo(StockRules.SALE_KIND);
+    assertThat(saved.getValue().getQty()).isEqualTo(2);
+    assertThat(saved.getValue().getFreeQty()).isZero();
+    assertThat(saved.getValue().getRate()).isEqualByComparingTo("10.00");
+    assertThat(saved.getValue().getDocumentCode()).isEqualTo("INV-0001");
+    verify(batches).saveAndFlush(batch);
+
+    assertThatThrownBy(
+            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, -1, 2, "SRT-000", actorId, now))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, 1, -1, "SRT-000", actorId, now))
+        .isInstanceOf(IllegalStateException.class);
+    moves.move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "SRT-001", actorId, now);
+    assertThat(batch.getQty()).isEqualTo(5);
+    verify(movements, org.mockito.Mockito.times(2)).save(saved.capture());
+    assertThat(saved.getValue().getKind()).isEqualTo(StockRules.SALE_RETURN_KIND);
+    assertThat(saved.getValue().getQty()).isEqualTo(0);
+    assertThat(saved.getValue().getFreeQty()).isEqualTo(1);
+    assertThat(batch.getPaidQty()).isEqualTo(3);
+    assertThatThrownBy(() -> batch.restore(0, 0)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.restore(-1, 1)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.restore(1, -1)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(
+            () -> moves.move(pharmacyId, "med-a", "B1", 2, true, 0, 1, "SRT-002", actorId, now))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(saved.getValue().getDocumentCode()).isEqualTo("SRT-001");
+  }
+
+  @Test
+  void missingAndShortStockDoNotWrite() {
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId, "med-a", "B1", 1, false, 0, 0, "INV-0001", UUID.randomUUID(), now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.BATCH_MISSING);
+    InventoryBatch batch = batch(1, 0);
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.of(batch));
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId, "med-a", "B1", 2, false, 0, 0, "INV-0001", UUID.randomUUID(), now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.SHORT);
+    assertThat(batch.getQty()).isEqualTo(1);
+    verify(batches, never()).saveAndFlush(any());
+    verify(movements, never()).save(any());
+  }
+
+  private static InventoryBatch batch(int paid, int free) {
+    return InventoryBatch.open(
+        UUID.randomUUID(),
+        new Line(
+            "med-a",
+            "B1",
+            "2027-06",
+            paid,
+            free,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            new BigDecimal("10.00").multiply(BigDecimal.valueOf(paid))));
+  }
+}

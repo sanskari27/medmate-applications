@@ -396,8 +396,10 @@ function offerNumber(id: string): number {
 }
 
 function unitSaving(offer: Offer, mrp: number): number {
-  if (offer.type === "pct") return round2((mrp * offer.value) / 100);
-  return round2(Math.min(offer.value, mrp));
+  const value = Number(offer.value);
+  const amount = Number.isFinite(value) ? value : 0;
+  if (offer.type === "pct") return round2((mrp * amount) / 100);
+  return round2(Math.min(amount, mrp));
 }
 
 const NO_DISCOUNT_LINE = { discountType: "none" as const, discountValue: 0 };

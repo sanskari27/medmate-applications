@@ -1,0 +1,33 @@
+meta {
+  name: Update FAQ
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/support/faqs/{{faqId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "question": "How do I renew?",
+    "answer": "Open Subscription.",
+    "published": false
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.published: eq false
+}

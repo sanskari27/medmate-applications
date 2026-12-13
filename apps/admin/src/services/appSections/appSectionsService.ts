@@ -1,5 +1,5 @@
 import { request } from "@/services/api";
-import type { AppSection, AppSectionList } from "@/libs/utils/appSections/model";
+import type { AppSection, AppSectionList, SectionSaveBody } from "@/libs/utils/appSections/model";
 
 export const appSectionsService = {
   list() {
@@ -8,7 +8,7 @@ export const appSectionsService = {
   categories() {
     return request<{ categories: string[] }>("/api/v1/catalog/categories");
   },
-  save(body: FormData, id?: string) {
+  save(body: SectionSaveBody, id?: string) {
     return request<{ section: AppSection }>(
       id ? `/api/v1/app-sections/${id}` : "/api/v1/app-sections",
       {
@@ -16,8 +16,5 @@ export const appSectionsService = {
         body,
       },
     );
-  },
-  remove(id: string) {
-    return request<void>(`/api/v1/app-sections/${id}`, { method: "DELETE" });
   },
 };

@@ -42,12 +42,12 @@ describe("sales slice", () => {
   it("stores a successful load", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ sales: [], total: 0 })),
+      vi.fn(async () => json({ bills: [] })),
     );
     const next = store();
-    await next.dispatch(loadSales({ page: 1, size: 25 }));
+    await next.dispatch(loadSales());
     expect(next.getState().sales.list.status).toBe("succeeded");
-    expect(next.getState().sales.list.data).toEqual({ sales: [], total: 0 });
+    expect(next.getState().sales.list.data).toEqual({ bills: [] });
   });
   it("records the problem detail when the load fails", async () => {
     vi.stubGlobal(
@@ -57,7 +57,7 @@ describe("sales slice", () => {
       ),
     );
     const next = store();
-    await next.dispatch(loadSales({ page: 1, size: 25 }));
+    await next.dispatch(loadSales());
     expect(next.getState().sales.list.status).toBe("failed");
     expect(next.getState().sales.list.error).toBe(
       "The pharmacy server rejected this request. Try again.",

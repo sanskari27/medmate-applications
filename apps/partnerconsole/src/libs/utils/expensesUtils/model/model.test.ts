@@ -5,6 +5,7 @@ import {
   displayPartyName,
   expenseCsv,
   expensePdf,
+  expensesFromCsv,
   expenseRange,
   expenseTax,
   type ExpenseRow,
@@ -63,6 +64,26 @@ describe("expense register", () => {
     expect(expenseTax("118.00", 18)).toEqual({ taxable: "100.00", tax: "18.00" });
     expect(expenseCsv([row])).toContain("TOTAL,,,,,118.00");
     expect(expensePdf([row]).startsWith("%PDF-1.4")).toBe(true);
+    expect(
+      expensesFromCsv(
+        'number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\nEXP-1,2026-01-01,"A, B",Rent,upi,10.00,18,1.53,"say ""hi"""\n',
+      ),
+    ).toEqual([
+      {
+        number: "EXP-1",
+        spentOn: "2026-01-01",
+        party: "A, B",
+        category: "Rent",
+        paymentMode: "upi",
+        amount: "10.00",
+        gst: 18,
+        note: 'say "hi"',
+      },
+    ]);
+    expect(expensesFromCsv("\uFEFFh\nonly").map((row) => row.paymentMode)).toEqual(["cash"]);
+    expect(
+      expensesFromCsv("h\n1,2026-01-01,P,C,card,1.00,0,,\n2,2026-01-02,Q,C,cod,2.00,0,,").length,
+    ).toBe(2);
     expect(expensePdf([row])).toContain("TOTAL");
   });
 });

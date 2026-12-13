@@ -43,6 +43,8 @@ describe("supportService", () => {
       }),
     );
     await supportService.reorderFaqs(["a", "b"]);
-    expect(urls[0]).toContain("/support/faqs/order");
+    expect(urls[0]).toContain("/api/v1/support/faqs/order");
+    await supportService.messageImage("m1");
+    expect(urls[1]).toContain("/api/v1/support/messages/m1/image");
   });
 });

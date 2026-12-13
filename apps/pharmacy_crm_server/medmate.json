@@ -1,0 +1,16 @@
+{
+  "name": "pharmacy_crm_server",
+  "kind": "java-springboot",
+  "domain": "pharmacy-crm.medmate.in",
+  "port": 8082,
+  "database": true,
+  "qualityGates": [
+    "format",
+    "lint",
+    "typecheck",
+    "unit",
+    "integration",
+    "build",
+    "docker"
+  ]
+}

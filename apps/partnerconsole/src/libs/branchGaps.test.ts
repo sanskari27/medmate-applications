@@ -12,13 +12,6 @@ import {
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
 import {
-  doctorDepartmentChoices,
-  filterDepartments,
-  parentChoices,
-  payload as departmentPayload,
-  type Department,
-} from "@/libs/utils/departmentsUtils/model";
-import {
   blankDraft as blankDistributor,
   draftErrors,
   draftFromDistributor,
@@ -28,11 +21,6 @@ import {
   payload as distributorPayload,
   type Distributor,
 } from "@/libs/utils/distributorsUtils/model";
-import {
-  blankDraft as blankDoctor,
-  payload as doctorPayload,
-  toFormData,
-} from "@/libs/utils/doctorsUtils/model";
 import {
   displayPartyName,
   downloadFile as downloadExpense,
@@ -104,13 +92,6 @@ import {
   returnDraft,
   type SaleLine,
 } from "@/libs/utils/salesUtils/model";
-import {
-  daysIn,
-  formatWhen as wardWhen,
-  suggestUhid,
-  timeAgo,
-  wardPayload,
-} from "@/libs/utils/wardsUtils/model";
 import type { PatientRow } from "@/libs/utils/patientsUtils/model";
 import { downloadSample, draftFromCsv, parsePurchaseCsv } from "@/screens/purchases/model/csv";
 import { auditCsv, matchesRack } from "@/screens/racks/model/model";
@@ -173,7 +154,7 @@ function offer(overrides: Partial<Offer>): Offer {
     title: "Ten",
     code: "TEN",
     type: "pct",
-    value: 10,
+    value: "10.00",
     scope: "all",
     target: null,
     active: true,
@@ -253,15 +234,20 @@ describe("billing branches", () => {
     const priced = priceLine([offer({})], "med-a", 30, 1);
     expect(priced.net).toBeGreaterThan(0);
 
-    const weaker = offer({ id: "OFR-001", value: 5 });
-    const tied = offer({ id: "OFR-009", value: 10 });
-    const productOffer = offer({ id: "OFR-003", scope: "product", target: "med-a", value: 10 });
+    const weaker = offer({ id: "OFR-001", value: "5.00" });
+    const tied = offer({ id: "OFR-009", value: "10.00" });
+    const productOffer = offer({
+      id: "OFR-003",
+      scope: "product",
+      target: "med-a",
+      value: "10.00",
+    });
     expect(
       winningOffer(
         [
           offer({ active: false }),
           offer({ scope: "product", target: "other" }),
-          offer({ value: 0 }),
+          offer({ value: "0.00" }),
           tied,
           weaker,
           productOffer,
@@ -270,7 +256,7 @@ describe("billing branches", () => {
         30,
       )?.id,
     ).toBe("OFR-003");
-    expect(winningOffer([offer({ id: "PLAIN", value: 10 })], "med-a", 30)?.id).toBe("PLAIN");
+    expect(winningOffer([offer({ id: "PLAIN", value: "10.00" })], "med-a", 30)?.id).toBe("PLAIN");
 
     const checkout = {
       lines: [line()],
@@ -335,7 +321,7 @@ describe("billing branches", () => {
 });
 
 describe("remaining model branches", () => {
-  it("covers offers, expenses, inventory, sales, and wards", () => {
+  it("covers offers, expenses, inventory, and sales", () => {
     expect(draftFromOffer({ ...offer({}), target: null }).target).toBe("");
     expect(
       draftIsValid({ title: "", code: "", type: "pct", value: "10", scope: "all", target: "" }),
@@ -425,8 +411,8 @@ describe("remaining model branches", () => {
         target: "med-a",
       }).target,
     ).toBe("med-a");
-    expect(discountLabel("pct", 10)).toContain("%");
-    expect(discountLabel("flat", 10.5)).toContain("₹");
+    expect(discountLabel("pct", "10.00")).toContain("%");
+    expect(discountLabel("flat", "10.50")).toContain("₹");
 
     const online = { ...blankOnlineDraft(), code: "SAVE10", title: "Save ten" };
     expect(onlineProblem({ ...online, code: "" }, false)?.id).toBe("online-code");
@@ -604,7 +590,8 @@ describe("remaining model branches", () => {
       ...overrides,
     });
     expect(payLabel("cash")).toBe("Cash");
-    expect(payLabel("credit")).toBe("Credit");
+    expect(payLabel("udhaar")).toBe("Udhaar");
+    expect(payLabel("credit")).toBe("—");
     expect(payLabel(null)).toBe("—");
     expect(refundAmount([sale()], "0", [{ position: 9, qty: 1 }])).toBe("0.00");
     expect(refundAmount([sale()], "0", [{ position: 0, qty: 0 }])).toBe("0.00");
@@ -615,97 +602,9 @@ describe("remaining model branches", () => {
     expect(returnBlockReason([sale()], { 0: "1" }, "0")).toBeNull();
     expect(returnBlockReason([sale()], { 0: "9" }, "0")).toMatch(/more than sold/);
     expect(returnBlockReason([sale()], {}, "0")).toMatch(/quantity/);
-
-    const ward = {
-      name: "General",
-      code: "gen",
-      floor: "",
-      category: "General" as const,
-      beds: "4",
-      sister: "",
-      dailyRate: "",
-      bedsHeld: "",
-      underMaintenance: false,
-      maintenanceNote: "",
-    };
-    expect(wardPayload(ward).floor).toBeNull();
-    expect(
-      wardPayload({
-        ...ward,
-        floor: "1",
-        sister: "Ada",
-        dailyRate: "100",
-        bedsHeld: "1",
-        maintenanceNote: "Paint",
-      }).floor,
-    ).toBe("1");
-    expect(daysIn("nope", Date.now())).toBe(1);
-    const now = Date.parse("2026-06-15T12:00:00Z");
-    expect(timeAgo("2026-06-15T12:00:00Z", now)).toBe("just now");
-    expect(timeAgo("2026-06-15T11:30:00Z", now)).toContain("min");
-    expect(timeAgo("2026-06-15T08:00:00Z", now)).toContain("hr");
-    expect(timeAgo("2026-06-01T12:00:00Z", now)).toContain("d ago");
-    expect(wardWhen("nope")).toBe("—");
-    expect(suggestUhid(2)).toBe("UHID-100403");
   });
 
-  it("covers departments, distributors, doctors, purchases, reports, and patients", () => {
-    const parent: Department = {
-      id: "med",
-      name: "Medicine",
-      code: "MED",
-      description: null,
-      isActive: true,
-      displayOrder: 1,
-      parent: null,
-    };
-    const child: Department = {
-      id: "card",
-      name: "Cardiology",
-      code: "CARD",
-      description: null,
-      isActive: false,
-      displayOrder: 2,
-      parent: { id: "med", name: "Medicine", code: "MED" },
-    };
-    const back: Department = {
-      ...parent,
-      id: "echo",
-      parent: { id: "card", name: "Cardiology", code: "CARD" },
-    };
-    const loopA: Department = { ...parent, id: "a", parent: { id: "b", name: "B", code: "B" } };
-    const loopB: Department = { ...child, id: "b", parent: { id: "a", name: "A", code: "A" } };
-    expect(
-      filterDepartments([parent, child], { query: "", status: "active" }).map((row) => row.id),
-    ).toEqual(["med"]);
-    expect(
-      departmentPayload({
-        name: "ICU",
-        code: "ICU",
-        description: "",
-        parentDepartmentId: "med",
-        displayOrder: "1",
-        isActive: true,
-      }).parentDepartmentId,
-    ).toBe("med");
-    expect(
-      departmentPayload({
-        name: "ICU",
-        code: "ICU",
-        description: "",
-        parentDepartmentId: "",
-        displayOrder: "1",
-        isActive: true,
-      }).parentDepartmentId,
-    ).toBeNull();
-    expect(
-      doctorDepartmentChoices([parent], { id: "old", name: "Old", code: "OLD", isActive: false }),
-    ).toHaveLength(2);
-    expect(doctorDepartmentChoices([child], child).map((row) => row.id)).toEqual(["card"]);
-    expect(doctorDepartmentChoices([parent], null)).toHaveLength(1);
-    expect(parentChoices([loopA, loopB], "a").map((row) => row.id)).not.toContain("a");
-    expect(parentChoices([parent, child, back], null)).toHaveLength(3);
-
+  it("covers distributors, purchases, reports, and patients", () => {
     const long = "x".repeat(400);
     const distributorDraft = {
       ...blankDistributor(),
@@ -726,7 +625,7 @@ describe("remaining model branches", () => {
         name: "Med",
         phone: "9876543210",
         openingBalance: "nope",
-      }).openingBalance,
+      }).openingBalanceRupees,
     ).toBe(0);
     expect(
       distributorPayload({
@@ -750,8 +649,8 @@ describe("remaining model branches", () => {
       city: null,
       state: null,
       paymentTerms: "30 days credit",
-      openingBalance: 0,
-      outstanding: -5,
+      openingBalanceRupees: 0,
+      outstandingRupees: -5,
       active: true,
       showInPurchases: true,
     };
@@ -760,19 +659,6 @@ describe("remaining model branches", () => {
     expect(filterDistributors([row], "   ")).toHaveLength(1);
     expect(outstandingTone(-1)).toBe("text-green");
     expect(distributorWhen("nope")).toBe("—");
-
-    const photo = new File(["p"], "a.png", { type: "image/png" });
-    const body = toFormData(
-      { ...blankDoctor(), departmentId: "dep-1" },
-      [{ id: "doc-1", documentType: "licence", fileName: "a.pdf", verificationStatus: "pending" }],
-      photo,
-      true,
-      [{ documentType: " licence ", verificationStatus: "verified", file: photo }],
-    );
-    expect(body.get("photo")).toBeTruthy();
-    expect(body.get("departmentId")).toBe("dep-1");
-    expect(toFormData(blankDoctor(), [], null, false, []).get("departmentId")).toBe("");
-    expect(doctorPayload(blankDoctor(), []).code).toBe("");
 
     const draftLine = (patch: Partial<DraftLine> = {}): DraftLine => ({
       key: "1",

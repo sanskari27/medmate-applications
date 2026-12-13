@@ -96,7 +96,7 @@ const posted = {
     patientPhone: "9886012345",
     prescribedBy: null,
     prescriptionNumber: null,
-    payMode: "cash",
+    tender: "cash",
     soldAt: "2026-11-12T05:00:00Z",
     subtotal: "30.00",
     discount: "3.00",
@@ -128,6 +128,7 @@ function json(body: unknown, status = 200) {
 }
 
 const requested: string[] = [];
+const postedBills: string[] = [];
 
 function renderPage(
   permissions: string[],
@@ -148,8 +149,9 @@ function renderPage(
             : typeof init?.body === "string"
               ? init.body
               : "";
-        const payload = raw ? (JSON.parse(raw) as { payMode?: string }) : {};
-        return json({ bill: { ...posted.bill, payMode: payload.payMode ?? "cash" } }, 201);
+        const payload = raw ? (JSON.parse(raw) as { tender?: string }) : {};
+        postedBills.push(raw);
+        return json({ bill: { ...posted.bill, tender: payload.tender ?? "cash" } }, 201);
       }
       if (url.includes("/pharmacy/inventory")) return json(stock);
       if (url.includes("/pharmacy/offers")) return json(offers);
@@ -171,6 +173,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
   requested.length = 0;
+  postedBills.length = 0;
 });
 
 describe("BillingPage", () => {
@@ -209,13 +212,8 @@ describe("BillingPage", () => {
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(
-      (screen.getByRole("radio", { name: "UPI — not available yet" }) as HTMLInputElement).disabled,
-    ).toBe(true);
-    expect(
-      (screen.getByRole("radio", { name: "Card — not available yet" }) as HTMLInputElement)
-        .disabled,
-    ).toBe(true);
+    expect((screen.getByRole("radio", { name: "UPI" }) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("radio", { name: "Card" }) as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByRole("radio", { name: "Cash" }) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -398,8 +396,15 @@ describe("BillingPage", () => {
     expect(screen.getAllByText("₹25.00").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Card" }));
+    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "  UTR-1 " } });
+    fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
+    expect(screen.queryByLabelText("Reference number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
+    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UTR-9" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
+    expect(postedBills.some((body) => body.includes('"tenderReference":"UTR-9"'))).toBe(true);
     const paper = document.querySelector(".print-area");
     expect(paper?.textContent).toContain("INV-0001");
     expect(screen.getByRole("button", { name: "New bill" })).toBeTruthy();
@@ -418,11 +423,11 @@ describe("BillingPage", () => {
     });
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Credit" }));
-    expect((screen.getByRole("radio", { name: "Credit" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
+    expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
-    expect(document.querySelector(".print-area")?.textContent).toContain("Credit");
+    expect(document.querySelector(".print-area")?.textContent).toContain("Udhaar");
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
     expect(screen.getByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
@@ -895,9 +900,15 @@ describe("BillingPage", () => {
       .filter((item) => item.url.includes("q=yy"))
       .at(-1)
       ?.reject(new Error("down"));
+    fireEvent.change(scan, { target: { value: "qq" } });
+    await waitFor(() => expect(pending.some((item) => item.url.includes("q=qq"))).toBe(true));
+    cleanup();
+    pending
+      .filter((item) => item.url.includes("q=qq"))
+      .at(-1)
+      ?.reject(new Error("down"));
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByLabelText("Scan or search")).toBeTruthy();
   });
 });

@@ -16,6 +16,32 @@ import { canHandleSupportCases } from "@/libs/utils/portalAccount/portalAccount"
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { caseParty, statusLabel } from "@/libs/utils/support/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { supportService } from "@/services/support";
+
+function MessageImage({ messageId }: { messageId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = "";
+    void supportService
+      .messageImage(messageId)
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setSrc(null);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [messageId]);
+  if (!src) return null;
+  return <img src={src} alt="Photo" className="mt-2 max-h-40 rounded-sm" />;
+}
+
 export function SupportCasePage() {
   const { caseId = "" } = useParams();
   useSupportStream({ caseId });
@@ -80,9 +106,7 @@ export function SupportCasePage() {
               <Text className="text-[12px] font-bold text-ink-2">
                 {message.authorName || "Support"}
               </Text>
-              {message.imageUrl ? (
-                <img src={message.imageUrl} alt="Photo" className="mt-2 max-h-40 rounded-sm" />
-              ) : null}
+              {message.hasImage ? <MessageImage messageId={message.id} /> : null}
               <Text className="text-[13.5px] text-ink">{message.body}</Text>
             </Box>
           ))}

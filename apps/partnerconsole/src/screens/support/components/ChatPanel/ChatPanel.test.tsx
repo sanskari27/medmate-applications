@@ -79,7 +79,10 @@ class Socket {
   }
 }
 
-function caseBody(status: "waiting" | "resolved", messages: { id: string; body: string }[]) {
+function caseBody(
+  status: "waiting" | "resolved",
+  messages: { id: string; body: string; hasImage?: boolean }[],
+) {
   return {
     id: "case-1",
     ticketNumber: "TKT-4",
@@ -110,8 +113,8 @@ afterEach(() => {
 describe("ChatPanel", () => {
   it("lets the owner send while waiting and hides the composer after resolve", async () => {
     let status: "waiting" | "resolved" = "waiting";
-    const messages: { id: string; body: string; imageUrl?: string }[] = [
-      { id: "m1", body: "One line is wrong.", imageUrl: "data:image/jpeg;base64,aa" },
+    const messages: { id: string; body: string; hasImage?: boolean }[] = [
+      { id: "m1", body: "One line is wrong.", hasImage: true },
     ];
     vi.stubGlobal("WebSocket", Socket);
     vi.stubGlobal(
@@ -132,11 +135,19 @@ describe("ChatPanel", () => {
             createdAt: "2026-11-12T10:06:00Z",
           });
         }
+        if (url.includes("/messages/") && url.endsWith("/image")) {
+          return new Response(new Blob(["img"]), {
+            status: 200,
+            headers: { "content-type": "image/jpeg" },
+          });
+        }
         if (url.includes("/support/cases/case-1")) return json(caseBody(status, messages));
         return json({ detail: "Not found" }, 404);
       }),
     );
     writeSession(session);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     render(
       <Provider store={createAppStore()}>
         <ChatPanel caseId="case-1" onClose={() => undefined} />
@@ -144,6 +155,7 @@ describe("ChatPanel", () => {
     );
 
     expect(await screen.findByRole("dialog", { name: "GST rate" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Photo" })).toBeTruthy();
     expect(screen.getByText("Waiting for support")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("Write a message"), {
       target: { value: "Still waiting" },
@@ -176,6 +188,7 @@ describe("ChatPanel", () => {
           authorId: "someone-else",
           authorName: "",
           body: "On it",
+          hasImage: true,
           createdAt: "2026-11-12T10:05:00Z",
         },
       ],
@@ -245,5 +258,40 @@ describe("ChatPanel", () => {
       </Provider>,
     );
     expect(await screen.findByText("Missing")).toBeTruthy();
+  });
+
+  it("ignores a photo that arrives after the panel closes", async () => {
+    const pending: { resolve: ((response: Response) => void) | null } = { resolve: null };
+    vi.stubGlobal("WebSocket", Socket);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = requestUrl(input);
+        if (url.endsWith("/image")) {
+          return new Promise<Response>((resolve) => {
+            pending.resolve = resolve;
+          });
+        }
+        if (url.includes("/support/cases/late")) {
+          return json(caseBody("waiting", [{ id: "m1", body: "Photo soon", hasImage: true }]));
+        }
+        return json({ detail: "Missing" }, 404);
+      }),
+    );
+    writeSession(session);
+    const view = render(
+      <Provider store={createAppStore()}>
+        <ChatPanel caseId="late" onClose={() => undefined} />
+      </Provider>,
+    );
+    expect(await screen.findByText("Photo soon")).toBeTruthy();
+    view.unmount();
+    pending.resolve?.(
+      new Response(new Blob(["img"]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 });

@@ -49,9 +49,6 @@ Maven dependency edges below are taken from each module `pom.xml` `<artifactId>p
 | 12 | reports | `apps/pharmacy_server/pharmacy_server_reports` | Named pharmacy reports and CSV export | `GET /pharmacy/reports/{id}`, `GET /pharmacy/reports/{id}/export` | 7 java / 2,637 | shared, identity | M |
 | 13 | dashboard | `apps/pharmacy_server/pharmacy_server_dashboard` | Pharmacy home dashboard figures | `GET /pharmacy/dashboard` | 5 java / 1,047 | shared, identity, reports | L |
 | 14 | leads | `apps/pharmacy_server/pharmacy_server_leads` | Inbound sales or partner leads | `POST/GET /api/v1/leads`, `GET/PATCH /api/v1/leads/{id}` | 8 java / 1,034 | shared, identity | L |
-| 15 | departments | `apps/pharmacy_server/pharmacy_server_departments` | Hospital-style department master | 4 handlers under `/pharmacy/departments` | 6 java / 765 | shared, identity | L |
-| 16 | wards | `apps/pharmacy_server/pharmacy_server_wards` | Wards and inpatient admissions, transfer, discharge | 9 handlers: 4 under `/pharmacy/wards` and 5 under `/pharmacy/admissions` | 6 java / 1,484 | shared, identity | M |
-| 17 | doctors | `apps/pharmacy_server/pharmacy_server_doctors` | Doctor master, photo, and documents | 8 handlers under `/pharmacy/doctors` (JSON and multipart) | 6 java / 2,190 | shared, identity, departments | M |
 | 18 | oversight | `apps/pharmacy_server/pharmacy_server_oversight` | Cross-pharmacy insight list and detail for platform staff | `GET /pharmacy-insights`, `GET /pharmacy-insights/{id}` | 7 java / 1,560 | shared, identity, reports, dashboard | M |
 | 19 | prep | `apps/pharmacy_server/pharmacy_server_prep` | Inventory preparation sheets and export | 7 handlers under `/api/v1/inventory-prep` | 8 java / 1,165 | shared, identity, catalog | L |
 | 20 | customer | `apps/pharmacy_server/pharmacy_server_customer` | Customer profile, privacy, addresses, wallet, nearby pharmacies, shelf, and app sections | 23 handlers under `/api/v1/customer/*`, `/api/v1/app-sections`, and `/api/v1/customer/pharmacies/{pharmacyId}/catalog` | 54 java / 7,205 | shared, identity, catalog, stock | H |
@@ -248,10 +245,6 @@ Production `@*Mapping` methods: **268**. Repeated paths are separate methods (us
 
 | Method | Path | Evidence |
 | --- | --- | --- |
-| GET | `/pharmacy/departments` | `apps/pharmacy_server/pharmacy_server_departments/src/main/java/in/medmate/pharmacy_server/departments/web/DepartmentController.java:27` |
-| POST | `/pharmacy/departments` | `apps/pharmacy_server/pharmacy_server_departments/src/main/java/in/medmate/pharmacy_server/departments/web/DepartmentController.java:37` |
-| GET | `/pharmacy/departments/{id}` | `apps/pharmacy_server/pharmacy_server_departments/src/main/java/in/medmate/pharmacy_server/departments/web/DepartmentController.java:32` |
-| PATCH | `/pharmacy/departments/{id}` | `apps/pharmacy_server/pharmacy_server_departments/src/main/java/in/medmate/pharmacy_server/departments/web/DepartmentController.java:44` |
 
 ### distributors (6)
 
@@ -268,14 +261,6 @@ Production `@*Mapping` methods: **268**. Repeated paths are separate methods (us
 
 | Method | Path | Evidence |
 | --- | --- | --- |
-| GET | `/pharmacy/doctors` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:43` |
-| POST | `/pharmacy/doctors` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:53` |
-| POST | `/pharmacy/doctors` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:59` |
-| GET | `/pharmacy/doctors/{id}` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:48` |
-| PATCH | `/pharmacy/doctors/{id}` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:136` |
-| PATCH | `/pharmacy/doctors/{id}` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:142` |
-| GET | `/pharmacy/doctors/{id}/documents/{documentId}` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:227` |
-| GET | `/pharmacy/doctors/{id}/photo` | `apps/pharmacy_server/pharmacy_server_doctors/src/main/java/in/medmate/pharmacy_server/doctors/web/DoctorController.java:222` |
 
 ### employees (8)
 
@@ -511,13 +496,4 @@ Production `@*Mapping` methods: **268**. Repeated paths are separate methods (us
 
 | Method | Path | Evidence |
 | --- | --- | --- |
-| GET | `/pharmacy/admissions` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:48` |
-| POST | `/pharmacy/admissions` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:58` |
-| GET | `/pharmacy/admissions/{id}` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:53` |
-| POST | `/pharmacy/admissions/{id}/discharge` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:69` |
-| POST | `/pharmacy/admissions/{id}/transfer` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:63` |
-| GET | `/pharmacy/wards` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:27` |
-| POST | `/pharmacy/wards` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:37` |
-| GET | `/pharmacy/wards/{id}` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:32` |
-| PATCH | `/pharmacy/wards/{id}` | `apps/pharmacy_server/pharmacy_server_wards/src/main/java/in/medmate/pharmacy_server/wards/web/WardController.java:42` |
 

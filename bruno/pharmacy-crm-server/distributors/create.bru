@@ -1,0 +1,36 @@
+meta {
+  name: Create distributor
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/distributors
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "North Wind Wholesale",
+    "phone": "9000000000",
+    "gstin": "29AAAAA0000A1Z5",
+    "openingBalanceRupees": 10000
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.distributor.paymentTerms: eq 30 days credit
+  res.body.data.distributor.openingBalanceRupees: eq 10000
+}

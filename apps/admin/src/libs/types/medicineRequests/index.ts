@@ -32,4 +32,5 @@ export type StockedMedicine = {
 };
 
 export type RequestDecision =
-  { decision: "complete"; productId: string } | { decision: "reject"; reason: string };
+  | { decision: "complete"; productId: string; expiresOn: string }
+  | { decision: "reject"; reason: string };

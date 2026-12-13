@@ -20,8 +20,8 @@ function distributor(overrides: Partial<Distributor> = {}): Distributor {
     city: "Bengaluru",
     state: "Karnataka",
     paymentTerms: "30 days credit",
-    openingBalance: 100,
-    outstanding: 100,
+    openingBalanceRupees: 100,
+    outstandingRupees: 100,
     active: true,
     showInPurchases: true,
     transactions: [],
@@ -109,7 +109,10 @@ describe("DistributorForm", () => {
       true,
     );
     expect(withLedger.dialog.queryByRole("button", { name: "Save changes" })).toBeNull();
-    const withLines = renderForm(distributor({ transactions: undefined, openingBalance: 0 }), open);
+    const withLines = renderForm(
+      distributor({ transactions: undefined, openingBalanceRupees: 0 }),
+      open,
+    );
     expect(withLines.dialog.getByLabelText("Outstanding payable")).toHaveProperty(
       "disabled",
       false,
@@ -120,7 +123,8 @@ describe("DistributorForm", () => {
           {
             id: "t1",
             type: "purchase",
-            amount: 10,
+            amountRupees: 10,
+            runningBalanceRupees: 110,
             reference: "B1",
             note: null,
             mode: null,

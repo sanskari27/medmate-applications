@@ -46,9 +46,9 @@ describe("listSales", () => {
     authed();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ sales: [], total: 0 })),
+      vi.fn(async () => json({ bills: [] })),
     );
-    await expect(listSales({ page: 1, size: 25 })).resolves.toEqual({ sales: [], total: 0 });
+    await expect(listSales()).resolves.toEqual({ bills: [] });
   });
 
   it("throws the problem detail when the server rejects the call", async () => {
@@ -59,7 +59,7 @@ describe("listSales", () => {
         json({ detail: "The pharmacy server rejected this request. Try again." }, 400),
       ),
     );
-    await expect(listSales({ page: 1, size: 25 })).rejects.toMatchObject({
+    await expect(listSales()).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
   });

@@ -1,0 +1,15 @@
+meta {
+  name: Block owner
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/pharmacy-owners/{{pharmacyId}}/block
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

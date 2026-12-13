@@ -30,9 +30,6 @@ import {
   selectPatientSave,
   selectPatients,
 } from "@/store/slices/patients/patientsSelectors";
-import { wardsReducer } from "@/store/slices/wards/wardsSlice";
-import { selectAdmissions, selectWardSave, selectWards } from "@/store/slices/wards/wardsSelectors";
-
 describe("slice selectors", () => {
   it("reads each slice of idle state", () => {
     const application = configureStore({ reducer: { application: applicationReducer } });
@@ -72,10 +69,5 @@ describe("slice selectors", () => {
         },
       }),
     ).toEqual([]);
-
-    const wards = configureStore({ reducer: { wards: wardsReducer } });
-    expect(selectWards(wards.getState()).status).toBe("idle");
-    expect(selectAdmissions(wards.getState()).status).toBe("idle");
-    expect(selectWardSave(wards.getState()).status).toBe("idle");
   });
 });

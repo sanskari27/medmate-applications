@@ -1,0 +1,47 @@
+meta {
+  name: Create app section
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app-sections
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "title": "Seasonal",
+    "position": 1,
+    "published": true,
+    "categories": [
+      {
+        "name": "Pain relief",
+        "images": ["https://cdn.example/a.png"]
+      }
+    ]
+  }
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.section) {
+    bru.setVar("sectionId", res.body.data.section.id)
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.success: eq true
+  res.body.data.section.title: eq Seasonal
+  res.body.data.section.published: eq true
+}

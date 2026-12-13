@@ -1,0 +1,25 @@
+meta {
+  name: Get prep sheet
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/inventory-prep/{{listId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.list.id: eq {{listId}}
+}

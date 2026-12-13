@@ -147,6 +147,7 @@ export type OrderDetail = {
   currency: string;
   merchandise: string;
   delivery: string;
+  deliveryFee?: string;
   discount: string;
   taxTotal: string;
   platformFee: string;

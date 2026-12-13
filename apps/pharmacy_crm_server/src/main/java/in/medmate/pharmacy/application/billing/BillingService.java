@@ -1,0 +1,649 @@
+package in.medmate.pharmacy.application.billing;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.crm.PatientService;
+import in.medmate.pharmacy.application.stock.ShelfBatch;
+import in.medmate.pharmacy.application.stock.ShelfMoves;
+import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
+import in.medmate.pharmacy.domain.billing.Bill;
+import in.medmate.pharmacy.domain.billing.BillCounter;
+import in.medmate.pharmacy.domain.billing.BillLine;
+import in.medmate.pharmacy.domain.billing.BillRules;
+import in.medmate.pharmacy.domain.billing.BillRules.Priced;
+import in.medmate.pharmacy.domain.billing.BillRules.PricedLine;
+import in.medmate.pharmacy.domain.billing.BillRules.Sold;
+import in.medmate.pharmacy.domain.billing.BillRules.Take;
+import in.medmate.pharmacy.domain.billing.SaleReturn;
+import in.medmate.pharmacy.domain.billing.SaleReturnLine;
+import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.offers.Offer;
+import in.medmate.pharmacy.domain.offers.OfferWinner;
+import in.medmate.pharmacy.persistence.billing.BillCounterRepository;
+import in.medmate.pharmacy.persistence.billing.BillLineRepository;
+import in.medmate.pharmacy.persistence.billing.BillRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnLineRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnRepository;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.offers.OfferRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
+import in.medmate.pharmacy.shared.exception.ApiException;
+import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.CurrentPrincipal;
+import in.medmate.pharmacy.shared.security.Principal;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BillingService {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
+
+  private final BillRepository bills;
+  private final BillLineRepository billLines;
+  private final BillCounterRepository counters;
+  private final SaleReturnRepository returns;
+  private final SaleReturnLineRepository returnLines;
+  private final PharmacyRepository pharmacies;
+  private final OfferRepository offers;
+  private final ShelfMoves moves;
+  private final PatientService patients;
+  private final AppClock clock;
+
+  public BillingService(
+      BillRepository bills,
+      BillLineRepository billLines,
+      BillCounterRepository counters,
+      SaleReturnRepository returns,
+      SaleReturnLineRepository returnLines,
+      PharmacyRepository pharmacies,
+      OfferRepository offers,
+      ShelfMoves moves,
+      PatientService patients,
+      AppClock clock) {
+    this.bills = bills;
+    this.billLines = billLines;
+    this.counters = counters;
+    this.returns = returns;
+    this.returnLines = returnLines;
+    this.pharmacies = pharmacies;
+    this.offers = offers;
+    this.moves = moves;
+    this.patients = patients;
+    this.clock = clock;
+  }
+
+  @Transactional(readOnly = true)
+  public BillList list() {
+    UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
+    pharmacy(pharmacyId, false);
+    List<Bill> allBills = bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId);
+    Map<UUID, Bill> byId = new HashMap<>();
+    for (Bill bill : allBills) {
+      byId.put(bill.getId(), bill);
+    }
+    Map<UUID, Integer> billItems = new HashMap<>();
+    for (BillLine line : billLines.findByPharmacyId(pharmacyId)) {
+      billItems.merge(line.getBillId(), line.getQty(), Integer::sum);
+    }
+    Map<UUID, Integer> returnItems = new HashMap<>();
+    for (SaleReturnLine line : returnLines.findByPharmacyId(pharmacyId)) {
+      returnItems.merge(line.getReturnId(), line.getQty(), Integer::sum);
+    }
+    List<BillSummary> rows = new ArrayList<>();
+    for (Bill bill : allBills) {
+      rows.add(summary(bill, billItems.getOrDefault(bill.getId(), 0)));
+    }
+    List<SaleReturn> allReturns = returns.findByPharmacyId(pharmacyId);
+    for (SaleReturn saleReturn : allReturns) {
+      Bill bill = byId.get(saleReturn.getBillId());
+      if (bill == null) {
+        continue;
+      }
+      rows.add(returnRow(saleReturn, bill, returnItems.getOrDefault(saleReturn.getId(), 0)));
+    }
+    rows.sort(
+        Comparator.comparing(BillSummary::soldAt)
+            .reversed()
+            .thenComparing(BillSummary::number, Comparator.reverseOrder()));
+    YearMonth month = clock.month();
+    Instant from = month.atDay(1).atStartOfDay(clock.zone()).toInstant();
+    Instant to = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone()).toInstant();
+    BigDecimal sales = BigDecimal.ZERO;
+    for (Bill bill : allBills) {
+      if (!bill.getSoldAt().isBefore(from) && bill.getSoldAt().isBefore(to)) {
+        sales = sales.add(bill.getPayable());
+      }
+    }
+    BigDecimal refunded = BigDecimal.ZERO;
+    for (SaleReturn saleReturn : allReturns) {
+      if (!saleReturn.getRecordedAt().isBefore(from) && saleReturn.getRecordedAt().isBefore(to)) {
+        refunded = refunded.add(saleReturn.getAmount());
+      }
+    }
+    return new BillList(
+        rows,
+        BillRules.money(sales),
+        BillRules.money(refunded),
+        BillRules.money(sales.subtract(refunded)));
+  }
+
+  @Transactional(readOnly = true)
+  public BillBody get(String number) {
+    UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
+    pharmacy(pharmacyId, false);
+    return new BillBody(view(bill(pharmacyId, number)));
+  }
+
+  @Transactional
+  public BillBody create(String idempotencyKey, JsonNode body) {
+    Principal actor = open(BillRules.CREATE, BillRules.CANNOT_CREATE);
+    UUID pharmacyId = actor.pharmacyId();
+    Pharmacy pharmacy = pharmacy(pharmacyId, true);
+    String key = check(() -> BillRules.idempotency(idempotencyKey));
+    Optional<Bill> existing = bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key);
+    if (existing.isPresent()) {
+      return new BillBody(view(existing.get()));
+    }
+    if (body == null || !body.isObject()) {
+      throw ApiException.badRequest(BillRules.NOT_OBJECT);
+    }
+    Map<String, Object> payload = fields(body);
+    int cap =
+        actor.kind() == AccountKind.PHARMACY_OWNER ? BillRules.OWNER_CAP : BillRules.STAFF_CAP;
+    Offers active = offers(pharmacyId);
+    Priced priced =
+        check(
+            () ->
+                BillRules.price(
+                    BillRules.counter(payload),
+                    shelf(pharmacyId),
+                    active.candidates(),
+                    active.titles(),
+                    cap,
+                    clock.month()));
+    String reference =
+        check(
+            () ->
+                BillRules.tenderReference(
+                    BillRules.COUNTER, priced.tender(), payload.get("tenderReference")));
+    return new BillBody(
+        save(
+            pharmacy,
+            actor.accountId(),
+            priced,
+            BillRules.COUNTER,
+            null,
+            key,
+            reference,
+            () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
+  }
+
+  @Transactional
+  public ReturnBody refund(String number, JsonNode body) {
+    Principal actor = open(BillRules.RETURN, BillRules.CANNOT_RETURN);
+    UUID pharmacyId = actor.pharmacyId();
+    pharmacy(pharmacyId, true);
+    if (body == null || !body.isObject()) {
+      throw ApiException.badRequest(BillRules.NOT_OBJECT);
+    }
+    Bill bill = bill(pharmacyId, number);
+    List<BillLine> lines = billLines.findByBillIdOrderByPositionAsc(bill.getId());
+    List<Sold> sold = new ArrayList<>();
+    Map<Integer, BillLine> byPosition = new HashMap<>();
+    for (BillLine line : lines) {
+      byPosition.put(line.getPosition(), line);
+      sold.add(
+          new Sold(
+              line.getPosition(),
+              line.getProductId(),
+              line.getName(),
+              line.getBatchNo(),
+              line.getQty(),
+              line.getReturnedQty(),
+              line.getAmount()));
+    }
+    List<Take> takes = check(() -> BillRules.quote(fields(body), sold));
+    String code = BillRules.returnCode(BillRules.nextReturn(returns.codes(pharmacyId)));
+    BigDecimal amount = BigDecimal.ZERO.setScale(2);
+    for (Take take : takes) {
+      amount = amount.add(take.amount());
+    }
+    SaleReturn saleReturn =
+        SaleReturn.create(
+            pharmacyId, bill.getId(), code, amount, actor.accountId(), clock.instant());
+    returns.saveAndFlush(saleReturn);
+    patients.recordReturn(
+        pharmacyId,
+        bill.getPatientName(),
+        bill.getPatientPhone(),
+        bill.getTender(),
+        bill.getNumber(),
+        amount);
+    List<ReturnLineView> rendered = new ArrayList<>();
+    for (Take take : takes) {
+      BillLine line = byPosition.get(take.billPosition());
+      int[] split =
+          BillRules.returnSplit(
+              line.getPaidQty(), line.getFreeQty(), line.getReturnedQty(), take.qty());
+      line.addReturned(take.qty());
+      billLines.save(line);
+      moves.move(
+          pharmacyId,
+          take.productId(),
+          take.batchNo(),
+          take.qty(),
+          true,
+          split[0],
+          split[1],
+          code,
+          actor.accountId(),
+          saleReturn.getRecordedAt());
+      returnLines.save(SaleReturnLine.create(pharmacyId, saleReturn.getId(), take));
+      rendered.add(
+          new ReturnLineView(
+              take.position(),
+              take.billPosition(),
+              take.productId(),
+              take.name(),
+              take.batchNo(),
+              take.qty(),
+              BillRules.money(take.amount())));
+    }
+    return new ReturnBody(
+        new ReturnView(
+            saleReturn.getCode(),
+            bill.getNumber(),
+            bill.getPatientName(),
+            bill.getPatientPhone(),
+            BillRules.money(saleReturn.getAmount()),
+            rendered));
+  }
+
+  @Transactional
+  public BillBody sellOnline(OnlineSale sale) {
+    if (sale == null || sale.orderId() == null) {
+      throw ApiException.badRequest(BillRules.ORDER);
+    }
+    if (sale.actorAccountId() == null) {
+      throw ApiException.badRequest(BillRules.ACTOR);
+    }
+    Pharmacy pharmacy = pharmacy(sale.pharmacyId(), true);
+    Optional<Bill> existing = bills.findByPharmacyIdAndOrderId(pharmacy.getId(), sale.orderId());
+    if (existing.isPresent()) {
+      return new BillBody(view(existing.get()));
+    }
+    List<BillRules.OnlineLine> lines = new ArrayList<>();
+    if (sale.lines() != null) {
+      for (OnlineLine line : sale.lines()) {
+        lines.add(new BillRules.OnlineLine(line.productId(), line.batchNo(), line.qty()));
+      }
+    }
+    Priced priced =
+        check(
+            () ->
+                BillRules.priceOnline(
+                    new BillRules.OnlineRequest(
+                        sale.patientName(),
+                        sale.patientPhone(),
+                        sale.tender(),
+                        sale.discount(),
+                        sale.fee(),
+                        lines),
+                    shelf(pharmacy.getId()),
+                    clock.month()));
+    return new BillBody(
+        save(
+            pharmacy,
+            sale.actorAccountId(),
+            priced,
+            BillRules.ONLINE,
+            sale.orderId(),
+            null,
+            null,
+            () -> bills.findByPharmacyIdAndOrderId(pharmacy.getId(), sale.orderId())));
+  }
+
+  public record OnlineLine(String productId, String batchNo, int qty) {}
+
+  public record OnlineSale(
+      UUID pharmacyId,
+      UUID actorAccountId,
+      UUID orderId,
+      String patientName,
+      String patientPhone,
+      String tender,
+      BigDecimal discount,
+      BigDecimal fee,
+      List<OnlineLine> lines) {}
+
+  public record LineView(
+      int position,
+      String productId,
+      String name,
+      String composition,
+      String batchNo,
+      String expiry,
+      int qty,
+      int returnedQty,
+      String mrp,
+      String unitPrice,
+      String rate,
+      int gst,
+      String discount,
+      String offerId,
+      String offerTitle,
+      String amount,
+      String hsn) {}
+
+  public record BillView(
+      String number,
+      String channel,
+      String patientName,
+      String patientPhone,
+      String prescribedBy,
+      String prescriptionNumber,
+      String tender,
+      String tenderReference,
+      Instant soldAt,
+      String subtotal,
+      String discount,
+      String fee,
+      String payable,
+      String extraType,
+      String extraValue,
+      String extraAmount,
+      List<LineView> lines) {}
+
+  public record BillSummary(
+      String type,
+      String number,
+      String patientName,
+      String patientPhone,
+      String tender,
+      String tenderReference,
+      String channel,
+      Instant soldAt,
+      int items,
+      String payable) {}
+
+  public record BillList(
+      List<BillSummary> bills,
+      String salesThisMonth,
+      String returnsThisMonth,
+      String netThisMonth) {}
+
+  public record BillBody(BillView bill) {}
+
+  public record ReturnLineView(
+      int position,
+      int billPosition,
+      String productId,
+      String name,
+      String batchNo,
+      int qty,
+      String amount) {}
+
+  public record ReturnView(
+      String number,
+      String billNumber,
+      String patientName,
+      String patientPhone,
+      String amount,
+      List<ReturnLineView> lines) {}
+
+  public record ReturnBody(ReturnView saleReturn) {}
+
+  private record Offers(List<OfferWinner.Candidate> candidates, Map<String, String> titles) {}
+
+  private BillView save(
+      Pharmacy pharmacy,
+      UUID actorId,
+      Priced priced,
+      String channel,
+      UUID orderId,
+      String idempotencyKey,
+      String tenderReference,
+      Supplier<Optional<Bill>> raced) {
+    int seq = allocate(pharmacy.getId());
+    Bill bill =
+        Bill.create(
+            pharmacy.getId(),
+            BillRules.number(pharmacy.getInvoicePrefix(), seq),
+            channel,
+            orderId,
+            priced,
+            idempotencyKey,
+            actorId,
+            clock.instant(),
+            tenderReference);
+    try {
+      bills.saveAndFlush(bill);
+    } catch (DataIntegrityViolationException exception) {
+      Optional<Bill> existing = raced.get();
+      if (existing.isEmpty()) {
+        throw exception;
+      }
+      return view(existing.get());
+    }
+    List<BillLine> lines = new ArrayList<>();
+    int units = 0;
+    for (PricedLine pricedLine : priced.lines()) {
+      units += pricedLine.qty();
+      Moved moved =
+          moves.move(
+              pharmacy.getId(),
+              pricedLine.productId(),
+              pricedLine.batchNo(),
+              pricedLine.qty(),
+              false,
+              0,
+              0,
+              bill.getNumber(),
+              actorId,
+              bill.getSoldAt());
+      BillLine line =
+          BillLine.create(
+              pharmacy.getId(),
+              bill.getId(),
+              pricedLine,
+              moved.rate(),
+              moves.hsn(pharmacy.getId(), pricedLine.productId()),
+              moved.paid(),
+              moved.free());
+      billLines.save(line);
+      lines.add(line);
+    }
+    patients.recordSale(
+        pharmacy.getId(),
+        bill.getNumber(),
+        priced.patientName(),
+        priced.patientPhone(),
+        priced.prescribedBy(),
+        priced.tender(),
+        priced.payable(),
+        units,
+        bill.getSoldAt());
+    return view(bill, lines);
+  }
+
+  private int allocate(UUID pharmacyId) {
+    BillCounter counter = counters.lock(pharmacyId).orElseGet(() -> BillCounter.open(pharmacyId));
+    int issued = counter.issue();
+    counters.saveAndFlush(counter);
+    return issued;
+  }
+
+  private Bill bill(UUID pharmacyId, String number) {
+    return bills
+        .findByPharmacyIdAndNumber(pharmacyId, number)
+        .orElseThrow(() -> ApiException.notFound(BillRules.BILL_MISSING));
+  }
+
+  private BillView view(Bill bill) {
+    return view(bill, billLines.findByBillIdOrderByPositionAsc(bill.getId()));
+  }
+
+  private BillView view(Bill bill, List<BillLine> lines) {
+    BigDecimal extra = bill.getDiscount();
+    List<LineView> rendered = new ArrayList<>();
+    for (BillLine line : lines) {
+      extra = extra.subtract(line.getDiscount());
+      rendered.add(
+          new LineView(
+              line.getPosition(),
+              line.getProductId(),
+              line.getName(),
+              line.getComposition(),
+              line.getBatchNo(),
+              line.getExpiry(),
+              line.getQty(),
+              line.getReturnedQty(),
+              BillRules.money(line.getMrp()),
+              BillRules.money(line.getUnitPrice()),
+              BillRules.money(line.getRate()),
+              line.getGst(),
+              BillRules.money(line.getDiscount()),
+              line.getOfferId(),
+              line.getOfferTitle(),
+              BillRules.money(line.getAmount()),
+              line.getHsn()));
+    }
+    return new BillView(
+        bill.getNumber(),
+        bill.getChannel(),
+        bill.getPatientName(),
+        bill.getPatientPhone(),
+        bill.getPrescribedBy(),
+        bill.getPrescriptionNumber(),
+        bill.getTender(),
+        bill.getTenderReference(),
+        bill.getSoldAt(),
+        BillRules.money(bill.getSubtotal()),
+        BillRules.money(bill.getDiscount()),
+        BillRules.money(bill.getFee()),
+        BillRules.money(bill.getPayable()),
+        bill.getExtraType(),
+        BillRules.money(bill.getExtraValue()),
+        BillRules.money(extra),
+        rendered);
+  }
+
+  private static BillSummary summary(Bill bill, int items) {
+    return new BillSummary(
+        "sale",
+        bill.getNumber(),
+        bill.getPatientName(),
+        bill.getPatientPhone(),
+        bill.getTender(),
+        bill.getTenderReference(),
+        bill.getChannel(),
+        bill.getSoldAt(),
+        items,
+        BillRules.money(bill.getPayable()));
+  }
+
+  private static BillSummary returnRow(SaleReturn saleReturn, Bill bill, int items) {
+    return new BillSummary(
+        "return",
+        saleReturn.getCode(),
+        bill.getPatientName(),
+        bill.getPatientPhone(),
+        null,
+        null,
+        bill.getChannel(),
+        saleReturn.getRecordedAt(),
+        items,
+        BillRules.money(saleReturn.getAmount()));
+  }
+
+  private List<BillRules.Shelf> shelf(UUID pharmacyId) {
+    List<BillRules.Shelf> rows = new ArrayList<>();
+    for (ShelfBatch batch : moves.list(pharmacyId)) {
+      rows.add(
+          new BillRules.Shelf(
+              batch.productId(),
+              batch.name(),
+              batch.composition(),
+              batch.prescriptionRequired(),
+              batch.batchNo(),
+              batch.expiry(),
+              batch.qty(),
+              batch.rate(),
+              batch.mrp(),
+              batch.gst(),
+              batch.onlinePrice()));
+    }
+    return rows;
+  }
+
+  private Offers offers(UUID pharmacyId) {
+    List<OfferWinner.Candidate> candidates = new ArrayList<>();
+    Map<String, String> titles = new HashMap<>();
+    for (Offer offer : offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(pharmacyId)) {
+      if (!offer.isActive()) {
+        continue;
+      }
+      candidates.add(
+          new OfferWinner.Candidate(
+              offer.getCode(),
+              offer.getDiscountType(),
+              offer.getDiscountValue(),
+              offer.getScope(),
+              offer.getProductId()));
+      titles.put(offer.getCode(), offer.getTitle());
+    }
+    return new Offers(candidates, titles);
+  }
+
+  private Principal open(String key, String denied) {
+    Principal actor = CurrentPrincipal.require();
+    if (!AccessPolicy.pharmacy(actor, actor.pharmacyId(), key)) {
+      throw ApiException.forbidden(denied);
+    }
+    return actor;
+  }
+
+  private Pharmacy pharmacy(UUID pharmacyId, boolean lock) {
+    if (pharmacyId == null) {
+      throw ApiException.notFound(BillRules.PHARMACY_MISSING);
+    }
+    Optional<Pharmacy> row =
+        lock ? pharmacies.lockById(pharmacyId) : pharmacies.findById(pharmacyId);
+    if (row.isEmpty()) {
+      throw ApiException.notFound(BillRules.PHARMACY_MISSING);
+    }
+    return row.get();
+  }
+
+  private static Map<String, Object> fields(JsonNode body) {
+    return JSON.convertValue(body, MAP);
+  }
+
+  private static <T> T check(Supplier<T> call) {
+    try {
+      return call.get();
+    } catch (BillRules.Invalid invalid) {
+      throw ApiException.badRequest(invalid.getMessage());
+    } catch (BillRules.Missing missing) {
+      throw ApiException.notFound(missing.getMessage());
+    } catch (BillRules.Conflict conflict) {
+      throw ApiException.conflict(conflict.getMessage());
+    }
+  }
+}

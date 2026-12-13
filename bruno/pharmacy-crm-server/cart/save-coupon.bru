@@ -1,0 +1,38 @@
+meta {
+  name: Save cart coupon
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/customer/cart/coupon
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "welcome10"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.coupon.code: eq WELCOME10
+}
+
+docs {
+  Quotes the code against the current merchandise total and the selected pharmacies.
+  If the quote has a problem, the response is 400 and the code is not stored.
+  This does not redeem the coupon.
+}

@@ -27,9 +27,9 @@ import {
   canCreateExpense,
   displayPartyName,
   downloadFile,
-  expenseCsv,
   expenseDate,
   expensePdf,
+  expensesFromCsv,
   expenseRange,
   inr,
   kolkataDate,
@@ -94,9 +94,8 @@ export function ExpensesPage() {
           q: needle || undefined,
         }),
       ).unwrap();
-      const file = saved.expenses;
-      if (kind === "csv") downloadFile("expenses.csv", expenseCsv(file), "text/csv");
-      else downloadFile("expenses.pdf", expensePdf(file), "application/pdf");
+      if (kind === "csv") downloadFile("expenses.csv", saved, "text/csv");
+      else downloadFile("expenses.pdf", expensePdf(expensesFromCsv(saved)), "application/pdf");
     } catch (error) {
       setError(problemMessage(error, "Could not download expenses"));
     }

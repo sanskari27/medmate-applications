@@ -17,15 +17,16 @@ function distributor(overrides: Partial<Distributor> = {}): Distributor {
     city: null,
     state: null,
     paymentTerms: "Advance",
-    openingBalance: 100,
-    outstanding: 80,
+    openingBalanceRupees: 100,
+    outstandingRupees: 80,
     active: true,
     showInPurchases: true,
     transactions: [
       {
         id: "buy",
         type: "purchase",
-        amount: 50,
+        amountRupees: 50,
+        runningBalanceRupees: 150,
         reference: "BILL-1",
         note: null,
         mode: null,
@@ -34,7 +35,8 @@ function distributor(overrides: Partial<Distributor> = {}): Distributor {
       {
         id: "pay",
         type: "payment",
-        amount: 20,
+        amountRupees: 20,
+        runningBalanceRupees: 130,
         reference: null,
         note: "Part",
         mode: "upi",
@@ -103,10 +105,10 @@ describe("StatementModal", () => {
     fireEvent.change(view.dialog.getByLabelText("Payment mode"), { target: { value: "upi" } });
     fireEvent.change(view.dialog.getByLabelText("Note"), { target: { value: "  part  " } });
     fireEvent.click(view.dialog.getByRole("button", { name: "Record payment" }));
-    expect(view.onPay).toHaveBeenCalledWith({ amount: 20, mode: "upi", note: "part" });
+    expect(view.onPay).toHaveBeenCalledWith({ amountRupees: 20, mode: "upi", note: "part" });
     fireEvent.change(view.dialog.getByLabelText("Note"), { target: { value: "   " } });
     fireEvent.click(view.dialog.getByRole("button", { name: "Record payment" }));
-    expect(view.onPay).toHaveBeenLastCalledWith({ amount: 20, mode: "upi", note: null });
+    expect(view.onPay).toHaveBeenLastCalledWith({ amountRupees: 20, mode: "upi", note: null });
     expect(view.dialog.getByText("Could not record the payment")).toBeTruthy();
     fireEvent.click(screen.getByRole("dialog"));
     expect(view.onClose).not.toHaveBeenCalled();
@@ -117,12 +119,12 @@ describe("StatementModal", () => {
 
   it("falls back when totals, paging, and pay are omitted", () => {
     const view = renderModal(
-      distributor({ outstanding: 0, openingBalance: 0, transactions: undefined }),
+      distributor({ outstandingRupees: 0, openingBalanceRupees: 0, transactions: undefined }),
       { canPay: false, purchaseTotal: 12 },
     );
     expect(view.dialog.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(view.dialog.getByText("₹12.00")).toBeTruthy();
-    const credit = renderModal(distributor({ outstanding: -20 }), { saving: true });
+    const credit = renderModal(distributor({ outstandingRupees: -20 }), { saving: true });
     fireEvent.change(credit.dialog.getByLabelText("Amount"), { target: { value: "1" } });
     expect(credit.dialog.getByRole("button", { name: "Record payment" })).toHaveProperty(
       "disabled",

@@ -1,0 +1,27 @@
+meta {
+  name: Get rider document
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/documents/pan
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/pdf
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  The bytes belong to the signed-in rider. There is no presigned URL.
+}

@@ -1,0 +1,22 @@
+---
+description: Layered layout and API envelope for pharmacy_crm_server
+globs: apps/pharmacy_crm_server/**/*.java
+alwaysApply: false
+---
+
+# pharmacy_crm_server
+
+One deployable. Package `in.medmate.pharmacy`. Do not add a Maven module. Do not import `in.medmate.pharmacy_server`.
+
+Layers, top to bottom. A package may use packages below it and `shared`.
+
+- `feature` maps HTTP to an application input and an output to `ApiResponse`. No repository, no entity, no vendor client.
+- `application` is the use case. `@Transactional` lives here. It may use `domain`, `persistence`, and ports it owns.
+- `domain` is entities and rules. No Spring Web and no repositories.
+- `persistence` is Spring Data. Tenant methods include the pharmacy or account id.
+- `infrastructure` implements ports and security. It does not decide a price or a status.
+- `shared` is the envelope, the principal, and the clock. No business rules.
+
+The pharmacy id comes from `CurrentPrincipal`, never from a JSON body. CRM patients and mobile customers stay different rows. A phone link is the connection, not a merged account.
+
+Schema changes are new Flyway files. `ddl-auto` stays `validate`. Money in JSON is a string at scale 2. "Today" comes from `AppClock` in `Asia/Kolkata`.

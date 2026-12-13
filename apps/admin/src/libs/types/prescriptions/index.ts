@@ -29,4 +29,8 @@ export type StockedMedicine = {
 
 export type DecisionBody =
   | { decision: "reject"; reason: string }
-  | { decision: "approve"; lines: { productId: string; qty: number }[] };
+  | {
+      decision: "approve";
+      expiresOn: string;
+      lines: { productId: string; qty: number }[];
+    };

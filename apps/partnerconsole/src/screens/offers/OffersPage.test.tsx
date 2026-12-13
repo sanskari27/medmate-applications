@@ -32,7 +32,7 @@ const offers = {
       title: "Monsoon Health Sale",
       code: "NAMMA25",
       type: "pct",
-      value: 10,
+      value: "10.00",
       scope: "all",
       target: null,
       active: true,
@@ -43,7 +43,7 @@ const offers = {
       title: "Crocin offer",
       code: "CROCIN5",
       type: "flat",
-      value: 5,
+      value: "5.00",
       scope: "product",
       target: "med-a",
       active: true,
@@ -89,7 +89,7 @@ describe("OffersPage", () => {
   it("shows a percent offer and a single-medicine offer", async () => {
     renderPage(offers, ["offers:read", "offers:create", "offers:update", "offers:delete"]);
     expect(await screen.findByText("NAMMA25")).toBeTruthy();
-    expect(screen.getByText("10% OFF")).toBeTruthy();
+    expect(screen.getByText("10.00% OFF")).toBeTruthy();
     expect(screen.getByText("all products")).toBeTruthy();
     expect(screen.getByText("1 product")).toBeTruthy();
   });

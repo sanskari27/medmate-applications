@@ -36,10 +36,7 @@ export const prepService = {
     return request<void>(`/api/v1/inventory-prep/${id}`, { method: "DELETE" });
   },
   exportCsv(id: string) {
-    return request<string>(`/api/v1/inventory-prep/${id}/export`, {
-      method: "POST",
-      responseType: "text",
-    });
+    return request<string>(`/api/v1/inventory-prep/${id}/export`, { responseType: "text" });
   },
   search(q: string) {
     return request<SearchResponse>("/api/search", { params: { q, limit: 20 } });

@@ -1,0 +1,25 @@
+meta {
+  name: Unknown report
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/reports/balance-sheet
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 404
+  res.body.success: eq false
+  res.body.message: eq This report is not available.
+}

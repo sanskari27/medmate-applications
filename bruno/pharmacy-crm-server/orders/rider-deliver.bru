@@ -1,0 +1,25 @@
+meta {
+  name: Rider deliver
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/orders/{{orderId}}/deliver
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Delivery OTP is 4 digits and locks after 5 failures.
+  COD cannot become DELIVERED until payment_status is PAID.
+  On DELIVERED the rider earn is credited once and the rider is no longer busy.
+}

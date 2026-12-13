@@ -1,15 +1,15 @@
 import { apiBaseUrl } from "@/config/env";
 
-export function supportSocketUrl(): string {
+export function supportSocketUrl(accessToken?: string): string {
   const base = apiBaseUrl();
-  if (!base) {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    return `${protocol}//${window.location.host}/support/stream`;
-  }
-  const url = new URL(base);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  const url = base
+    ? new URL(base)
+    : new URL(`${window.location.protocol}//${window.location.host}`);
+  if (url.protocol === "https:") url.protocol = "wss:";
+  if (url.protocol === "http:") url.protocol = "ws:";
   url.pathname = "/support/stream";
   url.search = "";
   url.hash = "";
+  if (accessToken) url.searchParams.set("accessToken", accessToken);
   return url.toString();
 }

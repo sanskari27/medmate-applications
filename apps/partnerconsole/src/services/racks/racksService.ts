@@ -1,18 +1,30 @@
-import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import { request } from "@/services/http";
 
-export type RackList = { racks: string[]; products: InventoryProduct[] };
+export type RackProduct = {
+  id?: string;
+  productId?: string;
+  name: string;
+  rack: string | null;
+};
+
+export type RackPage = {
+  racks: string[];
+  products?: RackProduct[];
+  page: number;
+  size: number;
+  total: number;
+};
 
 export function listRacks() {
-  return request<RackList>("/pharmacy/racks");
+  return request<RackPage>("/pharmacy/racks");
 }
 
 export function createRack(rack: string) {
-  return request<RackList>("/pharmacy/racks", { method: "POST", body: { rack } });
+  return request<RackPage>("/pharmacy/racks", { method: "POST", body: { rack } });
 }
 
 export function bulkAssignLocations(ids: string[], rack: string) {
-  return request<RackList>("/pharmacy/inventory/location/bulk", {
+  return request<RackPage>("/pharmacy/inventory/location/bulk", {
     method: "POST",
     body: { ids, rack },
   });

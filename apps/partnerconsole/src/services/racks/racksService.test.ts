@@ -46,9 +46,9 @@ describe("listRacks", () => {
     authed();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ racks: [], products: [] })),
+      vi.fn(async () => json({ racks: [], page: 1, size: 25, total: 0 })),
     );
-    await expect(listRacks()).resolves.toEqual({ racks: [], products: [] });
+    await expect(listRacks()).resolves.toEqual({ racks: [], page: 1, size: 25, total: 0 });
   });
 
   it("throws the problem detail when the server rejects the call", async () => {

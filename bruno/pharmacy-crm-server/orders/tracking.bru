@@ -1,0 +1,24 @@
+meta {
+  name: Track order
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/orders/{{orderId}}/tracking
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Full snapshot, including the last rider location when one is stored. No websocket.
+  shortcut: a socket can replace polling when the rider app cannot poll.
+}

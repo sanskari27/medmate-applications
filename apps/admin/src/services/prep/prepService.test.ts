@@ -46,4 +46,21 @@ describe("prepService", () => {
     await prepService.remove("list-1");
     expect(methods).toEqual(["PATCH", "DELETE"]);
   });
+
+  it("exports csv with GET", async () => {
+    const methods: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = input instanceof Request ? input : new Request(input);
+        methods.push(next.method);
+        return new Response("a,b\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }),
+    );
+    await expect(prepService.exportCsv("list-1")).resolves.toContain("a,b");
+    expect(methods).toEqual(["GET"]);
+  });
 });

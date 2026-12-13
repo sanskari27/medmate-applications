@@ -1,0 +1,38 @@
+meta {
+  name: Save work rates
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{baseUrl}}/api/v1/admin/rider-work-rates
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "perOrderRupees": "20.00",
+    "perKmRupees": "4.00",
+    "dailyBonuses": [
+      {
+        "orderCount": 5,
+        "bonusRupees": "50.00"
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.perOrderRupees: eq 20.00
+}

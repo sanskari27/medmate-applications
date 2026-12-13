@@ -1,10 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit";
-import type { OnlineOrder, OnlineOrderList } from "@/libs/utils/onlineOrdersUtils/types";
+import type { OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 import { idle, type AsyncState } from "@/libs/types/asyncState";
 import { bindOnlineOrders } from "./onlineOrdersThunks";
 
 export type OnlineOrdersState = {
-  list: AsyncState<OnlineOrderList>;
+  list: AsyncState<OnlineOrder[]>;
   detail: AsyncState<OnlineOrder>;
   detailId: string | null;
   save: AsyncState<null>;

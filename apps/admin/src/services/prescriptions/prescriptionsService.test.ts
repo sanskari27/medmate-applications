@@ -31,4 +31,22 @@ describe("prescriptionsService", () => {
       status: 403,
     });
   });
+
+  it("decides an upload and reads its file", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = input instanceof Request ? input : new Request(input);
+        urls.push(`${next.method} ${next.url}`);
+        return json({});
+      }),
+    );
+    await prescriptionsService.decide("rx-1", { decision: "reject", reason: "Blurry" });
+    await prescriptionsService.readFile("rx-1");
+    expect(urls[0]).toContain("POST");
+    expect(urls[0]).toContain("/api/v1/prescription-uploads/rx-1/decision");
+    expect(urls[1]).toContain("/api/v1/prescription-uploads/rx-1/file");
+    expect(urls.join(" ")).not.toContain("/medicines");
+  });
 });

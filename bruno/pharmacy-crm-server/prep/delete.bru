@@ -1,0 +1,23 @@
+meta {
+  name: Delete prep sheet
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/inventory-prep/{{listId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 204
+}

@@ -1,0 +1,37 @@
+meta {
+  name: Create case
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/support/cases
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "kind": "ticket",
+    "subject": "GST rate",
+    "category": "Billing",
+    "details": "One line is wrong.",
+    "orderId": "ORD-1",
+    "billNumber": "BILL-9"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.status: eq waiting
+}

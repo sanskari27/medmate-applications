@@ -1,0 +1,23 @@
+meta {
+  name: List my orders
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/customer/orders
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Newest first, at most 100. An approved unexpired upload moves PRESCRIPTION_PENDING to CONFIRMATION_PENDING.
+}

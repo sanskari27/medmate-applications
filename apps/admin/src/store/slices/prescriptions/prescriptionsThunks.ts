@@ -10,16 +10,6 @@ export const fetchPrescriptions = loadThunk(
   (status: PrescriptionStatus | "all") => prescriptionsService.list(status),
   "Could not load prescriptions",
 );
-export const fetchPrescription = loadThunk(
-  "prescriptions/fetchOne",
-  (id: string) => prescriptionsService.detail(id),
-  "Could not load this prescription",
-);
-export const searchPrescriptionMedicines = loadThunk(
-  "prescriptions/search",
-  (q: string) => prescriptionsService.searchMedicines(q),
-  "Could not search medicines",
-);
 export const decidePrescription = createAsyncThunk(
   "prescriptions/decide",
   async (arg: { id: string; body: DecisionBody }, api) => {

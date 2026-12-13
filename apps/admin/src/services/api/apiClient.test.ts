@@ -357,6 +357,129 @@ describe("request", () => {
     makeStore();
     await expect(request("/ping")).rejects.toMatchObject({ status: 0, detail: "" });
   });
+
+  it("unwraps a success envelope and reads an ApiResponse or problem sentence", async () => {
+    let attempts = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = asRequest(input);
+        if (next.url.includes("/auth/refresh")) {
+          return json({ success: true, data: rotated, message: null, code: null });
+        }
+        if (next.url.includes("/ping")) {
+          attempts += 1;
+          if (attempts === 1) return json({ title: "Unauthorized" }, 401);
+          return json({ success: true, data: { ok: true }, message: "Saved", code: null });
+        }
+        if (next.url.includes("/closed")) {
+          return json(
+            { success: false, data: null, message: "Closed for the day", code: "CLOSED" },
+            400,
+          );
+        }
+        if (next.url.includes("/still-closed")) {
+          return json(
+            { success: false, data: null, message: "Closed for the day", code: "CLOSED" },
+            200,
+          );
+        }
+        if (next.url.includes("/problem")) {
+          return json({ title: "Bad Request", detail: "Code was not accepted" }, 400);
+        }
+        if (next.url.includes("/csv")) {
+          return new Response('{"success":true,"data":"hidden"}', {
+            status: 200,
+            headers: { "content-type": "text/csv;charset=UTF-8" },
+          });
+        }
+        if (next.url.includes("/sheet")) {
+          return new Response("bytes", {
+            status: 200,
+            headers: { "content-type": "application/pdf" },
+          });
+        }
+        return json({ success: true, data: { hidden: true }, message: null, code: null });
+      }),
+    );
+
+    const store = makeStore();
+    await expect(request<{ ok: boolean }>("/ping")).resolves.toEqual({ ok: true });
+    expect(store.getState().auth.session?.accessToken).toBe("next-access");
+    await expect(request("/closed")).rejects.toMatchObject({
+      status: 400,
+      detail: "Closed for the day",
+    });
+    await expect(request("/still-closed")).rejects.toMatchObject({
+      status: 200,
+      detail: "Closed for the day",
+    });
+    await expect(request("/problem")).rejects.toMatchObject({
+      status: 400,
+      detail: "Code was not accepted",
+    });
+    await expect(request("/csv")).resolves.toBe('{"success":true,"data":"hidden"}');
+    const sheet = await request<Blob>("/sheet");
+    // Node 22 fetch returns its Blob, which is not jsdom's Blob.
+    expect(sheet.type).toBe("application/pdf");
+    expect(await sheet.text()).toBe("bytes");
+    await expect(request("/export", { responseType: "text" })).resolves.toContain('"success":true');
+    const photo = await request<Blob>("/photo", { responseType: "blob" });
+    expect(await photo.text()).toContain('"success":true');
+  });
+
+  it("keeps non-envelope JSON and raw media types", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = asRequest(input).url;
+        if (url.includes("/bare")) return json({ success: true });
+        if (url.includes("/flag")) return json({ success: false, message: "Not an envelope" });
+        if (url.includes("/array")) return json([], 400);
+        if (url.includes("/null-body")) return json(null, 400);
+        if (url.includes("/blank-message")) {
+          return json({ success: false, data: null, message: "", code: "CLOSED" });
+        }
+        if (url.includes("/csv-alt")) {
+          return new Response("a,b", {
+            status: 200,
+            headers: { "content-type": "application/csv" },
+          });
+        }
+        if (url.includes("/png")) {
+          return new Response("img", { status: 200, headers: { "content-type": "image/png" } });
+        }
+        if (url.includes("/audio")) {
+          return new Response("snd", { status: 200, headers: { "content-type": "audio/mpeg" } });
+        }
+        if (url.includes("/video")) {
+          return new Response("vid", { status: 200, headers: { "content-type": "video/mp4" } });
+        }
+        if (url.includes("/bin")) {
+          return new Response("bin", {
+            status: 200,
+            headers: { "content-type": "application/octet-stream" },
+          });
+        }
+        return new Response(new Uint8Array([123, 34, 111, 107, 34, 58, 116, 114, 117, 101, 125]));
+      }),
+    );
+    makeStore();
+    await expect(request("/bare")).resolves.toEqual({ success: true });
+    await expect(request("/flag")).resolves.toEqual({
+      success: false,
+      message: "Not an envelope",
+    });
+    await expect(request("/array")).rejects.toMatchObject({ status: 400, detail: "" });
+    await expect(request("/null-body")).rejects.toMatchObject({ status: 400, detail: "" });
+    await expect(request("/blank-message")).rejects.toMatchObject({ status: 200, detail: "" });
+    await expect(request("/csv-alt")).resolves.toBe("a,b");
+    await expect(request<Blob>("/png").then((file) => file.text())).resolves.toBe("img");
+    await expect(request<Blob>("/audio").then((file) => file.text())).resolves.toBe("snd");
+    await expect(request<Blob>("/video").then((file) => file.text())).resolves.toBe("vid");
+    await expect(request<Blob>("/bin").then((file) => file.text())).resolves.toBe("bin");
+    await expect(request("/plain")).resolves.toEqual({ ok: true });
+  });
 });
 
 describe("apiBaseUrl", () => {

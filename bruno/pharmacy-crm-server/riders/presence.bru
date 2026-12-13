@@ -1,0 +1,36 @@
+meta {
+  name: Set rider presence
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/rider/presence
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "online": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.online: eq true
+  res.body.data.verificationStatus: eq approved
+}
+
+docs {
+  Online is allowed only when verification is approved and the rider is not busy.
+}

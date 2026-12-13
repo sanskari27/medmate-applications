@@ -1,0 +1,207 @@
+package in.medmate.pharmacy.application.reports;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import in.medmate.pharmacy.domain.expenses.ExpenseRules;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.reports.ReportMoney;
+import in.medmate.pharmacy.persistence.billing.BillLineRepository;
+import in.medmate.pharmacy.persistence.billing.BillRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnLineRepository;
+import in.medmate.pharmacy.persistence.billing.SaleReturnRepository;
+import in.medmate.pharmacy.persistence.crm.CreditRepaymentRepository;
+import in.medmate.pharmacy.persistence.crm.PatientUdhaarRepository;
+import in.medmate.pharmacy.persistence.distributors.DistributorRepository;
+import in.medmate.pharmacy.persistence.distributors.DistributorTransactionRepository;
+import in.medmate.pharmacy.persistence.expenses.ExpenseRepository;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.offers.OfferRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
+import in.medmate.pharmacy.persistence.stock.PurchaseLineRepository;
+import in.medmate.pharmacy.persistence.stock.PurchaseRepository;
+import in.medmate.pharmacy.persistence.stock.PurchaseReturnLineRepository;
+import in.medmate.pharmacy.persistence.stock.PurchaseReturnRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
+import in.medmate.pharmacy.shared.exception.ApiException;
+import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.CurrentPrincipal;
+import in.medmate.pharmacy.shared.security.Principal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+
+class ReportServiceTest {
+
+  private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+  private final BillRepository bills = mock(BillRepository.class);
+  private final BillLineRepository billLines = mock(BillLineRepository.class);
+  private final SaleReturnRepository saleReturns = mock(SaleReturnRepository.class);
+  private final SaleReturnLineRepository saleReturnLines = mock(SaleReturnLineRepository.class);
+  private final PurchaseRepository purchases = mock(PurchaseRepository.class);
+  private final PurchaseLineRepository purchaseLines = mock(PurchaseLineRepository.class);
+  private final PurchaseReturnRepository purchaseReturns = mock(PurchaseReturnRepository.class);
+  private final PurchaseReturnLineRepository purchaseReturnLines =
+      mock(PurchaseReturnLineRepository.class);
+  private final ExpenseRepository expenses = mock(ExpenseRepository.class);
+  private final CreditRepaymentRepository repayments = mock(CreditRepaymentRepository.class);
+  private final DistributorRepository distributors = mock(DistributorRepository.class);
+  private final DistributorTransactionRepository transactions =
+      mock(DistributorTransactionRepository.class);
+  private final InventoryProductRepository products = mock(InventoryProductRepository.class);
+  private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
+  private final OfferRepository offers = mock(OfferRepository.class);
+  private final PatientUdhaarRepository udhaar = mock(PatientUdhaarRepository.class);
+  private final AppClock clock =
+      new AppClock(Clock.fixed(Instant.parse("2026-11-13T08:00:00Z"), ZoneId.of("Asia/Kolkata")));
+  private final ReportService service =
+      new ReportService(
+          pharmacies,
+          bills,
+          billLines,
+          saleReturns,
+          saleReturnLines,
+          purchases,
+          purchaseLines,
+          purchaseReturns,
+          purchaseReturnLines,
+          expenses,
+          repayments,
+          distributors,
+          transactions,
+          products,
+          batches,
+          offers,
+          udhaar,
+          clock);
+  private final UUID pharmacyId = UUID.randomUUID();
+
+  @BeforeEach
+  void emptyBooks() {
+    when(pharmacies.findById(any())).thenReturn(Optional.of(mock(Pharmacy.class)));
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
+    when(billLines.findByPharmacyId(any())).thenReturn(List.of());
+    when(saleReturns.findByPharmacyId(any())).thenReturn(List.of());
+    when(saleReturnLines.findByPharmacyId(any())).thenReturn(List.of());
+    when(purchases.findByPharmacyId(any())).thenReturn(List.of());
+    when(purchaseLines.findByPharmacyId(any())).thenReturn(List.of());
+    when(purchaseReturns.findByPharmacyId(any())).thenReturn(List.of());
+    when(purchaseReturnLines.findByPharmacyId(any())).thenReturn(List.of());
+    when(expenses.findByPharmacyIdOrderBySpentOnDescSeqDesc(any())).thenReturn(List.of());
+    when(repayments.findByPharmacyId(any())).thenReturn(List.of());
+    when(distributors.findByPharmacyIdOrderByCodeNumberAsc(any())).thenReturn(List.of());
+    when(transactions.findByPharmacyId(any())).thenReturn(List.of());
+    when(products.findByPharmacyId(any())).thenReturn(List.of());
+    when(batches.findByPharmacyId(any())).thenReturn(List.of());
+    when(offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(any())).thenReturn(List.of());
+    when(udhaar.findByPharmacyId(any())).thenReturn(List.of());
+  }
+
+  @AfterEach
+  void clear() {
+    CurrentPrincipal.clear();
+  }
+
+  @Test
+  void ownerReadsAndExportsWithoutAKey() {
+    owner();
+    ReportSheet sheet = service.read("sales-summary", null, null);
+    assertThat(sheet.worksheet()).isTrue();
+    assertThat(sheet.disclaimer()).isEqualTo(ReportMoney.DISCLAIMER);
+    assertThat(sheet.from()).hasToString("2026-11-01");
+    assertThat(sheet.to()).hasToString("2026-11-30");
+    assertThat(sheet.label()).isEqualTo("01 Nov 2026 – 30 Nov 2026");
+    assertThat(sheet.asOfToday()).isFalse();
+    assertThat(sheet.note()).isEqualTo("0 bills · 0 units");
+    ReportSheet today = service.read("party-outstanding", "2026-01-01", "2026-01-01");
+    assertThat(today.asOfToday()).isTrue();
+    assertThat(today.label()).isEqualTo("As of today");
+    assertThat(today.from()).hasToString("2026-01-01");
+    String csv = service.export("gstr1", "2026-11-13", "2026-11-13");
+    assertThat(csv).startsWith("HSN,GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
+    assertThat(csv).doesNotContain("worksheet");
+  }
+
+  @Test
+  void staffNeedsTheReportKeyAndExpensesNeedASecondKey() {
+    staff(List.of("reports:read"));
+    assertThat(service.read("gstr1", null, null).id()).isEqualTo("gstr1");
+    assertThatThrownBy(() -> service.export("gstr1", null, null))
+        .isInstanceOf(ApiException.class)
+        .extracting(exception -> ((ApiException) exception).getStatus())
+        .isEqualTo(HttpStatus.FORBIDDEN);
+    assertThatThrownBy(() -> service.read("expense-category", null, null))
+        .hasMessage(ExpenseRules.CANNOT_READ);
+    staff(List.of("reports:read", "expenses:read"));
+    assertThat(service.read("expense-category", null, null).id()).isEqualTo("expense-category");
+    assertThat(service.read("expense-transaction", null, null).id())
+        .isEqualTo("expense-transaction");
+    staff(List.of("reports:export", "expenses:read"));
+    assertThat(service.export("expense-transaction", null, null)).contains("Expense no");
+    staff(List.of());
+    assertThatThrownBy(() -> service.read("gstr1", null, null)).hasMessage(ReportMoney.CANNOT_READ);
+  }
+
+  @Test
+  void homeLoadsWithoutTheReportKey() {
+    new DistributorDues();
+    staff(List.of());
+    ReportHome home = service.home();
+    assertThat(home.distributorRupees()).isZero();
+    assertThat(home.books().bills()).isEmpty();
+    when(pharmacies.findById(any())).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.home()).hasMessage(ReportMoney.PHARMACY_MISSING);
+  }
+
+  @Test
+  void unknownIdMissingPharmacyAndBadRange() {
+    owner();
+    assertThatThrownBy(() -> service.read("balance-sheet", null, null))
+        .hasMessage(ReportMoney.MISSING);
+    when(pharmacies.findById(any())).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.read("gstr1", null, null))
+        .hasMessage(ReportMoney.PHARMACY_MISSING);
+    when(pharmacies.findById(any())).thenReturn(Optional.of(mock(Pharmacy.class)));
+    assertThatThrownBy(() -> service.read("gstr1", "2026-11-30", "2026-11-01"))
+        .hasMessage(ReportMoney.RANGE);
+    CurrentPrincipal.clear();
+    assertThatThrownBy(() -> service.read("gstr1", null, null)).isInstanceOf(ApiException.class);
+  }
+
+  private void owner() {
+    CurrentPrincipal.set(
+        new Principal(
+            UUID.randomUUID(),
+            AccountKind.PHARMACY_OWNER,
+            pharmacyId,
+            false,
+            false,
+            "approved",
+            List.of(),
+            List.of()));
+  }
+
+  private void staff(List<String> keys) {
+    CurrentPrincipal.set(
+        new Principal(
+            UUID.randomUUID(),
+            AccountKind.PHARMACY_STAFF,
+            pharmacyId,
+            false,
+            false,
+            "approved",
+            keys,
+            List.of()));
+  }
+}

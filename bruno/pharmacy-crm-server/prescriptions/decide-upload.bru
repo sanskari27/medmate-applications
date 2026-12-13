@@ -1,0 +1,46 @@
+meta {
+  name: Decide upload
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/prescription-uploads/{{uploadId}}/decision
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{pharmacistToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "approve",
+    "expiresOn": "2027-01-15",
+    "lines": [
+      {
+        "productId": "DRUG1",
+        "qty": 2
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+  res.body.data.status: eq approved
+}
+
+docs {
+  approve needs 1 to 50 catalog medicines that are stocked this month, and an expiry date of today or later.
+  reject needs a reason: { "decision": "reject", "reason": "The scan is unreadable" }.
+  The reviewer account id is stored and is not returned.
+  A second decision is 409.
+}

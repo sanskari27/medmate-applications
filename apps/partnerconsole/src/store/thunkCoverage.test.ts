@@ -2,19 +2,15 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/libs/types";
 import type { ExpenseDraft } from "@/libs/utils/expensesUtils/model";
-import type { DepartmentPayload } from "@/libs/utils/departmentsUtils/model";
 import type { DistributorPayload, PaymentPayload } from "@/libs/utils/distributorsUtils/model";
 import type { OfferPayload } from "@/libs/utils/offersUtils/model";
-import type { WardPayload } from "@/libs/utils/wardsUtils/model";
 import { injectStore } from "@/services/http";
-import type { AdmitBody } from "@/services/wards";
 import type { BillPayload } from "@/services/billing";
 import { sessionStarted } from "@/store/slices/auth/authSlice";
 import { billFailed, prescriptionSet } from "@/store/slices/billing/billingSlice";
 import { postBill } from "@/store/slices/billing/billingThunks";
 import { submitApplication } from "@/store/slices/application/applicationThunks";
 import { pinLogin, setPin, signOutRequest, verifyOtp } from "@/store/slices/auth/authThunks";
-import { createDepartment, updateDepartment } from "@/store/slices/departments/departmentsThunks";
 import {
   createDistributorRequest,
   loadLedger,
@@ -22,7 +18,6 @@ import {
   recordPaymentRequest,
   updateDistributorRequest,
 } from "@/store/slices/distributors/distributorsThunks";
-import { createDoctor, updateDoctor } from "@/store/slices/doctors/doctorsThunks";
 import {
   createEmployee,
   loadEmployeeImage,
@@ -81,14 +76,6 @@ import {
   sendCaseMessageRequest,
 } from "@/store/slices/support/supportThunks";
 import { createStaff, updateStaff } from "@/store/slices/users/usersThunks";
-import {
-  admitPatientRequest,
-  createWardRequest,
-  dischargePatientRequest,
-  loadAdmissions,
-  transferPatientRequest,
-  updateWardRequest,
-} from "@/store/slices/wards/wardsThunks";
 import { rootReducer } from "@/store/rootReducer";
 
 const session: Session = {
@@ -121,15 +108,6 @@ const expense = {
   note: "",
 } satisfies ExpenseDraft;
 
-const department = {
-  name: "ICU",
-  code: "ICU",
-  description: "",
-  parentDepartmentId: null,
-  displayOrder: 1,
-  isActive: true,
-} satisfies DepartmentPayload;
-
 const distributor = {
   name: "MedSupply",
   contactPerson: null,
@@ -141,7 +119,7 @@ const distributor = {
   city: null,
   state: null,
   paymentTerms: "30 days",
-  openingBalance: 0,
+  openingBalanceRupees: 0,
   active: true,
   showInPurchases: true,
 } satisfies DistributorPayload;
@@ -150,48 +128,20 @@ const offer = {
   title: "Ten",
   code: "TEN",
   type: "pct",
-  value: 10,
+  value: "10.00",
   scope: "all",
   target: null,
 } satisfies OfferPayload;
 
-const ward = {
-  name: "General",
-  code: "GEN",
-  floor: null,
-  category: "General",
-  beds: 4,
-  sister: null,
-  dailyRate: "100.00",
-  bedsHeld: 0,
-  underMaintenance: false,
-  maintenanceNote: null,
-} satisfies WardPayload;
-
-const admit = {
-  name: "Ada",
-  uhid: "UH1",
-  phone: null,
-  age: null,
-  gender: "Female",
-  wardId: "w1",
-  bed: "1",
-  doctor: null,
-  diagnosis: null,
-  payerType: "self",
-  insurer: null,
-  policyNo: null,
-} satisfies AdmitBody;
-
-const payment = { amount: 10, mode: "cash", note: null } satisfies PaymentPayload;
+const payment = { amountRupees: 10, mode: "cash", note: null } satisfies PaymentPayload;
 
 const bill = {
   patientName: "Ada",
   patientPhone: "9876543210",
   prescribedBy: "",
   prescriptionNumber: "",
-  payMode: "cash",
-  discount: { type: "none", value: 0 },
+  tender: "cash",
+  discount: { type: "none", value: "0.00" },
   lines: [],
 } satisfies BillPayload;
 
@@ -239,18 +189,6 @@ describe("thunk branches", () => {
   it("saves writes, reloads the list, and keeps a null list when the reload fails", async () => {
     respond("ok");
     const next = boot();
-    expect((await next.dispatch(createDoctor(new FormData()))).meta.requestStatus).toBe(
-      "fulfilled",
-    );
-    expect(
-      (await next.dispatch(updateDoctor({ id: "d1", body: new FormData() }))).meta.requestStatus,
-    ).toBe("fulfilled");
-    expect((await next.dispatch(createDepartment(department))).meta.requestStatus).toBe(
-      "fulfilled",
-    );
-    expect(
-      (await next.dispatch(updateDepartment({ id: "dep", body: department }))).meta.requestStatus,
-    ).toBe("fulfilled");
     expect((await next.dispatch(createDistributorRequest(distributor))).meta.requestStatus).toBe(
       "fulfilled",
     );
@@ -301,8 +239,8 @@ describe("thunk branches", () => {
       (await next.dispatch(createPurchaseReturn({ id: "p1", body: {} }))).meta.requestStatus,
     ).toBe("fulfilled");
     const returned = (await next.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))) as Ran;
-    expect(returned.payload).toBeNull();
-    await next.dispatch(loadSales({ page: 1, size: 25 }));
+    expect(returned.payload).toEqual({ ok: true });
+    await next.dispatch(loadSales());
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-2"));
@@ -394,9 +332,6 @@ describe("thunk branches", () => {
     const placed = (await next.dispatch(placeProduct({ productId: "p1" }))) as Ran;
     expect(placed.meta.requestStatus).toBe("fulfilled");
     respond("read-fail");
-    const reloaded = (await next.dispatch(createDoctor(new FormData()))) as Ran;
-    expect(reloaded.meta.requestStatus).toBe("fulfilled");
-    expect(reloaded.payload).toBeNull();
     const purchaseReload = (await next.dispatch(createPurchaseRequest({}))) as Ran;
     expect(purchaseReload.payload).toBeNull();
     const saleReload = (await next.dispatch(
@@ -409,13 +344,6 @@ describe("thunk branches", () => {
     expect(locationReload.payload).toBeNull();
     const placeReload = (await next.dispatch(placeProduct({ productId: "p1", rack: "B2" }))) as Ran;
     expect(placeReload.payload).toBeNull();
-    expect(
-      (await next.dispatch(updateDoctor({ id: "d1", body: new FormData() }))).payload,
-    ).toBeNull();
-    expect((await next.dispatch(createDepartment(department))).payload).toBeNull();
-    expect(
-      (await next.dispatch(updateDepartment({ id: "dep", body: department }))).payload,
-    ).toBeNull();
     expect((await next.dispatch(createDistributorRequest(distributor))).payload).toBeNull();
     expect(
       (await next.dispatch(updateDistributorRequest({ code: "MED", body: distributor }))).payload,
@@ -489,25 +417,6 @@ describe("thunk branches", () => {
     expect((await next.dispatch(saveInvoiceSettings(new FormData()))).meta.requestStatus).toBe(
       "fulfilled",
     );
-    expect((await next.dispatch(loadAdmissions())).meta.requestStatus).toBe("fulfilled");
-    expect((await next.dispatch(createWardRequest(ward))).meta.requestStatus).toBe("fulfilled");
-    expect(
-      (await next.dispatch(updateWardRequest({ id: "w1", body: { name: "ICU" } }))).meta
-        .requestStatus,
-    ).toBe("fulfilled");
-    expect((await next.dispatch(admitPatientRequest(admit))).meta.requestStatus).toBe("fulfilled");
-    expect(
-      (await next.dispatch(transferPatientRequest({ id: "a1", wardId: "w1", bed: "2" }))).meta
-        .requestStatus,
-    ).toBe("fulfilled");
-    expect(
-      (await next.dispatch(dischargePatientRequest({ id: "a1", payMode: null }))).meta
-        .requestStatus,
-    ).toBe("fulfilled");
-    expect(
-      (await next.dispatch(dischargePatientRequest({ id: "a1", payMode: "cash" }))).meta
-        .requestStatus,
-    ).toBe("fulfilled");
     expect(
       (await next.dispatch(recordPaymentRequest({ code: "MED", body: payment }))).meta
         .requestStatus,
@@ -597,18 +506,6 @@ describe("thunk branches", () => {
 
     respond("fail");
     const failed = boot();
-    expect((await failed.dispatch(createDoctor(new FormData()))).meta.requestStatus).toBe(
-      "rejected",
-    );
-    expect(
-      (await failed.dispatch(updateDoctor({ id: "d1", body: new FormData() }))).meta.requestStatus,
-    ).toBe("rejected");
-    expect((await failed.dispatch(createDepartment(department))).meta.requestStatus).toBe(
-      "rejected",
-    );
-    expect(
-      (await failed.dispatch(updateDepartment({ id: "dep", body: department }))).meta.requestStatus,
-    ).toBe("rejected");
     expect((await failed.dispatch(createDistributorRequest(distributor))).meta.requestStatus).toBe(
       "rejected",
     );
@@ -670,9 +567,7 @@ describe("thunk branches", () => {
     expect((await failed.dispatch(validateMedicinesRequest({ ids: [] }))).meta.requestStatus).toBe(
       "rejected",
     );
-    expect((await failed.dispatch(loadSales({ page: 1, size: 25 }))).meta.requestStatus).toBe(
-      "rejected",
-    );
+    expect((await failed.dispatch(loadSales())).meta.requestStatus).toBe("rejected");
     expect((await failed.dispatch(readSaleDetail("sale-1"))).meta.requestStatus).toBe("rejected");
     expect(
       (await failed.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))).meta.requestStatus,
@@ -744,20 +639,6 @@ describe("thunk branches", () => {
     expect((await failed.dispatch(saveInvoiceSettings(new FormData()))).meta.requestStatus).toBe(
       "rejected",
     );
-    expect((await failed.dispatch(loadAdmissions())).meta.requestStatus).toBe("rejected");
-    expect((await failed.dispatch(createWardRequest(ward))).meta.requestStatus).toBe("rejected");
-    expect(
-      (await failed.dispatch(updateWardRequest({ id: "w1", body: ward }))).meta.requestStatus,
-    ).toBe("rejected");
-    expect((await failed.dispatch(admitPatientRequest(admit))).meta.requestStatus).toBe("rejected");
-    expect(
-      (await failed.dispatch(transferPatientRequest({ id: "a1", wardId: "w1", bed: "2" }))).meta
-        .requestStatus,
-    ).toBe("rejected");
-    expect(
-      (await failed.dispatch(dischargePatientRequest({ id: "a1", payMode: "upi" }))).meta
-        .requestStatus,
-    ).toBe("rejected");
     expect(
       (await failed.dispatch(loadStatement({ code: "MED", page: 1, size: 25 }))).meta.requestStatus,
     ).toBe("rejected");

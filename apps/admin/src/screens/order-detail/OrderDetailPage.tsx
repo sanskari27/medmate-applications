@@ -214,7 +214,7 @@ function ParcelPreview({
 function feeRows(order: OrderDetail) {
   return [
     ["Merchandise", order.merchandise],
-    ["Delivery", order.delivery],
+    ["Delivery", order.deliveryFee ?? order.delivery],
     ["Discount", order.discount],
     ["Tax", order.taxTotal],
     ["Platform fee", order.platformFee],
