@@ -265,7 +265,7 @@ fi
 if [[ "$clone" == 1 ]]; then
   require_ident "Production database" "$app_db"
   if [[ "$local_port" != "5433" || "$local_db" != "pharmacy_server" ]]; then
-    echo "Clone only replaces pharmacy_server on Podman Postgres at localhost:5433. It does not drop any database." >&2
+    echo "Clone only replaces pharmacy_server on Docker Postgres at localhost:5433. It does not drop any database." >&2
     exit 1
   fi
   echo "Replacing data inside pharmacy_server on ${local_host}:${local_port}. No database is dropped."
