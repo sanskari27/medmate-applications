@@ -168,7 +168,7 @@ class InsightServiceTest {
                   index == 4 ? "  " : "retail",
                   null,
                   index == 0,
-                  false,
+                  index == 1,
                   false,
                   created,
                   index == 5 ? created.minusSeconds(1) : created.plus(index, ChronoUnit.DAYS))));
@@ -205,6 +205,7 @@ class InsightServiceTest {
     assertThat(fleet.board().byType()).extracting(InsightHome.Slice::label).contains("Unknown");
     assertThat(fleet.board().daysToSubmit()).isEqualTo("2");
     assertThat(fleet.board().onlineOrders()).isEqualTo(1);
+    assertThat(fleet.board().kiosk()).isEqualTo(1);
     assertThat(fleet.board().quiet()).isNotEmpty();
 
     List<Row> quiet = new ArrayList<>();
@@ -226,6 +227,40 @@ class InsightServiceTest {
     assertThat(capped.board().quiet()).hasSize(5);
     assertThat(capped.board().payable()).hasSize(5);
     assertThat(capped.board().tickets()).hasSize(5);
+
+    Fleet odd =
+        InsightHome.fleet(
+            List.of(
+                new Row(
+                    id(1),
+                    "Odd",
+                    "approved",
+                    SOLD_AT,
+                    0,
+                    new BigDecimal("-1.00"),
+                    false,
+                    false,
+                    new Profile(
+                        "Pune",
+                        "retail",
+                        "gst",
+                        false,
+                        false,
+                        false,
+                        created,
+                        created.plus(1, ChronoUnit.DAYS))),
+                new Row(
+                    id(2),
+                    "Open",
+                    "approved",
+                    SOLD_AT,
+                    0,
+                    new BigDecimal("0.00"),
+                    false,
+                    false,
+                    new Profile("Pune", "retail", "gst", false, false, false, created, null))));
+    assertThat(odd.board().daysToSubmit()).isEqualTo("1");
+    assertThat(odd.board().payable()).isEmpty();
   }
 
   @Test

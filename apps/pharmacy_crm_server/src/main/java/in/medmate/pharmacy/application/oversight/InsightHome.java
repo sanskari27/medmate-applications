@@ -169,10 +169,14 @@ public final class InsightHome {
     }
     List<Rank> payable = new ArrayList<>();
     for (Row row : ordered) {
-      if (payable.size() == 5 || row.payable() == null || row.payable().signum() <= 0) {
+      if (payable.size() == 5) {
+        break;
+      }
+      BigDecimal amount = money(row.payable());
+      if (amount.signum() <= 0) {
         continue;
       }
-      payable.add(new Rank(row.pharmacyId(), row.name(), ReportMoney.text(row.payable())));
+      payable.add(new Rank(row.pharmacyId(), row.name(), ReportMoney.text(amount)));
     }
     ticketRows.sort(
         Comparator.comparingLong(Row::openSupportCases).reversed().thenComparing(Row::pharmacyId));
