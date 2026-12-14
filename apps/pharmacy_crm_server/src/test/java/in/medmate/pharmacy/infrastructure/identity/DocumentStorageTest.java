@@ -25,9 +25,11 @@ class DocumentStorageTest {
     UUID pharmacyId = UUID.fromString("6c318588-e3db-46a4-8cd2-09a586221080");
     String slot = "coupon-b97e7da5303e4c5a9658115c91bd1d40";
     DocumentStore store =
-        S3StorageClients.open(new UploadProperties("", null, null, null, null, null, null, null));
+        new DocumentStorageConfig()
+            .documentStore(new UploadProperties("", null, null, null, null, null, null, null));
 
     assertThat(store).isInstanceOf(MemoryDocumentStore.class);
+    store.close();
     String key = store.put(pharmacyId, slot, new byte[] {1, 2}, "image/png");
     assertThat(store.get(key)).contains(new byte[] {1, 2});
     assertThat(store.url(key)).isEqualTo("/pharmacies/" + pharmacyId + "/documents/" + slot);
@@ -75,7 +77,9 @@ class DocumentStorageTest {
 
   @Test
   void clientFollowsEachUploadSetting() {
-    assertThat(S3StorageClients.open(null)).isInstanceOf(MemoryDocumentStore.class);
+    DocumentStore memory = S3StorageClients.open(null);
+    assertThat(memory).isInstanceOf(MemoryDocumentStore.class);
+    memory.close();
     open(
         new UploadProperties(
             "pharmacy-crm", "app", null, null, null, "key", "secretsecretsecret", false));
