@@ -69,7 +69,16 @@ public class InsightService {
               open.getOrDefault(id, 0L),
               payable.getOrDefault(id, ReportMoney.ZERO),
               pharmacy.isEInvoicing(),
-              pharmacy.isLooseSelling()));
+              pharmacy.isLooseSelling(),
+              new InsightHome.Profile(
+                  pharmacy.getCity(),
+                  pharmacy.getPharmacyType(),
+                  pharmacy.getRegistrationType(),
+                  pharmacy.isAcceptOnlineOrders(),
+                  pharmacy.isSelfOrderKiosk(),
+                  pharmacy.isLowStockAlerts(),
+                  pharmacy.getCreatedAt(),
+                  pharmacy.getSubmittedAt())));
     }
     return InsightHome.fleet(rows);
   }

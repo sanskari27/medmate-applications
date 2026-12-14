@@ -89,45 +89,36 @@ export type InsightCount = { label: string; count: number };
 
 export type InsightRank = { pharmacyId: string; name: string; value: string };
 
-export type PharmacyFleet = {
+export type InsightQuiet = { pharmacyId: string; name: string };
+
+export type FleetBoard = {
   total: number;
-  status: {
-    approved: number;
-    blocked: number;
-    complianceReview: number;
-    finalReview: number;
-    incomplete: number;
-    rejected: number;
-  };
+  approved: number;
+  pendingCompliance: number;
+  pendingAdmin: number;
+  rejected: number;
+  other: number;
+  onlineOrders: number;
+  kiosk: number;
+  eInvoicing: number;
+  looseSelling: number;
+  lowStockAlerts: number;
+  openSupport: number;
+  dormant: number;
+  daysToSubmit: string | null;
   byStatus: InsightCount[];
   byType: InsightCount[];
   byCity: InsightCount[];
-  byState: InsightCount[];
-  byIndustry: InsightCount[];
   byRegistration: InsightCount[];
-  byBusinessType: InsightCount[];
-  features: {
-    pharmacies: number;
-    onlineOrders: number;
-    kiosk: number;
-    eInvoicing: number;
-    looseSelling: number;
-    lowStockAlerts: number;
-  };
-  timing: { daysToSubmit: string | null; daysToDecision: string | null };
-  dormant: {
-    total: number;
-    pharmacies: { pharmacyId: string; name: string; approvedAt: string }[];
-  };
-  support: { open: number; medianResolveHours: string | null };
-  rankingRange: string;
-  rankings: {
-    sales: InsightRank[];
-    credit: InsightRank[];
-    returns: InsightRank[];
-    expiring: InsightRank[];
-    tickets: InsightRank[];
-  };
+  payable: InsightRank[];
+  tickets: InsightRank[];
+  quiet: InsightQuiet[];
+};
+
+export type PharmacyFleet = {
+  outlets: InsightQuiet[];
+  flagsEnabled: { eInvoicing: number; looseSelling: number; note: string };
+  board: FleetBoard;
 };
 
 export type PharmacyInsights = {

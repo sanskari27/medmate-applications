@@ -71,6 +71,10 @@ export function DashboardPage() {
   const windowMargin = view.window.profit
     ? moneyNumber(view.window.profit.margin)
     : margin(view.window.sales);
+  const billCount = buckets.reduce((sum, bucket) => sum + bucket.cashBills + bucket.udhaarBills, 0);
+  const salesTotal = salesSeries.reduce((sum, value) => sum + value, 0);
+  const cashTotal = buckets.reduce((sum, bucket) => sum + moneyNumber(bucket.cash), 0);
+  const cashShare = salesTotal <= 0 ? 0 : (cashTotal / salesTotal) * 100;
   const sellerMax = Math.max(...topSellers.map((seller) => moneyNumber(seller.amount)), 1);
   const expenseMax = Math.max(...expenseLines.map((line) => moneyNumber(line.amount)), 1);
   const stockMax = Math.max(
@@ -82,7 +86,7 @@ export function DashboardPage() {
   );
 
   return (
-    <Box className="mx-auto flex max-w-[1680px] flex-col gap-4">
+    <Box className="mx-auto flex max-w-[1680px] flex-col gap-2">
       <Box className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-line bg-paper px-5 py-[18px] shadow-sm">
         <Box>
           <Heading level={2} className="text-[23px]">
@@ -111,7 +115,7 @@ export function DashboardPage() {
         </Box>
       </Box>
 
-      <Box className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Box className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
         <Stat
           label="Sales"
           value={inr(view.window.sales.inclusive)}
@@ -135,9 +139,21 @@ export function DashboardPage() {
           hint={`${view.window.purchases.qty} units`}
           series={purchaseSeries}
         />
+        <Stat
+          label="Sales tax"
+          value={inr(view.window.sales.tax)}
+          hint={inr(view.window.sales.taxable)}
+        />
+        <Stat label="COGS" value={inr(view.window.sales.cogs)} hint={`${billCount} bills`} />
+        <Stat label="Cash share" value={percent(cashShare)} hint={inr(cashTotal)} />
+        <Stat
+          label="Returns"
+          value={inr(view.window.returns ?? "0.00")}
+          hint={inr(view.today.averageBill ?? "0.00")}
+        />
       </Box>
 
-      <Box className="grid gap-3 xl:grid-cols-[1.4fr_1fr]">
+      <Box className="grid gap-2 xl:grid-cols-[1.4fr_1fr]">
         <Panel
           title="Sales and purchases"
           hint="Inclusive sales against purchase cost in this range"
@@ -160,21 +176,10 @@ export function DashboardPage() {
         </Panel>
       </Box>
 
-      <Box className="grid gap-3 xl:grid-cols-[1.4fr_1fr]">
-        <Panel title="Tender over time" hint="Cash against udhaar for each day or month">
-          <SalesChart
-            kind="group"
-            format={inr}
-            slices={tenderSlices(buckets)}
-            buckets={tenderBuckets(buckets)}
-          />
-        </Panel>
+      <Box className="grid gap-2 xl:grid-cols-[1.2fr_1fr_1fr]">
         <Panel title="Collections" hint="Payments and udhaar repayments in this range">
           <SalesChart kind="donut" format={inr} slices={collectionSlices(view)} buckets={[]} />
         </Panel>
-      </Box>
-
-      <Box className="grid gap-3 xl:grid-cols-2">
         <Panel title="Expenses" hint="Largest categories in this range">
           {expenseLines.length === 0 ? (
             <Text className="text-[13px] text-muted">No expenses in this range</Text>
@@ -336,7 +341,7 @@ function collectionSlices(view: DashboardSnapshot) {
 
 function Panel({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <Box className="rounded-lg border border-line bg-paper px-4 py-4 shadow-sm">
+    <Box className="rounded-lg border border-line bg-paper px-3 py-2.5 shadow-sm">
       <Heading level={3} className="text-[15px]">
         {title}
       </Heading>
@@ -361,7 +366,7 @@ function Stat({
   return (
     <Box className="rounded-lg border border-line bg-paper px-4 py-3 shadow-sm">
       <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-      <Text className="mt-1 font-display text-[22px] font-extrabold text-dark tabular-nums">
+      <Text className="mt-0.5 font-display text-[18px] font-extrabold text-dark tabular-nums">
         {value}
       </Text>
       <Text className="text-[12px] text-muted">{hint}</Text>

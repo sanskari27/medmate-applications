@@ -44,40 +44,36 @@ describe("pharmacies slice", () => {
 
   it("stores the fleet the dashboard reads", async () => {
     const fleet = {
-      total: 1,
-      status: {
+      outlets: [],
+      flagsEnabled: { eInvoicing: 0, looseSelling: 0, note: "note" },
+      board: {
+        total: 1,
         approved: 1,
-        blocked: 0,
-        complianceReview: 0,
-        finalReview: 0,
-        incomplete: 0,
+        pendingCompliance: 0,
+        pendingAdmin: 0,
         rejected: 0,
-      },
-      byStatus: [],
-      byType: [],
-      byCity: [],
-      byState: [],
-      byIndustry: [],
-      byRegistration: [],
-      byBusinessType: [],
-      features: {
-        pharmacies: 1,
+        other: 0,
         onlineOrders: 0,
         kiosk: 0,
         eInvoicing: 0,
         looseSelling: 0,
         lowStockAlerts: 0,
+        openSupport: 0,
+        dormant: 0,
+        daysToSubmit: null as string | null,
+        byStatus: [],
+        byType: [],
+        byCity: [],
+        byRegistration: [],
+        payable: [],
+        tickets: [],
+        quiet: [],
       },
-      timing: { daysToSubmit: null, daysToDecision: null },
-      dormant: { total: 0, pharmacies: [] },
-      support: { open: 0, medianResolveHours: null },
-      rankingRange: "30d",
-      rankings: { sales: [], credit: [], returns: [], expiring: [], tickets: [] },
     };
     vi.mocked(pharmaciesService.fleet).mockResolvedValue(fleet);
     const store = configureStore({ reducer: { pharmacies: pharmaciesReducer } });
     await store.dispatch(fetchFleet());
-    expect(store.getState().pharmacies.fleet.data?.total).toBe(1);
+    expect(store.getState().pharmacies.fleet.data?.board.total).toBe(1);
     expect(selectFleetStats(store.getState())).toMatchObject({
       total: "1",
       daysToSubmit: "—",
@@ -85,14 +81,12 @@ describe("pharmacies slice", () => {
     });
     vi.mocked(pharmaciesService.fleet).mockResolvedValue({
       ...fleet,
-      timing: { daysToSubmit: "3", daysToDecision: "4" },
-      support: { open: 1, medianResolveHours: "5" },
+      board: { ...fleet.board, daysToSubmit: "3", openSupport: 1 },
     });
     await store.dispatch(fetchFleet());
     expect(selectFleetStats(store.getState())).toMatchObject({
       daysToSubmit: "3 days",
-      daysToDecision: "4 days",
-      medianResolve: "5 hours",
+      openSupport: "1",
     });
   });
 

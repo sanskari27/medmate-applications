@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import in.medmate.pharmacy.application.dashboard.DashboardHome.Snapshot;
 import in.medmate.pharmacy.application.oversight.InsightHome.Fleet;
 import in.medmate.pharmacy.application.oversight.InsightHome.Outlet;
+import in.medmate.pharmacy.application.oversight.InsightHome.Profile;
 import in.medmate.pharmacy.application.oversight.InsightHome.Row;
 import in.medmate.pharmacy.application.reports.ReportBooks;
 import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
@@ -31,6 +32,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -132,6 +135,97 @@ class InsightServiceTest {
     assertThat(beta.openSupportCases()).isEqualTo(2);
     assertThat(fleet.flagsEnabled().eInvoicing()).isEqualTo(1);
     assertThat(fleet.flagsEnabled().looseSelling()).isEqualTo(1);
+    assertThat(fleet.board().total()).isEqualTo(2);
+    assertThat(fleet.board().approved()).isEqualTo(1);
+    assertThat(fleet.board().other()).isEqualTo(1);
+    assertThat(fleet.board().payable())
+        .extracting(InsightHome.Rank::value)
+        .containsExactly("40.00");
+    assertThat(fleet.board().tickets()).extracting(InsightHome.Rank::value).containsExactly("2");
+    assertThat(fleet.board().daysToSubmit()).isNull();
+  }
+
+  @Test
+  void boardFoldsSlicesAndCapsQuietOutlets() {
+    Instant created = Instant.parse("2026-01-01T00:00:00Z");
+    List<Row> rows = new ArrayList<>();
+    String[] statuses = {
+      "approved", "pending_compliance", "pending_admin", "rejected", "incomplete", null
+    };
+    for (int index = 0; index < statuses.length; index++) {
+      rows.add(
+          new Row(
+              id(index + 1),
+              "N" + index,
+              statuses[index],
+              index == 0 ? null : SOLD_AT,
+              index == 1 ? 3 : 0,
+              index == 2 ? null : new BigDecimal(index == 3 ? "0.00" : "5.00"),
+              false,
+              false,
+              new Profile(
+                  "City" + index,
+                  index == 4 ? "  " : "retail",
+                  null,
+                  index == 0,
+                  false,
+                  false,
+                  created,
+                  index == 5 ? created.minusSeconds(1) : created.plus(index, ChronoUnit.DAYS))));
+    }
+    rows.add(
+        new Row(
+            id(7),
+            "Late",
+            "approved",
+            SOLD_AT,
+            0,
+            new BigDecimal("8.00"),
+            false,
+            false,
+            new Profile(
+                "City6",
+                "retail",
+                null,
+                false,
+                false,
+                false,
+                created,
+                created.plus(8, ChronoUnit.DAYS))));
+    rows.add(
+        new Row(id(8), "Bare", "approved", null, 0, new BigDecimal("1.00"), false, false, null));
+    Fleet fleet = InsightHome.fleet(rows);
+    assertThat(fleet.board().approved()).isEqualTo(3);
+    assertThat(fleet.board().pendingCompliance()).isEqualTo(1);
+    assertThat(fleet.board().pendingAdmin()).isEqualTo(1);
+    assertThat(fleet.board().rejected()).isEqualTo(1);
+    assertThat(fleet.board().other()).isEqualTo(2);
+    assertThat(fleet.board().byCity()).hasSize(6);
+    assertThat(fleet.board().byCity().get(5).label()).isEqualTo("Other");
+    assertThat(fleet.board().byType()).extracting(InsightHome.Slice::label).contains("Unknown");
+    assertThat(fleet.board().daysToSubmit()).isEqualTo("2");
+    assertThat(fleet.board().onlineOrders()).isEqualTo(1);
+    assertThat(fleet.board().quiet()).isNotEmpty();
+
+    List<Row> quiet = new ArrayList<>();
+    for (int index = 0; index < 6; index++) {
+      quiet.add(
+          new Row(
+              id(index + 1),
+              "Q" + index,
+              "approved",
+              null,
+              1,
+              new BigDecimal("9.00"),
+              false,
+              false,
+              profile("Pune")));
+    }
+    Fleet capped = InsightHome.fleet(quiet);
+    assertThat(capped.board().dormant()).isEqualTo(6);
+    assertThat(capped.board().quiet()).hasSize(5);
+    assertThat(capped.board().payable()).hasSize(5);
+    assertThat(capped.board().tickets()).hasSize(5);
   }
 
   @Test
@@ -144,7 +238,15 @@ class InsightServiceTest {
   }
 
   private static Row row(UUID id, BigDecimal payable) {
-    return new Row(id, "Outlet", "approved", null, 0, payable, false, false);
+    return new Row(id, "Outlet", "approved", null, 0, payable, false, false, profile("Pune"));
+  }
+
+  private static Profile profile(String city) {
+    return new Profile(city, "retail", "gst", false, false, true, null, null);
+  }
+
+  private static UUID id(int index) {
+    return UUID.fromString("00000000-0000-4000-8000-00000000000" + index);
   }
 
   private static Pharmacy pharmacy(

@@ -1,65 +1,83 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Session } from "@/libs/types";
 import { createAppStore } from "@/store";
+import { sessionStarted } from "@/store/slices/auth";
 import { DashboardPage } from "./DashboardPage";
 
-const emptyLists = {
-  byStatus: [] as { label: string; count: number }[],
-  byType: [],
-  byCity: [],
-  byState: [],
-  byIndustry: [],
-  byRegistration: [],
-  byBusinessType: [],
-};
+const session = (accountType: "admin" | "staff", subtypes: string[]): Session => ({
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresIn: 900,
+  account: {
+    id: "account-id",
+    accountType,
+    phone: "+919876543210",
+    displayName: "Ada",
+    pharmacyId: null,
+    pharmacyRole: null,
+    verificationStatus: "approved",
+    rejection: null,
+    subtypes,
+    permissions: [],
+    pinSetupRequired: false,
+  },
+});
 
 function fleet(filled: boolean) {
   const count = filled ? [{ label: "Approved", count: 1 }] : [];
   const rank = filled ? [{ pharmacyId: "p1", name: "Care", value: "10" }] : [];
   return {
-    total: 1,
-    status: {
-      approved: 1,
-      blocked: 0,
-      complianceReview: 0,
-      finalReview: 0,
-      incomplete: 0,
+    outlets: [],
+    flagsEnabled: { eInvoicing: 0, looseSelling: 0, note: "note" },
+    board: {
+      total: 1,
+      approved: filled ? 1 : 0,
+      pendingCompliance: 0,
+      pendingAdmin: 0,
       rejected: 0,
-    },
-    ...emptyLists,
-    byStatus: count,
-    byType: count,
-    byCity: count,
-    byState: count,
-    byIndustry: count,
-    byRegistration: count,
-    byBusinessType: count,
-    features: {
-      pharmacies: 1,
+      other: 0,
       onlineOrders: 0,
       kiosk: 0,
       eInvoicing: 0,
       looseSelling: 0,
       lowStockAlerts: 0,
-    },
-    timing: { daysToSubmit: null, daysToDecision: null },
-    dormant: {
-      total: filled ? 1 : 0,
-      pharmacies: filled ? [{ pharmacyId: "p1", name: "Care", approvedAt: "2026-01-01" }] : [],
-    },
-    support: { open: 0, medianResolveHours: null },
-    rankingRange: "30d",
-    rankings: {
-      sales: rank,
-      credit: rank,
-      returns: rank,
-      expiring: rank,
+      openSupport: 0,
+      dormant: filled ? 1 : 0,
+      daysToSubmit: null,
+      byStatus: count,
+      byType: count,
+      byCity: count,
+      byRegistration: count,
+      payable: rank,
       tickets: rank,
+      quiet: filled ? [{ pharmacyId: "p1", name: "Care" }] : [],
     },
   };
 }
+
+function renderPage(accountType: "admin" | "staff", subtypes: string[], body: unknown) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })),
+  );
+  const store = createAppStore();
+  store.dispatch(sessionStarted({ session: session(accountType, subtypes), pinReset: false }));
+  return render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("DashboardPage", () => {
   it("shows the fleet heading and the load failure", async () => {
@@ -79,35 +97,42 @@ describe("DashboardPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists empty and populated fleet sections", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify(fleet(false)), { status: 200 })),
-    );
-    const empty = render(
-      <Provider store={createAppStore()}>
-        <MemoryRouter>
-          <DashboardPage />
-        </MemoryRouter>
-      </Provider>,
-    );
+  it("lists empty and populated fleet sections for an admin", async () => {
+    const empty = renderPage("admin", [], fleet(false));
     expect((await screen.findAllByText("None yet.")).length).toBeGreaterThan(0);
     empty.unmount();
     vi.unstubAllGlobals();
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify(fleet(true)), { status: 200 })),
-    );
-    render(
-      <Provider store={createAppStore()}>
-        <MemoryRouter>
-          <DashboardPage />
-        </MemoryRouter>
-      </Provider>,
-    );
+    renderPage("admin", [], fleet(true));
     expect((await screen.findAllByRole("link", { name: "Care" })).length).toBeGreaterThan(0);
-    expect(screen.getByText("10%")).toBeTruthy();
+    expect(screen.getByText("Highest payable")).toBeTruthy();
+    expect(screen.getByText("Feature adoption")).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("hides money for support staff and shows nothing for an unknown subtype", async () => {
+    const support = renderPage("staff", ["support"], fleet(true));
+    expect(await screen.findByText("Most open tickets")).toBeTruthy();
+    expect(screen.queryByText("Highest payable")).toBeNull();
+    expect(screen.queryByText("Feature adoption")).toBeNull();
+    support.unmount();
+    vi.unstubAllGlobals();
+
+    const compliance = renderPage("staff", ["compliance"], fleet(true));
+    expect(await screen.findByText("Registration")).toBeTruthy();
+    expect(screen.queryByText("Feature adoption")).toBeNull();
+    compliance.unmount();
+    vi.unstubAllGlobals();
+
+    const sales = renderPage("staff", ["sales"], fleet(true));
+    expect(await screen.findByText("City")).toBeTruthy();
+    expect(screen.queryByText("Highest payable")).toBeNull();
+    expect(screen.queryByText("Approved with no sale since approval")).toBeNull();
+    sales.unmount();
+    vi.unstubAllGlobals();
+
+    renderPage("staff", ["other"], fleet(true));
+    expect(await screen.findByText("No fleet stats for this role.")).toBeTruthy();
     vi.unstubAllGlobals();
   });
 });
