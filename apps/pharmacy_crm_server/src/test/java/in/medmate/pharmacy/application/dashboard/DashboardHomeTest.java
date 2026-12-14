@@ -291,7 +291,10 @@ class DashboardHomeTest {
                 List.of(),
                 List.of(),
                 List.of(),
-                List.of(expense("2026-12-13", "  ", "3.00"), expense("2026-12-13", "Rent", "1.00")),
+                List.of(
+                    expense("2026-12-13", "  ", "2.00"),
+                    expense("2026-12-13", null, "1.00"),
+                    expense("2026-12-13", "Rent", "1.00")),
                 List.of(
                     new Repayment(
                         "CR", "1", instant("2026-12-13"), TODAY, new BigDecimal("1.50"), "cheque")),
@@ -302,7 +305,29 @@ class DashboardHomeTest {
                         instant("2026-12-13"),
                         TODAY,
                         new BigDecimal("2.00"),
-                        "UPI")),
+                        "UPI"),
+                    new Payment(
+                        "CARD",
+                        "Counter",
+                        instant("2026-12-13"),
+                        TODAY,
+                        new BigDecimal("3.00"),
+                        "card"),
+                    new Payment(
+                        "NONE",
+                        "Counter",
+                        instant("2026-12-13"),
+                        TODAY,
+                        new BigDecimal("0.50"),
+                        null),
+                    new Payment("SKIP", "Counter", instant("2026-12-13"), TODAY, null, "cash"),
+                    new Payment(
+                        "OLD",
+                        "Counter",
+                        instant("2026-01-01"),
+                        LocalDate.of(2026, 1, 1),
+                        new BigDecimal("99.00"),
+                        "cash")),
                 List.of(),
                 List.of(),
                 List.of()),
@@ -313,7 +338,8 @@ class DashboardHomeTest {
         .extracting(DashboardHome.ExpenseLine::category)
         .containsExactly("Other", "Rent");
     assertThat(lanes.window().collected().upi()).isEqualTo("2.00");
-    assertThat(lanes.window().collected().other()).isEqualTo("1.50");
+    assertThat(lanes.window().collected().card()).isEqualTo("3.00");
+    assertThat(lanes.window().collected().other()).isEqualTo("2.00");
     assertThat(lanes.window().collected().cash()).isEqualTo("0.00");
     assertThat(lanes.window().profit().margin()).isEqualTo("0.00");
   }
