@@ -95,9 +95,7 @@ export function Sidebar({
       <Stack
         direction="row"
         align="center"
-        className={cn(
-          "h-[72px] gap-2.5 overflow-hidden px-[18px]",
-        )}
+        className={cn("h-[72px] gap-2.5 overflow-hidden px-[18px]")}
       >
         <BrandMark />
         <span className={cn("block min-w-0 flex-1 leading-[1.5]", rail && "min-[1100px]:hidden")}>
@@ -115,9 +113,7 @@ export function Sidebar({
       <Stack
         id="partner-nav"
         data-slot="nav"
-        className={cn(
-          "min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5",
-        )}
+        className={cn("min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5")}
       >
         {sections.map((section) => {
           const isCollapsed = Boolean(section.label && collapsed[section.label]);
@@ -209,11 +205,7 @@ export function Sidebar({
           );
         })}
       </Stack>
-      <Stack
-        className={cn(
-          "border-t border-white/[0.09] px-3.5 pt-3.5 pb-1",
-        )}
-      >
+      <Stack className={cn("border-t border-white/[0.09] px-3.5 pt-3.5 pb-1")}>
         <Stack
           direction="row"
           align="center"
