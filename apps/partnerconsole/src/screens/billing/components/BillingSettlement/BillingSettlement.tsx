@@ -151,7 +151,6 @@ export function BillingSettlement({
               selected={tender === "udhaar"}
               onSelect={() => onTender("udhaar")}
             />
-            <PayOption label="COD" selected={tender === "cod"} onSelect={() => onTender("cod")} />
           </Stack>
           <Text as="span" className="text-[12.5px] text-muted">
             {tender === "udhaar"
@@ -350,7 +349,6 @@ function tenderLabel(tender: Tender) {
   if (tender === "udhaar") return "Udhaar";
   if (tender === "upi") return "UPI";
   if (tender === "card") return "Card";
-  if (tender === "cod") return "COD";
   return "Cash";
 }
 

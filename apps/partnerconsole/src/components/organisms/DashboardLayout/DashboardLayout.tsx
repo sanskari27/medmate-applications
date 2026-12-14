@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { Box, Button, Stack } from "@medmate/ui";
+import { cn } from "@/libs/utils/className";
 import { Header } from "../Header/Header";
 import { PageChromeProvider, usePageChromeState } from "../PageChrome/PageChromeContext";
 import { activeNavItem } from "../Sidebar/navMatch";
@@ -18,6 +19,7 @@ export function DashboardLayout({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [rail, setRail] = useState(false);
   const location = useLocation();
   const current = activeNavItem(items, location.pathname) ?? items[0];
 
@@ -51,11 +53,17 @@ export function DashboardLayout({
             onClick={() => setOpen(false)}
           />
         ) : null}
-        <div className="grid h-dvh grid-cols-1 gap-0 overflow-hidden min-[1100px]:grid-cols-[248px_minmax(0,1fr)]">
+        <div
+          className={cn(
+            "grid h-dvh grid-cols-1 gap-0 overflow-hidden min-[1100px]:grid-cols-[248px_minmax(0,1fr)]",
+            rail && "min-[1100px]:grid-cols-[74px_minmax(0,1fr)]",
+          )}
+        >
           <Sidebar
             items={items}
             currentPath={location.pathname}
             open={open}
+            rail={rail}
             displayName={displayName}
             roleLabel={roleLabel}
             onNavigate={navigateTo}
@@ -65,7 +73,9 @@ export function DashboardLayout({
             <DashboardHeader
               fallbackTitle={current.title}
               fallbackSub={current.sub}
+              rail={rail}
               onMenu={() => setOpen((value) => !value)}
+              onToggleRail={() => setRail((value) => !value)}
             />
             <Box
               id="main-content"
@@ -84,18 +94,24 @@ export function DashboardLayout({
 function DashboardHeader({
   fallbackTitle,
   fallbackSub,
+  rail,
   onMenu,
+  onToggleRail,
 }: {
   fallbackTitle: string;
   fallbackSub: string;
+  rail: boolean;
   onMenu: () => void;
+  onToggleRail: () => void;
 }) {
   const chrome = usePageChromeState();
   return (
     <Header
       title={chrome?.title ?? fallbackTitle}
       sub={chrome?.sub ?? fallbackSub}
+      rail={rail}
       onMenu={onMenu}
+      onToggleRail={onToggleRail}
     />
   );
 }

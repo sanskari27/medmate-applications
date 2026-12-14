@@ -59,6 +59,7 @@ export function Sidebar({
   items,
   currentPath,
   open,
+  rail,
   displayName,
   roleLabel,
   onNavigate,
@@ -86,28 +87,42 @@ export function Sidebar({
     <Stack
       data-slot="app-sidebar"
       className={cn(
-        "h-dvh w-[248px] shrink-0 border-r border-black/20 bg-[linear-gradient(180deg,#10301d,#0c2516)] text-white motion-reduce:transition-none max-[1099px]:fixed max-[1099px]:top-0 max-[1099px]:left-0 max-[1099px]:z-40 max-[1099px]:-translate-x-[105%] max-[1099px]:transition-transform max-[1099px]:duration-[180ms] max-[1099px]:ease-[ease]",
+        "h-dvh w-[248px] shrink-0 overflow-x-hidden border-r border-black/20 bg-[linear-gradient(180deg,#10301d,#0c2516)] text-white max-[1099px]:fixed max-[1099px]:top-0 max-[1099px]:left-0 max-[1099px]:z-40 max-[1099px]:-translate-x-[105%] max-[1099px]:transition-transform max-[1099px]:duration-[180ms] max-[1099px]:ease-[ease] motion-reduce:transition-none",
+        rail && "min-[1100px]:w-[74px] min-[1100px]:justify-self-start",
         open && "max-[1099px]:translate-x-0",
       )}
     >
-      <Stack direction="row" align="center" className="gap-2.5 px-[18px] pt-[18px] pb-4">
+      <Stack
+        direction="row"
+        align="center"
+        className={cn(
+          "h-[72px] gap-2.5 overflow-hidden px-[18px]",
+        )}
+      >
         <BrandMark />
-        <span className="block leading-[1.5]">
+        <span className={cn("block min-w-0 flex-1 leading-[1.5]", rail && "min-[1100px]:hidden")}>
           <Text
             as="span"
             className="block font-display text-[15px] font-extrabold tracking-[-0.01em] text-white"
           >
             <span className="text-gold">Namma</span> MedMate
           </Text>
-          <Text as="span" className="text-xs font-bold tracking-[0.14em] text-mint uppercase">
+          <Text as="span" className="text-xs font-bold tracking-[0.12em] text-mint uppercase">
             Partner Console
           </Text>
         </span>
       </Stack>
-      <Stack data-slot="nav" className="min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5">
+      <Stack
+        id="partner-nav"
+        data-slot="nav"
+        className={cn(
+          "min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5",
+        )}
+      >
         {sections.map((section) => {
           const isCollapsed = Boolean(section.label && collapsed[section.label]);
           const hasActive = section.items.some((item) => isNavActive(item.path, currentPath));
+          const hideItems = isCollapsed && !rail;
           return (
             <span key={section.key} className="block">
               {section.label ? (
@@ -116,29 +131,45 @@ export function Sidebar({
                   aria-expanded={!isCollapsed}
                   aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${section.label} section`}
                   onClick={() => toggleGroup(section.label!)}
-                  className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 pt-4 pb-1.5 text-left hover:bg-[#ffffff0a]"
+                  className={cn(
+                    "mt-3 mb-1 flex w-full items-center gap-2 overflow-hidden rounded-[10px] px-2 py-1.5 text-left hover:bg-[#ffffff0a]",
+                    rail &&
+                      "min-[1100px]:pointer-events-none min-[1100px]:mt-1 min-[1100px]:mb-px min-[1100px]:h-px min-[1100px]:rounded-none min-[1100px]:bg-white/20 min-[1100px]:p-0 min-[1100px]:[&>*]:hidden",
+                    hasActive && isCollapsed && "bg-[#ffffff10]",
+                  )}
                 >
                   <Text
                     as="span"
                     data-slot="nav-section-label"
-                    className="block text-xs font-extrabold tracking-[0.14em] text-mint/55 uppercase"
+                    className={cn(
+                      "text-[10px] font-extrabold tracking-[0.16em] text-mint/60 uppercase",
+                      hasActive && "text-mint",
+                    )}
                   >
                     {section.label}
                   </Text>
-                  <Text
-                    as="span"
+                  <span aria-hidden className="h-px min-w-3 flex-1 bg-white/15" />
+                  <svg
+                    width={14}
+                    height={14}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                     aria-hidden
                     className={cn(
-                      "text-xs font-bold text-mint/50 transition-transform",
-                      isCollapsed ? "-rotate-90" : "rotate-0",
-                      hasActive && isCollapsed && "text-mint",
+                      "shrink-0 text-mint/55",
+                      isCollapsed && "-rotate-90",
+                      hasActive && "text-mint",
                     )}
                   >
-                    ▾
-                  </Text>
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
                 </button>
               ) : null}
-              {isCollapsed ? null : (
+              {hideItems ? null : (
                 <span className="block">
                   {section.items.map((item) => {
                     const active = isNavActive(item.path, currentPath);
@@ -147,8 +178,9 @@ export function Sidebar({
                         key={item.path}
                         asChild
                         variant="ghost"
+                        title={rail ? item.label : undefined}
                         className={cn(
-                          "relative h-auto w-full justify-start gap-[11px] rounded-sm border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
+                          "relative h-auto w-full justify-start gap-[11px] rounded-[10px] border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
                           active &&
                             "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
                         )}
@@ -166,7 +198,7 @@ export function Sidebar({
                           >
                             {item.icon}
                           </Box>
-                          {item.label}
+                          <span className={cn(rail && "min-[1100px]:sr-only")}>{item.label}</span>
                         </NavLink>
                       </Button>
                     );
@@ -177,12 +209,23 @@ export function Sidebar({
           );
         })}
       </Stack>
-      <Stack className="border-t border-white/[0.09] px-3.5 pt-3.5 pb-1">
-        <Stack direction="row" align="center" className="gap-2.5">
-          <Box className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-mint font-display text-[14px] font-extrabold text-deep">
+      <Stack
+        className={cn(
+          "border-t border-white/[0.09] px-3.5 pt-3.5 pb-1",
+        )}
+      >
+        <Stack
+          direction="row"
+          align="center"
+          className={cn("gap-2.5", rail && "min-[1100px]:flex-col min-[1100px]:items-start")}
+        >
+          <Box
+            title={displayName}
+            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-mint font-display text-[14px] font-extrabold text-deep"
+          >
             {initial}
           </Box>
-          <Stack className="min-w-0 flex-1">
+          <Stack className={cn("min-w-0 flex-1", rail && "min-[1100px]:hidden")}>
             <Text as="span" className="truncate text-[12.5px] leading-[1.3] font-bold text-white">
               {displayName}
             </Text>
@@ -195,14 +238,20 @@ export function Sidebar({
             title="Log out"
             aria-label="Log out"
             onClick={onSignOut}
-            className="ml-auto grid h-[30px] w-[30px] shrink-0 place-items-center rounded-sm border border-white/[0.14] bg-[#ffffff0d] text-[#ffffffb3] hover:border-[#dc262680] hover:bg-[#dc262640] hover:text-white"
+            className={cn(
+              "ml-auto grid h-[30px] w-[30px] shrink-0 place-items-center rounded-sm border border-white/[0.14] bg-[#ffffff0d] text-[#ffffffb3] hover:border-[#dc262680] hover:bg-[#dc262640] hover:text-white",
+              rail && "min-[1100px]:ml-0",
+            )}
           >
             <IconLogout size={17} />
           </button>
         </Stack>
         <Text
           as="span"
-          className="block w-full px-2 pt-2.5 pb-3.5 text-center text-xs leading-[1.5] tracking-[0.01em] text-white/45"
+          className={cn(
+            "block w-full px-1 pt-2.5 pb-3 text-center text-[11px] leading-[1.4] whitespace-nowrap text-white/45",
+            rail && "min-[1100px]:hidden",
+          )}
         >
           © 2026 Medmate India Technology
         </Text>

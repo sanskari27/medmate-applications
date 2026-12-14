@@ -110,9 +110,9 @@ describe("BillingSettlement", () => {
       screen.getByRole("link", { name: "Find this phone in sales" }).getAttribute("href"),
     ).toBe("/sales?q=9886012345");
     expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "COD" }));
-    expect(screen.getByText("Collected with the tender chosen for this bill.")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "COD" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
+    expect(screen.getByText("Collected with the tender chosen for this bill.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UPI-1" } });
     expect((screen.getByLabelText("Reference number") as HTMLInputElement).value).toBe("UPI-1");
     fireEvent.click(screen.getByRole("radio", { name: "Card" }));

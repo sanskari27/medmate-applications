@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePageChrome } from "../PageChrome/PageChromeContext";
 import { DashboardLayout } from "./DashboardLayout";
 
@@ -18,6 +18,8 @@ function Detail() {
 }
 
 describe("DashboardLayout", () => {
+  afterEach(() => cleanup());
+
   it("opens the menu and renders nothing without nav", () => {
     const onSignOut = vi.fn();
     const view = render(
@@ -45,6 +47,10 @@ describe("DashboardLayout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("link", { name: /Home/ }));
     expect(screen.queryByRole("button", { name: "Close menu" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(document.querySelector("[data-slot=app-sidebar]")?.className).toContain(
+      "min-[1100px]:w-[74px]",
+    );
 
     view.rerender(
       <MemoryRouter initialEntries={["/dashboard"]}>

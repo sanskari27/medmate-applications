@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useDebounced } from "@/libs/hooks/useDebounced";
 import { asyncView } from "@/libs/types/asyncState";
+import {
+  addProduct,
+  billDiscountProblem,
+  canCharge,
+  chargeBlockReason,
+  chargeReady,
+  chooseBatch,
+  cleanDiscount,
+  lineDiscountProblem,
+  priceAfterOffer,
+  round2,
+  sellableBatches,
+  setLineDiscount,
+  setPart,
+  setQuantity,
+  stockWarning,
+  type CartLine,
+} from "@/libs/utils/billingUtils/model";
+import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import type { Tender } from "@/services/billing";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
-import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
-import { findInventory, loadInventory } from "@/store/slices/inventory";
-import { useDebounced } from "@/libs/hooks/useDebounced";
-import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
-import { loadOffers, selectOffers } from "@/store/slices/offers";
-import { Box, Heading, Text } from "@medmate/ui";
 import {
   billFailed,
   billPosted,
@@ -21,25 +35,11 @@ import {
   selectBilling,
   selectPosting,
 } from "@/store/slices/billing";
-import {
-  addProduct,
-  canCharge,
-  chargeBlockReason,
-  chargeReady,
-  chooseBatch,
-  billDiscountProblem,
-  cleanDiscount,
-  lineDiscountProblem,
-  priceAfterOffer,
-  round2,
-  sellableBatches,
-  setLineDiscount,
-  setQuantity,
-  setPart,
-  stockWarning,
-  type CartLine,
-} from "@/libs/utils/billingUtils/model";
-import type { Tender } from "@/services/billing";
+import { findInventory, loadInventory } from "@/store/slices/inventory";
+import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
+import { loadOffers, selectOffers } from "@/store/slices/offers";
+import { Box } from "@medmate/ui";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { billTotals } from "./billingView";
 import { BillingCart } from "./components/BillingCart";
 import { BillingSearch } from "./components/BillingSearch";
@@ -474,12 +474,6 @@ export function BillingPage() {
 
   return (
     <Box className="flex h-auto min-h-[32rem] flex-col gap-3 min-[1100px]:h-[calc(100dvh-122px)] min-[1100px]:min-h-0">
-      <Box className="shrink-0">
-        <Heading level={2}>Billing</Heading>
-        <Text className="text-[13px] text-muted">
-          Scan products, settle the bill at the counter
-        </Text>
-      </Box>
       <BillingSearch
         query={query}
         highlight={highlight}

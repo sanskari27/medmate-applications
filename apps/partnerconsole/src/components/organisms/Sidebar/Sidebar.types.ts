@@ -13,6 +13,7 @@ export type SidebarProps = {
   items: NavEntry[];
   currentPath: string;
   open: boolean;
+  rail: boolean;
   displayName: string;
   roleLabel: string;
   onNavigate: (path: string) => void;

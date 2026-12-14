@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { NavEntry } from "./Sidebar.types";
 
@@ -30,6 +30,8 @@ const more: NavEntry = {
 };
 
 describe("Sidebar", () => {
+  afterEach(() => cleanup());
+
   it("collapses a group, signs out, and uses a fallback initial", () => {
     const onNavigate = vi.fn();
     const onSignOut = vi.fn();
@@ -39,6 +41,7 @@ describe("Sidebar", () => {
           items={[home, { ...home, path: "/patients", label: "Patients" }, sales, more]}
           currentPath="/sales"
           open={false}
+          rail={false}
           displayName="  "
           roleLabel="Owner"
           onNavigate={onNavigate}
@@ -55,6 +58,7 @@ describe("Sidebar", () => {
           items={[home, { ...home, path: "/patients", label: "Patients" }, sales, more]}
           currentPath="/reports"
           open
+          rail={false}
           displayName="Ada"
           roleLabel="Owner"
           onNavigate={onNavigate}
@@ -67,5 +71,24 @@ describe("Sidebar", () => {
     expect(onNavigate).toHaveBeenCalledWith("/dashboard");
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(onSignOut).toHaveBeenCalledOnce();
+  });
+
+  it("keeps nav names in the icon rail", () => {
+    render(
+      <MemoryRouter>
+        <Sidebar
+          items={[home, sales]}
+          currentPath="/dashboard"
+          open={false}
+          rail
+          displayName="Ada"
+          roleLabel="Owner"
+          onNavigate={() => {}}
+          onSignOut={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Home/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Sales/ })).toBeTruthy();
   });
 });

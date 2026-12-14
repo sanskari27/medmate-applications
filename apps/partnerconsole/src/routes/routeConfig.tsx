@@ -50,7 +50,7 @@ export const appRoutes: AppRoute[] = [
     path: "/billing",
     label: "Billing",
     title: "Billing",
-    sub: "Cash counter",
+    sub: "Scan products, settle the bill at the counter",
     group: "Counter",
     icon: <IconReceipt size={19} />,
     element: <BillingPage />,
