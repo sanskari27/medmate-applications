@@ -394,21 +394,21 @@ describe("AppRouter", () => {
     const names = navItemLabels(nav as HTMLElement);
     expect(names).toEqual([
       "Dashboard",
-      "Counter▾",
+      "Counter",
       "Billing",
       "Online Orders",
       "Sales",
       "CRM - Patients",
-      "Catalogue▾",
+      "Catalogue",
       "Distributors",
       "Purchases",
       "Inventory",
       "Rack & Locations",
       "Offers",
-      "Business▾",
+      "Business",
       "Expenses",
       "Reports",
-      "Management▾",
+      "Management",
       "Employees",
       "Invoice Settings",
       "Manage Users",
@@ -578,7 +578,7 @@ describe("AppRouter", () => {
     const nav = document.querySelector("[data-slot=nav]");
     const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("Counter▾");
+    expect(names[1]).toBe("Counter");
     expect(names[2]).toBe("Billing");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
@@ -592,7 +592,7 @@ describe("AppRouter", () => {
     const nav = document.querySelector("[data-slot=nav]");
     const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("Counter▾");
+    expect(names[1]).toBe("Counter");
     expect(names[2]).toBe("Sales");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
@@ -606,7 +606,7 @@ describe("AppRouter", () => {
     const nav = document.querySelector("[data-slot=nav]");
     const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
-    expect(names[1]).toBe("Counter▾");
+    expect(names[1]).toBe("Counter");
     expect(names[2]).toBe("CRM - Patients");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
