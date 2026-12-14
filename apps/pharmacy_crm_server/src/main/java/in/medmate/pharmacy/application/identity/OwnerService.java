@@ -248,7 +248,7 @@ public class OwnerService {
                     new DocumentLink(
                         document.getSlot(),
                         document.getContentType(),
-                        store.url(pharmacy.getId(), document.getSlot())))
+                        store.url(document.getObjectKey())))
             .toList(),
         views.extras(pharmacy.getExtraDetails()),
         open == null

@@ -192,8 +192,7 @@ class EmployeeServiceTest {
             Optional.of(
                 new PharmacyDocument(
                     UUID.randomUUID(), pharmacyId, "logo", "logo-key", "image/png")));
-    assertThat(service.list().workplace().logoUrl())
-        .isEqualTo("/pharmacies/" + pharmacyId + "/documents/logo");
+    assertThat(service.list().workplace().logoUrl()).isEqualTo("logo-key");
     when(accounts.findById(accountId)).thenReturn(Optional.empty());
     assertThat(service.list().workplace().phone()).isEmpty();
     when(accounts.findById(accountId))
@@ -603,9 +602,9 @@ class EmployeeServiceTest {
     }
 
     @Override
-    public String url(UUID pharmacyId, String slot) {
+    public String url(String objectKey) {
       calls.add("url");
-      return "/pharmacies/" + pharmacyId + "/documents/" + slot;
+      return objectKey;
     }
   }
 }

@@ -456,7 +456,7 @@ public class OutletService {
   }
 
   private InvoiceView invoiceView(Pharmacy pharmacy, String phone) {
-    Set<String> stored = slots(pharmacy.getId());
+    List<PharmacyDocument> files = documents.findByPharmacyId(pharmacy.getId());
     return new InvoiceView(
         pharmacy.getInvoiceTemplate(),
         pharmacy.getInvoiceAccent(),
@@ -468,8 +468,8 @@ public class OutletService {
         empty(pharmacy.getTerms()),
         pharmacy.isInvoiceShowLogo(),
         pharmacy.isInvoiceShowStamp(),
-        stored.contains("logo") ? store.url(pharmacy.getId(), "logo") : null,
-        stored.contains("signature") ? store.url(pharmacy.getId(), "signature") : null,
+        fileUrl(files, "logo"),
+        fileUrl(files, "signature"),
         new InvoicePharmacy(
             pharmacy.getName(),
             views.joinedAddress(pharmacy),
@@ -527,7 +527,7 @@ public class OutletService {
                 new DocumentLink(
                     document.getSlot(),
                     document.getContentType(),
-                    store.url(pharmacyId, document.getSlot())))
+                    store.url(document.getObjectKey())))
         .toList();
   }
 
@@ -651,6 +651,15 @@ public class OutletService {
       throw ApiException.badRequest(parsed.error());
     }
     return parsed.value();
+  }
+
+  private String fileUrl(List<PharmacyDocument> files, String slot) {
+    for (PharmacyDocument file : files) {
+      if (slot.equals(file.getSlot())) {
+        return store.url(file.getObjectKey());
+      }
+    }
+    return null;
   }
 
   private Set<String> slots(UUID pharmacyId) {

@@ -4,9 +4,7 @@ import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
 
-@Component
 public class MemoryDocumentStore implements DocumentStore {
 
   private final ConcurrentHashMap<String, byte[]> objects = new ConcurrentHashMap<>();
@@ -33,7 +31,21 @@ public class MemoryDocumentStore implements DocumentStore {
   }
 
   @Override
-  public String url(UUID pharmacyId, String slot) {
-    return "/pharmacies/" + pharmacyId + "/documents/" + slot;
+  public String url(String objectKey) {
+    String marker = "pharmacy-documents/";
+    int at = objectKey.indexOf(marker);
+    if (at < 0) {
+      return objectKey;
+    }
+    String rest = objectKey.substring(at + marker.length());
+    int pharmacyEnd = rest.indexOf('/');
+    int slotEnd = pharmacyEnd < 0 ? -1 : rest.indexOf('/', pharmacyEnd + 1);
+    if (pharmacyEnd <= 0 || slotEnd <= pharmacyEnd) {
+      return objectKey;
+    }
+    return "/pharmacies/"
+        + rest.substring(0, pharmacyEnd)
+        + "/documents/"
+        + rest.substring(pharmacyEnd + 1, slotEnd);
   }
 }

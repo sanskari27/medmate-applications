@@ -72,14 +72,7 @@ class CouponServiceTest {
   void stubs() {
     lenient().when(coupons.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     lenient().when(documents.put(any(), any(), any(), any())).thenReturn("object-1");
-    lenient()
-        .when(documents.url(any(), any()))
-        .thenAnswer(
-            invocation ->
-                "/pharmacies/"
-                    + invocation.getArgument(0)
-                    + "/documents/"
-                    + invocation.getArgument(1));
+    lenient().when(documents.url(any())).thenAnswer(invocation -> invocation.getArgument(0));
     lenient()
         .when(pharmacies.countByIdIn(any()))
         .thenAnswer(
@@ -125,8 +118,7 @@ class CouponServiceTest {
     assertThat(listed.coupons()).hasSize(1);
     assertThat(listed.coupons().get(0).pharmacyCount()).isEqualTo(2);
     assertThat(listed.coupons().get(0).redemptions()).isEqualTo(3);
-    assertThat(listed.coupons().get(0).banner().url())
-        .contains(CouponRules.PLATFORM_FILES.toString());
+    assertThat(listed.coupons().get(0).banner().url()).isEqualTo("old-key");
     assertThat(listed.page()).isEqualTo(1);
 
     when(coupons.findByIdAndOwnerPharmacyIdIsNull(plain.getId())).thenReturn(Optional.of(plain));
@@ -170,8 +162,7 @@ class CouponServiceTest {
     assertThat(created.coupon().code()).isEqualTo("WELCOME10");
     assertThat(created.coupon().discountValue()).isEqualTo("10.00");
     assertThat(created.coupon().banner().contentType()).isEqualTo("image/jpeg");
-    assertThat(created.coupon().banner().url())
-        .startsWith("/pharmacies/" + CouponRules.PLATFORM_FILES);
+    assertThat(created.coupon().banner().url()).isEqualTo("object-1");
     verify(pharmacies, never()).countByIdIn(any());
 
     when(pharmacies.countByIdIn(any())).thenReturn(0L);
@@ -272,8 +263,7 @@ class CouponServiceTest {
     Coupon row = stored("selected", pharmacyId, true, null);
     when(coupons.findByOwnerPharmacyIdOrderByCreatedAtDescIdDesc(pharmacyId))
         .thenReturn(List.of(row));
-    assertThat(service.listPharmacy().coupons().get(0).banner().url())
-        .contains(pharmacyId.toString());
+    assertThat(service.listPharmacy().coupons().get(0).banner().url()).isEqualTo("old-key");
     assertThat(service.listPharmacy().coupons().get(0).code()).isEqualTo("WELCOME10");
 
     var created = service.createPharmacy(json.readTree(couponJson("all")), png());

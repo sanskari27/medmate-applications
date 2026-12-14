@@ -283,10 +283,11 @@ public class EmployeeService {
     if (owner.isPresent()) {
       phone = text(owner.get().getPhone());
     }
-    String logo = null;
-    if (logos.findByPharmacyIdAndSlot(pharmacyId, "logo").isPresent()) {
-      logo = store.url(pharmacyId, "logo");
-    }
+    String logo =
+        logos
+            .findByPharmacyIdAndSlot(pharmacyId, "logo")
+            .map(row -> store.url(row.getObjectKey()))
+            .orElse(null);
     return new Workplace(
         text(pharmacy.getName()),
         text(pharmacy.getTagline()),

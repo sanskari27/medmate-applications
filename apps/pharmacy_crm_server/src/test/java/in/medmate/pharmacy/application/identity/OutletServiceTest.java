@@ -168,8 +168,8 @@ class OutletServiceTest {
         false,
         NOW);
     when(documents.findByPharmacyId(pharmacyId)).thenReturn(stored(true));
-    assertThat(outlets.invoice(owner()).logo()).contains("/documents/logo");
-    assertThat(outlets.invoice(owner()).signature()).contains("/documents/signature");
+    assertThat(outlets.invoice(owner()).logo()).isEqualTo("logo-key");
+    assertThat(outlets.invoice(owner()).signature()).isEqualTo("signature-key");
     when(documents.findByPharmacyId(pharmacyId)).thenReturn(List.of());
     assertThat(outlets.invoice(owner()).logo()).isNull();
     assertThat(outlets.invoice(owner()).signature()).isNull();

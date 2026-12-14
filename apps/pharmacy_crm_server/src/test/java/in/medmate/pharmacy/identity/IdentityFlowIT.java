@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import in.medmate.pharmacy.infrastructure.identity.MemoryDocumentStore;
+import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,7 +60,7 @@ class IdentityFlowIT {
 
   @Autowired private MockMvc mvc;
   @Autowired private RecordingSmsSender sms;
-  @Autowired private MemoryDocumentStore documents;
+  @Autowired private DocumentStore documents;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper json;
 

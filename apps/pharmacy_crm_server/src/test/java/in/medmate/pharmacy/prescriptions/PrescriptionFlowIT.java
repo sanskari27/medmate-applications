@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import in.medmate.pharmacy.infrastructure.identity.MemoryDocumentStore;
+import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -64,7 +64,7 @@ class PrescriptionFlowIT {
   @Autowired private RecordingSmsSender sms;
   @Autowired private ObjectMapper json;
   @Autowired private JdbcTemplate jdbc;
-  @Autowired private MemoryDocumentStore documents;
+  @Autowired private DocumentStore documents;
 
   @BeforeEach
   void reset() {

@@ -73,8 +73,7 @@ public final class CouponRules {
   public static final int USE_MAX = 1_000_000;
   public static final int KEY_MAX = 64;
 
-  // shortcut: DocumentStore.url needs a pharmacy id, platform coupons have none until a banner
-  // download exists
+  // Platform coupons have no pharmacy. This id only namespaces their stored files.
   public static final UUID PLATFORM_FILES = UUID.fromString("00000000-0000-4000-8000-0000000000c0");
 
   private static final Pattern CODE = Pattern.compile("[A-Z0-9-]{4,20}");

@@ -77,7 +77,7 @@ class OwnerServiceTest {
     when(blocks.findByPharmacyIdAndStatusNotOrderByRequestedAtAsc(pharmacyId, "open"))
         .thenReturn(List.of());
     when(documents.findByPharmacyId(pharmacyId)).thenReturn(List.of());
-    when(store.url(any(), any())).thenReturn("/documents/logo");
+    when(store.url(any())).thenReturn("/documents/logo");
   }
 
   @Test

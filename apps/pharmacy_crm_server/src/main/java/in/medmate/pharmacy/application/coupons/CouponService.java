@@ -498,9 +498,7 @@ public class CouponService {
   }
 
   private Banner banner(Coupon row) {
-    return new Banner(
-        row.getBannerContentType(),
-        documents.url(filesOf(row.getOwnerPharmacyId()), CouponRules.slot(row.getId())));
+    return new Banner(row.getBannerContentType(), documents.url(row.getBannerKey()));
   }
 
   private Coupon platform(UUID id) {
