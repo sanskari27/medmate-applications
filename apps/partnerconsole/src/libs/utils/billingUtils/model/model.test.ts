@@ -250,6 +250,7 @@ describe("billing counter math", () => {
     const typed = setQuantity([line], "line-1", 25);
     expect(typed[0]?.qty).toBe(25);
     expect(setQuantity([line], "line-1", 0)[0]?.qty).toBe(1);
+    expect(setQuantity([{ ...line, looseQty: 2 }], "line-1", 0)[0]?.qty).toBe(0);
     expect(stockWarning(typed, [dolo], today)).toEqual({
       key: "line-1",
       message: "Only 18 in this batch — add 7 from UI-TODAY?",

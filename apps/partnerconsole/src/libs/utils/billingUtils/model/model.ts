@@ -303,8 +303,11 @@ function fits(batch: InventoryBatch, strips: number, tablets: number): boolean {
 export function setQuantity(lines: CartLine[], key: string, qty: number): CartLine[] {
   const next = Math.floor(qty);
   if (!Number.isFinite(next)) return lines;
-  const stored = Math.max(1, next);
-  return lines.map((line) => (line.key === key ? { ...line, qty: stored } : line));
+  return lines.map((line) => {
+    if (line.key !== key) return line;
+    const floor = (line.looseQty ?? 0) > 0 ? 0 : 1;
+    return { ...line, qty: Math.max(floor, next) };
+  });
 }
 
 export type StockWarning = {

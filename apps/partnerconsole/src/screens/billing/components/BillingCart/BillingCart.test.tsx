@@ -133,7 +133,7 @@ describe("BillingCart", () => {
       batches: [{ ...product.batches[0]!, sellLoose: true, unitsPerPack: 10, looseQty: 2 }],
     };
     renderCart({ products: [loose] });
-    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+    fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "2" },
     });
   });

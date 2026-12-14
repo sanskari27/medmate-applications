@@ -218,6 +218,7 @@ describe("BillingPage", () => {
     );
     expect(screen.getByRole("listbox", { name: "Matches" }).className).toContain("absolute");
     expect(screen.getByRole("table", { name: "Cart" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Loose" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "CGST" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "SGST" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Discount" })).toBeTruthy();
@@ -228,18 +229,20 @@ describe("BillingPage", () => {
     const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
     fireEvent.change(qty, { target: { value: "4" } });
     expect(qty.value).toBe("4");
-    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+    fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "" },
     });
-    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+    fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "3" },
     });
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B2" },
     });
-    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+    fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "1" },
     });
+    fireEvent.change(qty, { target: { value: "0" } });
+    expect(qty.value).toBe("0");
     fireEvent.keyDown(qty, { key: "F3" });
     expect(document.activeElement).toBe(scan);
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
@@ -435,7 +438,7 @@ describe("BillingPage", () => {
     expect(screen.queryByLabelText("Reference number")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
     fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UTR-9" } });
-    fireEvent.change(screen.getByLabelText("Tablets for Crocin Advance"), {
+    fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "2" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));

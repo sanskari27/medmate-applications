@@ -77,7 +77,7 @@ export function BillingCart({
               </th>
               <th className={`${headCell} min-w-[200px]`}>Batch</th>
               <th className={headCell}>Qty</th>
-              <th className={headCell}>Tablets</th>
+              <th className={headCell}>Loose</th>
               <th className={`${headCell} text-right`}>MRP</th>
               <th className={`${headCell} text-right`}>Offer</th>
               <th className={headCell}>Special</th>
@@ -147,7 +147,7 @@ export function BillingCart({
                   <td className={bodyCell}>
                     {batch?.sellLoose ? (
                       <input
-                        aria-label={`Tablets for ${name}`}
+                        aria-label={`Loose for ${name}`}
                         inputMode="numeric"
                         value={String(line.looseQty ?? 0)}
                         onChange={(event) => onLooseChange?.(line, event.target.value)}
