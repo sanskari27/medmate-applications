@@ -57,8 +57,42 @@ function snapshot(filled: boolean): DashboardSnapshot {
     range: "7d",
     from: "2026-11-07",
     to: "2026-11-13",
-    today: period(filled),
-    window: period(filled),
+    today: {
+      ...period(filled),
+      ...(filled ? { cash: "50.00", udhaar: "10.00", averageBill: "30.00", returns: "1.00" } : {}),
+    },
+    window: {
+      ...period(filled),
+      ...(filled
+        ? {
+            buckets: [
+              {
+                label: "Mon",
+                cash: "40.00",
+                udhaar: "20.00",
+                cashBills: 1,
+                udhaarBills: 1,
+                sales: "60.00",
+                purchases: "80.00",
+              },
+              {
+                label: "Tue",
+                cash: "10.00",
+                udhaar: "0.00",
+                cashBills: 1,
+                udhaarBills: 0,
+                sales: "10.00",
+                purchases: "0.00",
+              },
+            ],
+            returns: "2.00",
+            profit: { gross: "40.00", net: "25.00", margin: "66.67" },
+            collected: { cash: "10.00", upi: "4.00", card: "0.00", other: "0.00" },
+            expenseLines: [{ category: "Rent", amount: "15.00" }],
+          }
+        : {}),
+    },
+    ...(filled ? { month: { netSales: "90.00", purchases: "40.00", expenses: "8.00" } } : {}),
     dues: { patients: filled ? "20.00" : "0.00", distributors: filled ? 3 : 0 },
     stock: {
       low: filled ? 1 : 0,
@@ -124,6 +158,10 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Ada · cash")).toBeTruthy();
     expect(screen.getByText("Crocin")).toBeTruthy();
     expect(screen.getByText("3 units")).toBeTruthy();
+    expect(screen.getByText("Rent")).toBeTruthy();
+    expect(screen.getByText("Gross profit")).toBeTruthy();
+    expect(screen.getByText("Collections")).toBeTruthy();
+    expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     await waitFor(() => expect(requested.some((url) => url.includes("range=7d"))).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "30D" }));
@@ -142,6 +180,7 @@ describe("DashboardPage", () => {
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
     expect(screen.getByText("No bills yet")).toBeTruthy();
     expect(screen.getByText("No sellers in this range")).toBeTruthy();
+    expect(screen.getByText("No expenses in this range")).toBeTruthy();
   });
 
   it("shows a load error", async () => {

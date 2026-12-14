@@ -25,6 +25,24 @@ export type DashboardPeriod = {
   expenses: string;
 };
 
+export type DashboardProfit = {
+  gross: string;
+  net: string;
+  margin: string;
+};
+
+export type DashboardCollected = {
+  cash: string;
+  upi: string;
+  card: string;
+  other: string;
+};
+
+export type DashboardExpenseLine = {
+  category: string;
+  amount: string;
+};
+
 export type DashboardBucket = {
   label: string;
   cash: string;
@@ -61,7 +79,13 @@ export type DashboardSnapshot = {
     averageBill?: string;
     returns?: string;
   };
-  window: DashboardPeriod & { buckets?: DashboardBucket[] };
+  window: DashboardPeriod & {
+    buckets?: DashboardBucket[];
+    returns?: string;
+    profit?: DashboardProfit;
+    collected?: DashboardCollected;
+    expenseLines?: DashboardExpenseLine[];
+  };
   month?: { netSales: string; purchases: string; expenses: string };
   dues: { patients: string; distributors: number };
   stock: { low: number; out: number; expiring: number; expired: number };
@@ -102,6 +126,21 @@ export function greeting(now: Date, name: string) {
   const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const who = name.trim() || "there";
   return `${hello}, ${who}`;
+}
+
+export function gross(sales: DashboardSales) {
+  return moneyNumber(sales.inclusive) - moneyNumber(sales.cogs);
+}
+
+export function margin(sales: DashboardSales) {
+  const inclusive = moneyNumber(sales.inclusive);
+  if (inclusive <= 0) return 0;
+  return (gross(sales) / inclusive) * 100;
+}
+
+export function percent(amount: string | number) {
+  const value = typeof amount === "number" ? amount : moneyNumber(amount);
+  return `${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
 
 export function kolkataDate(now: Date) {

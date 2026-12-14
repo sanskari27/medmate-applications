@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.reports.DistributorDues;
@@ -9,6 +10,7 @@ import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
 import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
 import in.medmate.pharmacy.application.reports.ReportBooks.Expense;
 import in.medmate.pharmacy.application.reports.ReportBooks.Line;
+import in.medmate.pharmacy.application.reports.ReportBooks.Payment;
 import in.medmate.pharmacy.application.reports.ReportBooks.Product;
 import in.medmate.pharmacy.application.reports.ReportBooks.Purchase;
 import in.medmate.pharmacy.application.reports.ReportBooks.PurchaseLine;
@@ -106,6 +108,17 @@ class DashboardHomeTest {
     assertThat(snapshot.window().purchases().total()).isEqualTo("84.00");
     assertThat(snapshot.today().expenses()).isEqualTo("15.00");
     assertThat(snapshot.window().expenses()).isEqualTo("20.00");
+    assertThat(snapshot.window().returns()).isEqualTo("0.00");
+    assertThat(snapshot.window().profit().gross()).isEqualTo("102.00");
+    assertThat(snapshot.window().profit().net()).isEqualTo("82.00");
+    assertThat(snapshot.window().profit().margin()).isEqualTo("83.61");
+    assertThat(snapshot.window().collected().cash()).isEqualTo("10.00");
+    assertThat(snapshot.window().collected().upi()).isEqualTo("4.00");
+    assertThat(snapshot.window().collected().card()).isEqualTo("0.00");
+    assertThat(snapshot.window().collected().other()).isEqualTo("0.00");
+    assertThat(snapshot.window().expenseLines())
+        .extracting(DashboardHome.ExpenseLine::category, DashboardHome.ExpenseLine::amount)
+        .containsExactly(tuple("Rent", "15.00"), tuple("Utilities", "5.00"));
     assertThat(snapshot.today().netSales()).isEqualTo("112.00");
     assertThat(snapshot.today().cash()).isEqualTo("112.00");
     assertThat(snapshot.today().udhaar()).isEqualTo("0.00");
@@ -250,6 +263,59 @@ class DashboardHomeTest {
     assertThat(snapshot.recent()).hasSize(6);
     assertThat(snapshot.topSellers()).hasSize(5);
     assertThat(snapshot.today().returns()).isNotBlank();
+    assertThat(snapshot.window().returns()).isEqualTo("2.00");
+  }
+
+  @Test
+  void expenseLinesFoldTheTailAndCollectionsKeepUnknownModes() {
+    List<Expense> expenses = new java.util.ArrayList<>();
+    for (int amount = 7; amount >= 1; amount--) {
+      expenses.add(expense("2026-12-13", "Cat" + amount, amount + ".00"));
+    }
+    DashboardHome.Snapshot folded =
+        DashboardHome.build(
+            new ReportBooks(
+                List.of(), List.of(), List.of(), List.of(), expenses, List.of(), List.of(),
+                List.of(), List.of(), List.of()),
+            0,
+            DashboardRules.window("7d", TODAY),
+            TODAY);
+    assertThat(folded.window().expenseLines()).hasSize(6);
+    assertThat(folded.window().expenseLines().get(5).category()).isEqualTo("Other");
+    assertThat(folded.window().expenseLines().get(5).amount()).isEqualTo("3.00");
+
+    DashboardHome.Snapshot lanes =
+        DashboardHome.build(
+            new ReportBooks(
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(expense("2026-12-13", "  ", "3.00"), expense("2026-12-13", "Rent", "1.00")),
+                List.of(
+                    new Repayment(
+                        "CR", "1", instant("2026-12-13"), TODAY, new BigDecimal("1.50"), "cheque")),
+                List.of(
+                    new Payment(
+                        "P",
+                        "Counter",
+                        instant("2026-12-13"),
+                        TODAY,
+                        new BigDecimal("2.00"),
+                        "UPI")),
+                List.of(),
+                List.of(),
+                List.of()),
+            0,
+            DashboardRules.window("7d", TODAY),
+            TODAY);
+    assertThat(lanes.window().expenseLines())
+        .extracting(DashboardHome.ExpenseLine::category)
+        .containsExactly("Other", "Rent");
+    assertThat(lanes.window().collected().upi()).isEqualTo("2.00");
+    assertThat(lanes.window().collected().other()).isEqualTo("1.50");
+    assertThat(lanes.window().collected().cash()).isEqualTo("0.00");
+    assertThat(lanes.window().profit().margin()).isEqualTo("0.00");
   }
 
   private static ReportBooks books() {
@@ -299,9 +365,9 @@ class DashboardHomeTest {
         List.of(purchase("2026-12-13", 2, 1, "40.00", 5), purchase("2026-12-06", 1, 0, "10.00", 0)),
         List.of(),
         List.of(
-            expense("2026-12-13", "15.00"),
-            expense("2026-12-07", "5.00"),
-            expense("2026-12-06", "9.00")),
+            expense("2026-12-13", "Rent", "15.00"),
+            expense("2026-12-07", "Utilities", "5.00"),
+            expense("2026-12-06", "Rent", "9.00")),
         List.of(
             new Repayment(
                 "CR-1",
@@ -310,7 +376,21 @@ class DashboardHomeTest {
                 LocalDate.of(2026, 12, 1),
                 new BigDecimal("10.00"),
                 "cash")),
-        List.of(),
+        List.of(
+            new Payment(
+                "PAY-C",
+                "Counter",
+                instant("2026-12-10"),
+                LocalDate.of(2026, 12, 10),
+                new BigDecimal("10.00"),
+                "cash"),
+            new Payment(
+                "PAY-U",
+                "Counter",
+                instant("2026-12-10"),
+                LocalDate.of(2026, 12, 10),
+                new BigDecimal("4.00"),
+                "upi")),
         List.of(
             product("BatchNear", 0, batch("2027-04", 2), batch("2026-10", 4)),
             product("BatchOld", 0, batch("2026-11", 3)),
@@ -372,12 +452,12 @@ class DashboardHomeTest {
         List.of(new PurchaseLine(0, "para", qty, free, new BigDecimal(rate), gst)));
   }
 
-  private static Expense expense(String day, String amount) {
+  private static Expense expense(String day, String category, String amount) {
     return new Expense(
         "EXP-" + day,
         LocalDate.parse(day),
         "Hidden Party",
-        "Secret Note",
+        category,
         "cash",
         new BigDecimal(amount),
         0);

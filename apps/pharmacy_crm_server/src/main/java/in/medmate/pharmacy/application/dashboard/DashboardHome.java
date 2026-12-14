@@ -60,7 +60,20 @@ public final class DashboardHome {
       String returns) {}
 
   public record RangeWindow(
-      Sales sales, Purchases purchases, String expenses, List<Bucket> buckets) {}
+      Sales sales,
+      Purchases purchases,
+      String expenses,
+      String returns,
+      Profit profit,
+      Collected collected,
+      List<ExpenseLine> expenseLines,
+      List<Bucket> buckets) {}
+
+  public record Profit(String gross, String net, String margin) {}
+
+  public record Collected(String cash, String upi, String card, String other) {}
+
+  public record ExpenseLine(String category, String amount) {}
 
   public record Month(String netSales, String purchases, String expenses) {}
 
@@ -105,11 +118,7 @@ public final class DashboardHome {
         window.from(),
         window.to(),
         today(books, sales, purchases, today),
-        new RangeWindow(
-            sold(SaleLines.sum(between(sales, window.from(), window.to()))),
-            bought(PurchaseLines.sum(betweenPurchases(purchases, window.from(), window.to()))),
-            expenses(books, window.from(), window.to()),
-            buckets(books, sales, purchases, window)),
+        windowView(books, sales, purchases, window),
         new Month(
             money(inclusive(between(sales, month.atDay(1), month.atEndOfMonth()))),
             money(purchaseTotal(betweenPurchases(purchases, month.atDay(1), month.atEndOfMonth()))),
@@ -163,6 +172,107 @@ public final class DashboardHome {
         ReportMoney.text(totals.tax()),
         ReportMoney.text(totals.total()),
         totals.qty());
+  }
+
+  private static RangeWindow windowView(
+      ReportBooks books,
+      List<SaleLines.Move> sales,
+      List<PurchaseLines.Move> purchases,
+      Window window) {
+    Sales windowSales = sold(SaleLines.sum(between(sales, window.from(), window.to())));
+    String spent = expenses(books, window.from(), window.to());
+    return new RangeWindow(
+        windowSales,
+        bought(PurchaseLines.sum(betweenPurchases(purchases, window.from(), window.to()))),
+        spent,
+        money(returned(books, window.from(), window.to())),
+        profit(windowSales, spent),
+        collected(books, window.from(), window.to()),
+        expenseLines(books, window.from(), window.to()),
+        buckets(books, sales, purchases, window));
+  }
+
+  private static Profit profit(Sales sales, String expenses) {
+    BigDecimal inclusive = new BigDecimal(sales.inclusive());
+    BigDecimal gross = ReportMoney.money(inclusive.subtract(new BigDecimal(sales.cogs())));
+    BigDecimal net = ReportMoney.money(gross.subtract(new BigDecimal(expenses)));
+    BigDecimal margin = ReportMoney.ZERO;
+    if (inclusive.signum() > 0) {
+      margin = gross.multiply(new BigDecimal("100")).divide(inclusive, 2, RoundingMode.HALF_UP);
+    }
+    return new Profit(money(gross), money(net), money(margin));
+  }
+
+  private static Collected collected(ReportBooks books, LocalDate from, LocalDate to) {
+    BigDecimal[] pots = {ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO};
+    for (ReportBooks.Payment payment : books.payments()) {
+      addPot(pots, payment.mode(), payment.amount(), payment.on(), from, to);
+    }
+    for (ReportBooks.Repayment repayment : books.repayments()) {
+      addPot(pots, repayment.mode(), repayment.amount(), repayment.on(), from, to);
+    }
+    return new Collected(money(pots[0]), money(pots[1]), money(pots[2]), money(pots[3]));
+  }
+
+  private static void addPot(
+      BigDecimal[] pots,
+      String mode,
+      BigDecimal amount,
+      LocalDate day,
+      LocalDate from,
+      LocalDate to) {
+    if (!inside(day, from, to) || amount == null) {
+      return;
+    }
+    int lane =
+        switch (mode == null ? "" : mode.trim().toLowerCase(Locale.ENGLISH)) {
+          case "cash" -> 0;
+          case "upi" -> 1;
+          case "card" -> 2;
+          default -> 3;
+        };
+    pots[lane] = ReportMoney.money(pots[lane].add(amount));
+  }
+
+  private static List<ExpenseLine> expenseLines(ReportBooks books, LocalDate from, LocalDate to) {
+    Map<String, BigDecimal> grouped = new LinkedHashMap<>();
+    for (Expense expense : books.expenses()) {
+      if (!inside(expense.spentOn(), from, to)) {
+        continue;
+      }
+      String category = expense.category() == null ? "" : expense.category().trim();
+      if (category.isEmpty()) {
+        category = "Other";
+      }
+      grouped.merge(
+          category,
+          ReportMoney.money(expense.amount()),
+          (left, right) -> ReportMoney.money(left.add(right)));
+    }
+    List<Map.Entry<String, BigDecimal>> rows = new ArrayList<>(grouped.entrySet());
+    rows.sort(
+        Comparator.comparing((Map.Entry<String, BigDecimal> row) -> row.getValue())
+            .reversed()
+            .thenComparing(Map.Entry::getKey));
+    List<ExpenseLine> lines = new ArrayList<>();
+    if (rows.size() <= 6) {
+      for (Map.Entry<String, BigDecimal> row : rows) {
+        lines.add(new ExpenseLine(row.getKey(), money(row.getValue())));
+      }
+      return lines;
+    }
+    // shortcut: a category already named Other can appear twice, fold the tail only past six
+    // categories
+    BigDecimal rest = ReportMoney.ZERO;
+    for (int index = 0; index < rows.size(); index++) {
+      if (index < 5) {
+        lines.add(new ExpenseLine(rows.get(index).getKey(), money(rows.get(index).getValue())));
+      } else {
+        rest = ReportMoney.money(rest.add(rows.get(index).getValue()));
+      }
+    }
+    lines.add(new ExpenseLine("Other", money(rest)));
+    return lines;
   }
 
   private static String expenses(ReportBooks books, LocalDate from, LocalDate to) {
