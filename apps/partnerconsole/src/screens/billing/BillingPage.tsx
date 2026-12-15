@@ -41,6 +41,7 @@ import { loadOffers, selectOffers } from "@/store/slices/offers";
 import { loadHospitals, selectHospitalRows } from "@/store/slices/hospitals";
 import { Box } from "@medmate/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { billTotals } from "./billingView";
 import { BillingCart } from "./components/BillingCart";
 import { BillingSearch } from "./components/BillingSearch";
@@ -62,7 +63,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const [highlight, setHighlight] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [cashReceived, setCashReceived] = useState("");
-  const [hospitalId, setHospitalId] = useState("");
+  const [params] = useSearchParams();
+  const [hospitalId, setHospitalId] = useState(params.get("hospital") ?? "");
   const cost = mode === "hospital";
   const hospitalRows = useAppSelector(selectHospitalRows);
   const [tender, setTender] = useState<Tender>("cash");

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import {
@@ -34,12 +35,14 @@ import {
   Text,
 } from "@medmate/ui";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { IconCredit, IconEdit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
 
 const emptyDraft: HospitalDraft = { name: "", phone: "", contactName: "" };
 
 export function HospitalsPage() {
   const { session } = useAuthState();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const register = useRegisterQuery();
   const needle = useDebounced(register.q.trim());
   const canCreate = canCreateHospitals(session?.account.pharmacyRole, session?.account.permissions);
@@ -87,10 +90,10 @@ export function HospitalsPage() {
           <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr>
-                {["Hospital", "Phone", "Contact", "Outstanding"].map((heading) => (
+                {["Hospital", "Phone", "Contact", "Outstanding", "Actions"].map((heading) => (
                   <th
                     key={heading}
-                    className="border-b border-line px-3.5 py-2.5 text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
+                    className={`border-b border-line px-3.5 py-2.5 text-xs font-bold tracking-[0.07em] text-muted uppercase ${heading === "Outstanding" || heading === "Actions" ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>
@@ -103,10 +106,54 @@ export function HospitalsPage() {
                   <td className="border-t border-line px-3.5 py-2.5 font-semibold">{row.name}</td>
                   <td className="border-t border-line px-3.5 py-2.5">{row.phone}</td>
                   <td className="border-t border-line px-3.5 py-2.5">{row.contactName}</td>
-                  <td className="border-t border-line px-3.5 py-2.5">
-                    <Button type="button" variant="link" onClick={() => setLedgerId(row.id)}>
-                      ₹{row.outstanding}
-                    </Button>
+                  <td className="border-t border-line px-3.5 py-2.5 text-right whitespace-nowrap tabular-nums">
+                    ₹{row.outstanding}
+                  </td>
+                  <td className="border-t border-line px-3.5 py-2.5 text-right">
+                    <Stack direction="row" gap={1} justify="end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`History for ${row.name}`}
+                        onClick={() =>
+                          navigate(`/hospital-sales?q=${encodeURIComponent(row.phone)}`)
+                        }
+                      >
+                        <IconHistory size={16} />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Credit for ${row.name}`}
+                        onClick={() => setLedgerId(row.id)}
+                      >
+                        <IconCredit size={16} />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Bill for ${row.name}`}
+                        onClick={() =>
+                          navigate(`/hospital-billing?hospital=${encodeURIComponent(row.id)}`)
+                        }
+                      >
+                        <IconReceipt size={16} />
+                      </Button>
+                      {canUpdate ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Edit ${row.name}`}
+                          onClick={() => setEditing(row)}
+                        >
+                          <IconEdit size={16} />
+                        </Button>
+                      ) : null}
+                    </Stack>
                   </td>
                 </tr>
               ))}

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/libs/types";
 import { writeSession } from "@/services/storage";
@@ -111,6 +111,7 @@ function renderPage(permissions: string[] | null) {
     <Provider store={createAppStore()}>
       <MemoryRouter>
         <HospitalsPage />
+        <Where />
       </MemoryRouter>
     </Provider>,
   );
@@ -138,11 +139,18 @@ describe("HospitalsPage", () => {
 
   it("adds a hospital, settles the ledger, and edits the account", async () => {
     renderPage(["hospitals:read", "hospitals:create", "hospitals:update"]);
-    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Credit for City Hospital" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "nobody" } });
     expect(await screen.findByText("No hospitals match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "" } });
-    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Credit for City Hospital" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "History for City Hospital" }));
+    expect(screen.getByRole("status").textContent).toBe("/hospital-sales?q=9886012345");
+    fireEvent.click(screen.getByRole("button", { name: "Bill for City Hospital" }));
+    expect(screen.getByRole("status").textContent).toBe("/hospital-billing?hospital=h1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit City Hospital" }));
+    expect(screen.getByRole("dialog", { name: "Edit hospital" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Add hospital" }));
     const dialog = screen.getByRole("dialog", { name: "Add hospital" });
@@ -166,7 +174,7 @@ describe("HospitalsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "₹40.00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Credit for City Hospital" }));
     expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
     expect(screen.getByText(/Return SRT-1 · short/)).toBeTruthy();
     expect(screen.getByText(/Payment HR-001/)).toBeTruthy();
@@ -201,7 +209,8 @@ describe("HospitalsPage", () => {
     cleanup();
     mode = "ok";
     renderPage(["hospitals:read"]);
-    fireEvent.click(await screen.findByRole("button", { name: "₹40.00" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
+    expect(screen.queryByRole("button", { name: "Edit City Hospital" })).toBeNull();
     expect(await screen.findByText(/9886012345 · Neel/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
@@ -209,7 +218,13 @@ describe("HospitalsPage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
     renderPage(null);
-    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Credit for City Hospital" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add hospital" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit City Hospital" })).toBeNull();
   });
 });
+
+function Where() {
+  const location = useLocation();
+  return <output role="status">{location.pathname + location.search}</output>;
+}

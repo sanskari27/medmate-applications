@@ -985,7 +985,7 @@ describe("BillingPage", () => {
     );
     render(
       <Provider store={createAppStore()}>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={["/hospital-billing?hospital=h1"]}>
           <BillingPage mode="hospital" />
         </MemoryRouter>
       </Provider>,
@@ -998,6 +998,7 @@ describe("BillingPage", () => {
       target: { value: "B1" },
     });
     expect(screen.getAllByText("Choose a hospital").length).toBeGreaterThan(0);
+    expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");
     expect(screen.queryByText("Ten percent")).toBeNull();
     expect(await screen.findByRole("option", { name: /City Hospital/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
