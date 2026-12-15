@@ -1,0 +1,23 @@
+meta {
+  name: List hospitals
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/hospitals?q=City
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  q matches name, phone, or person of contact. Money is a string at scale 2.
+}

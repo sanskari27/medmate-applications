@@ -72,6 +72,9 @@ public class Bill {
   @Column(name = "actor_account_id", nullable = false)
   private UUID actorAccountId;
 
+  @Column(name = "hospital_id")
+  private UUID hospitalId;
+
   protected Bill() {}
 
   public static Bill create(
@@ -195,5 +198,13 @@ public class Bill {
 
   public UUID getActorAccountId() {
     return actorAccountId;
+  }
+
+  public UUID getHospitalId() {
+    return hospitalId;
+  }
+
+  public void assignHospital(UUID hospitalId) {
+    this.hospitalId = hospitalId;
   }
 }

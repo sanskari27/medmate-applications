@@ -65,6 +65,17 @@ const list = {
       items: 1,
       payable: "24.00",
     },
+    {
+      type: "sale",
+      number: "INV-H",
+      patientName: "City Hospital",
+      patientPhone: "9886012345",
+      tender: "udhaar",
+      channel: "hospital",
+      soldAt: "2026-11-12T08:00:00Z",
+      items: 1,
+      payable: "18.00",
+    },
   ],
 };
 
@@ -138,7 +149,7 @@ function json(body: unknown, status = 200) {
 const requested: string[] = [];
 let salesMode: "ok" | "hang" | "error" | "empty" | "return-fail" = "ok";
 
-function renderPage(permissions: string[], path = "/") {
+function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital") {
   writeSession({ ...session, account: { ...session.account, permissions } });
   vi.stubGlobal(
     "fetch",
@@ -163,7 +174,7 @@ function renderPage(permissions: string[], path = "/") {
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter initialEntries={[path]}>
-        <SalesPage />
+        <SalesPage lockedChannel={lockedChannel} />
       </MemoryRouter>
     </Provider>,
   );
@@ -242,6 +253,21 @@ describe("SalesPage", () => {
       expect(screen.queryAllByText("Online").every((node) => node.tagName === "OPTION")).toBe(true);
     });
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
+    fireEvent.change(screen.getByRole("combobox", { name: "Sale channel" }), {
+      target: { value: "hospital" },
+    });
+    expect(await screen.findByRole("button", { name: "INV-H" })).toBeTruthy();
+  });
+
+  it("locks the register to hospital sales", async () => {
+    renderPage(["sales:read"], "/", "hospital");
+    expect(await screen.findByRole("button", { name: "INV-H" })).toBeTruthy();
+    expect(screen.getAllByText("Hospital").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Sale channel")).toBeNull();
+    expect(screen.queryByText(/Sales this month/)).toBeNull();
+    expect(screen.getByRole("link", { name: "+91 98860 12345" }).getAttribute("href")).toBe(
+      "/hospitals?q=9886012345",
+    );
   });
 
   it("filters channel and shows an empty register", async () => {

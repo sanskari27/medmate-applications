@@ -1,0 +1,32 @@
+meta {
+  name: Create hospital
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/hospitals
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "City Hospital",
+    "phone": "9999999999",
+    "contactName": "Ada"
+  }
+}
+
+docs {
+  Outstanding starts at 0.00. Phone is 10 digits and unique in the pharmacy.
+}

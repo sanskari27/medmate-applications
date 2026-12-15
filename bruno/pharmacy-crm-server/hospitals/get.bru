@@ -1,0 +1,23 @@
+meta {
+  name: Get hospital
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/hospitals/{{hospitalId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Transactions are sales, returns, and repayments for this hospital.
+}

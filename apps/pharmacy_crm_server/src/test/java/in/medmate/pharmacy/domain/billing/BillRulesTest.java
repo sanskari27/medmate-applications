@@ -28,6 +28,99 @@ class BillRulesTest {
   private static final YearMonth MONTH = YearMonth.of(2026, 12);
 
   @Test
+  void hospitalPriceUsesPurchaseRateAndAllowsADiscountUnderCost() {
+    Shelf batch = shelf("10.00", 5, 12, "2027-06", false, null);
+    Map<String, Object> body = new HashMap<>();
+    body.put("lines", List.of(line(2, discount("percent", "10"))));
+    Priced priced =
+        BillRules.priceHospital(
+            BillRules.hospital(body, "City Hospital", "9999999999"), List.of(batch), 100, MONTH);
+    assertThat(priced.tender()).isEqualTo("udhaar");
+    assertThat(priced.subtotal()).isEqualByComparingTo("20.00");
+    assertThat(priced.payable()).isEqualByComparingTo("18.00");
+    assertThat(priced.lines().get(0).mrp()).isEqualByComparingTo("30.00");
+    assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("9.00");
+    assertThat(priced.lines().get(0).offerId()).isNull();
+    Shelf free = shelf("0.00", 5, 12, "2027-06", false, null);
+    assertThatThrownBy(
+            () ->
+                BillRules.priceHospital(
+                    BillRules.hospital(body, "City Hospital", "9999999999"),
+                    List.of(free),
+                    100,
+                    MONTH))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(BillRules.RATE);
+    invalid(BillRules.LINES, () -> BillRules.hospital(null, "City Hospital", "9999999999"));
+    invalid(BillRules.NAME, () -> BillRules.hospital(body, " ", "9999999999"));
+    invalid(BillRules.PHONE, () -> BillRules.hospital(body, "City Hospital", "12"));
+    Shelf unknown = shelf("10.00", 5, 12, "2027-06", null, null);
+    invalid(
+        BillRules.PRESCRIPTION_UNKNOWN,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(body, "City Hospital", "9999999999"),
+                List.of(unknown),
+                100,
+                MONTH));
+    Shelf script = shelf("10.00", 5, 12, "2027-06", true, null);
+    invalid(
+        BillRules.DOCTOR,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(body, "City Hospital", "9999999999"),
+                List.of(script),
+                100,
+                MONTH));
+    Map<String, Object> written = new HashMap<>(body);
+    written.put("prescribedBy", "Dr Rao");
+    written.put("prescriptionNumber", "RX1");
+    Priced scripted =
+        BillRules.priceHospital(
+            BillRules.hospital(written, "City Hospital", "9999999999"),
+            List.of(script),
+            100,
+            MONTH);
+    assertThat(scripted.lines().get(0).offerId()).isNull();
+    Map<String, Object> wiped = new HashMap<>();
+    wiped.put("lines", List.of(line(1, discount("percent", "100"))));
+    invalid(
+        BillRules.UNIT,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(wiped, "City Hospital", "9999999999"),
+                List.of(batch),
+                100,
+                MONTH));
+    Shelf loose =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B1",
+            "2027-06",
+            5,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null,
+            true,
+            10,
+            10);
+    Map<String, Object> strip = line(1, null);
+    strip.put("looseQty", 2);
+    Priced loosePriced =
+        BillRules.priceHospital(
+            BillRules.hospital(Map.of("lines", List.of(strip)), "City Hospital", "9999999999"),
+            List.of(loose),
+            100,
+            MONTH);
+    assertThat(loosePriced.lines().get(0).looseQty()).isEqualTo(2);
+    assertThat(loosePriced.payable()).isEqualByComparingTo("12.00");
+  }
+
+  @Test
   void looseLinePricesStripsAndAPartStrip() {
     Shelf batch =
         new Shelf(

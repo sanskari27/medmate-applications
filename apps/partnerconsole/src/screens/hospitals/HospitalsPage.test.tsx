@@ -1,0 +1,215 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Session } from "@/libs/types";
+import { writeSession } from "@/services/storage";
+import { createAppStore } from "@/store";
+import { HospitalsPage } from "./HospitalsPage";
+
+const session: Session = {
+  accessToken: "access",
+  refreshToken: "refresh",
+  expiresIn: 900,
+  account: {
+    id: "account-id",
+    accountType: "pharmacy",
+    phone: "+919876543210",
+    displayName: "Ada",
+    pharmacyId: "pharmacy-1",
+    pharmacyRole: "staff",
+    verificationStatus: "approved",
+    rejection: null,
+    subtypes: [],
+    permissions: ["hospitals:read", "hospitals:create", "hospitals:update"],
+    pinSetupRequired: false,
+  },
+};
+
+const row = {
+  id: "h1",
+  name: "City Hospital",
+  phone: "9886012345",
+  contactName: "Neel",
+  outstanding: "40.00",
+};
+
+const detail = {
+  hospital: row,
+  transactions: [
+    {
+      kind: "sale",
+      number: "INV-1",
+      billNumber: "INV-1",
+      amount: "40.00",
+      mode: null,
+      note: null,
+      at: "2026-11-12T05:00:00Z",
+    },
+    {
+      kind: "return",
+      number: "SRT-1",
+      billNumber: "INV-1",
+      amount: "10.00",
+      mode: null,
+      note: "short",
+      at: "2026-11-12T06:00:00Z",
+    },
+    {
+      kind: "repayment",
+      number: "HR-001",
+      billNumber: null,
+      amount: "30.00",
+      mode: "cash",
+      note: null,
+      at: "2026-11-12T07:00:00Z",
+    },
+  ],
+};
+
+let mode: "ok" | "hang" | "error" | "empty" = "ok";
+let saveFails = false;
+let repayFails = false;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function renderPage(permissions: string[] | null) {
+  if (permissions) {
+    writeSession({ ...session, account: { ...session.account, permissions } });
+  } else {
+    sessionStorage.clear();
+  }
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      if (mode === "hang") return new Promise(() => undefined);
+      if (mode === "error") return json({ detail: "Hospitals down" }, 500);
+      if (url.includes("/repayments") && method === "POST") {
+        if (repayFails) return json({ detail: "Too much" }, 400);
+        return json({ repayment: { code: "HR-001", outstanding: "0.00" } }, 201);
+      }
+      if (url.endsWith("/pharmacy/hospitals") && (method === "POST" || method === "PATCH")) {
+        if (saveFails) return json({ detail: "Name is required" }, 400);
+        return json({ hospital: row }, 201);
+      }
+      if (url.includes("/pharmacy/hospitals/h1") && method === "PATCH") {
+        return json({ hospital: { ...row, name: "City Care" } });
+      }
+      if (url.includes("/pharmacy/hospitals/h1")) return json(detail);
+      if (mode === "empty" || url.includes("q=nobody")) return json({ hospitals: [] });
+      return json({ hospitals: [row] });
+    }),
+  );
+  return render(
+    <Provider store={createAppStore()}>
+      <MemoryRouter>
+        <HospitalsPage />
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+  mode = "ok";
+  saveFails = false;
+  repayFails = false;
+});
+
+describe("HospitalsPage", () => {
+  it("shows a loading and an error state", async () => {
+    mode = "hang";
+    renderPage(["hospitals:read"]);
+    expect(screen.getByText("Loading hospitals")).toBeTruthy();
+    cleanup();
+    mode = "error";
+    renderPage(["hospitals:read"]);
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Hospitals down");
+  });
+
+  it("adds a hospital, settles the ledger, and edits the account", async () => {
+    renderPage(["hospitals:read", "hospitals:create", "hospitals:update"]);
+    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "nobody" } });
+    expect(await screen.findByText("No hospitals match your search.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "" } });
+    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add hospital" }));
+    const dialog = screen.getByRole("dialog", { name: "Add hospital" });
+    fireEvent.click(dialog);
+    expect(screen.getByRole("dialog", { name: "Add hospital" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Hospital" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "98ab86012345999" } });
+    fireEvent.change(screen.getByLabelText("Person of contact"), { target: { value: "Neel" } });
+    expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("9886012345");
+    saveFails = true;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Name is required");
+    saveFails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add hospital" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Hospital" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.change(screen.getByLabelText("Person of contact"), { target: { value: "Neel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "₹40.00" }));
+    expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
+    expect(screen.getByText(/Return SRT-1 · short/)).toBeTruthy();
+    expect(screen.getByText(/Payment HR-001/)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "10.00" } });
+    fireEvent.change(screen.getByLabelText("Payment mode"), { target: { value: "upi" } });
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: "paid" } });
+    repayFails = true;
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    expect(await screen.findByText("Too much")).toBeTruthy();
+    repayFails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""),
+    );
+    expect((screen.getByLabelText("Note") as HTMLInputElement).value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("dialog", { name: "Edit hospital" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Care" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("hides create and settle when the staff member cannot change hospitals", async () => {
+    mode = "empty";
+    renderPage(["hospitals:read"]);
+    expect(await screen.findByText("No hospitals yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add hospital" })).toBeNull();
+    cleanup();
+    mode = "ok";
+    renderPage(["hospitals:read"]);
+    fireEvent.click(await screen.findByRole("button", { name: "₹40.00" }));
+    expect(await screen.findByText(/9886012345 · Neel/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    renderPage(null);
+    expect(await screen.findByRole("button", { name: "₹40.00" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add hospital" })).toBeNull();
+  });
+});

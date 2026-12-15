@@ -1,0 +1,38 @@
+meta {
+  name: Hospital bill
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/pharmacy/hospitals/{{hospitalId}}/bills
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  Idempotency-Key: hospital-bill-1
+}
+
+body:json {
+  {
+    "lines": [
+      {
+        "productId": "med-a",
+        "batchNo": "B1",
+        "qty": 2
+      }
+    ]
+  }
+}
+
+docs {
+  The unit price is the batch purchase rate. Discounts stay. Offers do not.
+  Tender is udhaar. The payable is added to that hospital's outstanding.
+}

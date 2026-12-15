@@ -14,10 +14,10 @@ export function rupee(value: number) {
   return `₹${round2(value).toFixed(2)}`;
 }
 
-export function batchLabel(batch: InventoryBatch) {
+export function batchLabel(batch: InventoryBatch, cost = false) {
   const open = batch.looseQty ?? 0;
   const loose = batch.sellLoose && open > 0 ? ` + ${open}` : "";
-  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ₹${batch.mrp}`;
+  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ₹${cost ? batch.rate : batch.mrp}`;
 }
 
 export function shortComposition(value: string | null | undefined) {
@@ -32,9 +32,12 @@ export function lineFigures(
   product: InventoryProduct | undefined,
   batch: InventoryBatch | null,
   offers: Offer[],
+  basis: "mrp" | "cost" = "mrp",
 ) {
   if (!product || !batch || batch.gst == null) return null;
-  const priced = priceLine(offers, line.productId, Number(batch.mrp), line.qty, {
+  const selling = basis === "cost" ? Number(batch.rate) : Number(batch.mrp);
+  if (basis === "cost" && !(selling > 0)) return null;
+  const priced = priceLine(basis === "cost" ? [] : offers, line.productId, selling, line.qty, {
     type: line.discountType,
     value: line.discountValue,
   });
@@ -59,6 +62,7 @@ export function billTotals(
   products: InventoryProduct[],
   offers: Offer[],
   billDiscount: { type: DiscountKind; value: number },
+  basis: "mrp" | "cost" = "mrp",
 ) {
   let subtotal = 0;
   let offerSum = 0;
@@ -75,7 +79,7 @@ export function billTotals(
       product && line.batchNo
         ? sellableBatches(product).find((item) => item.batchNo === line.batchNo)
         : null;
-    const view = lineFigures(line, product, batch ?? null, offers);
+    const view = lineFigures(line, product, batch ?? null, offers, basis);
     if (!view) continue;
     subtotal += view.gross;
     offerSum += view.offerDiscount;

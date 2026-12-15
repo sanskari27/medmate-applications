@@ -17,6 +17,9 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
 
   Optional<Bill> findByPharmacyIdAndOrderId(UUID pharmacyId, UUID orderId);
 
+  List<Bill> findByPharmacyIdAndHospitalIdOrderBySoldAtDescNumberDesc(
+      UUID pharmacyId, UUID hospitalId);
+
   @Query(
       """
       select new in.medmate.pharmacy.persistence.billing.LatestSale(

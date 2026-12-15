@@ -34,7 +34,7 @@ import {
   selectSales,
 } from "@/store/slices/sales";
 
-export function SalesPage() {
+export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}) {
   const { session } = useAuthState();
   const canReturn = canReturnSale(session?.account.pharmacyRole, session?.account.permissions);
   const params = useParams();
@@ -42,7 +42,8 @@ export function SalesPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const needle = useDebounced(register.q.trim());
-  const channel = register.get("channel");
+  const channel = lockedChannel ?? register.get("channel");
+  const home = lockedChannel ? "/hospital-sales" : "/sales";
   const list = asyncView(useAppSelector(selectSales));
   const detail = asyncView(useAppSelector(selectSaleDetail));
   const returnState = asyncView(useAppSelector(selectSaleSave));
@@ -77,7 +78,7 @@ export function SalesPage() {
     setReturning(false);
     setError(null);
     setOpened(null);
-    if (params.id) navigate("/sales");
+    if (params.id) navigate(home);
   }
 
   if (list.isLoading && !list.data && salesCache.current.length === 0) {
@@ -89,7 +90,7 @@ export function SalesPage() {
   const headings = [
     "Channel",
     "Invoice no.",
-    "Patient",
+    lockedChannel ? "Hospital" : "Patient",
     "Phone",
     "Tender",
     "Date",
@@ -112,18 +113,25 @@ export function SalesPage() {
           onFrom={(value) => register.setQuery({ from: value })}
           onTo={(value) => register.setQuery({ to: value })}
         />
-        <FilterField label="Channel">
-          <Select
-            aria-label="Sale channel"
-            value={channel === "online" ? "online" : channel === "counter" ? "counter" : ""}
-            onChange={(event) => register.setQuery({ channel: event.target.value || null })}
-            className="min-w-[140px]"
-          >
-            <option value="">All</option>
-            <option value="counter">Counter</option>
-            <option value="online">Online</option>
-          </Select>
-        </FilterField>
+        {lockedChannel ? null : (
+          <FilterField label="Channel">
+            <Select
+              aria-label="Sale channel"
+              value={
+                channel === "online" || channel === "counter" || channel === "hospital"
+                  ? channel
+                  : ""
+              }
+              onChange={(event) => register.setQuery({ channel: event.target.value || null })}
+              className="min-w-[140px]"
+            >
+              <option value="">All</option>
+              <option value="counter">Counter</option>
+              <option value="online">Online</option>
+              <option value="hospital">Hospital</option>
+            </Select>
+          </FilterField>
+        )}
         <FilterField label="Search" className="w-[260px]">
           <Input
             aria-label="Search sales"
@@ -135,7 +143,8 @@ export function SalesPage() {
           />
         </FilterField>
       </Stack>
-      {month?.salesThisMonth != null &&
+      {!lockedChannel &&
+      month?.salesThisMonth != null &&
       month.returnsThisMonth != null &&
       month.netThisMonth != null ? (
         <Stack direction="row" wrap className="mb-4 gap-6">
@@ -215,7 +224,7 @@ export function SalesPage() {
                   <td className="border-t border-line px-3.5 py-[11px]">
                     {row.patientPhone ? (
                       <Link
-                        to={`/patients?q=${encodeURIComponent(row.patientPhone)}`}
+                        to={`${lockedChannel ? "/hospitals" : "/patients"}?q=${encodeURIComponent(row.patientPhone)}`}
                         className="font-semibold text-ink-2 hover:text-ink hover:underline"
                       >
                         {displayPhone(row.patientPhone)}

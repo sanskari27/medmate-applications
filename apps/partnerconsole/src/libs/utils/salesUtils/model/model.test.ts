@@ -83,10 +83,12 @@ describe("sale labels", () => {
     expect(canReturnSale("staff", undefined)).toBe(false);
     expect(canReturnSale("staff", ["sales:return"])).toBe(true);
     expect(channelLabel("online")).toBe("Online");
+    expect(channelLabel("hospital")).toBe("Hospital");
     expect(channelLabel("counter")).toBe("Counter");
     expect(channelLabel(null)).toBe("Counter");
     expect(channelLabel(undefined)).toBe("Counter");
     expect(channelTone("online")).toContain("bg-wash");
+    expect(channelTone("hospital")).toContain("bg-wash");
     expect(channelTone(null)).toContain("bg-gray-pill");
     expect(payLabel("cash")).toBe("Cash");
     expect(payLabel("udhaar")).toBe("Udhaar");
@@ -251,6 +253,13 @@ describe("sale search", () => {
       "INV-0001",
       "SRT-001",
     ]);
+    const hospital = { ...rows[0]!, number: "INV-H", channel: "hospital" as const };
+    expect(
+      visibleBills([...rows, hospital], "", "", "", "").map((row) => row.number),
+    ).not.toContain("INV-H");
+    expect(
+      visibleBills([...rows, hospital], "", "hospital", "", "").map((row) => row.number),
+    ).toEqual(["INV-H"]);
     expect(visibleBills(rows, "", "", "2026-11-13", "").map((row) => row.number)).toEqual([]);
     expect(visibleBills(rows, "", "", "", "2026-11-01").map((row) => row.number)).toEqual([]);
     expect(visibleBills(rows, "", "", "2026-11-01", "2026-11-30").map((row) => row.number)).toEqual(

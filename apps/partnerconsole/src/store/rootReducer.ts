@@ -6,6 +6,7 @@ import { dashboardReducer } from "./slices/dashboard/dashboardSlice";
 import { distributorsReducer } from "./slices/distributors/distributorsSlice";
 import { employeesReducer } from "./slices/employees/employeesSlice";
 import { expensesReducer } from "./slices/expenses/expensesSlice";
+import { hospitalsReducer } from "./slices/hospitals/hospitalsSlice";
 import { inventoryReducer } from "./slices/inventory/inventorySlice";
 import { invoiceSettingsReducer } from "./slices/invoiceSettings/invoiceSettingsSlice";
 import { offersReducer } from "./slices/offers/offersSlice";
@@ -36,6 +37,7 @@ export const rootReducer = combineReducers({
   sales: salesReducer,
   patients: patientsReducer,
   expenses: expensesReducer,
+  hospitals: hospitalsReducer,
   onlineOrders: onlineOrdersReducer,
   reports: reportsReducer,
   dashboard: dashboardReducer,

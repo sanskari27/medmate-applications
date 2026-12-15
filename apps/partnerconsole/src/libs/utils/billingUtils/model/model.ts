@@ -228,12 +228,14 @@ export function lineDiscountProblem(
   value: number,
   afterOffer: number,
   rate: number,
+  allowBelowCost = false,
 ): string | null {
   const cap = discountOverCap(role, type, value, afterOffer);
   if (cap) return cap;
   const extra = discountAmount({ type, value }, afterOffer);
   const unit = round2(afterOffer - extra);
-  if (extra > 0 && (unit <= 0 || (rate > 0 && unit < rate))) return "Discount is below cost";
+  if (extra > 0 && unit <= 0) return "Discount is below cost";
+  if (!allowBelowCost && extra > 0 && rate > 0 && unit < rate) return "Discount is below cost";
   return null;
 }
 
@@ -243,12 +245,14 @@ export function billDiscountProblem(
   value: number,
   net: number,
   costFloor: number,
+  allowBelowCost = false,
 ): string | null {
   const cap = discountOverCap(role, type, value, net);
   if (cap) return cap;
   const off = discountAmount({ type, value }, net);
   const payable = round2(net - off);
-  if (off > 0 && (payable <= 0 || (costFloor > 0 && payable < costFloor))) {
+  if (off > 0 && payable <= 0) return "Discount is below cost";
+  if (!allowBelowCost && off > 0 && costFloor > 0 && payable < costFloor) {
     return "Discount is below cost";
   }
   return null;
@@ -401,9 +405,12 @@ export function chargeBlockReason(input: {
   prescribedBy: string;
   prescriptionNumber: string;
   today?: Date;
+  basis?: "mrp" | "cost";
 }): string | null {
   if (input.lines.length === 0) return "Add at least one product";
-  if (!input.patientName.trim()) return "Enter patient name";
+  if (!input.patientName.trim()) {
+    return input.basis === "cost" ? "Choose a hospital" : "Enter patient name";
+  }
   if (!phoneReady(input.patientPhone)) return "Enter 10-digit phone";
   let prescription = false;
   for (const line of input.lines) {
@@ -413,6 +420,7 @@ export function chargeBlockReason(input: {
       (item) => item.batchNo === line.batchNo,
     );
     if (!batch) return "Enter a valid quantity";
+    if (input.basis === "cost" && !(Number(batch.rate) > 0)) return "Purchase rate is not set";
     const tablets = line.looseQty ?? 0;
     if (line.qty < 1 && tablets < 1) return "Enter a valid quantity";
     if (!fits(batch, line.qty, tablets)) {
@@ -437,6 +445,7 @@ export function chargeReady(input: {
   prescribedBy: string;
   prescriptionNumber: string;
   today?: Date;
+  basis?: "mrp" | "cost";
 }): boolean {
   return chargeBlockReason(input) == null;
 }

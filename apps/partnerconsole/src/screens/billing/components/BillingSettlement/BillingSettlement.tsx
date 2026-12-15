@@ -33,6 +33,10 @@ export function BillingSettlement({
   tenderReference,
   onTender,
   onTenderReference,
+  cost = false,
+  hospitals = [],
+  hospitalId = "",
+  onHospital,
 }: {
   patientName: string;
   patientPhone: string;
@@ -60,50 +64,77 @@ export function BillingSettlement({
   tenderReference: string;
   onTender: (tender: Tender) => void;
   onTenderReference: (value: string) => void;
+  cost?: boolean;
+  hospitals: { id: string; name: string; phone: string }[];
+  hospitalId: string;
+  onHospital: (id: string) => void;
 }) {
   return (
     <Box className="shrink-0 rounded-md border border-line bg-paper p-3 shadow-sm">
       <Box className="grid items-start gap-4 lg:grid-cols-12">
         <Box className="grid min-w-0 gap-2 border-line sm:grid-cols-2 lg:col-span-4 lg:border-r lg:pr-4">
           <Heading level={3} className="sm:col-span-2 text-[13.5px] font-extrabold text-mid">
-            Customer
+            {cost ? "Hospital" : "Customer"}
           </Heading>
-          <Field id="patient-phone" label="Phone">
-            <Input
-              id="patient-phone"
-              inputMode="numeric"
-              value={patientPhone}
-              placeholder="10 digits"
-              onChange={(event) =>
-                onPatient(patientName, event.target.value.replace(/\D/g, "").slice(0, 10))
-              }
-              controlSize="sm"
-            />
-          </Field>
-          <Field id="patient-name" label="Patient name">
-            <Input
-              id="patient-name"
-              value={patientName}
-              placeholder="Walk-in customer"
-              onChange={(event) => onPatient(event.target.value, patientPhone)}
-              controlSize="sm"
-            />
-          </Field>
-          <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
-            {patientPhone.length}/10 digits
-            {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
-            {patientPhone.length === 10 ? (
-              <>
-                {" · "}
-                <Link
-                  to={`/sales?q=${encodeURIComponent(patientPhone)}`}
-                  className="font-bold text-dark"
-                >
-                  Find this phone in sales
-                </Link>
-              </>
-            ) : null}
-          </Text>
+          {cost ? (
+            <Field id="hospital-account" label="Account">
+              <Select
+                id="hospital-account"
+                aria-label="Hospital"
+                value={hospitalId}
+                onChange={(event) => onHospital(event.target.value)}
+                className="h-8 py-0 text-[13px] sm:col-span-2"
+              >
+                <option value="">Choose a hospital</option>
+                {hospitals.map((hospital) => (
+                  <option key={hospital.id} value={hospital.id}>
+                    {hospital.name} · {hospital.phone}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <>
+              <Field id="patient-phone" label="Phone">
+                <Input
+                  id="patient-phone"
+                  inputMode="numeric"
+                  value={patientPhone}
+                  placeholder="10 digits"
+                  onChange={(event) =>
+                    onPatient(patientName, event.target.value.replace(/\D/g, "").slice(0, 10))
+                  }
+                  controlSize="sm"
+                />
+              </Field>
+              <Field id="patient-name" label="Patient name">
+                <Input
+                  id="patient-name"
+                  value={patientName}
+                  placeholder="Walk-in customer"
+                  onChange={(event) => onPatient(event.target.value, patientPhone)}
+                  controlSize="sm"
+                />
+              </Field>
+            </>
+          )}
+          {cost ? null : (
+            <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
+              {patientPhone.length}/10 digits
+              {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
+              {patientPhone.length === 10 ? (
+                <>
+                  {" · "}
+                  <Link
+                    to={`/sales?q=${encodeURIComponent(patientPhone)}`}
+                    className="font-bold text-dark"
+                  >
+                    Find this phone in sales
+                  </Link>
+                </>
+              ) : null}
+            </Text>
+          )}
           {needsRx ? (
             <>
               <Field id="prescribed-by" label="Prescribed by">
@@ -134,47 +165,57 @@ export function BillingSettlement({
           <Heading level={3} className="text-[13.5px] font-extrabold text-mid">
             Settlement
           </Heading>
-          <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-1">
-            <PayOption
-              label="Cash"
-              selected={tender === "cash"}
-              onSelect={() => onTender("cash")}
-            />
-            <PayOption label="UPI" selected={tender === "upi"} onSelect={() => onTender("upi")} />
-            <PayOption
-              label="Card"
-              selected={tender === "card"}
-              onSelect={() => onTender("card")}
-            />
-            <PayOption
-              label="Udhaar"
-              selected={tender === "udhaar"}
-              onSelect={() => onTender("udhaar")}
-            />
-          </Stack>
-          <Text as="span" className="text-[12.5px] text-muted">
-            {tender === "udhaar"
-              ? "On the customer's khata. Settled later."
-              : tender === "cash"
-                ? "Cash is collected at the counter."
-                : "Collected with the tender chosen for this bill."}
-          </Text>
-          {tender === "card" || tender === "upi" ? (
-            <Field id="tender-reference" label="Reference number">
-              <Input
-                id="tender-reference"
-                name="tenderReference"
-                value={tenderReference}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={40}
-                required
-                onChange={(event) => onTenderReference(event.target.value)}
-                controlSize="sm"
+          {cost ? (
+            <Text as="span" className="text-[12.5px] text-muted">
+              Added to this hospital&apos;s outstanding. Settle it from Hospitals.
+            </Text>
+          ) : (
+            <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-1">
+              <PayOption
+                label="Cash"
+                selected={tender === "cash"}
+                onSelect={() => onTender("cash")}
               />
-            </Field>
-          ) : null}
+              <PayOption label="UPI" selected={tender === "upi"} onSelect={() => onTender("upi")} />
+              <PayOption
+                label="Card"
+                selected={tender === "card"}
+                onSelect={() => onTender("card")}
+              />
+              <PayOption
+                label="Udhaar"
+                selected={tender === "udhaar"}
+                onSelect={() => onTender("udhaar")}
+              />
+            </Stack>
+          )}
+          {cost ? null : (
+            <>
+              <Text as="span" className="text-[12.5px] text-muted">
+                {tender === "udhaar"
+                  ? "On the customer's khata. Settled later."
+                  : tender === "cash"
+                    ? "Cash is collected at the counter."
+                    : "Collected with the tender chosen for this bill."}
+              </Text>
+              {tender === "card" || tender === "upi" ? (
+                <Field id="tender-reference" label="Reference number">
+                  <Input
+                    id="tender-reference"
+                    name="tenderReference"
+                    value={tenderReference}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={40}
+                    required
+                    onChange={(event) => onTenderReference(event.target.value)}
+                    controlSize="sm"
+                  />
+                </Field>
+              ) : null}
+            </>
+          )}
           <Box className="grid grid-cols-2 gap-2">
             <Field id="bill-extra" label="Bill discount">
               <Select
@@ -205,19 +246,23 @@ export function BillingSettlement({
                 />
               </Field>
             )}
-            <Field id="cash-received" label="Cash received">
-              <Input
-                id="cash-received"
-                inputMode="decimal"
-                value={cashReceived}
-                placeholder="0.00"
-                onChange={(event) => onCash(event.target.value.replace(/[^\d.]/g, ""))}
-                controlSize="sm"
-              />
-            </Field>
-            <Readout label="Change to return" value={rupee(change)} strong />
-            <Readout label="Balance due" value={rupee(balance)} />
-            <Readout label="Tender" value={tenderLabel(tender)} />
+            {cost ? null : (
+              <>
+                <Field id="cash-received" label="Cash received">
+                  <Input
+                    id="cash-received"
+                    inputMode="decimal"
+                    value={cashReceived}
+                    placeholder="0.00"
+                    onChange={(event) => onCash(event.target.value.replace(/[^\d.]/g, ""))}
+                    controlSize="sm"
+                  />
+                </Field>
+                <Readout label="Change to return" value={rupee(change)} strong />
+                <Readout label="Balance due" value={rupee(balance)} />
+                <Readout label="Tender" value={tenderLabel(tender)} />
+              </>
+            )}
           </Box>
         </Box>
 
@@ -231,8 +276,8 @@ export function BillingSettlement({
             </Text>
           </Box>
           <Box className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-            <Money label="Gross MRP" value={totals.subtotal} />
-            <Money label="Offer discount" value={totals.offers} signed />
+            <Money label={cost ? "Purchase value" : "Gross MRP"} value={totals.subtotal} />
+            {cost ? null : <Money label="Offer discount" value={totals.offers} signed />}
             <Money label="Row special" value={totals.lineExtra} signed />
             <Money label="Bill discount" value={totals.billOff} signed />
             <Money label="Total discount" value={totals.savings} signed />

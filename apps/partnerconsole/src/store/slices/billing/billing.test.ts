@@ -80,4 +80,29 @@ describe("billing slice", () => {
       "The pharmacy server rejected this request. Try again.",
     );
   });
+  it("posts a hospital bill on account", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return json({ bill: { number: "INV-H" } });
+      }),
+    );
+    const next = store();
+    await next.dispatch(
+      postBill({
+        hospitalId: "h1",
+        patientName: "City Hospital",
+        patientPhone: "9886012345",
+        prescribedBy: "",
+        prescriptionNumber: "",
+        tender: "udhaar",
+        discount: { type: "none", value: "0.00" },
+        lines: [],
+      }),
+    );
+    expect(next.getState().billing.posting.status).toBe("succeeded");
+    expect(calls.some((url) => url.includes("/pharmacy/hospitals/h1/bills"))).toBe(true);
+  });
 });

@@ -86,6 +86,42 @@ describe("chargeBlockReason", () => {
         patientName: "",
       }),
     ).toBe("Enter patient name");
+    expect(
+      chargeBlockReason({
+        ...empty,
+        basis: "cost",
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+        patientName: "",
+      }),
+    ).toBe("Choose a hospital");
+    const free = product();
+    free.batches = [{ ...free.batches[0]!, rate: "0.00" }];
+    expect(
+      chargeBlockReason({
+        ...empty,
+        basis: "cost",
+        products: [free],
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+      }),
+    ).toBe("Purchase rate is not set");
     expect(chargeReady({ ...empty, lines: [] })).toBe(false);
     expect(
       chargeReady({
@@ -218,6 +254,12 @@ describe("billing counter math", () => {
     expect(lineDiscountProblem("owner", "percent", 100, 30, 10)).toBe("Discount is below cost");
     expect(lineDiscountProblem("owner", "percent", 50, 30, 20)).toBe("Discount is below cost");
     expect(lineDiscountProblem("owner", "percent", 20, 30, 10)).toBeNull();
+    expect(lineDiscountProblem("owner", "percent", 10, 10, 10, true)).toBeNull();
+    expect(lineDiscountProblem("owner", "percent", 100, 10, 10, true)).toBe(
+      "Discount is below cost",
+    );
+    expect(billDiscountProblem("owner", "percent", 50, 20, 20)).toBe("Discount is below cost");
+    expect(billDiscountProblem("owner", "percent", 50, 20, 20, true)).toBeNull();
     expect(billDiscountProblem("staff", "percent", 100, 27, 10)).toBe("Discount cannot exceed 10%");
     expect(billDiscountProblem("owner", "percent", 100, 27, 10)).toBe("Discount is below cost");
     expect(billDiscountProblem("owner", "percent", 10, 27, 10)).toBeNull();

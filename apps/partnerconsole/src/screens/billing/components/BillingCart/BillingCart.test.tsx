@@ -52,6 +52,7 @@ function renderCart(
     loading: boolean;
     notice: string | null;
     stock: StockWarning | null;
+    cost: boolean;
   }> = {},
 ) {
   const onSplit = vi.fn();
@@ -82,6 +83,7 @@ function renderCart(
       onDiscountType={onDiscountType}
       onDiscountValue={onDiscountValue}
       onRemove={onRemove}
+      cost={overrides.cost}
     />,
   );
   return {
@@ -98,6 +100,12 @@ function renderCart(
 
 describe("BillingCart", () => {
   afterEach(() => cleanup());
+  it("prices a hospital row from the purchase rate and hides offers", () => {
+    renderCart({ cost: true, offers: [] });
+    expect(screen.getByText("Rate")).toBeTruthy();
+    expect(screen.queryByText("Offer")).toBeNull();
+    expect(screen.queryByText("Ten percent")).toBeNull();
+  });
   it("prices a chosen batch, edits the row, and removes it", () => {
     expect(smallCell.startsWith("h-8")).toBe(true);
     const handlers = renderCart({ qtyDraft: { "line-1": "9" } });

@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.persistence.billing;
 
 import in.medmate.pharmacy.domain.billing.SaleReturn;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,4 +14,6 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, UUID> {
   List<String> codes(@Param("id") UUID pharmacyId);
 
   List<SaleReturn> findByPharmacyId(UUID pharmacyId);
+
+  List<SaleReturn> findByPharmacyIdAndBillIdIn(UUID pharmacyId, Collection<UUID> billIds);
 }

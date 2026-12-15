@@ -38,6 +38,7 @@ import {
 import { findInventory, loadInventory } from "@/store/slices/inventory";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import { loadOffers, selectOffers } from "@/store/slices/offers";
+import { loadHospitals, selectHospitalRows } from "@/store/slices/hospitals";
 import { Box } from "@medmate/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { billTotals } from "./billingView";
@@ -46,7 +47,7 @@ import { BillingSearch } from "./components/BillingSearch";
 import { BillingSettlement } from "./components/BillingSettlement";
 import { PostedInvoice } from "./components/PostedInvoice";
 
-export function BillingPage() {
+export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital" }) {
   const dispatch = useAppDispatch();
   const { session } = useAuthState();
   const cart = useAppSelector(selectBilling);
@@ -61,6 +62,9 @@ export function BillingPage() {
   const [highlight, setHighlight] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [cashReceived, setCashReceived] = useState("");
+  const [hospitalId, setHospitalId] = useState("");
+  const cost = mode === "hospital";
+  const hospitalRows = useAppSelector(selectHospitalRows);
   const [tender, setTender] = useState<Tender>("cash");
   const [tenderReference, setTenderReference] = useState("");
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
@@ -76,7 +80,10 @@ export function BillingPage() {
   for (const item of searchHits) seen.current.set(item.productId, item);
   const products = [...seen.current.values()];
   const results = needle.length === 0 ? [] : searchHits;
-  const activeOffers = offers.data?.offers ?? [];
+  const activeOffers = cost ? [] : (offers.data?.offers ?? []);
+  const hospital = hospitalRows.find((row) => row.id === hospitalId) ?? null;
+  const partyName = cost ? (hospital?.name ?? "") : cart.patientName;
+  const partyPhone = cost ? (hospital?.phone ?? "") : cart.patientPhone;
   const chargeAllowed = canCharge(session?.account.pharmacyRole, session?.account.permissions);
   const needsRx = cart.lines.some((line) => {
     const product = products.find((item) => item.productId === line.productId);
@@ -85,10 +92,11 @@ export function BillingPage() {
   const blockReason = chargeBlockReason({
     lines: cart.lines,
     products,
-    patientName: cart.patientName,
-    patientPhone: cart.patientPhone,
+    patientName: partyName,
+    patientPhone: partyPhone,
     prescribedBy: cart.prescribedBy,
     prescriptionNumber: cart.prescriptionNumber,
+    basis: cost ? "cost" : "mrp",
   });
   const ready =
     chargeAllowed &&
@@ -96,16 +104,23 @@ export function BillingPage() {
     chargeReady({
       lines: cart.lines,
       products,
-      patientName: cart.patientName,
-      patientPhone: cart.patientPhone,
+      patientName: partyName,
+      patientPhone: partyPhone,
       prescribedBy: cart.prescribedBy,
       prescriptionNumber: cart.prescriptionNumber,
+      basis: cost ? "cost" : "mrp",
     });
 
-  const totals = billTotals(cart.lines, products, activeOffers, {
-    type: cart.discountType,
-    value: cart.discountValue,
-  });
+  const totals = billTotals(
+    cart.lines,
+    products,
+    activeOffers,
+    {
+      type: cart.discountType,
+      value: cart.discountValue,
+    },
+    cost ? "cost" : "mrp",
+  );
   const role = session?.account.pharmacyRole;
 
   function refuseLineDiscount(line: CartLine, type: CartLine["discountType"], value: number) {
@@ -116,12 +131,14 @@ export function BillingPage() {
         : null;
     const mrp = Number(batch?.mrp);
     const rate = Number(batch?.rate);
+    const base = cost ? rate : mrp;
     const problem = lineDiscountProblem(
       role,
       type,
       value,
-      priceAfterOffer(activeOffers, line.productId, Number.isFinite(mrp) ? mrp : 0),
+      priceAfterOffer(activeOffers, line.productId, Number.isFinite(base) ? base : 0),
       Number.isFinite(rate) ? rate : 0,
+      cost,
     );
     if (!problem) return false;
     setNotice(problem);
@@ -135,6 +152,7 @@ export function BillingPage() {
       value,
       round2(totals.payable + totals.billOff),
       totals.costFloor,
+      cost,
     );
     if (!problem) return false;
     setNotice(problem);
@@ -223,9 +241,10 @@ export function BillingPage() {
   }, [dispatch, needle]);
 
   useEffect(() => {
-    void dispatch(loadOffers());
+    if (!cost) void dispatch(loadOffers());
     void dispatch(loadInvoiceSettings());
-  }, [dispatch]);
+    if (cost) void dispatch(loadHospitals(""));
+  }, [dispatch, cost]);
 
   useEffect(() => {
     const ids = [...new Set(linesRef.current.map((line) => line.productId))].filter(
@@ -438,11 +457,12 @@ export function BillingPage() {
     try {
       const response = await dispatch(
         postBill({
-          patientName: cart.patientName.trim(),
-          patientPhone: cart.patientPhone,
+          patientName: partyName.trim(),
+          patientPhone: partyPhone,
           prescribedBy: needsRx ? cart.prescribedBy.trim() : "",
           prescriptionNumber: needsRx ? cart.prescriptionNumber.trim() : "",
-          tender,
+          tender: cost ? "udhaar" : tender,
+          ...(cost ? { hospitalId } : {}),
           ...(tender === "card" || tender === "upi"
             ? { tenderReference: tenderReference.trim() }
             : {}),
@@ -522,6 +542,7 @@ export function BillingPage() {
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, line.discountType, value)));
         }}
         onRemove={removeLine}
+        cost={cost}
       />
       <BillingSettlement
         patientName={cart.patientName}
@@ -561,6 +582,10 @@ export function BillingPage() {
         }}
         onTenderReference={setTenderReference}
         onCharge={() => void charge()}
+        cost={cost}
+        hospitals={hospitalRows}
+        hospitalId={hospitalId}
+        onHospital={setHospitalId}
       />
       {cart.posted ? (
         <PostedInvoice

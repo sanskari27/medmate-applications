@@ -97,11 +97,14 @@ export function canReturnSale(role: string | null | undefined, permissions: stri
 }
 
 export function channelLabel(channel: SaleChannel | string | null | undefined) {
-  return channel === "online" ? "Online" : "Counter";
+  if (channel === "online") return "Online";
+  if (channel === "hospital") return "Hospital";
+  return "Counter";
 }
 
 export function channelTone(channel: SaleChannel | string | null | undefined) {
-  return channel === "online" ? "bg-wash text-mid" : "bg-gray-pill text-muted";
+  if (channel === "online" || channel === "hospital") return "bg-wash text-mid";
+  return "bg-gray-pill text-muted";
 }
 
 export function payLabel(mode: string | null | undefined) {
@@ -121,7 +124,7 @@ export function visibleBills(
   to: string,
 ) {
   return filterSales(rows, query).filter((row) => {
-    if (channel && row.channel !== channel) return false;
+    if (channel ? row.channel !== channel : row.channel === "hospital") return false;
     const day = row.soldAt.slice(0, 10);
     if (from && day < from) return false;
     if (to && day > to) return false;

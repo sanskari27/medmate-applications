@@ -37,6 +37,7 @@ export function BillingCart({
   onDiscountType,
   onDiscountValue,
   onRemove,
+  cost = false,
 }: {
   lines: CartLine[];
   products: InventoryProduct[];
@@ -55,6 +56,7 @@ export function BillingCart({
   onDiscountType: (line: CartLine, type: DiscountKind) => void;
   onDiscountValue: (line: CartLine, value: number) => void;
   onRemove: (key: string) => void;
+  cost?: boolean;
 }) {
   return (
     <Box className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper shadow-sm">
@@ -78,8 +80,8 @@ export function BillingCart({
               <th className={`${headCell} min-w-[200px]`}>Batch</th>
               <th className={headCell}>Qty</th>
               <th className={headCell}>Loose</th>
-              <th className={`${headCell} text-right`}>MRP</th>
-              <th className={`${headCell} text-right`}>Offer</th>
+              <th className={`${headCell} text-right`}>{cost ? "Rate" : "MRP"}</th>
+              {cost ? null : <th className={`${headCell} text-right`}>Offer</th>}
               <th className={headCell}>Special</th>
               <th className={`${headCell} text-right`}>CGST</th>
               <th className={`${headCell} text-right`}>SGST</th>
@@ -94,7 +96,7 @@ export function BillingCart({
               const product = products.find((item) => item.productId === line.productId);
               const batches = product ? sellableBatches(product) : [];
               const batch = batches.find((item) => item.batchNo === line.batchNo) ?? null;
-              const view = lineFigures(line, product, batch, offers);
+              const view = lineFigures(line, product, batch, offers, cost ? "cost" : "mrp");
               const name = product?.name ?? line.productId;
               return (
                 <tr
@@ -118,7 +120,7 @@ export function BillingCart({
                       aria-label={`Batch for ${name}`}
                       data-line-key={line.key}
                       data-col="batch"
-                      title={batch ? batchLabel(batch) : undefined}
+                      title={batch ? batchLabel(batch, cost) : undefined}
                       value={line.batchNo ?? ""}
                       onChange={(event) => onChooseBatch(line, event.target.value)}
                       className={smallCell}
@@ -126,7 +128,7 @@ export function BillingCart({
                       {line.batchNo ? null : <option value="">Choose batch</option>}
                       {batches.map((item) => (
                         <option key={item.batchNo} value={item.batchNo}>
-                          {batchLabel(item)}
+                          {batchLabel(item, cost)}
                         </option>
                       ))}
                     </select>
@@ -158,20 +160,22 @@ export function BillingCart({
                     )}
                   </td>
                   <td className={moneyCell}>{view ? rupee(view.mrp) : "—"}</td>
-                  <td className={`${moneyCell} text-dark`}>
-                    {view?.offer ? (
-                      <>
-                        <span className="block truncate text-[12px] leading-4 font-bold text-ink">
-                          {view.offer.title}
-                        </span>
-                        <span className="block text-[12px] leading-4">
-                          -{rupee(view.offerDiscount)}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-muted">—</span>
-                    )}
-                  </td>
+                  {cost ? null : (
+                    <td className={`${moneyCell} text-dark`}>
+                      {view?.offer ? (
+                        <>
+                          <span className="block truncate text-[12px] leading-4 font-bold text-ink">
+                            {view.offer.title}
+                          </span>
+                          <span className="block text-[12px] leading-4">
+                            -{rupee(view.offerDiscount)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className={bodyCell}>
                     <Stack direction="row" align="center" gap={1}>
                       <select

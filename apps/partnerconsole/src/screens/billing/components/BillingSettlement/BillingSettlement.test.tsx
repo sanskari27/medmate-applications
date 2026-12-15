@@ -32,6 +32,7 @@ function Harness({
   error = null as string | null,
   change = 0,
   balance = 50,
+  cost = false,
 }: {
   needsRx?: boolean;
   chargeAllowed?: boolean;
@@ -41,8 +42,10 @@ function Harness({
   error?: string | null;
   change?: number;
   balance?: number;
+  cost?: boolean;
 }) {
   const [name, setName] = useState("");
+  const [hospitalId, setHospitalId] = useState("");
   const [phone, setPhone] = useState("");
   const [doctor, setDoctor] = useState("");
   const [rx, setRx] = useState("");
@@ -89,6 +92,10 @@ function Harness({
         if (next !== "card" && next !== "upi") setTenderReference("");
       }}
       onTenderReference={setTenderReference}
+      cost={cost}
+      hospitals={[{ id: "h1", name: "City Hospital", phone: "9886012345" }]}
+      hospitalId={hospitalId}
+      onHospital={setHospitalId}
     />
   );
 }
@@ -153,5 +160,17 @@ describe("BillingSettlement", () => {
     );
     expect(screen.queryByRole("button", { name: "Charge" })).toBeNull();
     expect(screen.getByText("₹10.00")).toBeTruthy();
+  });
+
+  it("bills a hospital on account and keeps the bill discount", () => {
+    render(<Harness cost />);
+    expect(
+      screen.getByText("Added to this hospital's outstanding. Settle it from Hospitals."),
+    ).toBeTruthy();
+    expect(screen.getByText("Purchase value")).toBeTruthy();
+    expect(screen.queryByText("Offer discount")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Cash" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
+    expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");
   });
 });

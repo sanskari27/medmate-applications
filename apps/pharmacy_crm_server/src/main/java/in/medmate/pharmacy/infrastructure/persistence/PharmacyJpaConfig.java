@@ -39,7 +39,8 @@ import org.springframework.transaction.PlatformTransactionManager;
       "in.medmate.pharmacy.persistence.prescriptions",
       "in.medmate.pharmacy.persistence.notifications",
       "in.medmate.pharmacy.persistence.riders",
-      "in.medmate.pharmacy.persistence.orders"
+      "in.medmate.pharmacy.persistence.orders",
+      "in.medmate.pharmacy.persistence.hospital"
     },
     entityManagerFactoryRef = "entityManagerFactory",
     transactionManagerRef = "transactionManager")
@@ -89,7 +90,8 @@ public class PharmacyJpaConfig {
             "in.medmate.pharmacy.domain.prescriptions",
             "in.medmate.pharmacy.domain.notifications",
             "in.medmate.pharmacy.domain.riders",
-            "in.medmate.pharmacy.domain.orders")
+            "in.medmate.pharmacy.domain.orders",
+            "in.medmate.pharmacy.domain.hospital")
         .persistenceUnit("pharmacy")
         .properties(hibernate(hibernateProperties, jpaProperties))
         .build();

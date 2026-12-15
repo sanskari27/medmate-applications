@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.crm.PatientService;
+import in.medmate.pharmacy.application.hospital.HospitalService;
+import in.medmate.pharmacy.application.hospital.HospitalService.Buyer;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
@@ -63,6 +65,7 @@ public class BillingService {
   private final OfferRepository offers;
   private final ShelfMoves moves;
   private final PatientService patients;
+  private final HospitalService hospitals;
   private final AppClock clock;
 
   public BillingService(
@@ -75,6 +78,7 @@ public class BillingService {
       OfferRepository offers,
       ShelfMoves moves,
       PatientService patients,
+      HospitalService hospitals,
       AppClock clock) {
     this.bills = bills;
     this.billLines = billLines;
@@ -85,6 +89,7 @@ public class BillingService {
     this.offers = offers;
     this.moves = moves;
     this.patients = patients;
+    this.hospitals = hospitals;
     this.clock = clock;
   }
 
@@ -191,6 +196,44 @@ public class BillingService {
             null,
             key,
             reference,
+            null,
+            () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
+  }
+
+  @Transactional
+  public BillBody chargeHospital(UUID hospitalId, String idempotencyKey, JsonNode body) {
+    Principal actor = open(BillRules.CREATE, BillRules.CANNOT_CREATE);
+    UUID pharmacyId = actor.pharmacyId();
+    Pharmacy pharmacy = pharmacy(pharmacyId, true);
+    String key = check(() -> BillRules.idempotency(idempotencyKey));
+    Optional<Bill> existing = bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key);
+    if (existing.isPresent()) {
+      return new BillBody(view(existing.get()));
+    }
+    if (body == null || !body.isObject()) {
+      throw ApiException.badRequest(BillRules.NOT_OBJECT);
+    }
+    Buyer buyer = hospitals.buyer(pharmacyId, hospitalId);
+    int cap =
+        actor.kind() == AccountKind.PHARMACY_OWNER ? BillRules.OWNER_CAP : BillRules.STAFF_CAP;
+    Priced priced =
+        check(
+            () ->
+                BillRules.priceHospital(
+                    BillRules.hospital(fields(body), buyer.name(), buyer.phone()),
+                    shelf(pharmacyId),
+                    cap,
+                    clock.month()));
+    return new BillBody(
+        save(
+            pharmacy,
+            actor.accountId(),
+            priced,
+            BillRules.HOSPITAL,
+            null,
+            key,
+            null,
+            hospitalId,
             () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
   }
 
@@ -234,13 +277,17 @@ public class BillingService {
         SaleReturn.create(
             pharmacyId, bill.getId(), code, amount, actor.accountId(), clock.instant());
     returns.saveAndFlush(saleReturn);
-    patients.recordReturn(
-        pharmacyId,
-        bill.getPatientName(),
-        bill.getPatientPhone(),
-        bill.getTender(),
-        bill.getNumber(),
-        amount);
+    if (bill.getHospitalId() == null) {
+      patients.recordReturn(
+          pharmacyId,
+          bill.getPatientName(),
+          bill.getPatientPhone(),
+          bill.getTender(),
+          bill.getNumber(),
+          amount);
+    } else {
+      hospitals.recordReturn(pharmacyId, bill.getHospitalId(), amount);
+    }
     List<ReturnLineView> rendered = new ArrayList<>();
     for (Take take : takes) {
       BillLine line = byPosition.get(take.billPosition());
@@ -338,6 +385,7 @@ public class BillingService {
             priced,
             BillRules.ONLINE,
             sale.orderId(),
+            null,
             null,
             null,
             () -> bills.findByPharmacyIdAndOrderId(pharmacy.getId(), sale.orderId())));
@@ -501,6 +549,7 @@ public class BillingService {
       UUID orderId,
       String idempotencyKey,
       String tenderReference,
+      UUID hospitalId,
       Supplier<Optional<Bill>> raced) {
     int seq = allocate(pharmacy.getId());
     Bill bill =
@@ -514,6 +563,9 @@ public class BillingService {
             actorId,
             clock.instant(),
             tenderReference);
+    if (hospitalId != null) {
+      bill.assignHospital(hospitalId);
+    }
     try {
       bills.saveAndFlush(bill);
     } catch (DataIntegrityViolationException exception) {
@@ -568,16 +620,20 @@ public class BillingService {
       billLines.save(line);
       lines.add(line);
     }
-    patients.recordSale(
-        pharmacy.getId(),
-        bill.getNumber(),
-        priced.patientName(),
-        priced.patientPhone(),
-        priced.prescribedBy(),
-        priced.tender(),
-        priced.payable(),
-        units,
-        bill.getSoldAt());
+    if (hospitalId == null) {
+      patients.recordSale(
+          pharmacy.getId(),
+          bill.getNumber(),
+          priced.patientName(),
+          priced.patientPhone(),
+          priced.prescribedBy(),
+          priced.tender(),
+          priced.payable(),
+          units,
+          bill.getSoldAt());
+    } else {
+      hospitals.recordSale(pharmacy.getId(), hospitalId, priced.payable());
+    }
     return view(bill, lines);
   }
 

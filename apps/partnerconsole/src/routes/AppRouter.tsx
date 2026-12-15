@@ -4,6 +4,7 @@ import { pharmacyRoleLabel } from "@/libs/utils/authUtils/accountRole";
 import { AccountRestrictedPage } from "@/screens/account-restricted";
 import { ApplicationStatusPage } from "@/screens/application-status";
 import { BillingPage, canOpenBilling } from "@/screens/billing";
+import { HospitalsPage, canOpenHospitals } from "@/screens/hospitals";
 import { DistributorsPage, canOpenDistributors } from "@/screens/distributors";
 import { EmployeesPage, canOpenEmployees } from "@/screens/employees";
 import { ExpensesPage, canOpenExpenses } from "@/screens/expenses";
@@ -70,6 +71,10 @@ export function AppRouter() {
   );
   const salesOpen = canOpenSales(session?.account.pharmacyRole, session?.account.permissions);
   const patientsOpen = canOpenPatients(session?.account.pharmacyRole, session?.account.permissions);
+  const hospitalsOpen = canOpenHospitals(
+    session?.account.pharmacyRole,
+    session?.account.permissions,
+  );
   const ownerPaths = new Set(["/users", "/support", "/profile"]);
   const managementPaths = new Set([
     "/employees",
@@ -80,6 +85,8 @@ export function AppRouter() {
   ]);
   const counterPaths = new Set(["/billing", "/online-orders", "/sales", "/patients"]);
   let counterLabeled = false;
+  const hospitalPaths = new Set(["/hospitals", "/hospital-billing", "/hospital-sales"]);
+  let hospitalLabeled = false;
   const cataloguePaths = new Set([
     "/distributors",
     "/purchases",
@@ -106,6 +113,9 @@ export function AppRouter() {
       if (route.path === "/online-orders") return onlineOrdersOpen;
       if (route.path === "/sales") return salesOpen;
       if (route.path === "/patients") return patientsOpen;
+      if (route.path === "/hospitals") return hospitalsOpen;
+      if (route.path === "/hospital-billing") return billingOpen;
+      if (route.path === "/hospital-sales") return salesOpen;
       return !ownerPaths.has(route.path) || owner;
     })
     .map((route) => {
@@ -113,6 +123,10 @@ export function AppRouter() {
       if (counterPaths.has(route.path)) {
         next = counterLabeled ? { ...route, group: undefined } : { ...route, group: "Counter" };
         counterLabeled = true;
+      }
+      if (hospitalPaths.has(route.path)) {
+        next = hospitalLabeled ? { ...route, group: undefined } : { ...route, group: "Hospital" };
+        hospitalLabeled = true;
       }
       if (cataloguePaths.has(route.path)) {
         next = catalogueLabeled ? { ...route, group: undefined } : { ...route, group: "Catalogue" };
@@ -172,7 +186,10 @@ export function AppRouter() {
                 route.path !== "/billing" &&
                 route.path !== "/online-orders" &&
                 route.path !== "/sales" &&
-                route.path !== "/patients",
+                route.path !== "/patients" &&
+                route.path !== "/hospitals" &&
+                route.path !== "/hospital-billing" &&
+                route.path !== "/hospital-sales",
             )
             .map((route) => (
               <Route key={route.path} path={route.path} element={route.element} />
@@ -222,6 +239,36 @@ export function AppRouter() {
           <Route
             path="/patients"
             element={patientsOpen ? <PatientsPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/hospitals"
+            element={hospitalsOpen ? <HospitalsPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/hospital-billing"
+            element={
+              billingOpen ? <BillingPage mode="hospital" /> : <Navigate to="/dashboard" replace />
+            }
+          />
+          <Route
+            path="/hospital-sales"
+            element={
+              salesOpen ? (
+                <SalesPage lockedChannel="hospital" />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
+            }
+          />
+          <Route
+            path="/hospital-sales/:id"
+            element={
+              salesOpen ? (
+                <SalesPage lockedChannel="hospital" />
+              ) : (
+                <Navigate to="/dashboard" replace />
+              )
+            }
           />
           <Route
             path="/offers"

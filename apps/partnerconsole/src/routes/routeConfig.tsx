@@ -25,6 +25,7 @@ import { InventoryPage } from "@/screens/inventory";
 import { InvoiceSettingsPage } from "@/screens/invoice-settings";
 import { OffersPage } from "@/screens/offers";
 import { OnlineOrdersPage } from "@/screens/online-orders";
+import { HospitalsPage } from "@/screens/hospitals";
 import { PatientsPage } from "@/screens/patients";
 import { ProfilePage } from "@/screens/profile";
 import { PurchasesPage } from "@/screens/purchases";
@@ -78,6 +79,30 @@ export const appRoutes: AppRoute[] = [
     sub: "Customers and khata",
     icon: <IconCredit size={19} />,
     element: <PatientsPage />,
+  },
+  {
+    path: "/hospitals",
+    label: "Hospitals",
+    title: "Hospitals",
+    sub: "Accounts and outstanding",
+    icon: <IconStore size={19} />,
+    element: <HospitalsPage />,
+  },
+  {
+    path: "/hospital-billing",
+    label: "Hospital Billing",
+    title: "Hospital Billing",
+    sub: "Sell to a hospital at purchase rate",
+    icon: <IconReceipt size={19} />,
+    element: <BillingPage mode="hospital" />,
+  },
+  {
+    path: "/hospital-sales",
+    label: "Hospital Sales",
+    title: "Hospital Sales",
+    sub: "Hospital invoices and returns",
+    icon: <IconHistory size={19} />,
+    element: <SalesPage lockedChannel="hospital" />,
   },
   {
     path: "/distributors",

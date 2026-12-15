@@ -99,5 +99,14 @@ describe("billing view", () => {
       value: 0,
     });
     expect(sealedTablets.units).toBe(4);
+    const batch = product().batches[0]!;
+    expect(batchLabel(batch, true)).toContain("₹10.00");
+    const cost = lineFigures(line, product(), batch, [offer()], "cost");
+    expect(cost?.offer).toBeNull();
+    expect(cost?.unitPrice).toBe(10);
+    expect(lineFigures(line, product(), { ...batch, rate: "0.00" }, [], "cost")).toBeNull();
+    expect(
+      billTotals([line], [product()], [offer()], { type: "percent", value: 10 }, "cost").payable,
+    ).toBe(9);
   });
 });

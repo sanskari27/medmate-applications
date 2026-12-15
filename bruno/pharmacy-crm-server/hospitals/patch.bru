@@ -1,0 +1,32 @@
+meta {
+  name: Update hospital
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/hospitals/{{hospitalId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "City Hospital",
+    "phone": "9999999999",
+    "contactName": "Ada"
+  }
+}
+
+docs {
+  Name, phone, and person of contact can change. Outstanding does not.
+}

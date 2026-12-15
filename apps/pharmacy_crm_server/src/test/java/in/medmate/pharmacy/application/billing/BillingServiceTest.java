@@ -18,6 +18,8 @@ import in.medmate.pharmacy.application.billing.BillingService.BillBody;
 import in.medmate.pharmacy.application.billing.BillingService.OnlineSale;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
 import in.medmate.pharmacy.application.crm.PatientService;
+import in.medmate.pharmacy.application.hospital.HospitalService;
+import in.medmate.pharmacy.application.hospital.HospitalService.Buyer;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
@@ -75,6 +77,7 @@ class BillingServiceTest {
   private final OfferRepository offers = mock(OfferRepository.class);
   private final ShelfMoves moves = mock(ShelfMoves.class);
   private final PatientService patients = mock(PatientService.class);
+  private final HospitalService hospitals = mock(HospitalService.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final BillingService service =
       new BillingService(
@@ -87,6 +90,7 @@ class BillingServiceTest {
           offers,
           moves,
           patients,
+          hospitals,
           clock);
   private final UUID accountId = UUID.randomUUID();
   private final UUID pharmacyId = UUID.randomUUID();
@@ -205,6 +209,75 @@ class BillingServiceTest {
     assertThat(service.list().returnsThisMonth()).isEqualTo("0.00");
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     assertThat(service.get("INV-0001").bill().lines().get(0).returnedQty()).isZero();
+  }
+
+  @Test
+  void hospitalBillSellsAtPurchaseRateAndSkipsThePatientFile() {
+    owner();
+    UUID hospitalId = UUID.randomUUID();
+    when(hospitals.buyer(pharmacyId, hospitalId))
+        .thenReturn(new Buyer(hospitalId, "City Hospital", "9999999999"));
+    BillBody posted =
+        service.chargeHospital(
+            hospitalId,
+            "hosp-1",
+            json(
+                "{\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":2,\"discount\":{\"type\":\"percent\",\"value\":\"10\"}}]}"));
+    assertThat(posted.bill().channel()).isEqualTo("hospital");
+    assertThat(posted.bill().tender()).isEqualTo("udhaar");
+    assertThat(posted.bill().patientName()).isEqualTo("City Hospital");
+    assertThat(posted.bill().payable()).isEqualTo("18.00");
+    ArgumentCaptor<Bill> saved = ArgumentCaptor.forClass(Bill.class);
+    verify(bills).saveAndFlush(saved.capture());
+    assertThat(saved.getValue().getHospitalId()).isEqualTo(hospitalId);
+    verify(hospitals).recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("18.00")));
+    verify(patients, never())
+        .recordSale(any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
+
+    when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "hosp-1"))
+        .thenReturn(Optional.of(saved.getValue()));
+    assertThat(service.chargeHospital(hospitalId, "hosp-1", null).bill().number())
+        .isEqualTo(posted.bill().number());
+    verify(hospitals, times(1))
+        .recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("18.00")));
+
+    when(bills.findByPharmacyIdAndNumber(pharmacyId, saved.getValue().getNumber()))
+        .thenReturn(Optional.of(saved.getValue()));
+    service.refund(saved.getValue().getNumber(), json("{\"lines\":[{\"position\":0,\"qty\":1}]}"));
+    verify(hospitals).recordReturn(eq(pharmacyId), eq(hospitalId), any());
+    verify(patients, never()).recordReturn(any(), any(), any(), any(), any(), any());
+
+    assertStatus(
+        () -> service.chargeHospital(hospitalId, "hosp-2", null),
+        HttpStatus.BAD_REQUEST,
+        BillRules.NOT_OBJECT);
+    assertStatus(
+        () -> service.chargeHospital(hospitalId, "hosp-array", json("[]")),
+        HttpStatus.BAD_REQUEST,
+        BillRules.NOT_OBJECT);
+    signIn(AccountKind.PHARMACY_STAFF, "approved", List.of(BillRules.CREATE));
+    assertThat(
+            service
+                .chargeHospital(
+                    hospitalId,
+                    "hosp-3",
+                    json("{\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}"))
+                .bill()
+                .channel())
+        .isEqualTo("hospital");
+
+    when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "hosp-race"))
+        .thenReturn(Optional.empty(), Optional.of(saved.getValue()));
+    when(bills.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
+    assertThat(
+            service
+                .chargeHospital(
+                    hospitalId,
+                    "hosp-race",
+                    json("{\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":1}]}"))
+                .bill()
+                .number())
+        .isEqualTo(saved.getValue().getNumber());
   }
 
   @Test
