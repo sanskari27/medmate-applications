@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_PRODUCTION_ORIGIN } from "@/libs/constants";
-import { apiBaseUrl } from "./env";
+import { apiBaseUrl, apiFileUrl } from "./env";
 
 afterEach(() => {
   (import.meta.env as { DEV: boolean }).DEV = true;
   vi.unstubAllEnvs();
+});
+
+describe("apiFileUrl", () => {
+  it("prefixes a document path and leaves an absolute address", () => {
+    expect(apiFileUrl("https://cdn.example/banner.png")).toBe("https://cdn.example/banner.png");
+    expect(apiFileUrl("/pharmacies/1/documents/coupon-abc")).toBe(
+      "http://127.0.0.1:8080/pharmacies/1/documents/coupon-abc",
+    );
+    vi.stubEnv("VITEST", "");
+    expect(apiFileUrl("/pharmacies/1/documents/logo")).toBe("/pharmacies/1/documents/logo");
+  });
 });
 
 describe("apiBaseUrl", () => {

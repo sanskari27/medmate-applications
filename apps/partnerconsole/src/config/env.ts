@@ -2,8 +2,7 @@ import { API_PRODUCTION_ORIGIN } from "@/libs/constants";
 
 export function apiFileUrl(url: string): string {
   if (!url.startsWith("/")) return url;
-  const base = apiBaseUrl();
-  return base ? `${base}${url}` : url;
+  return `${apiBaseUrl()}${url}`;
 }
 
 export function apiBaseUrl(): string {

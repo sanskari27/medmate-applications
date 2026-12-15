@@ -7,8 +7,7 @@ import { authEndpoints } from "./apiEndpoints";
 
 export function apiFileUrl(url: string): string {
   if (!url.startsWith("/")) return url;
-  const base = apiBaseUrl();
-  return base ? `${base}${url}` : url;
+  return `${apiBaseUrl()}${url}`;
 }
 
 export function apiBaseUrl(): string {

@@ -25,8 +25,11 @@ class CouponRulesTest {
   void bannerSlotRoundTripsTheCouponId() {
     UUID id = UUID.fromString("b97e7da5-303e-4c5a-9658-115c91bd1d40");
     assertThat(CouponRules.bannerCoupon(CouponRules.slot(id))).isEqualTo(id);
+    assertThat(CouponRules.bannerCoupon(null)).isNull();
     assertThat(CouponRules.bannerCoupon("logo")).isNull();
     assertThat(CouponRules.bannerCoupon("coupon-zzzz")).isNull();
+    assertThat(CouponRules.bannerCoupon("coupon-" + "/".repeat(32))).isNull();
+    assertThat(CouponRules.bannerCoupon("coupon-" + "g".repeat(32))).isNull();
   }
 
   private static final Instant NOW = Instant.parse("2026-06-01T10:00:00Z");

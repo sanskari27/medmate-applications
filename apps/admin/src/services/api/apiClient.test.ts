@@ -1,7 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authInitialState, authReducer } from "@/store/slices/auth";
-import { apiBaseUrl, injectStore, request, RequestError } from "@/services/api";
+import { apiBaseUrl, apiFileUrl, injectStore, request, RequestError } from "@/services/api";
 import type { Session } from "@/libs/types";
 
 const session: Session = {
@@ -479,6 +479,19 @@ describe("request", () => {
     await expect(request<Blob>("/video").then((file) => file.text())).resolves.toBe("vid");
     await expect(request<Blob>("/bin").then((file) => file.text())).resolves.toBe("bin");
     await expect(request("/plain")).resolves.toEqual({ ok: true });
+  });
+});
+
+describe("apiFileUrl", () => {
+  it("prefixes a document path and leaves an absolute address", () => {
+    expect(apiFileUrl("https://cdn.example/banner.png")).toBe("https://cdn.example/banner.png");
+    expect(apiFileUrl("/pharmacies/1/documents/coupon-abc")).toBe(
+      "http://127.0.0.1:8080/pharmacies/1/documents/coupon-abc",
+    );
+    vi.stubEnv("DEV", true);
+    vi.stubEnv("VITEST", "");
+    vi.stubEnv("VITE_API_BASE_URL", "");
+    expect(apiFileUrl("/pharmacies/1/documents/logo")).toBe("/pharmacies/1/documents/logo");
   });
 });
 

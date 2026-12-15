@@ -128,6 +128,15 @@ class CouponServiceTest {
     assertThat(service.bannerFile(CouponRules.PLATFORM_FILES, "logo")).isNull();
     assertThatThrownBy(() -> service.bannerFile(pharmacyId, CouponRules.slot(plain.getId())))
         .hasMessage(CouponRules.NOT_FOUND);
+    when(documents.get("old-key")).thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () -> service.bannerFile(CouponRules.PLATFORM_FILES, CouponRules.slot(plain.getId())))
+        .hasMessage(CouponRules.NOT_FOUND);
+    UUID missing = UUID.randomUUID();
+    when(coupons.findById(missing)).thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () -> service.bannerFile(CouponRules.PLATFORM_FILES, CouponRules.slot(missing)))
+        .hasMessage(CouponRules.NOT_FOUND);
     assertThat(listed.page()).isEqualTo(1);
 
     when(coupons.findByIdAndOwnerPharmacyIdIsNull(plain.getId())).thenReturn(Optional.of(plain));
