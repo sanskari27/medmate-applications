@@ -119,6 +119,7 @@ class CouponServiceTest {
     assertThat(listed.coupons().get(0).pharmacyCount()).isEqualTo(2);
     assertThat(listed.coupons().get(0).redemptions()).isEqualTo(3);
     assertThat(listed.coupons().get(0).banner().url()).isEqualTo("old-key");
+    assertThat(plain.getOwnerPharmacyId()).isNull();
     assertThat(listed.page()).isEqualTo(1);
 
     when(coupons.findByIdAndOwnerPharmacyIdIsNull(plain.getId())).thenReturn(Optional.of(plain));
