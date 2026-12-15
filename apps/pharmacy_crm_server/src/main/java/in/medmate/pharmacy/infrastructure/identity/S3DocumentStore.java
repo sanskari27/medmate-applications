@@ -13,7 +13,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
-public final class S3DocumentStore implements DocumentStore {
+// The logging aspect proxies this bean because DocumentStore lives under application.
+public class S3DocumentStore implements DocumentStore {
 
   static final Duration URL_TTL = Duration.ofMinutes(15);
 
