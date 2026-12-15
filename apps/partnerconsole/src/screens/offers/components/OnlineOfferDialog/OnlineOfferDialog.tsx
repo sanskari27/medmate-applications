@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { apiFileUrl } from "@/config/env";
 import { Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/atoms/Icon";
 import {
@@ -34,7 +35,7 @@ export function OnlineOfferDialog({
   const [invalidId, setInvalidId] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const message = localError ?? error;
-  const shownBanner = preview ?? offer?.banner.url ?? null;
+  const shownBanner = preview ?? (offer ? apiFileUrl(offer.banner.url) : null);
 
   useEffect(() => {
     const node = dialogRef.current;

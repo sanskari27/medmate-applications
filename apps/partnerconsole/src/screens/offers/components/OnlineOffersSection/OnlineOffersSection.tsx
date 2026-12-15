@@ -3,6 +3,7 @@ import { Box, Button, FilterField, Heading, Input, Select, Stack, Text, Toggle }
 
 import { IconPlus, IconTag } from "@/components/atoms/Icon";
 
+import { apiFileUrl } from "@/config/env";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -191,7 +192,7 @@ function OnlineOfferCard({
       )}
     >
       <img
-        src={offer.banner.url}
+        src={apiFileUrl(offer.banner.url)}
         alt=""
         width={640}
         height={120}

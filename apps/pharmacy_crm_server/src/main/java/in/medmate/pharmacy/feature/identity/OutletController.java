@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.feature.identity;
 
+import in.medmate.pharmacy.application.coupons.CouponService;
 import in.medmate.pharmacy.application.identity.OutletService;
 import in.medmate.pharmacy.application.identity.OutletService.ApplicationForm;
 import in.medmate.pharmacy.application.identity.OutletService.InvoiceForm;
@@ -24,9 +25,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class OutletController {
 
   private final OutletService outlets;
+  private final CouponService coupons;
 
-  public OutletController(OutletService outlets) {
+  public OutletController(OutletService outlets, CouponService coupons) {
     this.outlets = outlets;
+    this.coupons = coupons;
   }
 
   @PostMapping(value = "/pharmacy/application", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -239,12 +242,20 @@ public class OutletController {
   public ResponseEntity<byte[]> document(
       @PathVariable String pharmacyId, @PathVariable String slot) {
     UUID id = parse(pharmacyId);
+    CouponService.BannerFile banner = coupons.bannerFile(id, slot);
+    if (banner != null) {
+      return inline(banner.body(), banner.contentType());
+    }
     OutletService.Download download = outlets.download(CurrentPrincipal.require(), id, slot);
+    return inline(download.body(), download.contentType());
+  }
+
+  private static ResponseEntity<byte[]> inline(byte[] body, String contentType) {
     return ResponseEntity.ok()
-        .contentType(MediaType.parseMediaType(download.contentType()))
+        .contentType(MediaType.parseMediaType(contentType))
         .cacheControl(CacheControl.noStore())
         .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
-        .body(download.body());
+        .body(body);
   }
 
   private static UUID parse(String raw) {

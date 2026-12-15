@@ -127,6 +127,23 @@ public class CouponService {
     return new PharmacyBody(pharmacyView(saveNew(pharmacyId, draft, banner).coupon()));
   }
 
+  public BannerFile bannerFile(UUID pharmacyId, String slot) {
+    UUID couponId = CouponRules.bannerCoupon(slot);
+    if (couponId == null) {
+      return null;
+    }
+    Coupon row =
+        coupons.findById(couponId).orElseThrow(() -> ApiException.notFound(CouponRules.NOT_FOUND));
+    if (!filesOf(row.getOwnerPharmacyId()).equals(pharmacyId)) {
+      throw ApiException.notFound(CouponRules.NOT_FOUND);
+    }
+    byte[] body =
+        documents
+            .get(row.getBannerKey())
+            .orElseThrow(() -> ApiException.notFound(CouponRules.NOT_FOUND));
+    return new BannerFile(body, row.getBannerContentType());
+  }
+
   public PharmacyBody updatePharmacy(UUID id, JsonNode body, BannerUpload banner) {
     UUID pharmacyId = pharmacy(CouponRules.UPDATE, CouponRules.CANNOT_UPDATE).pharmacyId();
     Coupon existing =
@@ -314,6 +331,8 @@ public class CouponService {
   public record PharmacyList(List<PharmacyCoupon> coupons) {}
 
   public record PharmacyBody(PharmacyCoupon coupon) {}
+
+  public record BannerFile(byte[] body, String contentType) {}
 
   public record CustomerCoupon(
       UUID id, String code, String title, String discountType, String discountValue) {}

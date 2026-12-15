@@ -62,6 +62,8 @@ public class SecurityConfig {
                     .requestMatchers(
                         HttpMethod.GET, "/api/search", "/api/products", "/api/products/**")
                     .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/pharmacies/*/documents/coupon-*")
+                    .permitAll()
                     .requestMatchers("/support/stream")
                     .permitAll()
                     .anyRequest()

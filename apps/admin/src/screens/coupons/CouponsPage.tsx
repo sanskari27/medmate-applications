@@ -9,6 +9,7 @@ import {
   selectCouponSave,
   selectCoupons,
 } from "@/store/slices/coupons";
+import { apiFileUrl } from "@/services/api";
 import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/molecules/PageBar";
 import { CouponDialog } from "./components/CouponDialog/CouponDialog";
@@ -100,7 +101,7 @@ export function CouponsPage() {
               className="grid gap-3 rounded-lg border border-line bg-paper px-4 py-3.5 sm:grid-cols-[5rem_minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:items-center"
             >
               <img
-                src={coupon.banner.url}
+                src={apiFileUrl(coupon.banner.url)}
                 alt=""
                 width={80}
                 height={48}

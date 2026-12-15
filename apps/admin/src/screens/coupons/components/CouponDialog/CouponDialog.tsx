@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { searchCouponPharmacies, selectCouponPharmacies } from "@/store/slices/coupons";
+import { apiFileUrl } from "@/services/api";
 import { Button, Field, Heading, Input, Label, Stack, Switch, Text } from "@medmate/ui";
 
 import { DialogClose, useModalDialog } from "@/libs/hooks/useDialog";
@@ -45,7 +46,7 @@ export function CouponDialog({
     void dispatch(searchCouponPharmacies({ page: pharmacyPage, size: 20 }));
   }, [dispatch, pharmacyPage, draft]);
   const message = localError ?? error;
-  const shownBanner = preview ?? coupon?.banner.url ?? null;
+  const shownBanner = preview ?? (coupon ? apiFileUrl(coupon.banner.url) : null);
 
   useEffect(() => {
     if (!draft.banner || typeof URL.createObjectURL !== "function") {

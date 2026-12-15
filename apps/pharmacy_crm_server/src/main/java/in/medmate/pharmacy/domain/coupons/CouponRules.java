@@ -204,6 +204,32 @@ public final class CouponRules {
     return "coupon-" + id.toString().replace("-", "");
   }
 
+  public static UUID bannerCoupon(String slot) {
+    String prefix = "coupon-";
+    if (slot == null || !slot.startsWith(prefix) || slot.length() != prefix.length() + 32) {
+      return null;
+    }
+    String hex = slot.substring(prefix.length());
+    for (int i = 0; i < hex.length(); i++) {
+      char ch = hex.charAt(i);
+      boolean digit = ch >= '0' && ch <= '9';
+      boolean lower = ch >= 'a' && ch <= 'f';
+      if (!digit && !lower) {
+        return null;
+      }
+    }
+    return UUID.fromString(
+        hex.substring(0, 8)
+            + "-"
+            + hex.substring(8, 12)
+            + "-"
+            + hex.substring(12, 16)
+            + "-"
+            + hex.substring(16, 20)
+            + "-"
+            + hex.substring(20));
+  }
+
   public static String blocked(
       Snapshot coupon, Instant now, UUID pharmacyId, long uses, long customerUses) {
     if (!coupon.active()) {

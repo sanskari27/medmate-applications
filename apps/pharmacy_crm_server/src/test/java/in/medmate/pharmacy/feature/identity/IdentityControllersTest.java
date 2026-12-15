@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.coupons.CouponService;
 import in.medmate.pharmacy.application.identity.AccountViews.AccountView;
 import in.medmate.pharmacy.application.identity.AccountViews.StaffView;
 import in.medmate.pharmacy.application.identity.AuthService;
@@ -168,7 +169,8 @@ class IdentityControllersTest {
 
   @Test
   void outletRoutesDelegateAndRejectABadPharmacyId() {
-    OutletController controller = new OutletController(outlets);
+    CouponService coupons = mock(CouponService.class);
+    OutletController controller = new OutletController(outlets, coupons);
     CurrentPrincipal.set(
         new Principal(UUID.randomUUID(), AccountKind.PHARMACY_OWNER, UUID.randomUUID()));
     Verification verification = new Verification(UUID.randomUUID(), "approved", null, true);
@@ -351,6 +353,13 @@ class IdentityControllersTest {
         .isTrue();
     UUID pharmacyId = UUID.randomUUID();
     assertThat(controller.document(pharmacyId.toString(), "logo").getBody()).containsExactly(1);
+    when(coupons.bannerFile(pharmacyId, "coupon-b97e7da5303e4c5a9658115c91bd1d40"))
+        .thenReturn(new CouponService.BannerFile(new byte[] {7}, "image/png"));
+    assertThat(
+            controller
+                .document(pharmacyId.toString(), "coupon-b97e7da5303e4c5a9658115c91bd1d40")
+                .getBody())
+        .containsExactly(7);
     assertThatThrownBy(() -> controller.document("bad", "logo"))
         .isInstanceOf(ApiException.class)
         .hasMessage("Must be a valid UUID");

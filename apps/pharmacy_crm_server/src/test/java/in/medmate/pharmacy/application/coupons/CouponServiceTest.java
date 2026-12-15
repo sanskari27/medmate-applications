@@ -120,6 +120,14 @@ class CouponServiceTest {
     assertThat(listed.coupons().get(0).redemptions()).isEqualTo(3);
     assertThat(listed.coupons().get(0).banner().url()).isEqualTo("old-key");
     assertThat(plain.getOwnerPharmacyId()).isNull();
+    when(coupons.findById(plain.getId())).thenReturn(Optional.of(plain));
+    when(documents.get("old-key")).thenReturn(Optional.of(new byte[] {4}));
+    assertThat(
+            service.bannerFile(CouponRules.PLATFORM_FILES, CouponRules.slot(plain.getId())).body())
+        .containsExactly(4);
+    assertThat(service.bannerFile(CouponRules.PLATFORM_FILES, "logo")).isNull();
+    assertThatThrownBy(() -> service.bannerFile(pharmacyId, CouponRules.slot(plain.getId())))
+        .hasMessage(CouponRules.NOT_FOUND);
     assertThat(listed.page()).isEqualTo(1);
 
     when(coupons.findByIdAndOwnerPharmacyIdIsNull(plain.getId())).thenReturn(Optional.of(plain));
