@@ -4,8 +4,6 @@ description: Add one business area package to a maintained Spring app
 
 # Java module
 
-Use this for a Spring app other than `apps/pharmacy_server`. For that tree, follow `.cursor/skills/medmate-server/SKILL.md`.
-
 1. Read `305-frameworks-spring-boot-modulith` and `.cursor/rules/spring-module.mdc`.
 2. Name the package after the business area, under the app's existing base package.
 3. Add the public types other packages are allowed to call. Keep entities and repositories inside the package.

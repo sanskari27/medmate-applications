@@ -4,8 +4,6 @@ description: Add one Spring behavior with permission, migration, tests, and gate
 
 # Java feature
 
-Use this for a Spring app other than `apps/pharmacy_server`. For that tree, follow `.cursor/skills/medmate-server/SKILL.md` and do not apply the maintained-app rules below.
-
 1. Read the app's `medmate.json`, base package, permission catalog, and `db/migration` directory.
 2. Read `java-springboot`, `spring-boot-rest-api-standards`, and `springboot-tdd`.
 3. Put the behavior in the package that already owns that business area. Open a new package only when none fits.

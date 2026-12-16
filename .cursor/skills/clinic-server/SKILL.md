@@ -10,7 +10,7 @@ description: >-
 
 # clinic_server
 
-Clinic is a different app from pharmacy and the agent must not read or follow pharmacy unless the user specifically says to. Do not open `apps/pharmacy_server`, `bruno/pharmacy-server`, or `.cursor/skills/medmate-server` for clinic work.
+Clinic is a different app from pharmacy. Do not open pharmacy apps unless the user specifically says to.
 
 Java 21, Spring Boot 3.5, one deployable at `apps/clinic_server`. Package `in.medmate.clinic_server`. Port 8081. Database `clinic_server` on the local Postgres `127.0.0.1:5433`. Identity is the package `in.medmate.clinic_server.identity`. Do not add a Maven module. Clinic access and switching are a later module. Do not add clinic tables until a later request.
 

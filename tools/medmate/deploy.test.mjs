@@ -10,7 +10,7 @@ test("repo-root Dockerfiles are built from the repository", () => {
 });
 
 test("app Dockerfiles are built from the app directory", () => {
-  assert.deepEqual(composeBuild("apps/pharmacy_server", "pharmacy_server"), {
+  assert.deepEqual(composeBuild("apps/pharmacy_crm_server", "pharmacy_crm_server"), {
     context: "..",
     dockerfile: "Dockerfile",
   });

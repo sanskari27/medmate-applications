@@ -28,16 +28,6 @@ From `apps/pharmacy_crm_server`:
 - `build`: `make package`
 - `docker`: from the repo root, `pnpm exec nx run pharmacy_crm_server:docker`
 
-From `apps/pharmacy_server`:
-
-- `format`: `make format`, then `make format-check`
-- `lint`: `make format-check`
-- `typecheck`: `./mvnw -B -DskipTests compile` (Java 21, same as the Makefile)
-- `unit`: `make test`
-- `integration`: `./mvnw -B -Dsurefire.skip=true -Dspotless.check.skip=true verify`
-- `build`: `make package`
-- `docker`: from the repo root, `pnpm exec nx run pharmacy_server:docker`
-
 Fix the cause, then re-run the failed gate and every later gate for that app. Do not stop at the first failure you can patch around, and do not report the task done while a gate for a changed app is still failing.
 
 ```bash
