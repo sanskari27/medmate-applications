@@ -182,12 +182,35 @@ export function lineComplete(line: DraftLine): boolean {
 }
 
 export function draftReady(draft: PurchaseDraft): boolean {
-  return (
-    draft.distributorId.trim().length > 0 &&
-    draft.invoiceNo.trim().length > 0 &&
-    /^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate) &&
-    draft.lines.some(lineComplete)
-  );
+  return draftProblem(draft) == null;
+}
+
+export function draftProblem(draft: PurchaseDraft): string | null {
+  if (!draft.distributorId.trim()) return "Choose a distributor";
+  if (!draft.invoiceNo.trim()) return "Invoice number is required";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate)) return "Invoice date is required";
+  if (!draft.lines.some(lineComplete)) {
+    const line = draft.lines[0] ?? blankLine();
+    if (!line.productId.trim()) return "Choose a medicine";
+    if (!line.batchNo.trim()) return "Enter a batch number";
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(line.expiry)) return "Enter a valid expiry";
+    const qty = Number(line.qty);
+    const free = Number(line.freeQty || "0");
+    if (
+      !Number.isInteger(qty) ||
+      qty < 0 ||
+      !Number.isInteger(free) ||
+      free < 0 ||
+      qty + free <= 0
+    ) {
+      return "Enter a quantity";
+    }
+    if (!moneyOk(line.rate)) return "Rate must be zero or more";
+    if (!moneyOk(line.mrp)) return "MRP must be zero or more";
+    if (!GST.has(line.gst)) return "Choose a GST rate";
+    return "Units per pack must be 2 or more";
+  }
+  return null;
 }
 
 export function purchasePayload(draft: PurchaseDraft) {

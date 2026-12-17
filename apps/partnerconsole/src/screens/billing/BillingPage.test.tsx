@@ -379,15 +379,15 @@ describe("BillingPage", () => {
     const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
     fireEvent.change(special, { target: { value: "150" } });
     expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
-    expect(special.value).toBe("0");
+    expect(special.value).toBe("150");
     fireEvent.change(special, { target: { value: "100" } });
     expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
-    expect(special.value).toBe("0");
+    expect(special.value).toBe("100");
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
     const percent = screen.getByLabelText("Percent") as HTMLInputElement;
     fireEvent.change(percent, { target: { value: "100" } });
     expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
-    expect(percent.value).toBe("0");
+    expect(percent.value).toBe("100");
   });
 
   it("lets the owner discount past the staff cap and stops below cost", async () => {
@@ -405,7 +405,7 @@ describe("BillingPage", () => {
     expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
     fireEvent.change(special, { target: { value: "100" } });
     expect(screen.getByText("Discount is below cost")).toBeTruthy();
-    expect(special.value).toBe("20");
+    expect(special.value).toBe("100");
   });
 
   it("hides Charge without billing:create", async () => {

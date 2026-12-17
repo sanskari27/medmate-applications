@@ -15,6 +15,7 @@ export const smallCell =
   "h-8 w-full rounded-sm border border-line-2 bg-paper px-2 text-[13px] text-ink outline-none focus:border-mid focus:shadow-focus";
 
 const stickyHead = "sticky z-20 bg-canvas";
+const stickyBody = "sticky z-[15] bg-paper group-focus-within:bg-wash-2";
 const headCell = "border-b border-line px-3 py-2 font-bold whitespace-nowrap";
 const bodyCell = "px-3 py-2 align-middle";
 const moneyCell = `${bodyCell} text-right font-display text-[13px] leading-4 whitespace-nowrap tabular-nums`;
@@ -87,8 +88,12 @@ export function BillingCart({
               <th className={`${headCell} text-right`}>SGST</th>
               <th className={`${headCell} text-right`}>GST</th>
               <th className={`${headCell} text-right`}>Discount</th>
-              <th className={`${headCell} text-right`}>Amount</th>
-              <th className={`${headCell} w-10 text-center`} />
+              <th
+                className={`${headCell} ${stickyHead} right-10 text-right shadow-[-1px_0_0_var(--color-line)]`}
+              >
+                Amount
+              </th>
+              <th className={`${headCell} ${stickyHead} right-0 w-10 text-center`} />
             </tr>
           </thead>
           <tbody>
@@ -104,10 +109,14 @@ export function BillingCart({
                   data-line-key={line.key}
                   className="group border-t border-line align-middle focus-within:bg-wash-2"
                 >
-                  <td className={`${bodyCell} text-center font-mono text-[12px] text-muted`}>
+                  <td
+                    className={`${bodyCell} ${stickyBody} left-0 w-9 min-w-9 text-center font-mono text-[12px] text-muted shadow-[1px_0_0_var(--color-line)]`}
+                  >
                     {index + 1}
                   </td>
-                  <td className={bodyCell}>
+                  <td
+                    className={`${bodyCell} ${stickyBody} left-9 min-w-[180px] shadow-[1px_0_0_var(--color-line)]`}
+                  >
                     <Text as="span" className="block truncate text-[13px] leading-4 font-bold">
                       {name}{" "}
                       <Text as="span" className="font-medium text-muted">
@@ -219,10 +228,12 @@ export function BillingCart({
                   <td className={`${moneyCell} text-dark`}>
                     {view && view.discount > 0 ? `-${rupee(view.discount)}` : "—"}
                   </td>
-                  <td className={`${moneyCell} font-bold text-ink`}>
+                  <td
+                    className={`${moneyCell} ${stickyBody} right-10 font-bold text-ink shadow-[-1px_0_0_var(--color-line)]`}
+                  >
                     {view ? rupee(view.net) : "—"}
                   </td>
-                  <td className="px-1 py-2 text-center">
+                  <td className={`${stickyBody} right-0 px-1 py-2 text-center`}>
                     <Button
                       type="button"
                       variant="ghost"

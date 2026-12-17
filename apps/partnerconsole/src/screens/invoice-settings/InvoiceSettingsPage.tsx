@@ -19,6 +19,7 @@ import { TemplateCard } from "./components/TemplateCard";
 import {
   canUpdateInvoiceSettings,
   draftFromSettings,
+  invoiceDraftProblem,
   isDirty,
   signatureChanged,
   toFormData,
@@ -87,6 +88,7 @@ export function InvoiceSettingsPage() {
   }
   const dirty = isDirty(baseline, draft);
   const review = signatureChanged(draft);
+  const problem = invoiceDraftProblem(draft);
   return (
     <>
       <Box className="mx-auto grid w-full max-w-[1680px] items-start gap-[18px] grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] max-[1080px]:grid-cols-1">
@@ -104,10 +106,17 @@ export function InvoiceSettingsPage() {
           </fieldset>
           {canUpdate ? (
             <Stack direction="row" justify="center" className="border-t border-line pt-4">
+              {problem ? (
+                <Text className="mr-auto text-[12.5px] font-bold text-rose" role="alert">
+                  {problem}
+                </Text>
+              ) : null}
               <Button
                 type="button"
-                disabled={!dirty || update.isLoading}
-                onClick={() => setConfirming(true)}
+                disabled={!dirty || update.isLoading || Boolean(problem)}
+                onClick={() => {
+                  setConfirming(true);
+                }}
               >
                 Save
               </Button>

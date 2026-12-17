@@ -107,6 +107,11 @@ export function signatureChanged(draft: InvoiceDraft): boolean {
   return draft.signatureFile instanceof File;
 }
 
+export function invoiceDraftProblem(draft: InvoiceDraft): string | null {
+  if (!draft.title.trim()) return "Document title is required";
+  return null;
+}
+
 export function toFormData(draft: InvoiceDraft): FormData {
   const body = new FormData();
   body.set("template", draft.template);

@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateExpense,
   canOpenExpenses,
+  canSaveExpense,
   displayPartyName,
   expenseCsv,
   expensePdf,
+  expenseProblem,
   expensesFromCsv,
   expenseRange,
   expenseTax,
+  type ExpenseDraft,
   type ExpenseRow,
 } from "./model";
 
@@ -94,5 +97,27 @@ describe("displayPartyName", () => {
     expect(displayPartyName("QA TEST")).toBe("QA Test");
     expect(displayPartyName("BESCOM")).toBe("Bescom");
     expect(displayPartyName("city printers")).toBe("City Printers");
+  });
+});
+
+const expenseDraft: ExpenseDraft = {
+  spentOn: "2026-01-15",
+  party: "Landlord",
+  category: "Rent Expense",
+  customCategory: "",
+  paymentMode: "cash",
+  amount: "118.00",
+  gst: 18,
+  note: "",
+};
+
+describe("expenseProblem", () => {
+  it("blocks empty party or zero amount", () => {
+    expect(expenseProblem({ ...expenseDraft, party: "" })).toBe("Party is required");
+    expect(expenseProblem({ ...expenseDraft, amount: "0" })).toBe(
+      "Amount must be greater than zero",
+    );
+    expect(expenseProblem(expenseDraft)).toBeNull();
+    expect(canSaveExpense(expenseDraft)).toBe(true);
   });
 });

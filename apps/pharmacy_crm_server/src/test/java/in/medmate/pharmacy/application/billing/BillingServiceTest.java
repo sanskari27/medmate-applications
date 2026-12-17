@@ -853,6 +853,13 @@ class BillingServiceTest {
                     new BillRules.Take(0, 0, "med-a", "Para", "B1", 2, new BigDecimal("5.00")))));
     BillingService.BillList list = service.list();
     assertThat(list.bills()).hasSize(6);
+    assertThat(list.page()).isEqualTo(1);
+    assertThat(list.size()).isEqualTo(25);
+    assertThat(list.total()).isEqualTo(6);
+    assertThat(service.list("1", "1", null, null, null, null).bills()).hasSize(1);
+    assertThat(service.list("1", "25", "INV-0001", null, null, null).bills())
+        .extracting(BillingService.BillSummary::number)
+        .containsExactly("INV-0001");
     assertThat(list.bills().get(0).number()).isEqualTo("SRT-010");
     assertThat(list.bills().get(0).type()).isEqualTo("return");
     assertThat(list.bills().get(0).tender()).isNull();

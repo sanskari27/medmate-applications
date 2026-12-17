@@ -5,9 +5,11 @@ import { problemMessage } from "@/libs/utils/problemMessage";
 import {
   canCreateHospitals,
   canUpdateHospitals,
+  hospitalDraftProblem,
   type HospitalDraft,
   type HospitalRow,
 } from "@/libs/utils/hospitalsUtils/model";
+import { nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -197,9 +199,14 @@ function HospitalForm({
       : emptyDraft,
   );
 
+  const problem = hospitalDraftProblem(draft);
+
   async function submit() {
     const saved = await dispatch(
-      saveHospitalRequest({ id: hospital?.id, body: { ...draft, phone: draft.phone.trim() } }),
+      saveHospitalRequest({
+        id: hospital?.id,
+        body: { ...draft, phone: nationalPhoneDigits(draft.phone) },
+      }),
     );
     if (saveHospitalRequest.fulfilled.match(saved)) onClose();
   }
@@ -226,15 +233,18 @@ function HospitalForm({
           <Field
             label="Phone"
             value={draft.phone}
-            onChange={(phone) =>
-              setDraft({ ...draft, phone: phone.replace(/\D/g, "").slice(0, 10) })
-            }
+            onChange={(phone) => setDraft({ ...draft, phone: nationalPhoneDigits(phone) })}
           />
           <Field
             label="Person of contact"
             value={draft.contactName}
             onChange={(contactName) => setDraft({ ...draft, contactName })}
           />
+          {problem ? (
+            <Text className="text-[12.5px] font-bold text-rose" role="alert">
+              {problem}
+            </Text>
+          ) : null}
           {save.isError ? (
             <Text className="text-[12.5px] font-bold text-rose" role="alert">
               {problemMessage(save.error, "Could not save this hospital")}
@@ -244,7 +254,11 @@ function HospitalForm({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={save.isLoading} onClick={() => void submit()}>
+            <Button
+              type="button"
+              disabled={save.isLoading || Boolean(problem)}
+              onClick={() => void submit()}
+            >
               Save
             </Button>
           </Stack>
@@ -277,10 +291,13 @@ function Ledger({
   }, [dispatch, id]);
 
   const hospital = detail.data?.hospital;
+  const outstanding = Number(hospital?.outstanding);
+  const paid = Number(amount);
+  const over = Number.isFinite(paid) && Number.isFinite(outstanding) && paid > outstanding;
 
   async function settle() {
-    const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
-    if (repayHospitalRequest.fulfilled.match(paid)) {
+    const saved = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
+    if (repayHospitalRequest.fulfilled.match(saved)) {
       setAmount("");
       setNote("");
     }
@@ -325,6 +342,11 @@ function Ledger({
                 Settle payment
               </Heading>
               <Field label="Amount" value={amount} onChange={setAmount} />
+              {over ? (
+                <Text className="text-[12.5px] font-bold text-rose" role="alert">
+                  Amount is more than outstanding
+                </Text>
+              ) : null}
               <Label>
                 Mode
                 <Select
@@ -345,7 +367,7 @@ function Ledger({
               ) : null}
               <Button
                 type="button"
-                disabled={save.isLoading || !amount}
+                disabled={save.isLoading || !(paid > 0) || over}
                 onClick={() => void settle()}
               >
                 Record payment

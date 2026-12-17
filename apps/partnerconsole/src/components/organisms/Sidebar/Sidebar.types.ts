@@ -7,6 +7,7 @@ export type NavEntry = {
   sub: string;
   icon: ReactNode;
   group?: string;
+  badge?: number;
 };
 
 export type SidebarProps = {

@@ -34,6 +34,7 @@ export function OnlineOfferDialog({
   const [localError, setLocalError] = useState<string | null>(null);
   const [invalidId, setInvalidId] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const problem = onlineProblem(draft, creating);
   const message = localError ?? error;
   const shownBanner = preview ?? (offer ? apiFileUrl(offer.banner.url) : null);
 
@@ -123,11 +124,12 @@ export function OnlineOfferDialog({
               maxLength={20}
               required={creating}
               readOnly={!creating}
-              aria-invalid={invalidId === "online-code"}
+              aria-invalid={invalidId === "online-code" || problem?.id === "online-code"}
               aria-describedby="online-code-hint"
               value={draft.code}
               onChange={(event) => patch({ code: event.target.value.toUpperCase() })}
             />
+            <FieldHint id="online-code" problem={problem} />
           </Stack>
           <Stack className="gap-1.5">
             <Label htmlFor="online-title">Title</Label>
@@ -138,10 +140,11 @@ export function OnlineOfferDialog({
               maxLength={80}
               required
               autoFocus={!creating}
-              aria-invalid={invalidId === "online-title"}
+              aria-invalid={invalidId === "online-title" || problem?.id === "online-title"}
               value={draft.title}
               onChange={(event) => patch({ title: event.target.value })}
             />
+            <FieldHint id="online-title" problem={problem} />
           </Stack>
           <fieldset className="grid gap-2 border-0 p-0">
             <legend className="mb-1 text-[11.5px] font-bold text-ink-2">Discount</legend>
@@ -180,10 +183,11 @@ export function OnlineOfferDialog({
               inputMode="decimal"
               autoComplete="off"
               required
-              aria-invalid={invalidId === "online-discount"}
+              aria-invalid={invalidId === "online-discount" || problem?.id === "online-discount"}
               value={draft.discountValue}
               onChange={(event) => patch({ discountValue: event.target.value })}
             />
+            <FieldHint id="online-discount" problem={problem} />
           </Stack>
           {draft.discountType === "pct" ? (
             <Stack className="gap-1.5">
@@ -193,10 +197,11 @@ export function OnlineOfferDialog({
                 name="maxDiscount"
                 inputMode="decimal"
                 autoComplete="off"
-                aria-invalid={invalidId === "online-max"}
+                aria-invalid={invalidId === "online-max" || problem?.id === "online-max"}
                 value={draft.maxDiscount}
                 onChange={(event) => patch({ maxDiscount: event.target.value })}
               />
+              <FieldHint id="online-max" problem={problem} />
             </Stack>
           ) : null}
           <Stack className="gap-1.5">
@@ -206,10 +211,11 @@ export function OnlineOfferDialog({
               name="minOrder"
               inputMode="decimal"
               autoComplete="off"
-              aria-invalid={invalidId === "online-min"}
+              aria-invalid={invalidId === "online-min" || problem?.id === "online-min"}
               value={draft.minOrder}
               onChange={(event) => patch({ minOrder: event.target.value })}
             />
+            <FieldHint id="online-min" problem={problem} />
           </Stack>
           <Stack direction="row" className="gap-3 max-md:flex-col">
             <Stack className="flex-1 gap-1.5">
@@ -218,10 +224,11 @@ export function OnlineOfferDialog({
                 id="online-starts"
                 name="startsAt"
                 type="datetime-local"
-                aria-invalid={invalidId === "online-starts"}
+                aria-invalid={invalidId === "online-starts" || problem?.id === "online-starts"}
                 value={draft.startsAt}
                 onChange={(event) => patch({ startsAt: event.target.value })}
               />
+              <FieldHint id="online-starts" problem={problem} />
             </Stack>
             <Stack className="flex-1 gap-1.5">
               <Label htmlFor="online-ends">Ends</Label>
@@ -229,10 +236,11 @@ export function OnlineOfferDialog({
                 id="online-ends"
                 name="endsAt"
                 type="datetime-local"
-                aria-invalid={invalidId === "online-ends"}
+                aria-invalid={invalidId === "online-ends" || problem?.id === "online-ends"}
                 value={draft.endsAt}
                 onChange={(event) => patch({ endsAt: event.target.value })}
               />
+              <FieldHint id="online-ends" problem={problem} />
             </Stack>
           </Stack>
           <Stack direction="row" className="gap-3 max-md:flex-col">
@@ -243,10 +251,11 @@ export function OnlineOfferDialog({
                 name="maxRedemptions"
                 inputMode="numeric"
                 autoComplete="off"
-                aria-invalid={invalidId === "online-uses"}
+                aria-invalid={invalidId === "online-uses" || problem?.id === "online-uses"}
                 value={draft.maxRedemptions}
                 onChange={(event) => patch({ maxRedemptions: event.target.value })}
               />
+              <FieldHint id="online-uses" problem={problem} />
             </Stack>
             <Stack className="flex-1 gap-1.5">
               <Label htmlFor="online-per-customer">Per customer</Label>
@@ -255,22 +264,26 @@ export function OnlineOfferDialog({
                 name="maxPerCustomer"
                 inputMode="numeric"
                 autoComplete="off"
-                aria-invalid={invalidId === "online-per-customer"}
+                aria-invalid={
+                  invalidId === "online-per-customer" || problem?.id === "online-per-customer"
+                }
                 value={draft.maxPerCustomer}
                 onChange={(event) => patch({ maxPerCustomer: event.target.value })}
               />
+              <FieldHint id="online-per-customer" problem={problem} />
             </Stack>
           </Stack>
           <Stack className="gap-1.5">
-            <Label htmlFor="online-banner">{creating ? "Banner" : "Replace banner"}</Label>
+            <Label htmlFor="online-banner">{creating ? "Banner *" : "Replace banner"}</Label>
             <Input
               id="online-banner"
               name="banner"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              aria-invalid={invalidId === "online-banner"}
+              aria-invalid={invalidId === "online-banner" || problem?.id === "online-banner"}
               onChange={(event) => patch({ banner: event.target.files?.[0] ?? null })}
             />
+            <FieldHint id="online-banner" problem={problem} />
             {shownBanner ? (
               <img
                 src={shownBanner}
@@ -306,4 +319,15 @@ export function OnlineOfferDialog({
       </Stack>
     </dialog>
   );
+}
+
+function FieldHint({
+  id,
+  problem,
+}: {
+  id: string;
+  problem: { id: string; message: string } | null;
+}) {
+  if (problem?.id !== id) return null;
+  return <Text className="text-[12.5px] font-bold text-rose">{problem.message}</Text>;
 }

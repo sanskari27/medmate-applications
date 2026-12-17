@@ -1,3 +1,5 @@
+import { isValidMobile } from "@/libs/utils/phoneUtils";
+
 export type HospitalRow = {
   id: string;
   name: string;
@@ -50,4 +52,10 @@ export function canCreateHospitals(
   permissions: string[] | undefined,
 ) {
   return role === "owner" || (permissions ?? []).includes("hospitals:create");
+}
+
+export function hospitalDraftProblem(draft: HospitalDraft): string | null {
+  if (!draft.name.trim()) return "Name is required";
+  if (!isValidMobile(draft.phone)) return "Enter a 10-digit phone";
+  return null;
 }

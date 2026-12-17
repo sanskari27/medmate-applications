@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, DateFields, FilterField, Input, Select, Stack, Text } from "@medmate/ui";
 
+import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
+import { todayIso } from "@/libs/utils/dateUtils";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
@@ -19,7 +21,6 @@ import {
   inr2,
   payLabel,
   saleDate,
-  visibleBills,
   canReturnSale,
   type SaleRow,
 } from "@/libs/utils/salesUtils/model";
@@ -48,9 +49,27 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const detail = asyncView(useAppSelector(selectSaleDetail));
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
+  const today = todayIso();
+  const from = register.from;
+  const to = register.to;
+  const page = register.page;
   useEffect(() => {
-    void dispatch(loadSales());
-  }, [dispatch]);
+    if (!from && !to) {
+      register.setQuery({ from: today, to: today });
+      return;
+    }
+    void dispatch(
+      loadSales({
+        page,
+        size: 25,
+        q: needle,
+        from,
+        to,
+        channel,
+      }),
+    );
+    // setQuery identity changes every render
+  }, [dispatch, page, needle, from, to, channel, today]);
   const salesCache = useRef<SaleRow[]>([]);
   const saleRows = useAppSelector(selectSaleRows);
   if (saleRows) salesCache.current = saleRows;
@@ -63,13 +82,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     void dispatch(readSaleDetail(selectedId));
     void dispatch(loadInvoiceSettings());
   }, [dispatch, selectedId]);
-  const listed = visibleBills(
-    saleRows ?? salesCache.current,
-    needle,
-    channel,
-    register.from,
-    register.to,
-  );
+  const listed = saleRows ?? salesCache.current;
   const loaded = detail.data?.bill;
   const sale = selectedId && loaded?.number === selectedId ? loaded : null;
   usePageChrome(sale ? `Invoice ${sale.number}` : undefined, sale ? "Sale detail" : undefined);
@@ -85,8 +98,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     return <Text className="text-[13.5px] text-muted">Loading sales</Text>;
   }
 
-  const filtered =
-    needle.length > 0 || register.from.length > 0 || register.to.length > 0 || channel.length > 0;
+  const filtered = needle.length > 0 || channel.length > 0;
   const headings = [
     "Channel",
     "Invoice no.",
@@ -250,6 +262,12 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           </table>
         </Box>
       </Box>
+      <PageBar
+        page={month?.page ?? register.page}
+        size={month?.size ?? 25}
+        total={month?.total ?? listed.length}
+        onPage={(next) => register.setQuery({ page: next })}
+      />
       {sale && !returning ? (
         <InvoiceDialog
           sale={sale}

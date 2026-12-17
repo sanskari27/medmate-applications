@@ -96,6 +96,8 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
   const [note, setNote] = useState("");
   const outstanding = Number(patient.outstanding);
   const due = outstanding > 0;
+  const paid = Number(amount);
+  const over = Number.isFinite(paid) && paid > outstanding;
   const half = (outstanding / 2).toFixed(2);
   const choices = presets.filter((value) => value < outstanding);
 
@@ -103,7 +105,7 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
     const result = await dispatch(
       repayPatientRequest({
         phone: patient.phone,
-        body: { amount: Number(amount), mode, note },
+        body: { amount: paid, mode, note },
       }),
     );
     if (actionError(result, "The repayment could not be saved")) return;
@@ -166,6 +168,11 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />
+              {over ? (
+                <Text role="alert" className="text-[12.5px] font-bold text-rose">
+                  Amount is more than outstanding
+                </Text>
+              ) : null}
             </Box>
             <Box className="flex flex-col gap-1.5">
               <Label htmlFor="repay-mode">Payment mode</Label>
@@ -195,7 +202,7 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
                 <Button
                   type="button"
                   className="shrink-0"
-                  disabled={!(Number(amount) > 0)}
+                  disabled={!(paid > 0) || over}
                   onClick={() => void collect()}
                 >
                   Collect {rupee(amount)}

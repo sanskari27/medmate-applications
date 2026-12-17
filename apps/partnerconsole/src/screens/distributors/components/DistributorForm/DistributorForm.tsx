@@ -10,6 +10,7 @@ import {
   type DistributorAccess,
   type DistributorDraft,
 } from "@/libs/utils/distributorsUtils/model";
+import { nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 
 const selectClass =
   "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus disabled:bg-[#e9efeb] disabled:text-faint";
@@ -115,7 +116,7 @@ export function DistributorForm({
                   value={form.phone}
                   disabled={locked}
                   placeholder="+91 …"
-                  onChange={(event) => patch({ phone: event.target.value })}
+                  onChange={(event) => patch({ phone: nationalPhoneDigits(event.target.value) })}
                 />
               </Field>
               <Field label="Email address" error={errors.email} className="md:col-span-2">

@@ -14,6 +14,7 @@ import {
   type LoginFields,
 } from "@/libs/utils/authUtils/auth.schema";
 import type { FieldFault } from "@/libs/utils/authUtils/auth.types";
+import { nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 
 const SIGN_UP = "No account uses this phone number. Sign up to continue.";
 
@@ -43,7 +44,7 @@ export function LoginPhase({
   const phone = form.watch("phone");
   const otp = form.watch("otp");
   const pin = form.watch("pin");
-  const phoneOk = phone.replace(/\D/g, "").length >= 10;
+  const phoneOk = nationalPhoneDigits(phone).length === 10;
   const expectedRole = mode === "signup" ? "owner" : role;
 
   useEffect(
@@ -64,7 +65,7 @@ export function LoginPhase({
   }
 
   async function sendCode(purpose: "login" | "pin_reset" | "signup") {
-    const parsed = phoneSchema.safeParse(phone);
+    const parsed = phoneSchema.safeParse(nationalPhoneDigits(phone));
     if (!parsed.success) {
       setFault({
         field: "phone",
@@ -168,10 +169,9 @@ export function LoginPhase({
                 id="login-phone"
                 className="min-w-0 flex-1"
                 inputMode="numeric"
-                maxLength={10}
                 value={phone}
                 onChange={(event) => {
-                  form.setValue("phone", event.target.value.replace(/\D/g, ""));
+                  form.setValue("phone", nationalPhoneDigits(event.target.value));
                   setFault(null);
                 }}
                 onKeyDown={(event) => {

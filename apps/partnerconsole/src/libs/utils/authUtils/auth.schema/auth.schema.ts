@@ -8,7 +8,7 @@ export const loginFieldsSchema = z.object({
 
 export type LoginFields = z.infer<typeof loginFieldsSchema>;
 
-export const phoneSchema = z.string().regex(/^\d{10}$/, "Enter a 10-digit mobile number");
+export const phoneSchema = z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number");
 
 export const otpSchema = z.string().regex(/^\d{6}$/, "Enter the 6-digit OTP");
 

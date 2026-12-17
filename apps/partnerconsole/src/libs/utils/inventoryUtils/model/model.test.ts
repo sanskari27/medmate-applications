@@ -61,11 +61,12 @@ describe("inventory stock rules", () => {
     expect(tableComposition(null)).toBeNull();
   });
 
-  it("accepts a 4 or 6 digit HSN and a blank clear", () => {
+  it("accepts a 4, 6, or 8 digit HSN and a blank clear", () => {
     expect(hsnProblem("3004")).toBeNull();
     expect(hsnProblem("300490")).toBeNull();
+    expect(hsnProblem("30049011")).toBeNull();
     expect(hsnProblem("")).toBeNull();
-    expect(hsnProblem("30049")).toBe("HSN must be 4 or 6 digits");
+    expect(hsnProblem("30049")).toBe("HSN must be 4, 6, or 8 digits");
   });
 
   it("accepts an online price at or under the online MRP", () => {

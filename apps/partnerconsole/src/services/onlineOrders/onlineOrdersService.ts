@@ -21,3 +21,14 @@ export function decideOnlineOrder(id: string, body: DecisionBody) {
     body,
   });
 }
+
+export function readOnlineAccept() {
+  return request<{ accept: boolean }>("/api/v1/pharmacy/online-accept");
+}
+
+export function saveOnlineAccept(accept: boolean) {
+  return request<{ accept: boolean }>("/api/v1/pharmacy/online-accept", {
+    method: "POST",
+    body: { accept },
+  });
+}

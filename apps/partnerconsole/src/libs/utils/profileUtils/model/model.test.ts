@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   formFromApplication,
+  gstinProblem,
   isDirty,
   needsReview,
+  panProblem,
+  profileProblem,
   toFormData,
   type ProfileApplication,
   type ProfileForm,
@@ -41,6 +44,19 @@ function saved(): ProfileForm {
 }
 
 describe("profile model", () => {
+  it("rejects an invalid GSTIN or PAN before save", () => {
+    const baseline = saved();
+    expect(gstinProblem("29ABCDE1234F1Z5")).toBeNull();
+    expect(gstinProblem("29ABC")).toBe("Enter a valid GSTIN");
+    expect(gstinProblem("")).toBe("Enter a valid GSTIN");
+    expect(panProblem("ABCDE1234F")).toBeNull();
+    expect(panProblem("")).toBeNull();
+    expect(panProblem("ABCDE")).toBe("Enter a valid PAN");
+    expect(profileProblem(baseline)).toBeNull();
+    expect(profileProblem({ ...baseline, gstin: "29ABC" })).toBe("Enter a valid GSTIN");
+    expect(profileProblem({ ...baseline, pan: "ABCDE" })).toBe("Enter a valid PAN");
+  });
+
   it("treats a tagline edit as safe and a licence or pharmacist edit as a review", () => {
     const baseline = saved();
     expect(needsReview(baseline, { ...baseline, tagline: "Open early" })).toBe(false);

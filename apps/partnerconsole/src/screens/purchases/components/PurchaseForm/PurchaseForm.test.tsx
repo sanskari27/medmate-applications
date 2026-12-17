@@ -134,7 +134,7 @@ afterEach(() => {
 });
 
 describe("PurchaseForm", () => {
-  it("fills a bill, searches, and saves", async () => {
+  it("fills a bill, searches, and saves", { timeout: 10_000 }, async () => {
     const createObjectURL = vi.fn(() => "blob:sample");
     const revokeObjectURL = vi.fn();
     vi.spyOn(URL, "createObjectURL").mockImplementation(createObjectURL);

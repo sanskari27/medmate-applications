@@ -15,6 +15,7 @@ describe("auth.schema", () => {
       pin: "1234",
     });
     expect(phoneSchema.safeParse("9876543210").success).toBe(true);
+    expect(phoneSchema.safeParse("1234567890").success).toBe(false);
     expect(phoneSchema.safeParse("123").success).toBe(false);
     expect(otpSchema.safeParse("123456").success).toBe(true);
     expect(otpSchema.safeParse("123").success).toBe(false);

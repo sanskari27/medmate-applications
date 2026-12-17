@@ -4,12 +4,14 @@ import in.medmate.pharmacy.domain.offers.OfferWinner;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,6 +29,8 @@ public final class BillRules {
   public static final String NOT_OBJECT = "Bill must be a JSON object";
   public static final String NAME = "Patient name is required";
   public static final String PHONE = "Phone is not valid";
+  public static final String PAGE = "Page is not valid";
+  public static final String RANGE = "The date range is not valid.";
   public static final String TENDER = "Payment type is not available";
   public static final String UDHAAR = "Udhaar needs a customer name";
   public static final String LINES = "A line is required";
@@ -399,11 +403,74 @@ public final class BillRules {
     return new int[] {take - freeBack, freeBack};
   }
 
+  public record PageQuery(int page, int size) {}
+
+  public record Dates(LocalDate from, LocalDate to) {}
+
+  public static PageQuery page(String page, String size) {
+    return new PageQuery(pageNumber(page), pageSize(size));
+  }
+
+  public static Dates dates(String from, String to) {
+    LocalDate start = day(from);
+    LocalDate end = day(to);
+    if (start != null && end != null && start.isAfter(end)) {
+      throw new Invalid(RANGE);
+    }
+    return new Dates(start, end);
+  }
+
+  public static boolean inDates(LocalDate day, LocalDate from, LocalDate to) {
+    if (from != null && day.isBefore(from)) {
+      return false;
+    }
+    if (to != null && day.isAfter(to)) {
+      return false;
+    }
+    return true;
+  }
+
+  public static <T> List<T> slice(List<T> rows, int page, int size) {
+    long start = (long) (page - 1) * size;
+    if (start >= rows.size()) {
+      return List.of();
+    }
+    int begin = (int) start;
+    int end = (int) Math.min(start + size, rows.size());
+    return List.copyOf(rows.subList(begin, end));
+  }
+
+  public static boolean saleChannel(String wanted, String actual) {
+    String channel = actual == null || actual.isBlank() ? "counter" : actual;
+    if (wanted == null || wanted.isBlank()) {
+      return !"hospital".equals(channel);
+    }
+    return wanted.equals(channel);
+  }
+
+  public static boolean saleHit(String q, String number, String name, String phone, String tender) {
+    if (q == null || q.isBlank()) {
+      return true;
+    }
+    String needle = q.trim().toLowerCase(Locale.ROOT);
+    String compactNeedle = compact(needle);
+    for (String value : List.of(number, name, phone, tender == null ? "" : tender)) {
+      if (value != null && value.toLowerCase(Locale.ROOT).contains(needle)) {
+        return true;
+      }
+      if (value != null && compact(value).contains(compactNeedle)) {
+        return true;
+      }
+    }
+    String digits = needle.replaceAll("\\D", "");
+    return digits.length() >= 4 && phone != null && phone.replaceAll("\\D", "").contains(digits);
+  }
+
   public static Request counter(Map<String, Object> fields) {
     Map<String, Object> body = fields == null ? Map.of() : fields;
     String name = requiredText(body.get("patientName"), NAME);
-    String phone = phone(body.get("patientPhone"));
     String tender = tender(body.get("tender"), COUNTER_TENDERS);
+    String phone = phone(body.get("patientPhone"), "udhaar".equals(tender));
     if ("udhaar".equals(tender) && blocked(name)) {
       throw new Invalid(UDHAAR);
     }
@@ -1087,10 +1154,82 @@ public final class BillRules {
   }
 
   private static String phone(Object value) {
-    if (!(value instanceof String raw) || !raw.trim().matches("[0-9]{10}")) {
+    return phone(value, true);
+  }
+
+  private static String phone(Object value, boolean required) {
+    if (!(value instanceof String raw)) {
+      if (required) {
+        throw new Invalid(PHONE);
+      }
+      return "";
+    }
+    String digits = nationalPhone(raw);
+    if (digits.isEmpty()) {
+      if (required) {
+        throw new Invalid(PHONE);
+      }
+      return "";
+    }
+    if (!digits.matches("[6-9]\\d{9}")) {
       throw new Invalid(PHONE);
     }
-    return raw.trim();
+    return digits;
+  }
+
+  static String nationalPhone(String raw) {
+    String digits = raw.replaceAll("\\D", "");
+    if (digits.startsWith("0")) {
+      digits = digits.substring(1);
+    }
+    if (digits.startsWith("91") && digits.length() >= 12) {
+      digits = digits.substring(2);
+    }
+    if (digits.length() > 10) {
+      digits = digits.substring(0, 10);
+    }
+    return digits;
+  }
+
+  private static String compact(String value) {
+    return value.toLowerCase(Locale.ROOT).replaceAll("[\\s-]+", "");
+  }
+
+  private static int pageNumber(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return 1;
+    }
+    return positive(raw, false);
+  }
+
+  private static int pageSize(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return 25;
+    }
+    return positive(raw, true);
+  }
+
+  private static int positive(String raw, boolean size) {
+    try {
+      int value = Integer.parseInt(raw.trim());
+      if (value < 1 || (size && value > 100)) {
+        throw new Invalid(PAGE);
+      }
+      return value;
+    } catch (NumberFormatException ex) {
+      throw new Invalid(PAGE);
+    }
+  }
+
+  private static LocalDate day(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return LocalDate.parse(raw.trim());
+    } catch (DateTimeException ex) {
+      throw new Invalid(RANGE);
+    }
   }
 
   private static String requiredText(Object value, String message) {

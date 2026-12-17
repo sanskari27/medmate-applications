@@ -19,6 +19,7 @@ import {
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import { nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import type { Tender } from "@/services/billing";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -91,28 +92,6 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     const product = products.find((item) => item.productId === line.productId);
     return product?.prescriptionRequired === true;
   });
-  const blockReason = chargeBlockReason({
-    lines: cart.lines,
-    products,
-    patientName: partyName,
-    patientPhone: partyPhone,
-    prescribedBy: cart.prescribedBy,
-    prescriptionNumber: cart.prescriptionNumber,
-    basis: cost ? "cost" : "mrp",
-  });
-  const ready =
-    chargeAllowed &&
-    !cart.posted &&
-    chargeReady({
-      lines: cart.lines,
-      products,
-      patientName: partyName,
-      patientPhone: partyPhone,
-      prescribedBy: cart.prescribedBy,
-      prescriptionNumber: cart.prescriptionNumber,
-      basis: cost ? "cost" : "mrp",
-    });
-
   const totals = billTotals(
     cart.lines,
     products,
@@ -125,7 +104,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   );
   const role = session?.account.pharmacyRole;
 
-  function refuseLineDiscount(line: CartLine, type: CartLine["discountType"], value: number) {
+  function lineDiscountIssue(
+    line: CartLine,
+    type: CartLine["discountType"],
+    value: number,
+  ): string | null {
     const product = products.find((item) => item.productId === line.productId);
     const batch =
       product && line.batchNo
@@ -134,7 +117,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     const mrp = Number(batch?.mrp);
     const rate = Number(batch?.rate);
     const base = cost ? rate : mrp;
-    const problem = lineDiscountProblem(
+    return lineDiscountProblem(
       role,
       type,
       value,
@@ -142,24 +125,46 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       Number.isFinite(rate) ? rate : 0,
       cost,
     );
-    if (!problem) return false;
-    setNotice(problem);
-    return true;
   }
 
-  function refuseBillDiscount(type: CartLine["discountType"], value: number) {
-    const problem = billDiscountProblem(
+  const discountProblem =
+    cart.lines.reduce<string | null>(
+      (found, line) => found ?? lineDiscountIssue(line, line.discountType, line.discountValue),
+      null,
+    ) ??
+    billDiscountProblem(
       role,
-      type,
-      value,
+      cart.discountType,
+      cart.discountValue,
       round2(totals.payable + totals.billOff),
       totals.costFloor,
       cost,
     );
-    if (!problem) return false;
-    setNotice(problem);
-    return true;
-  }
+  const checkoutBlock = chargeBlockReason({
+    lines: cart.lines,
+    products,
+    patientName: partyName,
+    patientPhone: partyPhone,
+    prescribedBy: cart.prescribedBy,
+    prescriptionNumber: cart.prescriptionNumber,
+    basis: cost ? "cost" : "mrp",
+    tender: cost ? "udhaar" : tender,
+  });
+  const blockReason = discountProblem ?? checkoutBlock;
+  const ready =
+    chargeAllowed &&
+    !cart.posted &&
+    !discountProblem &&
+    chargeReady({
+      lines: cart.lines,
+      products,
+      patientName: partyName,
+      patientPhone: partyPhone,
+      prescribedBy: cart.prescribedBy,
+      prescriptionNumber: cart.prescriptionNumber,
+      basis: cost ? "cost" : "mrp",
+      tender: cost ? "udhaar" : tender,
+    });
 
   const received = Number(cashReceived);
   const change =
@@ -452,15 +457,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
 
   async function charge() {
     if (!ready) return;
-    for (const line of cart.lines) {
-      if (refuseLineDiscount(line, line.discountType, line.discountValue)) return;
-    }
-    if (refuseBillDiscount(cart.discountType, cart.discountValue)) return;
     try {
       const response = await dispatch(
         postBill({
           patientName: partyName.trim(),
-          patientPhone: partyPhone,
+          patientPhone: nationalPhoneDigits(partyPhone),
           prescribedBy: needsRx ? cart.prescribedBy.trim() : "",
           prescriptionNumber: needsRx ? cart.prescriptionNumber.trim() : "",
           tender: cost ? "udhaar" : tender,
@@ -533,14 +534,10 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         onQtyKey={onQtyKey}
         onLooseChange={writeLoose}
         onDiscountType={(line, type) => {
-          if (refuseLineDiscount(line, type, line.discountValue)) return;
-          setNotice(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, type, line.discountValue)));
           if (type !== "none") focusCell(line.key, "special-value");
         }}
         onDiscountValue={(line, value) => {
-          if (refuseLineDiscount(line, line.discountType, value)) return;
-          setNotice(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, line.discountType, value)));
         }}
         onRemove={removeLine}
@@ -566,13 +563,9 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         onPatient={(name, phone) => dispatch(patientSet({ name, phone }))}
         onPrescription={(doctor, number) => dispatch(prescriptionSet({ doctor, number }))}
         onDiscountType={(type) => {
-          if (refuseBillDiscount(type, cart.discountValue)) return;
-          setNotice(null);
           dispatch(discountSet(cleanDiscount(type, cart.discountValue)));
         }}
         onDiscountValue={(value) => {
-          if (refuseBillDiscount(cart.discountType, value)) return;
-          setNotice(null);
           dispatch(discountSet(cleanDiscount(cart.discountType, value)));
         }}
         onCash={setCashReceived}

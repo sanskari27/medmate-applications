@@ -14,6 +14,7 @@ import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.orders.OrderViews.TrackView;
 import in.medmate.pharmacy.application.orders.PaymentService;
 import in.medmate.pharmacy.application.orders.PharmacyOrderService;
+import in.medmate.pharmacy.application.orders.PharmacyOrderService.OnlineAccept;
 import in.medmate.pharmacy.application.orders.RiderTripService;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.web.ApiResponse;
@@ -103,6 +104,17 @@ public class OrderController {
   @GetMapping("/api/v1/pharmacy/online-orders")
   public ResponseEntity<ApiResponse<OrderList>> pharmacyOrders() {
     return ResponseEntity.ok(ApiResponse.ok(pharmacy.list()));
+  }
+
+  @GetMapping("/api/v1/pharmacy/online-accept")
+  public ResponseEntity<ApiResponse<OnlineAccept>> onlineAccept() {
+    return ResponseEntity.ok(ApiResponse.ok(pharmacy.onlineAccept()));
+  }
+
+  @PostMapping("/api/v1/pharmacy/online-accept")
+  public ResponseEntity<ApiResponse<OnlineAccept>> setOnlineAccept(
+      @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(pharmacy.setOnlineAccept(body)));
   }
 
   @GetMapping("/api/v1/pharmacy/online-orders/{orderId}")

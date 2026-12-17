@@ -3,6 +3,7 @@ import {
   canOpenInvoiceSettings,
   canUpdateInvoiceSettings,
   draftFromSettings,
+  invoiceDraftProblem,
   isDirty,
   signatureChanged,
   toFormData,
@@ -25,6 +26,12 @@ const settings: InvoicePrintSettings = {
 };
 
 describe("invoice settings model", () => {
+  it("requires a document title", () => {
+    const baseline = draftFromSettings(settings);
+    expect(invoiceDraftProblem(baseline)).toBeNull();
+    expect(invoiceDraftProblem({ ...baseline, title: "  " })).toBe("Document title is required");
+  });
+
   it("treats a title edit as dirty and a signature file as a review", () => {
     const baseline = draftFromSettings(settings);
     expect(isDirty(baseline, baseline)).toBe(false);

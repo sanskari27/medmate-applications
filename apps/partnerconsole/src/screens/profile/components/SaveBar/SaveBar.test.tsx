@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveBar } from "./SaveBar";
+
+afterEach(cleanup);
 
 describe("SaveBar", () => {
   it("saves and discards only while the form is dirty", () => {
@@ -14,5 +16,15 @@ describe("SaveBar", () => {
     expect(onDiscard).toHaveBeenCalledOnce();
     view.rerender(<SaveBar dirty={false} onSave={onSave} onDiscard={onDiscard} />);
     expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("keeps Save off while a field is invalid", () => {
+    const onSave = vi.fn();
+    render(
+      <SaveBar dirty problem="Enter a valid GSTIN" onSave={onSave} onDiscard={() => undefined} />,
+    );
+    expect(screen.getByText("Enter a valid GSTIN")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

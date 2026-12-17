@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
@@ -67,6 +67,12 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   };
 }
 
+function requestUrl(input: RequestInfo | URL) {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
 function renderPage(body: unknown, status = 200) {
   const payload =
     status < 400 && Array.isArray(body)
@@ -85,13 +91,23 @@ function renderPage(body: unknown, status = 200) {
   writeSession(session);
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify(payload), {
-          status,
-          headers: { "content-type": "application/json" },
-        }),
-    ),
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = requestUrl(input);
+      const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+      if (url.includes("online-accept")) {
+        return new Response(
+          JSON.stringify({ success: true, data: { accept: method.toUpperCase() !== "POST" } }),
+          {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          },
+        );
+      }
+      return new Response(JSON.stringify(payload), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    }),
   );
   render(
     <Provider store={createAppStore()}>
@@ -148,5 +164,85 @@ describe("OnlineOrdersPage", () => {
     });
     vi.useRealTimers();
     expect(screen.getByText("No online orders waiting")).toBeTruthy();
+  });
+
+  it("closes the shop for new online orders", async () => {
+    renderPage([]);
+    const box = await screen.findByLabelText("Closed for online orders");
+    await waitFor(() => expect(box).toHaveProperty("disabled", false));
+    fireEvent.click(box);
+    await waitFor(() => expect(box).toHaveProperty("checked", true));
+  });
+
+  it("shows a store-status load error", async () => {
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("online-accept")) {
+          return new Response(JSON.stringify({ detail: "Desk is down" }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { orders: [], stats: { orders: 0, active: 0, spentOnDelivered: "0.00" } },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <OnlineOrdersPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText("Desk is down")).toBeTruthy();
+  });
+
+  it("shows a store-status save error", async () => {
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = requestUrl(input);
+        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+        if (url.includes("online-accept") && method.toUpperCase() === "POST") {
+          return new Response(JSON.stringify({ detail: "Cannot close" }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        if (url.includes("online-accept")) {
+          return new Response(JSON.stringify({ success: true, data: { accept: true } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { orders: [], stats: { orders: 0, active: 0, spentOnDelivered: "0.00" } },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <OnlineOrdersPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const box = await screen.findByLabelText("Closed for online orders");
+    await waitFor(() => expect(box).toHaveProperty("disabled", false));
+    fireEvent.click(box);
+    expect(await screen.findByText("Cannot close")).toBeTruthy();
   });
 });

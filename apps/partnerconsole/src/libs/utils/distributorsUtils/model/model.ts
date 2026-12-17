@@ -1,3 +1,5 @@
+import { isValidMobile, nationalPhoneDigits } from "@/libs/utils/phoneUtils";
+
 export const PAYMENT_TERMS = [
   "Advance",
   "On delivery",
@@ -16,11 +18,11 @@ export const PAYMENT_MODES = [
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PHONE = /^(\+91|0)?[0-9]{10,12}$/;
 const NAME_MAX = 120;
 const CONTACT_MAX = 100;
 const PHONE_MAX = 20;
 const EMAIL_MAX = 160;
+const LICENCE_MIN = 5;
 const LICENCE_MAX = 40;
 const ADDRESS_MAX = 300;
 const PLACE_MAX = 80;
@@ -140,13 +142,14 @@ export function distributorAccess(
 }
 
 export function isValidGstin(value: string): boolean {
-  return GSTIN.test(value.trim().toUpperCase());
+  const gstin = value.trim().toUpperCase();
+  if (!GSTIN.test(gstin)) return false;
+  const state = Number(gstin.slice(0, 2));
+  return (state >= 1 && state <= 38) || state === 97;
 }
 
 export function isValidPhone(value: string): boolean {
-  const trimmed = value.trim();
-  const compact = trimmed.replace(/[\s()-]/g, "");
-  return trimmed.length <= PHONE_MAX && PHONE.test(compact);
+  return isValidMobile(value);
 }
 
 export function isValidEmail(value: string): boolean {
@@ -167,15 +170,24 @@ export function draftErrors(draft: DistributorDraft): Partial<Record<Distributor
   if (draft.contactPerson.trim().length > CONTACT_MAX) {
     errors.contactPerson = "Contact person is too long";
   }
-  if (draft.drugLicenceNumber.trim().length > LICENCE_MAX) {
+  const licence = draft.drugLicenceNumber.trim();
+  if (licence && licence.length < LICENCE_MIN) {
+    errors.drugLicenceNumber = "Drug licence is too short";
+  } else if (licence.length > LICENCE_MAX) {
     errors.drugLicenceNumber = "Drug licence is too long";
   }
   if (draft.address.trim().length > ADDRESS_MAX) errors.address = "Address is too long";
   if (draft.city.trim().length > PLACE_MAX) errors.city = "City is too long";
   if (draft.state.trim().length > PLACE_MAX) errors.state = "State is too long";
   const opening = draft.openingBalance.trim();
-  if (opening && (!/^\d+$/.test(opening) || Number(opening) > OPENING_MAX)) {
-    errors.openingBalance = "Outstanding must be zero or more";
+  if (opening) {
+    if (opening.startsWith("-")) {
+      errors.openingBalance = "Outstanding must be zero or more";
+    } else if (!/^\d+$/.test(opening)) {
+      errors.openingBalance = "Outstanding must be a whole number";
+    } else if (Number(opening) > OPENING_MAX) {
+      errors.openingBalance = "Outstanding is too large";
+    }
   }
   return errors;
 }
@@ -236,7 +248,7 @@ export function payload(draft: DistributorDraft): DistributorPayload {
   return {
     name: draft.name.trim(),
     contactPerson: emptyToNull(draft.contactPerson),
-    phone: draft.phone.trim(),
+    phone: nationalPhoneDigits(draft.phone),
     email: emptyToNull(draft.email),
     gstin: emptyToNull(draft.gstin)?.toUpperCase() ?? null,
     drugLicenceNumber: emptyToNull(draft.drugLicenceNumber)?.toUpperCase() ?? null,

@@ -361,7 +361,9 @@ public class PatientService {
       BigDecimal payable,
       int units,
       Instant soldAt) {
-    if (!PatientRules.included(patientName)) {
+    if (!PatientRules.included(patientName)
+        || patientPhone == null
+        || patientPhone.isBlank()) {
       return;
     }
     check(

@@ -89,6 +89,57 @@ describe("chargeBlockReason", () => {
     expect(
       chargeBlockReason({
         ...empty,
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+        patientPhone: "",
+        tender: "cash",
+      }),
+    ).toBeNull();
+    expect(
+      chargeBlockReason({
+        ...empty,
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+        patientPhone: "123",
+        tender: "cash",
+      }),
+    ).toBe("Enter 10-digit phone");
+    expect(
+      chargeBlockReason({
+        ...empty,
+        lines: [
+          {
+            key: "line-1",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+        patientPhone: "",
+        tender: "udhaar",
+      }),
+    ).toBe("Enter 10-digit phone");
+    expect(
+      chargeBlockReason({
+        ...empty,
         basis: "cost",
         lines: [
           {

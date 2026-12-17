@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { DashboardLayout } from "@/components/organisms/shell";
+import { useOnlineOrderAlerts } from "@/components/organisms/DashboardLayout/useOnlineOrderAlerts";
 import { pharmacyRoleLabel } from "@/libs/utils/authUtils/accountRole";
 import { AccountRestrictedPage } from "@/screens/account-restricted";
 import { ApplicationStatusPage } from "@/screens/application-status";
@@ -98,7 +99,7 @@ export function AppRouter() {
   const businessPaths = new Set(["/expenses", "/reports"]);
   let businessLabeled = false;
   let managementLabeled = false;
-  const items = appRoutes
+  const navItems = appRoutes
     .filter((route) => {
       if (route.path === "/employees") return employeesOpen;
       if (route.path === "/invoice-settings") return invoiceOpen;
@@ -141,6 +142,7 @@ export function AppRouter() {
       managementLabeled = true;
       return { ...next, group: "Management" };
     });
+  const items = useOnlineOrderAlerts(navItems);
   return (
     <Routes>
       <Route element={<GuestRoute />}>

@@ -692,6 +692,7 @@ class StockRulesTest {
         .hasMessage("Reorder level must be zero or more");
     assertThat(StockRules.hsn(Map.of("hsn", "3004"))).isEqualTo("3004");
     assertThat(StockRules.hsn(Map.of("hsn", " 300490 "))).isEqualTo("300490");
+    assertThat(StockRules.hsn(Map.of("hsn", "30049011"))).isEqualTo("30049011");
     assertThat(StockRules.hsn(Map.of("hsn", "  "))).isNull();
     assertThatThrownBy(() -> StockRules.hsn(null)).hasMessage("HSN is required");
     assertThatThrownBy(() -> StockRules.hsn(Map.of())).hasMessage("HSN is required");
@@ -699,10 +700,10 @@ class StockRulesTest {
     nullHsn.put("hsn", null);
     assertThatThrownBy(() -> StockRules.hsn(nullHsn)).hasMessage("HSN is required");
     assertThatThrownBy(() -> StockRules.hsn(Map.of("hsn", "30049")))
-        .hasMessage("HSN must be 4 or 6 digits");
+        .hasMessage("HSN must be 4, 6, or 8 digits");
     Map<String, Object> number = new LinkedHashMap<>();
     number.put("hsn", 3004);
-    assertThatThrownBy(() -> StockRules.hsn(number)).hasMessage("HSN must be 4 or 6 digits");
+    assertThatThrownBy(() -> StockRules.hsn(number)).hasMessage("HSN must be 4, 6, or 8 digits");
     assertThat(StockRules.online(Map.of("onlineMrp", "120.00", "onlinePrice", "99")).price())
         .isEqualByComparingTo("99.00");
     assertThat(

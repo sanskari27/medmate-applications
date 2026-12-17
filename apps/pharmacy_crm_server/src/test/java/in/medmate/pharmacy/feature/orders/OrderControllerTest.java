@@ -17,6 +17,7 @@ import in.medmate.pharmacy.application.orders.OrderViews.OrderList;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderStats;
 import in.medmate.pharmacy.application.orders.PaymentService;
 import in.medmate.pharmacy.application.orders.PharmacyOrderService;
+import in.medmate.pharmacy.application.orders.PharmacyOrderService.OnlineAccept;
 import in.medmate.pharmacy.application.orders.RiderTripService;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import java.io.IOException;
@@ -46,6 +47,8 @@ class OrderControllerTest {
     OrderList empty = OrderList.blank(List.of());
     when(customers.list()).thenReturn(empty);
     when(pharmacy.list()).thenReturn(empty);
+    when(pharmacy.onlineAccept()).thenReturn(new OnlineAccept(true));
+    when(pharmacy.setOnlineAccept(null)).thenReturn(new OnlineAccept(false));
     when(riders.list()).thenReturn(List.of());
     when(payments.returnTarget("1"))
         .thenReturn("medmate-pharmacycustomer://payment/return?order_id=1");
@@ -61,6 +64,8 @@ class OrderControllerTest {
     assertThat(controller.tracking(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.pharmacyOrders().getBody().data().stats().spentOnDelivered())
         .isEqualTo("0.00");
+    assertThat(controller.onlineAccept().getBody().data().accept()).isTrue();
+    assertThat(controller.setOnlineAccept(null).getBody().data().accept()).isFalse();
     assertThat(controller.pharmacyOrder(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(
             controller

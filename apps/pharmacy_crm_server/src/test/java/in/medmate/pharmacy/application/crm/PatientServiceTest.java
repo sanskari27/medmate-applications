@@ -264,6 +264,8 @@ class PatientServiceTest {
 
   @Test
   void billCreatesThePatientAndCardDoesNotIncreaseUdhaar() {
+    service.recordSale(pharmacyId, "INV-0", "Ada", " ", null, "cash", money("10.00"), 1, NOW);
+    assertThat(patientRows).isEmpty();
     service.recordSale(pharmacyId, "INV-1", "Walk-in", PHONE, null, "cash", money("30.00"), 1, NOW);
     service.recordSale(
         pharmacyId, "INV-2", "Kiosk (self-order)", PHONE, null, "cash", money("30.00"), 1, NOW);

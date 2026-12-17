@@ -959,6 +959,38 @@ class BillRulesTest {
             100);
     assertThat(trimmed.patientName()).isEqualTo("Ada");
     assertThat(trimmed.patientPhone()).isEqualTo("9999999999");
+    Priced walkIn =
+        price(
+            BillRules.counter(body("Ada", 1, Map.of("patientPhone", "", "tender", "cash"))),
+            shelf(),
+            100);
+    assertThat(walkIn.patientPhone()).isEmpty();
+    Priced pasted =
+        price(
+            BillRules.counter(
+                body("Ada", 1, Map.of("patientPhone", "+91 98453 28051", "tender", "cash"))),
+            shelf(),
+            100);
+    assertThat(pasted.patientPhone()).isEqualTo("9845328051");
+    assertThat(BillRules.nationalPhone("0919845328051")).isEqualTo("9845328051");
+    invalid(
+        PHONE(),
+        () ->
+            counter(
+                Map.of(
+                    "patientName",
+                    "Ada",
+                    "patientPhone",
+                    "",
+                    "tender",
+                    "udhaar",
+                    "lines",
+                    List.of(line(1, null)))));
+    assertThat(BillRules.saleChannel(null, "hospital")).isFalse();
+    assertThat(BillRules.saleChannel("hospital", "hospital")).isTrue();
+    assertThat(BillRules.saleHit("inv 0001", "INV-0001", "Ada", "9999999999", "cash")).isTrue();
+    assertThat(BillRules.page(null, null).size()).isEqualTo(25);
+    assertThat(BillRules.slice(List.of("a", "b"), 2, 1)).containsExactly("b");
     invalid(
         LINES(),
         () ->

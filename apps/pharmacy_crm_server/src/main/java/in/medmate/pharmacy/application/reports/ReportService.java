@@ -16,6 +16,8 @@ import in.medmate.pharmacy.persistence.crm.PatientUdhaarRepository;
 import in.medmate.pharmacy.persistence.distributors.DistributorRepository;
 import in.medmate.pharmacy.persistence.distributors.DistributorTransactionRepository;
 import in.medmate.pharmacy.persistence.expenses.ExpenseRepository;
+import in.medmate.pharmacy.persistence.hospital.HospitalRepaymentRepository;
+import in.medmate.pharmacy.persistence.hospital.HospitalRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
@@ -53,6 +55,8 @@ public class ReportService {
   private final InventoryBatchRepository batches;
   private final OfferRepository offers;
   private final PatientUdhaarRepository udhaar;
+  private final HospitalRepository hospitals;
+  private final HospitalRepaymentRepository hospitalRepayments;
   private final AppClock clock;
 
   public ReportService(
@@ -73,6 +77,8 @@ public class ReportService {
       InventoryBatchRepository batches,
       OfferRepository offers,
       PatientUdhaarRepository udhaar,
+      HospitalRepository hospitals,
+      HospitalRepaymentRepository hospitalRepayments,
       AppClock clock) {
     this.pharmacies = pharmacies;
     this.bills = bills;
@@ -91,6 +97,8 @@ public class ReportService {
     this.batches = batches;
     this.offers = offers;
     this.udhaar = udhaar;
+    this.hospitals = hospitals;
+    this.hospitalRepayments = hospitalRepayments;
     this.clock = clock;
   }
 
@@ -169,7 +177,9 @@ public class ReportService {
         products.findByPharmacyId(pharmacyId),
         batches.findByPharmacyId(pharmacyId),
         offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(pharmacyId),
-        udhaar.findByPharmacyId(pharmacyId));
+        udhaar.findByPharmacyId(pharmacyId),
+        hospitals.findByPharmacyIdOrderByNameAsc(pharmacyId),
+        hospitalRepayments.findByPharmacyId(pharmacyId));
   }
 
   private UUID open(String key, String denied) {

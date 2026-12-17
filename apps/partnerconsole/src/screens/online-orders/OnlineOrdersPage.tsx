@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconTruck } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import {
+  canDecideOnlineOrders,
   deliveryLabel,
   formatWhen,
   money,
@@ -14,7 +15,9 @@ import {
 } from "@/libs/utils/onlineOrdersUtils/model";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { readOnlineAccept, saveOnlineAccept } from "@/services/onlineOrders";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAuthState } from "@/store/slices/auth";
 import {
   loadOnlineOrders,
   selectOnlineOrderRows,
@@ -47,13 +50,42 @@ function customerName(row: OnlineOrder) {
 
 export function OnlineOrdersPage() {
   const dispatch = useAppDispatch();
+  const { session } = useAuthState();
+  const canClose = canDecideOnlineOrders(
+    session?.account.pharmacyRole,
+    session?.account.permissions,
+  );
   const list = asyncView(useAppSelector(selectOnlineOrders));
+  const [accept, setAccept] = useState<boolean | null>(null);
+  const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [savingAccept, setSavingAccept] = useState(false);
   useEffect(() => {
     void dispatch(loadOnlineOrders());
     const timer = window.setInterval(() => void dispatch(loadOnlineOrders()), 10_000);
     return () => window.clearInterval(timer);
   }, [dispatch]);
+  useEffect(() => {
+    void readOnlineAccept()
+      .then((body) => {
+        setAccept(body.accept);
+        setAcceptError(null);
+      })
+      .catch((error) => setAcceptError(problemMessage(error, "Could not load store status")));
+  }, []);
   const orders = useAppSelector(selectOnlineOrderRows);
+
+  async function toggleClosed(closed: boolean) {
+    setSavingAccept(true);
+    try {
+      const body = await saveOnlineAccept(!closed);
+      setAccept(body.accept);
+      setAcceptError(null);
+    } catch (error) {
+      setAcceptError(problemMessage(error, "Could not update store status"));
+    } finally {
+      setSavingAccept(false);
+    }
+  }
 
   if (list.isLoading && !list.data) {
     return <Text className="text-[13.5px] text-muted">Loading online orders</Text>;
@@ -61,6 +93,20 @@ export function OnlineOrdersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
+      <Stack direction="row" align="center" justify="end" className="mb-3 gap-3">
+        <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink">
+          <input
+            type="checkbox"
+            checked={accept === false}
+            disabled={!canClose || accept == null || savingAccept}
+            onChange={(event) => void toggleClosed(event.target.checked)}
+          />
+          Closed for online orders
+        </label>
+      </Stack>
+      {acceptError ? (
+        <Text className="mb-3 text-[12.5px] font-bold text-rose">{acceptError}</Text>
+      ) : null}
       {list.isError ? (
         <Text className="mb-3 text-[12.5px] font-bold text-rose">
           {problemMessage(list.error, "Could not load online orders")}

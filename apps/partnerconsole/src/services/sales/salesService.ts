@@ -1,8 +1,26 @@
 import type { SaleList, SaleOne, SaleReturnBody } from "@/libs/utils/salesUtils/model";
-import { request } from "@/services/http";
+import { request, withQuery } from "@/services/http";
 
-export function listSales() {
-  return request<SaleList>("/pharmacy/bills");
+export type SaleQuery = {
+  q?: string;
+  from?: string;
+  to?: string;
+  channel?: string;
+  page: number;
+  size: number;
+};
+
+export function listSales(query: SaleQuery = { page: 1, size: 25 }) {
+  return request<SaleList>(
+    withQuery("/pharmacy/bills", {
+      page: query.page,
+      size: query.size,
+      q: query.q,
+      from: query.from,
+      to: query.to,
+      channel: query.channel,
+    }),
+  );
 }
 
 export function readSale(number: string) {

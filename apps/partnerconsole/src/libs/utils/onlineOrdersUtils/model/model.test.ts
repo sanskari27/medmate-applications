@@ -1,12 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   canDecideOnlineOrders,
   canOpenOnlineOrders,
+  chimeNewOrder,
   deliveryLabel,
   formatWhen,
   money,
   paymentLabel,
+  pendingCount,
   shortOrderId,
+  shouldChime,
   statusLabel,
   statusTone,
 } from "./model";
@@ -40,5 +43,51 @@ describe("online order labels", () => {
     expect(money("12")).toBe("₹12");
     expect(shortOrderId("abcd-ef")).toBe("#ABCDEF");
     expect(shortOrderId("---")).toBe("—");
+    expect(pendingCount([{ status: "CONFIRMATION_PENDING" }, { status: "DELIVERED" }])).toBe(1);
+    expect(shouldChime(null, 1)).toBe(false);
+    expect(shouldChime(0, 1)).toBe(true);
+    expect(shouldChime(2, 2)).toBe(false);
+  });
+
+  it("plays a beep when AudioContext exists and stays quiet otherwise", () => {
+    const start = vi.fn();
+    const stop = vi.fn();
+    const connect = vi.fn();
+    class FakeAudio {
+      currentTime = 0;
+      destination = {};
+      createOscillator() {
+        return { type: "sine", frequency: { value: 0 }, connect, start, stop };
+      }
+      createGain() {
+        return { gain: { value: 0 }, connect };
+      }
+    }
+    vi.stubGlobal("AudioContext", FakeAudio);
+    chimeNewOrder();
+    expect(start).toHaveBeenCalledOnce();
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: undefined });
+    Object.defineProperty(window, "webkitAudioContext", {
+      configurable: true,
+      value: FakeAudio,
+    });
+    chimeNewOrder();
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(stop).toHaveBeenCalledTimes(2);
+    vi.stubGlobal(
+      "AudioContext",
+      class Boom {
+        constructor() {
+          throw new Error("denied");
+        }
+      },
+    );
+    expect(() => chimeNewOrder()).not.toThrow();
+    vi.unstubAllGlobals();
+    const audio = window.AudioContext;
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: undefined });
+    Object.defineProperty(window, "webkitAudioContext", { configurable: true, value: undefined });
+    expect(() => chimeNewOrder()).not.toThrow();
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: audio });
   });
 });

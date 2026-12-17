@@ -270,5 +270,14 @@ describe("sale search", () => {
         (row) => row.number,
       ),
     ).toEqual(["INV-0001"]);
+    expect(
+      filterSales([{ ...rows[0], patientPhone: "9886012345" }], "98860 12345").map(
+        (row) => row.number,
+      ),
+    ).toEqual(["INV-0001"]);
+    expect(filterSales(rows, "inv 0001").map((row) => row.number)).toEqual(["INV-0001"]);
+    expect(
+      filterSales([{ ...rows[1], patientName: "Bea Rao" }], "bea  rao").map((row) => row.number),
+    ).toEqual(["INV-0002"]);
   });
 });

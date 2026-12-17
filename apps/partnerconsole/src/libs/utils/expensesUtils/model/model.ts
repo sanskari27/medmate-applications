@@ -290,7 +290,13 @@ export function savedCategory(draft: ExpenseDraft) {
 }
 
 export function canSaveExpense(draft: ExpenseDraft) {
-  return draft.party.trim().length > 0 && toPaise(draft.amount) > 0;
+  return expenseProblem(draft) == null;
+}
+
+export function expenseProblem(draft: ExpenseDraft): string | null {
+  if (!draft.party.trim()) return "Party is required";
+  if (!(toPaise(draft.amount) > 0)) return "Amount must be greater than zero";
+  return null;
 }
 
 function quarter(year: number, month: number, label: string) {

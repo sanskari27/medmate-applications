@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { listOnlineOrders } from "./onlineOrdersService";
+import { listOnlineOrders, readOnlineAccept, saveOnlineAccept } from "./onlineOrdersService";
 
 const session: Session = {
   accessToken: "access",
@@ -67,5 +67,17 @@ describe("listOnlineOrders", () => {
     await expect(listOnlineOrders()).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
+  });
+});
+
+describe("online accept", () => {
+  it("reads and saves the store flag", async () => {
+    authed();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ success: true, data: { accept: false } })),
+    );
+    await expect(readOnlineAccept()).resolves.toEqual({ accept: false });
+    await expect(saveOnlineAccept(true)).resolves.toEqual({ accept: false });
   });
 });

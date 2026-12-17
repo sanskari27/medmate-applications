@@ -154,6 +154,7 @@ describe("HospitalsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add hospital" }));
     const dialog = screen.getByRole("dialog", { name: "Add hospital" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     fireEvent.click(dialog);
     expect(screen.getByRole("dialog", { name: "Add hospital" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Hospital" } });
@@ -181,6 +182,9 @@ describe("HospitalsPage", () => {
     expect(
       (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "99999" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "10.00" } });
     fireEvent.change(screen.getByLabelText("Payment mode"), { target: { value: "upi" } });
     fireEvent.change(screen.getByLabelText("Note"), { target: { value: "paid" } });

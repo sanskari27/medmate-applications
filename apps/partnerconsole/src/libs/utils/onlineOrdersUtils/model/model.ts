@@ -74,3 +74,32 @@ export function shortOrderId(id: string): string {
   const compact = id.replace(/-/g, "").slice(0, 6).toUpperCase();
   return compact.length > 0 ? `#${compact}` : "—";
 }
+
+export function pendingCount(orders: { status: string }[]): number {
+  return orders.filter((row) => row.status === "CONFIRMATION_PENDING").length;
+}
+
+export function shouldChime(previous: number | null, next: number): boolean {
+  return previous != null && next > previous;
+}
+
+export function chimeNewOrder(): void {
+  const Ctor =
+    window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return;
+  try {
+    const ctx = new Ctor();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  } catch {
+    // shortcut: browsers without Web Audio stay silent
+  }
+}

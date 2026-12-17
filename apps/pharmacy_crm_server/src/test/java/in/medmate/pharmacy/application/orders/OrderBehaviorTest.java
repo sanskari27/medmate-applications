@@ -362,7 +362,8 @@ class OrderBehaviorTest {
             refunds,
             views,
             settings,
-            clock);
+            clock,
+            mock(in.medmate.pharmacy.persistence.identity.PharmacyRepository.class));
     CurrentPrincipal.set(
         new Principal(
             accountId,

@@ -8,9 +8,9 @@ import { cn } from "@/libs/utils/className";
 import { downloadSample } from "@/screens/purchases/model/csv";
 import {
   blankLine,
+  draftProblem,
   draftReady,
   inr2,
-  lineComplete,
   type DraftLine,
   type MedicineHit,
   type PurchaseDraft,
@@ -506,11 +506,14 @@ export function PurchaseForm({
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
+            {!draftReady(draft) && !saving ? (
+              <Text as="span" className="text-[12.5px] font-bold text-rose">
+                {draftProblem(draft)}
+              </Text>
+            ) : null}
             <Button
               type="button"
-              disabled={
-                !draftReady(draft) || saving || draft.lines.filter(lineComplete).length === 0
-              }
+              disabled={!draftReady(draft) || saving}
               onClick={() => onSave(draft)}
             >
               Save purchase

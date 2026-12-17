@@ -99,9 +99,11 @@ describe("LoginPhase", () => {
     fireEvent.keyDown(phone, { key: "Enter" });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.queryByText("Enter a 10-digit mobile number")).toBeNull();
-    fireEvent.change(phone, { target: { value: "98860123456" } });
+    fireEvent.change(phone, { target: { value: "1234567890" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(await screen.findByText("Enter a 10-digit mobile number")).toBeTruthy();
+    fireEvent.change(phone, { target: { value: "+91 98453 28051" } });
+    expect((phone as HTMLInputElement).value).toBe("9845328051");
     fireEvent.change(phone, { target: { value: "9886012345" } });
     expect(screen.queryByText("Enter a 10-digit mobile number")).toBeNull();
     fireEvent.keyDown(phone, { key: "Enter" });

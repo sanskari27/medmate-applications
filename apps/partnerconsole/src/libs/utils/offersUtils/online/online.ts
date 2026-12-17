@@ -33,6 +33,7 @@ export type OnlineDraft = {
 };
 
 const IMAGES = ["image/jpeg", "image/png", "image/webp"];
+const USE_MAX = 1_000_000;
 
 export function blankOnlineDraft(): OnlineDraft {
   return {
@@ -173,7 +174,7 @@ function countOrNull(value: string) {
   const trimmed = value.trim();
   if (!trimmed || !/^\d+$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
-  return parsed > 0 ? parsed : null;
+  return parsed > 0 && parsed <= USE_MAX ? parsed : null;
 }
 
 function trimMoney(value: string) {

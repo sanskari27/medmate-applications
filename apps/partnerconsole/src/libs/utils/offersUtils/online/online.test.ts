@@ -16,6 +16,12 @@ describe("online offers", () => {
     expect(onlineProblem(titled, true)?.id).toBe("online-banner");
     const banner = new File([new Uint8Array([1])], "banner.png", { type: "image/png" });
     expect(onlineProblem({ ...titled, banner }, true)).toBeNull();
+    expect(onlineProblem({ ...titled, banner, discountValue: "-5" }, true)?.message).toBe(
+      "Discount must be greater than zero",
+    );
+    expect(onlineProblem({ ...titled, banner, maxRedemptions: "99999999999" }, true)?.message).toBe(
+      "Use limit is invalid",
+    );
   });
 
   it("sends the coupon as JSON and keeps the banner optional on edit", async () => {

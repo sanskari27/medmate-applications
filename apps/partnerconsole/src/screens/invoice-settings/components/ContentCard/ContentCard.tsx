@@ -1,6 +1,10 @@
 import { Box, Field, Input, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
-import { INVOICE_TITLES, type InvoiceDraft } from "@/libs/utils/invoiceSettingsUtils/model";
+import {
+  INVOICE_TITLES,
+  invoiceDraftProblem,
+  type InvoiceDraft,
+} from "@/libs/utils/invoiceSettingsUtils/model";
 import { ToggleRow } from "../ToggleRow";
 
 const cardClass = "flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm";
@@ -20,7 +24,11 @@ export function ContentCard({
     <Box className={cardClass}>
       <Text className={headingClass}>Content</Text>
       <Box className="grid grid-cols-2 gap-3.5 max-[767px]:grid-cols-1">
-        <Field label="Document title" htmlFor="invoice-title">
+        <Field
+          label="Document title"
+          htmlFor="invoice-title"
+          error={invoiceDraftProblem(draft) ?? undefined}
+        >
           <Input
             id="invoice-title"
             list="invoice-titles"

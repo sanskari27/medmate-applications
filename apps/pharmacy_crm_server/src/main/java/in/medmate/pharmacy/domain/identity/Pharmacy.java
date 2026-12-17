@@ -333,6 +333,10 @@ public class Pharmacy {
     return acceptOnlineOrders;
   }
 
+  public void setAcceptOnlineOrders(boolean accept) {
+    this.acceptOnlineOrders = accept;
+  }
+
   public boolean isSelfOrderKiosk() {
     return selfOrderKiosk;
   }

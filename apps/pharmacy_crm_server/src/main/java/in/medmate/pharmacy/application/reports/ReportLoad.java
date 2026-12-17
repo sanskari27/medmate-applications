@@ -10,6 +10,8 @@ import in.medmate.pharmacy.domain.distributors.Distributor;
 import in.medmate.pharmacy.domain.distributors.DistributorRules;
 import in.medmate.pharmacy.domain.distributors.DistributorTransaction;
 import in.medmate.pharmacy.domain.expenses.Expense;
+import in.medmate.pharmacy.domain.hospital.Hospital;
+import in.medmate.pharmacy.domain.hospital.HospitalRepayment;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
@@ -42,7 +44,9 @@ public final class ReportLoad {
       List<InventoryProduct> products,
       List<InventoryBatch> batches,
       List<Offer> offers,
-      List<PatientUdhaar> udhaar) {}
+      List<PatientUdhaar> udhaar,
+      List<Hospital> hospitals,
+      List<HospitalRepayment> hospitalRepayments) {}
 
   ReportLoad() {}
 
@@ -183,6 +187,24 @@ public final class ReportLoad {
           new ReportBooks.Repayment(
               repayment.getCode(),
               repayment.getPhone(),
+              repayment.getRecordedAt(),
+              clock.date(repayment.getRecordedAt()),
+              repayment.getAmount(),
+              repayment.getMode()));
+    }
+    Map<UUID, String> hospitalPhone = new LinkedHashMap<>();
+    for (Hospital hospital : rows.hospitals()) {
+      hospitalPhone.put(hospital.getId(), hospital.getPhone());
+    }
+    for (HospitalRepayment repayment : rows.hospitalRepayments()) {
+      String phone = hospitalPhone.get(repayment.getHospitalId());
+      if (phone == null || phone.isBlank()) {
+        continue;
+      }
+      repayments.add(
+          new ReportBooks.Repayment(
+              repayment.getCode(),
+              phone,
               repayment.getRecordedAt(),
               clock.date(repayment.getRecordedAt()),
               repayment.getAmount(),

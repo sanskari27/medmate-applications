@@ -196,6 +196,13 @@ describe("InvoiceSettingsPage", () => {
     expect(screen.queryByRole("img", { name: "logo" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Print sample" }));
     expect(print).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByLabelText("Document title"), { target: { value: "   " } });
+    expect(
+      screen
+        .getAllByRole("alert")
+        .some((node) => node.textContent === "Document title is required"),
+    ).toBe(true);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("hides save and disables the fields without update", async () => {

@@ -22,7 +22,7 @@ function person(overrides: Partial<Employee> = {}): Employee {
     salary: 25000,
     status: "active",
     pan: "ABCDE1234F",
-    aadhaar: "123412341234",
+    aadhaar: "234412341234",
     bankName: "HDFC",
     accountName: "Anjali",
     accountNumber: "001",
@@ -109,6 +109,8 @@ describe("EmployeeForm", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
     fireEvent.change(dialog.getByLabelText("Full name *"), { target: { value: "Anjali Menon" } });
     fireEvent.change(dialog.getByLabelText("Phone *"), { target: { value: "9886012345" } });
+    fireEvent.change(dialog.getByLabelText("Email"), { target: { value: "nope" } });
+    expect(dialog.getByText("Email is invalid")).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("Email"), { target: { value: "anjali@pharmacy.in" } });
     fireEvent.change(dialog.getByLabelText("Date of birth"), { target: { value: "1992-04-01" } });
     fireEvent.change(dialog.getByLabelText("Blood group"), { target: { value: "O+" } });
@@ -119,9 +121,14 @@ describe("EmployeeForm", () => {
     fireEvent.change(dialog.getByLabelText("Status"), { target: { value: "inactive" } });
     fireEvent.change(dialog.getByLabelText("Joining date"), { target: { value: "2024-01-01" } });
     fireEvent.change(dialog.getByLabelText("Monthly salary ₹"), { target: { value: "12a300" } });
+    fireEvent.change(dialog.getByLabelText("PAN"), { target: { value: "BAD" } });
+    expect(dialog.getByText("PAN is invalid")).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("PAN"), { target: { value: "abcde1234f" } });
     fireEvent.change(dialog.getByLabelText("Aadhaar"), { target: { value: "1234" } });
     fireEvent.change(dialog.getByLabelText("IFSC"), { target: { value: "bad" } });
+    expect(dialog.getByText("Aadhaar is invalid")).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Add employee" })).toHaveProperty("disabled", true);
+    fireEvent.change(dialog.getByLabelText("Aadhaar"), { target: { value: "234412341234" } });
     expect(dialog.getByText("Invalid IFSC")).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Add employee" })).toHaveProperty("disabled", true);
     fireEvent.change(dialog.getByLabelText("IFSC"), { target: { value: "hdfc0001234" } });
@@ -130,6 +137,8 @@ describe("EmployeeForm", () => {
     fireEvent.change(dialog.getByLabelText("Account number"), { target: { value: "001" } });
     fireEvent.change(dialog.getByLabelText("UPI ID"), { target: { value: "anjali@upi" } });
     fireEvent.change(dialog.getByLabelText("Contact name"), { target: { value: "Ravi" } });
+    fireEvent.change(dialog.getByLabelText("Contact phone"), { target: { value: "12" } });
+    expect(dialog.getByText("Emergency phone is invalid")).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("Contact phone"), { target: { value: "9999999999" } });
     fireEvent.change(dialog.getByLabelText("Notes"), { target: { value: "Morning" } });
     fireEvent.change(dialog.getByLabelText("Document type"), { target: { value: "PAN card" } });

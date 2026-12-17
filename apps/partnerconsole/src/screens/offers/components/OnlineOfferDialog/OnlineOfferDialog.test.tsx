@@ -77,6 +77,8 @@ describe("OnlineOfferDialog", () => {
     submit();
     expect(screen.getByRole("alert").textContent).toBe("Title is too long");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Welcome" } });
+    fireEvent.change(screen.getByLabelText("Percent off"), { target: { value: "-5" } });
+    expect(screen.getByText("Discount must be greater than zero")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Percent off"), { target: { value: "" } });
     submit();
     expect(screen.getByRole("alert").textContent).toBe("Discount must be greater than zero");

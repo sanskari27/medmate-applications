@@ -1,5 +1,6 @@
 import type { InventoryBatch, InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
+import { isValidMobile, nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 
 export type DiscountKind = "none" | "percent" | "flat";
 
@@ -394,7 +395,7 @@ export function discountAmount(discount: Discount, base: number): number {
 }
 
 export function phoneReady(phone: string): boolean {
-  return /^[0-9]{10}$/.test(phone);
+  return isValidMobile(phone);
 }
 
 export function chargeBlockReason(input: {
@@ -406,12 +407,18 @@ export function chargeBlockReason(input: {
   prescriptionNumber: string;
   today?: Date;
   basis?: "mrp" | "cost";
+  tender?: string;
 }): string | null {
   if (input.lines.length === 0) return "Add at least one product";
   if (!input.patientName.trim()) {
     return input.basis === "cost" ? "Choose a hospital" : "Enter patient name";
   }
-  if (!phoneReady(input.patientPhone)) return "Enter 10-digit phone";
+  const credit = input.basis === "cost" || input.tender === "udhaar";
+  const digits = nationalPhoneDigits(input.patientPhone);
+  if (credit && !phoneReady(input.patientPhone)) return "Enter 10-digit phone";
+  if (!credit && digits.length > 0 && !phoneReady(input.patientPhone)) {
+    return "Enter 10-digit phone";
+  }
   let prescription = false;
   for (const line of input.lines) {
     const product = input.products.find((item) => item.productId === line.productId);
@@ -446,6 +453,7 @@ export function chargeReady(input: {
   prescriptionNumber: string;
   today?: Date;
   basis?: "mrp" | "cost";
+  tender?: string;
 }): boolean {
   return chargeBlockReason(input) == null;
 }

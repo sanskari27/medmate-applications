@@ -78,6 +78,9 @@ export type SaleList = {
   salesThisMonth?: string;
   returnsThisMonth?: string;
   netThisMonth?: string;
+  page?: number;
+  size?: number;
+  total?: number;
 };
 
 export type SaleOne = {
@@ -135,11 +138,24 @@ export function visibleBills(
 export function filterSales(rows: SaleRow[], query: string): SaleRow[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return rows;
-  return rows.filter((row) =>
-    [row.number, row.patientName, row.patientPhone, row.tender ?? "", payLabel(row.tender)].some(
-      (value) => value.toLowerCase().includes(needle),
-    ),
-  );
+  const compactNeedle = compact(needle);
+  const digits = needle.replace(/\D/g, "");
+  return rows.filter((row) => {
+    const fields = [
+      row.number,
+      row.patientName,
+      row.patientPhone,
+      row.tender ?? "",
+      payLabel(row.tender),
+    ];
+    if (fields.some((value) => value.toLowerCase().includes(needle))) return true;
+    if (fields.some((value) => compact(value).includes(compactNeedle))) return true;
+    return digits.length >= 4 && row.patientPhone.replace(/\D/g, "").includes(digits);
+  });
+}
+
+function compact(value: string) {
+  return value.toLowerCase().replace(/[\s-]+/g, "");
 }
 
 export function inr2(amount: string) {

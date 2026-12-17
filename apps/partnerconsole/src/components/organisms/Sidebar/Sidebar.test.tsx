@@ -91,4 +91,40 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: /Home/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Sales/ })).toBeTruthy();
   });
+
+  it("shows a waiting-order badge", () => {
+    render(
+      <MemoryRouter>
+        <Sidebar
+          items={[{ ...home, path: "/online-orders", label: "Online Orders", badge: 2 }]}
+          currentPath="/dashboard"
+          open={false}
+          rail={false}
+          displayName="Ada"
+          roleLabel="Owner"
+          onNavigate={() => {}}
+          onSignOut={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  it("caps a waiting-order badge at 99+", () => {
+    render(
+      <MemoryRouter>
+        <Sidebar
+          items={[{ ...home, path: "/online-orders", label: "Online Orders", badge: 100 }]}
+          currentPath="/dashboard"
+          open={false}
+          rail={false}
+          displayName="Ada"
+          roleLabel="Owner"
+          onNavigate={() => {}}
+          onSignOut={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("99+")).toBeTruthy();
+  });
 });

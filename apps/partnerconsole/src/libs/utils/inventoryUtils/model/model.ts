@@ -192,7 +192,7 @@ export function inr(amount: number): string {
 export function hsnProblem(value: string): string | null {
   const code = value.trim();
   if (!code) return null;
-  if (!/^\d{4}$|^\d{6}$/.test(code)) return "HSN must be 4 or 6 digits";
+  if (!/^\d{4}$|^\d{6}$|^\d{8}$/.test(code)) return "HSN must be 4, 6, or 8 digits";
   return null;
 }
 

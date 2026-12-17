@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.orders;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -13,12 +14,14 @@ import in.medmate.pharmacy.application.orders.ports.Payments;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
 import in.medmate.pharmacy.application.riders.ports.RiderEarnings;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderOffer;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.riders.RiderRules;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
@@ -79,7 +82,8 @@ class OrderEdgesTest {
             refunds,
             views,
             new DispatchSettings(8, 15, 45, 8),
-            clock);
+            clock,
+            mock(PharmacyRepository.class));
     CurrentPrincipal.set(owner());
     CustomerOrder waiting = order(OrderRules.PRESCRIPTION_PENDING);
     CustomerOrderPharmacy mine = shop(pharmacyId);
@@ -418,6 +422,35 @@ class OrderEdgesTest {
     order.setRiderAccountId(null);
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(pin(12.9, null)));
     trips.claim(orderId);
+  }
+
+  @Test
+  void pharmacyClosesOnlineOrders() throws Exception {
+    PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+    PharmacyOrderService pharmacy =
+        new PharmacyOrderService(
+            mock(CustomerOrderRepository.class),
+            mock(CustomerOrderLineRepository.class),
+            mock(CustomerOrderPharmacyRepository.class),
+            mock(OrderOfferRepository.class),
+            mock(PrescriptionStatus.class),
+            mock(BillingService.class),
+            mock(ShelfMoves.class),
+            mock(OrderBook.class),
+            mock(OrderRefunds.class),
+            mock(OrderViews.class),
+            new DispatchSettings(8, 15, 45, 8),
+            clock,
+            pharmacies);
+    CurrentPrincipal.set(owner());
+    Pharmacy shop = new Pharmacy(pharmacyId, accountId, NOW);
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(shop));
+    assertThat(pharmacy.onlineAccept().accept()).isFalse();
+    assertThat(pharmacy.setOnlineAccept(JSON.readTree("{\"accept\":true}")).accept()).isTrue();
+    assertThat(shop.isAcceptOnlineOrders()).isTrue();
+    assertThatThrownBy(() -> pharmacy.setOnlineAccept(null)).isInstanceOf(ApiException.class);
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
+    assertThatThrownBy(pharmacy::onlineAccept).isInstanceOf(ApiException.class);
   }
 
   private CustomerOrder order(String status) {

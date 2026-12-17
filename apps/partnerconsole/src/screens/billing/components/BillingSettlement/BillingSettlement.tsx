@@ -2,7 +2,9 @@ import { Box, Button, FitText, Heading, Input, Label, Select, Stack, Text } from
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { cn } from "@/libs/utils/className";
 import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import { nationalPhoneDigits } from "@/libs/utils/phoneUtils";
 import type { Tender } from "@/services/billing";
 import { rupee, type BillTotals } from "../../billingView";
 
@@ -77,13 +79,13 @@ export function BillingSettlement({
             {cost ? "Hospital" : "Customer"}
           </Heading>
           {cost ? (
-            <Field id="hospital-account" label="Account">
+            <Field id="hospital-account" label="Account" className="sm:col-span-2 min-w-0">
               <Select
                 id="hospital-account"
                 aria-label="Hospital"
                 value={hospitalId}
                 onChange={(event) => onHospital(event.target.value)}
-                className="h-8 py-0 text-[13px] sm:col-span-2"
+                className="h-8 w-full min-w-0 py-0 text-[13px]"
               >
                 <option value="">Choose a hospital</option>
                 {hospitals.map((hospital) => (
@@ -102,7 +104,7 @@ export function BillingSettlement({
                   value={patientPhone}
                   placeholder="10 digits"
                   onChange={(event) =>
-                    onPatient(patientName, event.target.value.replace(/\D/g, "").slice(0, 10))
+                    onPatient(patientName, nationalPhoneDigits(event.target.value))
                   }
                   controlSize="sm"
                 />
@@ -379,9 +381,19 @@ function Readout({ label, value, strong }: { label: string; value: string; stron
   );
 }
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Field({
+  id,
+  label,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <Box className="grid min-w-0 gap-1">
+    <Box className={cn("grid min-w-0 gap-1", className)}>
       <Label htmlFor={id} size="sm" className="tracking-[0.06em] text-muted uppercase">
         {label}
       </Label>

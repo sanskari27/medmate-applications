@@ -1,3 +1,7 @@
+import { isValidMobile, nationalPhoneDigits } from "@/libs/utils/phoneUtils";
+
+export { nationalPhoneDigits };
+
 export const POSITIONS = [
   "Owner",
   "Manager",
@@ -208,16 +212,33 @@ export function isValidIfsc(value: string): boolean {
   return /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value.trim().toUpperCase());
 }
 
-export function draftIsValid(draft: EmployeeDraft): boolean {
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
+const AADHAAR = /^[2-9]\d{11}$/;
+
+export function draftProblem(draft: EmployeeDraft): string | null {
+  if (!draft.name.trim()) return "Name is required";
+  const phone = nationalPhoneDigits(draft.phone);
+  if (!phone) return "Phone is required";
+  if (!isValidMobile(draft.phone)) return "Phone is invalid";
+  const email = draft.email.trim();
+  if (email && (email.length > 160 || !EMAIL.test(email))) return "Email is invalid";
+  const aadhaar = draft.aadhaar.replace(/\D/g, "");
+  if (draft.aadhaar.trim() && !AADHAAR.test(aadhaar)) return "Aadhaar is invalid";
+  const pan = draft.pan.trim().toUpperCase();
+  if (pan && !PAN.test(pan)) return "PAN is invalid";
+  if (draft.emergencyPhone.trim() && !isValidMobile(draft.emergencyPhone)) {
+    return "Emergency phone is invalid";
+  }
+  if (!draft.position) return "Position is required";
   const salary = draft.salary.trim() === "" ? 0 : Number(draft.salary);
-  return Boolean(
-    draft.name.trim() &&
-    draft.phone.trim() &&
-    draft.position &&
-    Number.isInteger(salary) &&
-    salary >= 0 &&
-    (!draft.ifsc.trim() || isValidIfsc(draft.ifsc)),
-  );
+  if (!Number.isInteger(salary) || salary < 0) return "Salary must be zero or more";
+  if (draft.ifsc.trim() && !isValidIfsc(draft.ifsc)) return "Invalid IFSC";
+  return null;
+}
+
+export function draftIsValid(draft: EmployeeDraft): boolean {
+  return draftProblem(draft) == null;
 }
 
 export function salaryAmount(draft: EmployeeDraft): number {
@@ -253,7 +274,7 @@ export type EmployeePayload = {
 export function payload(draft: EmployeeDraft, removePhoto = false): EmployeePayload {
   return {
     name: draft.name.trim(),
-    phone: draft.phone.trim(),
+    phone: nationalPhoneDigits(draft.phone),
     email: draft.email.trim(),
     dob: draft.dob,
     bloodGroup: draft.bloodGroup,
@@ -264,15 +285,15 @@ export function payload(draft: EmployeeDraft, removePhoto = false): EmployeePayl
     status: draft.status,
     joinedOn: draft.joinedOn,
     salary: salaryAmount(draft),
-    pan: draft.pan.trim(),
-    aadhaar: draft.aadhaar.trim(),
+    pan: draft.pan.trim().toUpperCase(),
+    aadhaar: draft.aadhaar.replace(/\D/g, ""),
     bankName: draft.bankName.trim(),
     accountName: draft.accountName.trim(),
     accountNumber: draft.accountNumber.trim(),
     ifsc: draft.ifsc.trim().toUpperCase(),
     upi: draft.upi.trim(),
     emergencyName: draft.emergencyName.trim(),
-    emergencyPhone: draft.emergencyPhone.trim(),
+    emergencyPhone: draft.emergencyPhone.trim() ? nationalPhoneDigits(draft.emergencyPhone) : "",
     note: draft.note.trim(),
     ...(removePhoto ? { removePhoto: true } : {}),
   };

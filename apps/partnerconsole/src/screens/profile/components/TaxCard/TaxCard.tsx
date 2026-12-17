@@ -1,4 +1,10 @@
-import type { DocumentSlot, ProfileDocument, ProfileForm } from "@/libs/utils/profileUtils/model";
+import {
+  gstinProblem,
+  panProblem,
+  type DocumentSlot,
+  type ProfileDocument,
+  type ProfileForm,
+} from "@/libs/utils/profileUtils/model";
 import { DOCUMENT_ACCEPT } from "@/screens/profile/model/options";
 import { Field, Input, Stack, Text } from "@medmate/ui";
 import { CardTitle, ToggleRow } from "../controls";
@@ -55,6 +61,10 @@ export function TaxCard({
   onChange: (patch: Patch) => void;
 }) {
   const certificate = documents.find((document) => document.slot === "pharmacist-certificate");
+  const numberError = {
+    gstin: gstinProblem(draft.gstin),
+    pan: panProblem(draft.pan),
+  };
   return (
     <Stack className={cardClass}>
       <CardTitle>Licences</CardTitle>
@@ -78,18 +88,29 @@ export function TaxCard({
             <Text as="span" className="text-[13px] font-bold">
               {licence.numberLabel}
             </Text>
-            <Input
-              aria-label={licence.numberLabel}
-              value={draft[licence.number]}
-              maxLength={licence.maxLength}
-              className="font-mono"
-              onChange={onValue((value) =>
-                onChange({
-                  [licence.number]:
-                    licence.slot === "gst" || licence.slot === "pan" ? value.toUpperCase() : value,
-                }),
-              )}
-            />
+            <Stack className="gap-1">
+              <Input
+                aria-label={licence.numberLabel}
+                value={draft[licence.number]}
+                maxLength={licence.maxLength}
+                className="font-mono"
+                onChange={onValue((value) =>
+                  onChange({
+                    [licence.number]:
+                      licence.slot === "gst" || licence.slot === "pan"
+                        ? value.toUpperCase()
+                        : value,
+                  }),
+                )}
+              />
+              {licence.number === "gstin" || licence.number === "pan"
+                ? numberError[licence.number] && (
+                    <Text role="alert" className="text-[12px] font-bold text-rose">
+                      {numberError[licence.number]}
+                    </Text>
+                  )
+                : null}
+            </Stack>
             <DocumentField
               layout="inline"
               label={licence.fileLabel}

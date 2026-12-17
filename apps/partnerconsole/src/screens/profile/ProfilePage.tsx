@@ -17,6 +17,7 @@ import {
   formFromApplication,
   isDirty,
   needsReview,
+  profileProblem,
   toFormData,
   type ProfileForm,
 } from "@/libs/utils/profileUtils/model";
@@ -80,6 +81,7 @@ export function ProfilePage() {
   if (!draft || !baseline) return <Text>Loading your profile</Text>;
   const dirty = isDirty(baseline, draft);
   const review = needsReview(baseline, draft);
+  const problem = profileProblem(draft);
   return (
     <div className="mx-auto flex w-full flex-col pb-20">
       <div className="flex flex-row gap-4">
@@ -100,6 +102,7 @@ export function ProfilePage() {
       </div>
       <SaveBar
         dirty={dirty}
+        problem={problem}
         onDiscard={() => {
           setDraft(baseline);
           setConfirming(false);

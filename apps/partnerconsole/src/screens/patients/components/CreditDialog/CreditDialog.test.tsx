@@ -117,6 +117,15 @@ describe("CreditDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
   });
 
+  it("blocks collect above outstanding", () => {
+    renderDialog(patient({ outstanding: "50.00" }));
+    fireEvent.change(screen.getByLabelText("Repayment amount"), { target: { value: "50.01" } });
+    expect(screen.getByRole("alert").textContent).toBe("Amount is more than outstanding");
+    expect((screen.getByRole("button", { name: /Collect/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
   it("hides collection when nothing is due", () => {
     renderDialog(
       patient({

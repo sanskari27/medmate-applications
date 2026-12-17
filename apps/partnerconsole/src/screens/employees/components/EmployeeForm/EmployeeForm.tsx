@@ -8,7 +8,8 @@ import {
   blankDraft,
   draftFromEmployee,
   draftIsValid,
-  isValidIfsc,
+  draftProblem,
+  nationalPhoneDigits,
   type Employee,
   type EmployeeAccess,
   type EmployeeDraft,
@@ -49,8 +50,8 @@ export function EmployeeForm({
   const [docLabel, setDocLabel] = useState<string>(DOCUMENT_LABELS[0]);
   const [pending, setPending] = useState<PendingDocument[]>([]);
   const locked = Boolean(employee) && !access.update;
-  const ifscInvalid = Boolean(form.ifsc.trim() && !isValidIfsc(form.ifsc));
-  const canSave = draftIsValid(form) && !ifscInvalid;
+  const problem = draftProblem(form);
+  const canSave = draftIsValid(form);
   const showSave = employee
     ? access.update ||
       (access.inactivate && form.status === "inactive" && employee.status !== "inactive")
@@ -174,7 +175,12 @@ export function EmployeeForm({
               value={form.phone}
               disabled={locked}
               placeholder="+91 …"
-              onChange={(value) => patch({ phone: value })}
+              error={
+                problem === "Phone is required" || problem === "Phone is invalid"
+                  ? problem
+                  : undefined
+              }
+              onChange={(value) => patch({ phone: nationalPhoneDigits(value) })}
             />
             <TextInput
               label="Email"
@@ -182,6 +188,7 @@ export function EmployeeForm({
               value={form.email}
               disabled={locked}
               placeholder="name@pharmacy.in"
+              error={problem === "Email is invalid" ? problem : undefined}
               onChange={(value) => patch({ email: value })}
             />
             <TextInput
@@ -303,6 +310,7 @@ export function EmployeeForm({
               value={form.pan}
               disabled={locked}
               placeholder="ABCDE1234F"
+              error={problem === "PAN is invalid" ? problem : undefined}
               onChange={(value) => patch({ pan: value.toUpperCase() })}
             />
             <TextInput
@@ -311,7 +319,8 @@ export function EmployeeForm({
               value={form.aadhaar}
               disabled={locked}
               placeholder="XXXX XXXX XXXX"
-              onChange={(value) => patch({ aadhaar: value })}
+              error={problem === "Aadhaar is invalid" ? problem : undefined}
+              onChange={(value) => patch({ aadhaar: value.replace(/\D/g, "").slice(0, 12) })}
             />
           </Box>
 
@@ -430,7 +439,7 @@ export function EmployeeForm({
             <Field
               label="IFSC"
               htmlFor="employee-ifsc"
-              error={ifscInvalid ? "Invalid IFSC" : undefined}
+              error={problem === "Invalid IFSC" ? problem : undefined}
             >
               <Input
                 id="employee-ifsc"
@@ -466,7 +475,8 @@ export function EmployeeForm({
               value={form.emergencyPhone}
               disabled={locked}
               placeholder="+91 …"
-              onChange={(value) => patch({ emergencyPhone: value })}
+              error={problem === "Emergency phone is invalid" ? problem : undefined}
+              onChange={(value) => patch({ emergencyPhone: nationalPhoneDigits(value) })}
             />
           </Box>
           <Section title="Notes" />
@@ -522,6 +532,7 @@ function TextInput({
   placeholder,
   type = "text",
   inputMode,
+  error,
   onChange,
 }: {
   label: string;
@@ -531,10 +542,11 @@ function TextInput({
   placeholder?: string;
   type?: string;
   inputMode?: "numeric";
+  error?: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} error={error}>
       <Input
         id={id}
         type={type}

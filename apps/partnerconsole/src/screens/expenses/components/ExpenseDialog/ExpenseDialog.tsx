@@ -8,6 +8,7 @@ import {
   GST_RATES,
   PAYMENT_MODES,
   canSaveExpense,
+  expenseProblem,
   expenseTax,
   inr,
   type ExpenseDraft,
@@ -172,6 +173,9 @@ export function ExpenseDialog({
         {error ? <Text className="text-[13px] text-rose">{error}</Text> : null}
       </Box>
       <Stack direction="row" justify="end" className="gap-2.5 border-t border-line px-5 py-3.5">
+        {!canSaveExpense(draft) && !saving ? (
+          <Text className="mr-auto text-[12.5px] font-bold text-rose">{expenseProblem(draft)}</Text>
+        ) : null}
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

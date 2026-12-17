@@ -8,6 +8,7 @@ import {
   documentTotals,
   draftFromEmployee,
   draftIsValid,
+  draftProblem,
   employeeAccess,
   employeeTenure,
   employeesCsv,
@@ -18,6 +19,7 @@ import {
   inr,
   isValidIfsc,
   monthlyPayroll,
+  nationalPhoneDigits,
   payload,
   salaryAmount,
   todayYmd,
@@ -97,6 +99,16 @@ describe("employee model", () => {
     expect(draftIsValid(draft({ position: "" }))).toBe(false);
     expect(draftIsValid(draft({ ifsc: "bad" }))).toBe(false);
     expect(draftIsValid(draft({ ifsc: "hdfc0001234" }))).toBe(true);
+    expect(draftProblem(draft({ phone: "123" }))).toBe("Phone is invalid");
+    expect(draftIsValid(draft({ phone: "98765 43210" }))).toBe(true);
+    expect(draftProblem(draft({ email: "nope" }))).toBe("Email is invalid");
+    expect(draftProblem(draft({ email: `${"a".repeat(158)}@x.co` }))).toBe("Email is invalid");
+    expect(draftProblem(draft({ aadhaar: "1234" }))).toBe("Aadhaar is invalid");
+    expect(draftIsValid(draft({ aadhaar: "234412341234" }))).toBe(true);
+    expect(draftProblem(draft({ pan: "bad" }))).toBe("PAN is invalid");
+    expect(draftProblem(draft({ emergencyPhone: "12" }))).toBe("Emergency phone is invalid");
+    expect(nationalPhoneDigits("09886012345")).toBe("9886012345");
+    expect(nationalPhoneDigits("919876543210")).toBe("9876543210");
     expect(isValidIfsc("HDFC0001234")).toBe(true);
     expect(isValidIfsc("nope")).toBe(false);
     expect(salaryAmount(draft({ salary: "" }))).toBe(0);
@@ -134,9 +146,12 @@ describe("employee model", () => {
   });
 
   it("serialises a payload and a multipart body", () => {
-    const body = payload(draft({ name: " Ada ", ifsc: "hdfc0001234" }));
+    const body = payload(
+      draft({ name: " Ada ", ifsc: "hdfc0001234", emergencyPhone: "9999999999" }),
+    );
     expect(body.name).toBe("Ada");
     expect(body.ifsc).toBe("HDFC0001234");
+    expect(body.emergencyPhone).toBe("9999999999");
     expect(body.removePhoto).toBeUndefined();
     expect(payload(draft(), true).removePhoto).toBe(true);
     const photo = new File(["pic"], "ada.png", { type: "image/png" });

@@ -195,6 +195,11 @@ export function Sidebar({
                             {item.icon}
                           </Box>
                           <span className={cn(rail && "min-[1100px]:sr-only")}>{item.label}</span>
+                          {item.badge ? (
+                            <span className="ml-auto grid min-h-[18px] min-w-[18px] place-items-center rounded-full bg-gold px-1.5 text-[10px] font-extrabold text-deep">
+                              {item.badge > 99 ? "99+" : item.badge}
+                            </span>
+                          ) : null}
                         </NavLink>
                       </Button>
                     );

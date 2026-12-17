@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { displayPhone } from "./phoneUtils";
+import { displayPhone, isValidMobile, nationalPhoneDigits } from "./phoneUtils";
+
+describe("nationalPhoneDigits", () => {
+  it("drops a leading 0 or 91 and keeps the last 10", () => {
+    expect(nationalPhoneDigits("+91 98453 28051")).toBe("9845328051");
+    expect(nationalPhoneDigits("0919845328051")).toBe("9845328051");
+    expect(nationalPhoneDigits("09845328051")).toBe("9845328051");
+    expect(nationalPhoneDigits("9845328051")).toBe("9845328051");
+    expect(nationalPhoneDigits("98ab86012345999")).toBe("9886012345");
+    expect(isValidMobile("+91 98453 28051")).toBe(true);
+    expect(isValidMobile("1234567890")).toBe(false);
+  });
+});
 
 describe("displayPhone", () => {
   it("groups an Indian mobile number", () => {

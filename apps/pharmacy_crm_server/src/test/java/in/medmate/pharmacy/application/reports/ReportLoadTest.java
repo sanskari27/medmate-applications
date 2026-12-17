@@ -18,6 +18,9 @@ import in.medmate.pharmacy.domain.distributors.DistributorRules.Draft;
 import in.medmate.pharmacy.domain.distributors.DistributorTransaction;
 import in.medmate.pharmacy.domain.expenses.Expense;
 import in.medmate.pharmacy.domain.expenses.ExpenseRules;
+import in.medmate.pharmacy.domain.hospital.Hospital;
+import in.medmate.pharmacy.domain.hospital.HospitalRepayment;
+import in.medmate.pharmacy.domain.hospital.HospitalRules;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.offers.OfferRules;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
@@ -252,6 +255,27 @@ class ReportLoadTest {
             NOW);
     PatientUdhaar udhaar =
         PatientUdhaar.open(pharmacyId, "9886011111", "INV-0", NOW, new BigDecimal("118.00"));
+    Hospital hospital =
+        Hospital.open(
+            pharmacyId, new HospitalRules.Draft("City Hospital", "9886099999", "Ada"), NOW);
+    HospitalRepayment hospitalPaid =
+        HospitalRepayment.create(
+            pharmacyId,
+            hospital.getId(),
+            "HR-001",
+            new HospitalRules.Repayment(new BigDecimal("159.38"), "cash", null),
+            "hr-1",
+            actor,
+            NOW);
+    HospitalRepayment orphanPaid =
+        HospitalRepayment.create(
+            pharmacyId,
+            UUID.randomUUID(),
+            "HR-002",
+            new HospitalRules.Repayment(new BigDecimal("1.00"), "upi", null),
+            "hr-2",
+            actor,
+            NOW);
 
     ReportBooks books =
         ReportLoad.books(
@@ -271,7 +295,9 @@ class ReportLoadTest {
                 List.of(product, plain),
                 List.of(batch),
                 List.of(active, inactive),
-                List.of(udhaar)),
+                List.of(udhaar),
+                List.of(hospital),
+                List.of(hospitalPaid, orphanPaid)),
             CLOCK);
 
     assertThat(books.bills()).hasSize(2);
@@ -309,6 +335,8 @@ class ReportLoadTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
+                List.of(),
                 List.of()),
             CLOCK);
     assertThat(unnamed.payments().get(0).party()).isEqualTo("Distributor");
@@ -319,7 +347,10 @@ class ReportLoadTest {
     assertThat(books.products().get(1).batches()).isEmpty();
     assertThat(books.udhaar()).hasSize(1);
     assertThat(books.expenses()).hasSize(1);
-    assertThat(books.repayments()).hasSize(1);
+    assertThat(books.repayments())
+        .extracting(ReportBooks.Repayment::code)
+        .containsExactly("CR-001", "HR-001");
+    assertThat(books.repayments().get(1).phone()).isEqualTo("9886099999");
     assertThat(books.bills().get(0).soldOn()).isEqualTo(LocalDate.of(2026, 11, 13));
   }
 }

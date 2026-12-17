@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -27,8 +28,14 @@ public class BillingController {
   }
 
   @GetMapping("/pharmacy/bills")
-  public ResponseEntity<ApiResponse<BillList>> list() {
-    return ResponseEntity.ok(ApiResponse.ok(billing.list()));
+  public ResponseEntity<ApiResponse<BillList>> list(
+      @RequestParam(required = false) String page,
+      @RequestParam(required = false) String size,
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String channel) {
+    return ResponseEntity.ok(ApiResponse.ok(billing.list(page, size, q, from, to, channel)));
   }
 
   @GetMapping("/pharmacy/bills/{number}")

@@ -10,6 +10,7 @@ import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
@@ -17,6 +18,7 @@ import in.medmate.pharmacy.domain.orders.OrderOffer;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.orders.OrderRules.Lot;
 import in.medmate.pharmacy.domain.orders.OrderRules.Take;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
@@ -48,6 +50,7 @@ public class PharmacyOrderService {
   private final OrderViews views;
   private final DispatchSettings settings;
   private final AppClock clock;
+  private final PharmacyRepository pharmacies;
 
   public PharmacyOrderService(
       CustomerOrderRepository orders,
@@ -61,7 +64,8 @@ public class PharmacyOrderService {
       OrderRefunds refunds,
       OrderViews views,
       DispatchSettings settings,
-      AppClock clock) {
+      AppClock clock,
+      PharmacyRepository pharmacies) {
     this.orders = orders;
     this.lines = lines;
     this.shops = shops;
@@ -74,6 +78,24 @@ public class PharmacyOrderService {
     this.views = views;
     this.settings = settings;
     this.clock = clock;
+    this.pharmacies = pharmacies;
+  }
+
+  public record OnlineAccept(boolean accept) {}
+
+  @Transactional(readOnly = true)
+  public OnlineAccept onlineAccept() {
+    return new OnlineAccept(shop("online-orders:read").isAcceptOnlineOrders());
+  }
+
+  @Transactional
+  public OnlineAccept setOnlineAccept(JsonNode body) {
+    if (body == null || !body.has("accept") || !body.get("accept").isBoolean()) {
+      throw ApiException.badRequest("accept is required");
+    }
+    Pharmacy shop = shop("online-orders:decide");
+    shop.setAcceptOnlineOrders(body.get("accept").asBoolean());
+    return new OnlineAccept(shop.isAcceptOnlineOrders());
   }
 
   @Transactional
@@ -197,6 +219,13 @@ public class PharmacyOrderService {
       throw ApiException.forbidden("Online orders are not available");
     }
     return pharmacyId;
+  }
+
+  private Pharmacy shop(String key) {
+    UUID pharmacyId = pharmacy(key);
+    return pharmacies
+        .findById(pharmacyId)
+        .orElseThrow(() -> ApiException.notFound("Pharmacy was not found"));
   }
 
   private static String text(JsonNode body, String field) {

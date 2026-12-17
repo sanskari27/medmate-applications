@@ -37,6 +37,7 @@ import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -95,8 +96,15 @@ public class BillingService {
 
   @Transactional(readOnly = true)
   public BillList list() {
+    return list(null, null, null, null, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public BillList list(String page, String size, String q, String from, String to, String channel) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
+    BillRules.PageQuery query = check(() -> BillRules.page(page, size));
+    BillRules.Dates dates = check(() -> BillRules.dates(from, to));
     List<Bill> allBills = bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId);
     Map<UUID, Bill> byId = new HashMap<>();
     for (Bill bill : allBills) {
@@ -112,6 +120,18 @@ public class BillingService {
     }
     List<BillSummary> rows = new ArrayList<>();
     for (Bill bill : allBills) {
+      if (!keeps(
+          bill.getNumber(),
+          bill.getPatientName(),
+          bill.getPatientPhone(),
+          bill.getTender(),
+          bill.getChannel(),
+          clock.date(bill.getSoldAt()),
+          q,
+          channel,
+          dates)) {
+        continue;
+      }
       rows.add(summary(bill, billItems.getOrDefault(bill.getId(), 0)));
     }
     List<SaleReturn> allReturns = returns.findByPharmacyId(pharmacyId);
@@ -120,32 +140,65 @@ public class BillingService {
       if (bill == null) {
         continue;
       }
+      if (!keeps(
+          saleReturn.getNumber(),
+          bill.getPatientName(),
+          bill.getPatientPhone(),
+          bill.getTender(),
+          bill.getChannel(),
+          clock.date(saleReturn.getRecordedAt()),
+          q,
+          channel,
+          dates)) {
+        continue;
+      }
       rows.add(returnRow(saleReturn, bill, returnItems.getOrDefault(saleReturn.getId(), 0)));
     }
     rows.sort(
         Comparator.comparing(BillSummary::soldAt)
             .reversed()
             .thenComparing(BillSummary::number, Comparator.reverseOrder()));
+    int total = rows.size();
+    List<BillSummary> visible = BillRules.slice(rows, query.page(), query.size());
     YearMonth month = clock.month();
-    Instant from = month.atDay(1).atStartOfDay(clock.zone()).toInstant();
-    Instant to = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone()).toInstant();
+    Instant monthStart = month.atDay(1).atStartOfDay(clock.zone()).toInstant();
+    Instant monthEnd = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone()).toInstant();
     BigDecimal sales = BigDecimal.ZERO;
     for (Bill bill : allBills) {
-      if (!bill.getSoldAt().isBefore(from) && bill.getSoldAt().isBefore(to)) {
+      if (!bill.getSoldAt().isBefore(monthStart) && bill.getSoldAt().isBefore(monthEnd)) {
         sales = sales.add(bill.getPayable());
       }
     }
     BigDecimal refunded = BigDecimal.ZERO;
     for (SaleReturn saleReturn : allReturns) {
-      if (!saleReturn.getRecordedAt().isBefore(from) && saleReturn.getRecordedAt().isBefore(to)) {
+      if (!saleReturn.getRecordedAt().isBefore(monthStart)
+          && saleReturn.getRecordedAt().isBefore(monthEnd)) {
         refunded = refunded.add(saleReturn.getAmount());
       }
     }
     return new BillList(
-        rows,
+        visible,
         BillRules.money(sales),
         BillRules.money(refunded),
-        BillRules.money(sales.subtract(refunded)));
+        BillRules.money(sales.subtract(refunded)),
+        query.page(),
+        query.size(),
+        total);
+  }
+
+  private static boolean keeps(
+      String number,
+      String name,
+      String phone,
+      String tender,
+      String billChannel,
+      LocalDate day,
+      String q,
+      String channel,
+      BillRules.Dates dates) {
+    return BillRules.saleChannel(channel, billChannel)
+        && BillRules.inDates(day, dates.from(), dates.to())
+        && BillRules.saleHit(q, number, name, phone, tender);
   }
 
   @Transactional(readOnly = true)
@@ -503,7 +556,10 @@ public class BillingService {
       List<BillSummary> bills,
       String salesThisMonth,
       String returnsThisMonth,
-      String netThisMonth) {}
+      String netThisMonth,
+      int page,
+      int size,
+      int total) {}
 
   public record BillBody(BillView bill) {}
 
