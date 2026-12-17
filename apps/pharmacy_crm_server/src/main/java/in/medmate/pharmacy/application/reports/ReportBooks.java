@@ -16,13 +16,16 @@ public record ReportBooks(
     List<Payment> payments,
     List<Product> products,
     List<Offer> offers,
-    List<Udhaar> udhaar) {
+    List<Udhaar> udhaar,
+    List<HospitalReceipt> hospitalReceipts) {
 
   public record Bill(
       UUID id,
       String number,
       String party,
       String phone,
+      String channel,
+      UUID hospitalId,
       String tender,
       Instant soldAt,
       LocalDate soldOn,
@@ -88,6 +91,16 @@ public record ReportBooks(
   public record Repayment(
       String code, String phone, Instant at, LocalDate on, BigDecimal amount, String mode) {}
 
+  public record HospitalReceipt(
+      UUID hospitalId,
+      String code,
+      String party,
+      String phone,
+      Instant at,
+      LocalDate on,
+      BigDecimal amount,
+      String mode) {}
+
   public record Payment(
       String code, String party, Instant at, LocalDate on, BigDecimal amount, String mode) {}
 
@@ -117,6 +130,6 @@ public record ReportBooks(
   public static ReportBooks empty() {
     return new ReportBooks(
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of());
+        List.of(), List.of(), List.of());
   }
 }

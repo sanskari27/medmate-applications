@@ -4,6 +4,7 @@ import in.medmate.pharmacy.application.reports.PurchaseLines.Move;
 import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
 import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
 import in.medmate.pharmacy.application.reports.ReportBooks.Expense;
+import in.medmate.pharmacy.application.reports.ReportBooks.HospitalReceipt;
 import in.medmate.pharmacy.application.reports.ReportBooks.Line;
 import in.medmate.pharmacy.application.reports.ReportBooks.Payment;
 import in.medmate.pharmacy.application.reports.ReportBooks.Product;
@@ -324,6 +325,20 @@ public final class ReportWorksheets {
                 ReportMoney.mode(repayment.mode())));
       }
     }
+    for (HospitalReceipt receipt : books.hospitalReceipts()) {
+      if (inRange(receipt.on(), from, to)) {
+        events.add(
+            new Event(
+                receipt.at(),
+                receipt.code(),
+                time(receipt.at(), zone),
+                receipt.code(),
+                "Repayment",
+                receipt.party(),
+                receipt.amount(),
+                ReportMoney.mode(receipt.mode())));
+      }
+    }
     for (Payment payment : books.payments()) {
       if (inRange(payment.on(), from, to)) {
         events.add(
@@ -448,6 +463,16 @@ public final class ReportWorksheets {
       if (index >= 0) {
         counts[index]++;
         amounts[index] = ReportMoney.money(amounts[index].add(repayment.amount()));
+      }
+    }
+    for (HospitalReceipt receipt : books.hospitalReceipts()) {
+      if (!inRange(receipt.on(), from, to)) {
+        continue;
+      }
+      int index = ReportMoney.bankSlot(receipt.mode());
+      if (index >= 0) {
+        counts[index]++;
+        amounts[index] = ReportMoney.money(amounts[index].add(receipt.amount()));
       }
     }
     List<Map<String, Object>> rows =
@@ -1064,6 +1089,15 @@ public final class ReportWorksheets {
           ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, repayment.phone()));
       ledger.received = ReportMoney.money(ledger.received.add(repayment.amount()));
     }
+    for (HospitalReceipt receipt : books.hospitalReceipts()) {
+      if (!inRange(receipt.on(), from, to) || receipt.phone().isBlank()) {
+        continue;
+      }
+      Ledger ledger =
+          ledgers.computeIfAbsent(
+              receipt.phone(), ignored -> ledger(receipt.phone(), names, owed, receipt.party()));
+      ledger.received = ReportMoney.money(ledger.received.add(receipt.amount()));
+    }
     List<Ledger> source = new ArrayList<>();
     for (Ledger ledger : ledgers.values()) {
       if (ledger.bills > 0 || ledger.outstanding.signum() > 0) {
@@ -1261,7 +1295,9 @@ public final class ReportWorksheets {
               bill.number(),
               bill.soldOn(),
               payable,
-              returned));
+              returned,
+              bill.channel(),
+              bill.hospitalId()));
     }
     Map<String, BigDecimal> repaid = new LinkedHashMap<>();
     for (Repayment repayment : books.repayments()) {
@@ -1270,7 +1306,14 @@ public final class ReportWorksheets {
           repayment.amount(),
           (left, right) -> ReportMoney.money(left.add(right)));
     }
-    return ReportMoney.udhaar(charges, repaid, today);
+    Map<UUID, BigDecimal> hospitalPaid = new LinkedHashMap<>();
+    for (HospitalReceipt receipt : books.hospitalReceipts()) {
+      hospitalPaid.merge(
+          receipt.hospitalId(),
+          receipt.amount(),
+          (left, right) -> ReportMoney.money(left.add(right)));
+    }
+    return ReportMoney.udhaar(charges, repaid, hospitalPaid, today);
   }
 
   private static Map<String, Open> owed(ReportBooks books, LocalDate today) {
