@@ -16,11 +16,12 @@ export const PAYMENT_MODES = [
 
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PHONE = /^(\+91|0)?[0-9]{10,12}$/;
+const MOBILE = /^[6-9]\d{9}$/;
 const NAME_MAX = 120;
 const CONTACT_MAX = 100;
 const PHONE_MAX = 20;
 const EMAIL_MAX = 160;
+const LICENCE_MIN = 5;
 const LICENCE_MAX = 40;
 const ADDRESS_MAX = 300;
 const PLACE_MAX = 80;
@@ -140,13 +141,24 @@ export function distributorAccess(
 }
 
 export function isValidGstin(value: string): boolean {
-  return GSTIN.test(value.trim().toUpperCase());
+  const code = value.trim().toUpperCase();
+  if (!GSTIN.test(code)) return false;
+  const state = Number(code.slice(0, 2));
+  return (state >= 1 && state <= 38) || state === 97;
+}
+
+export function nationalPhone(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > PHONE_MAX) return null;
+  let compact = trimmed.replace(/[\s()-]/g, "");
+  if (compact.startsWith("+91")) compact = compact.slice(3);
+  else if (compact.startsWith("91") && compact.length === 12) compact = compact.slice(2);
+  else if (compact.startsWith("0") && compact.length === 11) compact = compact.slice(1);
+  return MOBILE.test(compact) ? compact : null;
 }
 
 export function isValidPhone(value: string): boolean {
-  const trimmed = value.trim();
-  const compact = trimmed.replace(/[\s()-]/g, "");
-  return trimmed.length <= PHONE_MAX && PHONE.test(compact);
+  return nationalPhone(value) != null;
 }
 
 export function isValidEmail(value: string): boolean {
@@ -167,8 +179,10 @@ export function draftErrors(draft: DistributorDraft): Partial<Record<Distributor
   if (draft.contactPerson.trim().length > CONTACT_MAX) {
     errors.contactPerson = "Contact person is too long";
   }
-  if (draft.drugLicenceNumber.trim().length > LICENCE_MAX) {
-    errors.drugLicenceNumber = "Drug licence is too long";
+  const licence = draft.drugLicenceNumber.trim();
+  if (licence.length > LICENCE_MAX) errors.drugLicenceNumber = "Drug licence is too long";
+  else if (licence && licence.length < LICENCE_MIN) {
+    errors.drugLicenceNumber = "Drug licence is not valid";
   }
   if (draft.address.trim().length > ADDRESS_MAX) errors.address = "Address is too long";
   if (draft.city.trim().length > PLACE_MAX) errors.city = "City is too long";
@@ -236,7 +250,7 @@ export function payload(draft: DistributorDraft): DistributorPayload {
   return {
     name: draft.name.trim(),
     contactPerson: emptyToNull(draft.contactPerson),
-    phone: draft.phone.trim(),
+    phone: nationalPhone(draft.phone) ?? draft.phone.trim(),
     email: emptyToNull(draft.email),
     gstin: emptyToNull(draft.gstin)?.toUpperCase() ?? null,
     drugLicenceNumber: emptyToNull(draft.drugLicenceNumber)?.toUpperCase() ?? null,
