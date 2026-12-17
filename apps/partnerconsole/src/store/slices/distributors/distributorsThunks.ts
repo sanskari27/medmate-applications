@@ -54,7 +54,7 @@ export const createDistributorRequest = createAsyncThunk<
 );
 export const updateDistributorRequest = createAsyncThunk<
   DistributorList | null,
-  { code: string; body: DistributorPayload | { active: false } },
+  { code: string; body: DistributorPayload },
   { rejectValue: string }
 >("distributors/update", (input, thunkApi) =>
   writeThen(

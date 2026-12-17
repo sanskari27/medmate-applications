@@ -135,12 +135,20 @@ describe("DistributorForm", () => {
       retire,
     );
     expect(traded.dialog.getByLabelText("Outstanding payable")).toHaveProperty("disabled", true);
-    expect(traded.dialog.queryByRole("button", { name: "Save changes" })).toBeNull();
+    expect(traded.dialog.getByLabelText("Distributor / firm name")).toHaveProperty(
+      "disabled",
+      false,
+    );
+    fireEvent.change(traded.dialog.getByLabelText("Distributor / firm name"), {
+      target: { value: "North Edit" },
+    });
+    fireEvent.click(traded.dialog.getByRole("button", { name: "Save changes" }));
+    expect(traded.onSave.mock.calls[0][0]).toMatchObject({ name: "North Edit", active: true });
     fireEvent.change(traded.dialog.getByLabelText("Active status"), {
       target: { value: "inactive" },
     });
     fireEvent.click(traded.dialog.getByRole("button", { name: "Save changes" }));
-    expect(traded.onSave.mock.calls[0][0].active).toBe(false);
+    expect(traded.onSave.mock.calls[1][0].active).toBe(false);
   });
 
   it("disables save while a write is in flight and omits it when create is off", () => {

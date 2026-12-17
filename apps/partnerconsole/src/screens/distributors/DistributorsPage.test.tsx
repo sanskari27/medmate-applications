@@ -345,10 +345,10 @@ describe("DistributorsPage", () => {
         permissions: ["distributors:read", "distributors:delete"],
       },
     });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ distributors: [{ ...list.distributors[0], transactions: [] }] })),
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      json({ distributors: [{ ...list.distributors[0], transactions: [] }] }),
     );
+    vi.stubGlobal("fetch", fetchMock);
     const view = render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
@@ -359,13 +359,24 @@ describe("DistributorsPage", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Edit Bengaluru Pharma Distributors" }),
     );
-    fireEvent.change(within(screen.getByRole("dialog")).getByLabelText("Active status"), {
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByLabelText("Distributor / firm name")).toHaveProperty("disabled", false);
+    fireEvent.change(dialog.getByLabelText("Distributor / firm name"), {
+      target: { value: "Edited Wholesale" },
+    });
+    fireEvent.change(dialog.getByLabelText("Active status"), {
       target: { value: "inactive" },
     });
-    fireEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Save changes" }),
-    );
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const patch = fetchMock.mock.calls
+      .map((call) => call[1])
+      .find((init) => init?.method === "PATCH");
+    expect(JSON.parse(String(patch?.body))).toMatchObject({
+      name: "Edited Wholesale",
+      active: false,
+      phone: "8041237788",
+    });
     view.unmount();
     vi.stubGlobal(
       "fetch",

@@ -171,8 +171,12 @@ public class DistributorService {
 
   @Transactional
   public DistributorBody update(String code, JsonNode body) {
-    Principal actor = open(DistributorRules.UPDATE, DistributorRules.CANNOT_UPDATE);
+    Principal actor = CurrentPrincipal.require();
     UUID pharmacyId = actor.pharmacyId();
+    if (!AccessPolicy.pharmacy(actor, pharmacyId, DistributorRules.UPDATE)
+        && !AccessPolicy.pharmacy(actor, pharmacyId, DistributorRules.DELETE)) {
+      throw ApiException.forbidden(DistributorRules.CANNOT_UPDATE);
+    }
     pharmacy(pharmacyId, true);
     Distributor row = find(pharmacyId, code);
     if (body == null || !body.isObject()) {

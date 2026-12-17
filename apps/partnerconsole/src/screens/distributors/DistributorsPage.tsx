@@ -99,9 +99,7 @@ export function DistributorsPage() {
   async function save(draft: DistributorDraft) {
     setError(null);
     const current = editing !== "new" && editing ? editing : null;
-    const onlyInactive =
-      current && !access.update && access.inactivate && !draft.active && current.active;
-    const body = onlyInactive ? { active: false as const } : payload(draft);
+    const body = payload(draft);
     const result = current
       ? await dispatch(updateDistributorRequest({ code: current.id, body }))
       : await dispatch(createDistributorRequest(body as ReturnType<typeof payload>));
