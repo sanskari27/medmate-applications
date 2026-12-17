@@ -5,6 +5,7 @@ import in.medmate.pharmacy.application.reports.ReportBooks;
 import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
 import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
 import in.medmate.pharmacy.application.reports.ReportBooks.Expense;
+import in.medmate.pharmacy.application.reports.ReportBooks.HospitalReceipt;
 import in.medmate.pharmacy.application.reports.ReportBooks.Product;
 import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
 import in.medmate.pharmacy.application.reports.ReportWorksheets;
@@ -210,6 +211,9 @@ public final class DashboardHome {
     }
     for (ReportBooks.Repayment repayment : books.repayments()) {
       addPot(pots, repayment.mode(), repayment.amount(), repayment.on(), from, to);
+    }
+    for (HospitalReceipt receipt : books.hospitalReceipts()) {
+      addPot(pots, receipt.mode(), receipt.amount(), receipt.on(), from, to);
     }
     return new Collected(money(pots[0]), money(pots[1]), money(pots[2]), money(pots[3]));
   }

@@ -326,6 +326,7 @@ class InsightServiceTest {
                         new BigDecimal("2.00"),
                         0)))),
         List.of(),
+        List.of(),
         List.of());
   }
 

@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 public final class ReportMoney {
 
@@ -57,7 +58,9 @@ public final class ReportMoney {
       String number,
       LocalDate soldOn,
       BigDecimal payable,
-      BigDecimal returned) {}
+      BigDecimal returned,
+      String channel,
+      UUID hospitalId) {}
 
   public record Open(
       String phone,
@@ -215,28 +218,58 @@ public final class ReportMoney {
 
   public static List<Open> udhaar(
       List<Charge> charges, Map<String, BigDecimal> repaid, LocalDate today) {
+    return udhaar(charges, repaid, Map.of(), today);
+  }
+
+  public static List<Open> udhaar(
+      List<Charge> charges,
+      Map<String, BigDecimal> repaid,
+      Map<UUID, BigDecimal> hospitalPaid,
+      LocalDate today) {
     Map<String, List<Charge>> byPhone = new LinkedHashMap<>();
+    Map<UUID, List<Charge>> byHospital = new LinkedHashMap<>();
+    List<Charge> hospitalWithoutId = new ArrayList<>();
     for (Charge charge : charges) {
       if (!credit(charge.tender())) {
         continue;
       }
-      byPhone.computeIfAbsent(charge.phone(), ignored -> new ArrayList<>()).add(charge);
+      if (BillRules.HOSPITAL.equals(charge.channel())) {
+        if (charge.hospitalId() == null) {
+          hospitalWithoutId.add(charge);
+        } else {
+          byHospital.computeIfAbsent(charge.hospitalId(), ignored -> new ArrayList<>()).add(charge);
+        }
+      } else {
+        byPhone.computeIfAbsent(charge.phone(), ignored -> new ArrayList<>()).add(charge);
+      }
     }
     List<Open> open = new ArrayList<>();
     for (List<Charge> bills : byPhone.values()) {
-      bills.sort(Comparator.comparing(Charge::soldOn).thenComparing(Charge::number));
-      BigDecimal pool = money(repaid.getOrDefault(bills.get(0).phone(), ZERO));
-      for (Charge bill : bills) {
-        BigDecimal net = money(money(bill.payable()).subtract(money(bill.returned()))).max(ZERO);
-        BigDecimal left = money(net.subtract(pool)).max(ZERO);
-        pool = money(pool.subtract(net)).max(ZERO);
-        if (left.signum() > 0) {
-          int days = age(bill.soldOn(), today);
-          open.add(new Open(bill.phone(), bill.name(), bill.number(), left, days, bucket(days)));
-        }
-      }
+      settle(bills, repaid.getOrDefault(bills.get(0).phone(), ZERO), open, today);
+    }
+    for (Map.Entry<UUID, List<Charge>> entry : byHospital.entrySet()) {
+      settle(entry.getValue(), hospitalPaid.getOrDefault(entry.getKey(), ZERO), open, today);
+    }
+    for (Charge bill : hospitalWithoutId) {
+      settle(List.of(bill), ZERO, open, today);
     }
     return List.copyOf(open);
+  }
+
+  private static void settle(
+      List<Charge> bills, BigDecimal pool, List<Open> open, LocalDate today) {
+    List<Charge> ordered = new ArrayList<>(bills);
+    ordered.sort(Comparator.comparing(Charge::soldOn).thenComparing(Charge::number));
+    BigDecimal leftPool = money(pool);
+    for (Charge bill : ordered) {
+      BigDecimal net = money(money(bill.payable()).subtract(money(bill.returned()))).max(ZERO);
+      BigDecimal left = money(net.subtract(leftPool)).max(ZERO);
+      leftPool = money(leftPool.subtract(net)).max(ZERO);
+      if (left.signum() > 0) {
+        int days = age(bill.soldOn(), today);
+        open.add(new Open(bill.phone(), bill.name(), bill.number(), left, days, bucket(days)));
+      }
+    }
   }
 
   public static String dash(String value) {

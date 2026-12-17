@@ -260,31 +260,91 @@ class ReportLoadTest {
         Hospital.open(
             pharmacyId,
             HospitalRules.draft(
-                Map.of("name", "City Hospital", "phone", "9886098765", "contactName", "Neel")),
+                Map.of("name", "City Care", "phone", "9999999999", "contactName", "Ada")),
             NOW);
-    HospitalRepayment hospitalPay =
+    Hospital phoneOnly =
+        Hospital.open(
+            pharmacyId,
+            HospitalRules.draft(
+                Map.of("name", "Night Ward", "phone", "7777777777", "contactName", "Bea")),
+            NOW);
+    Bill hospitalBill =
+        Bill.create(
+            pharmacyId,
+            "INV-H",
+            "hospital",
+            null,
+            new Priced(
+                "City Care",
+                "8888888888",
+                "udhaar",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of()),
+            null,
+            actor,
+            NOW);
+    hospitalBill.assignHospital(hospital.getId());
+    Bill hospitalWithoutId =
+        Bill.create(
+            pharmacyId,
+            "INV-HN",
+            "hospital",
+            null,
+            new Priced(
+                "Ward",
+                "6666666666",
+                "udhaar",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                List.of()),
+            null,
+            actor,
+            NOW);
+    HospitalRepayment repaid =
         HospitalRepayment.create(
             pharmacyId,
             hospital.getId(),
             "HR-001",
-            HospitalRules.repayment(Map.of("amount", "50.00", "mode", "cash")),
+            HospitalRules.repayment(Map.of("amount", "40.00", "mode", "cash")),
             "hr-1",
             actor,
             NOW);
-    HospitalRepayment orphanPay =
+    HospitalRepayment missingHospital =
         HospitalRepayment.create(
             pharmacyId,
             UUID.randomUUID(),
-            "HR-999",
-            HospitalRules.repayment(Map.of("amount", "1.00", "mode", "upi")),
-            "hr-miss",
+            "HR-002",
+            HospitalRules.repayment(Map.of("amount", "10.00", "mode", "upi")),
+            "hr-2",
+            actor,
+            NOW);
+    HospitalRepayment fromHospitalPhone =
+        HospitalRepayment.create(
+            pharmacyId,
+            phoneOnly.getId(),
+            "HR-003",
+            HospitalRules.repayment(Map.of("amount", "5.00", "mode", "cash")),
+            "hr-3",
             actor,
             NOW);
 
     ReportBooks books =
         ReportLoad.books(
             new Rows(
-                List.of(bill, bare),
+                List.of(bill, bare, hospitalBill, hospitalWithoutId),
                 List.of(line),
                 List.of(returned, header),
                 List.of(returnLine),
@@ -300,11 +360,11 @@ class ReportLoadTest {
                 List.of(batch),
                 List.of(active, inactive),
                 List.of(udhaar),
-                List.of(hospital),
-                List.of(hospitalPay, orphanPay)),
+                List.of(hospital, phoneOnly),
+                List.of(repaid, missingHospital, fromHospitalPhone)),
             CLOCK);
 
-    assertThat(books.bills()).hasSize(2);
+    assertThat(books.bills()).hasSize(4);
     assertThat(books.bills().get(0).lines()).hasSize(1);
     assertThat(books.bills().get(0).lines().get(0).rate()).isEqualByComparingTo("50.00");
     assertThat(books.bills().get(1).lines()).isEmpty();
@@ -351,11 +411,24 @@ class ReportLoadTest {
     assertThat(books.products().get(1).batches()).isEmpty();
     assertThat(books.udhaar()).hasSize(1);
     assertThat(books.expenses()).hasSize(1);
-    assertThat(books.repayments()).hasSize(2);
-    assertThat(books.repayments())
-        .extracting(ReportBooks.Repayment::code)
-        .containsExactly("CR-001", "HR-001");
-    assertThat(books.repayments().get(1).phone()).isEqualTo("9886098765");
+    assertThat(books.repayments()).hasSize(1);
+    assertThat(books.repayments().get(0).phone()).isEqualTo("9886011111");
+    assertThat(books.hospitalReceipts())
+        .extracting(ReportBooks.HospitalReceipt::code)
+        .containsExactly("HR-001", "HR-002", "HR-003");
+    assertThat(books.hospitalReceipts().get(0).hospitalId()).isEqualTo(hospital.getId());
+    assertThat(books.hospitalReceipts().get(0).party()).isEqualTo("City Care");
+    assertThat(books.hospitalReceipts().get(0).phone()).isEqualTo("8888888888");
+    assertThat(books.hospitalReceipts().get(1).party()).isEqualTo("Hospital");
+    assertThat(books.hospitalReceipts().get(1).phone()).isEmpty();
+    assertThat(books.hospitalReceipts().get(2).party()).isEqualTo("Night Ward");
+    assertThat(books.hospitalReceipts().get(2).phone()).isEqualTo("7777777777");
+    assertThat(books.bills().get(0).channel()).isEqualTo("counter");
+    assertThat(books.bills().get(0).hospitalId()).isNull();
+    assertThat(books.bills().get(2).channel()).isEqualTo("hospital");
+    assertThat(books.bills().get(2).hospitalId()).isEqualTo(hospital.getId());
+    assertThat(books.bills().get(3).channel()).isEqualTo("hospital");
+    assertThat(books.bills().get(3).hospitalId()).isNull();
     assertThat(books.bills().get(0).soldOn()).isEqualTo(LocalDate.of(2026, 11, 13));
   }
 }

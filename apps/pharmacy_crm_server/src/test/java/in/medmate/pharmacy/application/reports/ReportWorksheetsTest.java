@@ -287,6 +287,7 @@ class ReportWorksheetsTest {
             List.of(),
             List.of(),
             List.of(),
+            List.of(),
             List.of());
 
     View ledger = build("party-ledger", books);
@@ -451,6 +452,147 @@ class ReportWorksheetsTest {
     assertThat(due.rows().get(1).get("party")).isEqualTo("Bea");
     assertThat(build("stock-detail", gaps()).rows()).isNotEmpty();
     assertThat(build("rate-list", gaps()).rows()).isNotEmpty();
+  }
+
+  @Test
+  void hospitalReceiptSettlesTheHospitalBillOnly() {
+    UUID hospitalId = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+    ReportBooks patientPaid = sharedPhone(hospitalId, "200.00", null);
+    View ageing = build("receivable-ageing", patientPaid);
+    assertThat(ageing.rows()).extracting(row -> row.get("invoice")).containsExactly("INV-H");
+    assertThat(ageing.rows().get(0)).containsEntry("outstanding", "1000.00");
+
+    ReportBooks hospitalPaid = sharedPhone(hospitalId, null, "1000.00");
+    View left = build("receivable-ageing", hospitalPaid);
+    assertThat(left.rows()).extracting(row -> row.get("invoice")).containsExactly("INV-P");
+    assertThat(left.rows().get(0)).containsEntry("outstanding", "200.00");
+    View cash = build("cash-bank", hospitalPaid);
+    assertThat(cash.rows())
+        .anyMatch(
+            row ->
+                "Cash repayments".equals(row.get("mode"))
+                    && "1000.00".equals(row.get("collected")));
+
+    UUID mixedHospital = UUID.fromString("00000000-0000-0000-0000-0000000000b4");
+    ReportBooks mixed =
+        new ReportBooks(
+            List.of(
+                new ReportBooks.Bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000b5"),
+                    "INV-H",
+                    "City Care",
+                    "9999999999",
+                    "hospital",
+                    mixedHospital,
+                    "udhaar",
+                    at("2026-10-01"),
+                    LocalDate.parse("2026-10-01"),
+                    new BigDecimal("1000.00"),
+                    List.of()),
+                bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000b6"),
+                    "INV-C",
+                    "Ada",
+                    "9000000001",
+                    "cash",
+                    "2026-11-02",
+                    "10.00")),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(
+                receipt(mixedHospital, "HR-A", "9000000001", "2026-11-04", "10.00", "cash"),
+                receipt(mixedHospital, "HR-B", "9000000001", "2026-11-05", "5.00", "cash"),
+                receipt(mixedHospital, "HR-OUT", "9000000001", "2026-10-01", "99.00", "cash"),
+                receipt(mixedHospital, "HR-COD", "9000000003", "2026-11-06", "7.00", "cod"),
+                receipt(mixedHospital, "HR-BLANK", "", "2026-11-07", "3.00", "cash")));
+    assertThat(build("audit-trail", mixed).rows())
+        .extracting(row -> row.get("document"))
+        .contains("HR-A", "HR-B", "HR-COD", "HR-BLANK")
+        .doesNotContain("HR-OUT");
+    assertThat(build("cash-bank", mixed).rows())
+        .anyMatch(
+            row ->
+                "Cash repayments".equals(row.get("mode")) && "18.00".equals(row.get("collected")));
+    View mixedDue = build("receivable-ageing", mixed);
+    assertThat(mixedDue.rows()).extracting(row -> row.get("invoice")).containsExactly("INV-H");
+    assertThat(mixedDue.rows().get(0)).containsEntry("outstanding", "876.00");
+    assertThat(build("party-ledger", mixed).rows())
+        .anyMatch(
+            row -> "9000000001".equals(row.get("phone")) && "15.00".equals(row.get("received")));
+  }
+
+  private static ReportBooks.HospitalReceipt receipt(
+      UUID hospitalId, String code, String phone, String day, String amount, String mode) {
+    return new ReportBooks.HospitalReceipt(
+        hospitalId,
+        code,
+        "City Care",
+        phone,
+        at(day),
+        LocalDate.parse(day),
+        new BigDecimal(amount),
+        mode);
+  }
+
+  private static ReportBooks sharedPhone(UUID hospitalId, String patientPaid, String hospitalPaid) {
+    UUID patient = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
+    UUID hospitalBill = UUID.fromString("00000000-0000-0000-0000-0000000000b3");
+    List<ReportBooks.Repayment> repayments =
+        patientPaid == null
+            ? List.of()
+            : List.of(
+                new ReportBooks.Repayment(
+                    "CR-1",
+                    "9999999999",
+                    at("2026-11-03"),
+                    LocalDate.parse("2026-11-03"),
+                    new BigDecimal(patientPaid),
+                    "cash"));
+    List<ReportBooks.HospitalReceipt> receipts =
+        hospitalPaid == null
+            ? List.of()
+            : List.of(
+                new ReportBooks.HospitalReceipt(
+                    hospitalId,
+                    "HR-001",
+                    "City Care",
+                    "9999999999",
+                    at("2026-11-04"),
+                    LocalDate.parse("2026-11-04"),
+                    new BigDecimal(hospitalPaid),
+                    "cash"));
+    return new ReportBooks(
+        List.of(
+            bill(patient, "INV-P", "Ada", "9999999999", "udhaar", "2026-11-02", "200.00"),
+            new ReportBooks.Bill(
+                hospitalBill,
+                "INV-H",
+                "City Care",
+                "9999999999",
+                "hospital",
+                hospitalId,
+                "udhaar",
+                at("2026-10-01"),
+                LocalDate.parse("2026-10-01"),
+                new BigDecimal("1000.00"),
+                List.of())),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        repayments,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        receipts);
   }
 
   private static ReportBooks gaps() {
@@ -646,7 +788,8 @@ class ReportWorksheetsTest {
                 at("2026-11-02"),
                 LocalDate.parse("2026-11-02"),
                 new BigDecimal("10.00"),
-                BigDecimal.ZERO)));
+                BigDecimal.ZERO)),
+        List.of());
   }
 
   private static View build(String id, ReportBooks books) {
@@ -717,6 +860,7 @@ class ReportWorksheetsTest {
                 "300490",
                 batch("B1", "2027-06", 1, "1.00", "2.00", 18))),
         List.of(),
+        List.of(),
         List.of());
   }
 
@@ -766,6 +910,7 @@ class ReportWorksheetsTest {
                 LocalDate.parse("2026-11-10"),
                 new BigDecimal("50.00"),
                 "cash")),
+        List.of(),
         List.of(),
         List.of(),
         List.of(),
@@ -903,7 +1048,8 @@ class ReportWorksheetsTest {
                 at("2026-11-05"),
                 LocalDate.parse("2026-11-05"),
                 new BigDecimal("118.00"),
-                new BigDecimal("0.00"))));
+                new BigDecimal("0.00"))),
+        List.of());
   }
 
   private static ReportBooks edges() {
@@ -1240,7 +1386,8 @@ class ReportWorksheetsTest {
                 at("2026-11-04"),
                 LocalDate.parse("2026-11-04"),
                 new BigDecimal("10.00"),
-                BigDecimal.ZERO)));
+                BigDecimal.ZERO)),
+        List.of());
   }
 
   private static ReportBooks.Bill bill(
@@ -1257,6 +1404,8 @@ class ReportWorksheetsTest {
         number,
         party,
         phone,
+        "counter",
+        null,
         tender,
         at(day),
         LocalDate.parse(day),

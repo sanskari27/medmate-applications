@@ -3,6 +3,7 @@ package in.medmate.pharmacy.domain.reports;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Charge;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Open;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Split;
@@ -10,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ReportMoneyTest {
@@ -90,15 +92,116 @@ class ReportMoneyTest {
     assertThat(ReportMoney.credit("udhaar")).isTrue();
     assertThat(ReportMoney.credit("hospital")).isTrue();
     assertThat(ReportMoney.credit("cash")).isFalse();
-    List<Open> hospital =
+    List<Open> hospitalTender =
         ReportMoney.udhaar(
             List.of(
                 charge("hospital", "9886098765", "City", "INV-H", "2026-11-01", "200.00", "40.00"),
                 charge("cash", "9886098765", "City", "INV-C", "2026-11-01", "10.00", "0.00")),
             Map.of("9886098765", new BigDecimal("50.00")),
             TODAY);
-    assertThat(hospital).extracting(Open::number).containsExactly("INV-H");
-    assertThat(hospital.get(0).outstanding()).isEqualByComparingTo("110.00");
+    assertThat(hospitalTender).extracting(Open::number).containsExactly("INV-H");
+    assertThat(hospitalTender.get(0).outstanding()).isEqualByComparingTo("110.00");
+    UUID hospitalId = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    List<Open> shared =
+        ReportMoney.udhaar(
+            List.of(
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "City Care",
+                    "INV-H",
+                    "2026-10-01",
+                    "1000.00",
+                    "0.00",
+                    BillRules.HOSPITAL,
+                    hospitalId),
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "Ada",
+                    "INV-P",
+                    "2026-11-01",
+                    "200.00",
+                    "0.00",
+                    "counter",
+                    null)),
+            Map.of("9999999999", new BigDecimal("200.00")),
+            Map.of(hospitalId, new BigDecimal("1000.00")),
+            TODAY);
+    assertThat(shared).isEmpty();
+    List<Open> patientPaid =
+        ReportMoney.udhaar(
+            List.of(
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "City Care",
+                    "INV-H",
+                    "2026-10-01",
+                    "1000.00",
+                    "0.00",
+                    BillRules.HOSPITAL,
+                    hospitalId),
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "Ada",
+                    "INV-P",
+                    "2026-11-01",
+                    "200.00",
+                    "0.00",
+                    "counter",
+                    null)),
+            Map.of("9999999999", new BigDecimal("200.00")),
+            TODAY);
+    assertThat(patientPaid).extracting(Open::number).containsExactly("INV-H");
+    assertThat(patientPaid.get(0).outstanding()).isEqualByComparingTo("1000.00");
+    List<Open> hospitalPaid =
+        ReportMoney.udhaar(
+            List.of(
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "City Care",
+                    "INV-H",
+                    "2026-10-01",
+                    "1000.00",
+                    "0.00",
+                    BillRules.HOSPITAL,
+                    hospitalId),
+                charge(
+                    "udhaar",
+                    "9999999999",
+                    "Ada",
+                    "INV-P",
+                    "2026-11-01",
+                    "200.00",
+                    "0.00",
+                    "counter",
+                    null)),
+            Map.of(),
+            Map.of(hospitalId, new BigDecimal("1000.00")),
+            TODAY);
+    assertThat(hospitalPaid).extracting(Open::number).containsExactly("INV-P");
+    assertThat(hospitalPaid.get(0).outstanding()).isEqualByComparingTo("200.00");
+    List<Open> noHospital =
+        ReportMoney.udhaar(
+            List.of(
+                charge(
+                    "udhaar",
+                    "8888888888",
+                    "Ward",
+                    "INV-X",
+                    "2026-10-01",
+                    "50.00",
+                    "0.00",
+                    BillRules.HOSPITAL,
+                    null)),
+            Map.of(),
+            Map.of(),
+            TODAY);
+    assertThat(noHospital).extracting(Open::number).containsExactly("INV-X");
+    assertThat(noHospital.get(0).outstanding()).isEqualByComparingTo("50.00");
     assertThat(ReportMoney.age(LocalDate.of(2026, 11, 20), TODAY)).isZero();
     assertThat(ReportMoney.bucket(0)).isEqualTo("0–30");
     assertThat(ReportMoney.bucket(30)).isEqualTo("0–30");
@@ -183,6 +286,19 @@ class ReportMoneyTest {
       String day,
       String payable,
       String returned) {
+    return charge(tender, phone, name, number, day, payable, returned, "counter", null);
+  }
+
+  private static Charge charge(
+      String tender,
+      String phone,
+      String name,
+      String number,
+      String day,
+      String payable,
+      String returned,
+      String channel,
+      UUID hospitalId) {
     return new Charge(
         tender,
         phone,
@@ -190,6 +306,8 @@ class ReportMoneyTest {
         number,
         LocalDate.parse(day),
         new BigDecimal(payable),
-        new BigDecimal(returned));
+        new BigDecimal(returned),
+        channel,
+        hospitalId);
   }
 }

@@ -9,6 +9,7 @@ import in.medmate.pharmacy.application.reports.ReportBooks;
 import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
 import in.medmate.pharmacy.application.reports.ReportBooks.Bill;
 import in.medmate.pharmacy.application.reports.ReportBooks.Expense;
+import in.medmate.pharmacy.application.reports.ReportBooks.HospitalReceipt;
 import in.medmate.pharmacy.application.reports.ReportBooks.Line;
 import in.medmate.pharmacy.application.reports.ReportBooks.Payment;
 import in.medmate.pharmacy.application.reports.ReportBooks.Product;
@@ -112,7 +113,7 @@ class DashboardHomeTest {
     assertThat(snapshot.window().profit().gross()).isEqualTo("102.00");
     assertThat(snapshot.window().profit().net()).isEqualTo("82.00");
     assertThat(snapshot.window().profit().margin()).isEqualTo("83.61");
-    assertThat(snapshot.window().collected().cash()).isEqualTo("10.00");
+    assertThat(snapshot.window().collected().cash()).isEqualTo("12.00");
     assertThat(snapshot.window().collected().upi()).isEqualTo("4.00");
     assertThat(snapshot.window().collected().card()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().other()).isEqualTo("0.00");
@@ -171,6 +172,7 @@ class DashboardHomeTest {
             List.of(),
             List.of(),
             List.of(),
+            List.of(),
             List.of());
     DashboardHome.Snapshot snapshot =
         DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
@@ -217,6 +219,8 @@ class DashboardHomeTest {
             "INV-NULL",
             "Ada",
             "1",
+            "counter",
+            null,
             "cash",
             instant("2026-12-13"),
             null,
@@ -294,6 +298,7 @@ class DashboardHomeTest {
             List.of(),
             List.of(),
             List.of(),
+            List.of(),
             List.of());
     DashboardHome.Snapshot snapshot =
         DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
@@ -313,7 +318,7 @@ class DashboardHomeTest {
         DashboardHome.build(
             new ReportBooks(
                 List.of(), List.of(), List.of(), List.of(), expenses, List.of(), List.of(),
-                List.of(), List.of(), List.of()),
+                List.of(), List.of(), List.of(), List.of()),
             0,
             DashboardRules.window("7d", TODAY),
             TODAY);
@@ -365,6 +370,7 @@ class DashboardHomeTest {
                         LocalDate.of(2026, 1, 1),
                         new BigDecimal("99.00"),
                         "cash")),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of()),
@@ -468,7 +474,17 @@ class DashboardHomeTest {
                 instant("2026-11-01"),
                 LocalDate.of(2026, 11, 1),
                 new BigDecimal("40.00"),
-                new BigDecimal("0.00"))));
+                new BigDecimal("0.00"))),
+        List.of(
+            new HospitalReceipt(
+                UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
+                "HR-1",
+                "City Care",
+                "9999999999",
+                instant("2026-12-12"),
+                LocalDate.of(2026, 12, 12),
+                new BigDecimal("2.00"),
+                "cash")));
   }
 
   private static Bill bill(
@@ -485,6 +501,8 @@ class DashboardHomeTest {
         number,
         party,
         phone,
+        "counter",
+        null,
         tender,
         instant(day),
         date,

@@ -1,1 +1,2 @@
 org.springframework.context.ApplicationContextInitializer=in.medmate.pharmacy.catalog.CatalogDatabaseInitializer
+org.springframework.test.context.TestExecutionListener=in.medmate.pharmacy.identity.ClearSharedOtpIpWindow

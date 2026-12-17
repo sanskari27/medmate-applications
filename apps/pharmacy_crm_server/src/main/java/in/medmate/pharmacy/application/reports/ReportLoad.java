@@ -2,6 +2,7 @@ package in.medmate.pharmacy.application.reports;
 
 import in.medmate.pharmacy.domain.billing.Bill;
 import in.medmate.pharmacy.domain.billing.BillLine;
+import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.billing.SaleReturnLine;
 import in.medmate.pharmacy.domain.crm.CreditRepayment;
@@ -77,6 +78,8 @@ public final class ReportLoad {
               bill.getNumber(),
               bill.getPatientName(),
               bill.getPatientPhone(),
+              bill.getChannel(),
+              BillRules.HOSPITAL.equals(bill.getChannel()) ? bill.getHospitalId() : null,
               bill.getTender(),
               bill.getSoldAt(),
               clock.date(bill.getSoldAt()),
@@ -192,25 +195,6 @@ public final class ReportLoad {
               repayment.getAmount(),
               repayment.getMode()));
     }
-    Map<UUID, Hospital> hospitals = new LinkedHashMap<>();
-    for (Hospital hospital : rows.hospitals()) {
-      hospitals.put(hospital.getId(), hospital);
-    }
-    for (HospitalRepayment repayment : rows.hospitalRepayments()) {
-      Hospital hospital = hospitals.get(repayment.getHospitalId());
-      if (hospital == null) {
-        continue;
-      }
-      repayments.add(
-          new ReportBooks.Repayment(
-              repayment.getCode(),
-              // shortcut: FIFO by phone, split by hospital id if a patient shares it
-              hospital.getPhone(),
-              repayment.getRecordedAt(),
-              clock.date(repayment.getRecordedAt()),
-              repayment.getAmount(),
-              repayment.getMode()));
-    }
     List<ReportBooks.Payment> payments = new ArrayList<>();
     for (DistributorTransaction transaction : rows.transactions()) {
       if (!DistributorRules.PAYMENT.equals(transaction.getType())) {
@@ -278,6 +262,41 @@ public final class ReportLoad {
               bill.getPayable(),
               bill.getReturned()));
     }
+    Map<UUID, String> phoneByHospital = new LinkedHashMap<>();
+    Map<UUID, String> nameByHospital = new LinkedHashMap<>();
+    for (Bill bill : rows.bills()) {
+      if (!BillRules.HOSPITAL.equals(bill.getChannel()) || bill.getHospitalId() == null) {
+        continue;
+      }
+      phoneByHospital.putIfAbsent(bill.getHospitalId(), bill.getPatientPhone());
+      nameByHospital.putIfAbsent(bill.getHospitalId(), bill.getPatientName());
+    }
+    Map<UUID, Hospital> hospitalById = new LinkedHashMap<>();
+    for (Hospital hospital : rows.hospitals()) {
+      hospitalById.put(hospital.getId(), hospital);
+    }
+    List<ReportBooks.HospitalReceipt> hospitalReceipts = new ArrayList<>();
+    for (HospitalRepayment repayment : rows.hospitalRepayments()) {
+      UUID hospitalId = repayment.getHospitalId();
+      Hospital hospital = hospitalById.get(hospitalId);
+      // shortcut: one phone per receipt, the newest hospital bill. A later rename splits the party
+      // row.
+      String phone = phoneByHospital.get(hospitalId);
+      if (phone == null && hospital != null) {
+        phone = hospital.getPhone();
+      }
+      String party = hospital == null ? nameByHospital.get(hospitalId) : hospital.getName();
+      hospitalReceipts.add(
+          new ReportBooks.HospitalReceipt(
+              hospitalId,
+              repayment.getCode(),
+              party == null ? "Hospital" : party,
+              phone == null ? "" : phone,
+              repayment.getRecordedAt(),
+              clock.date(repayment.getRecordedAt()),
+              repayment.getAmount(),
+              repayment.getMode()));
+    }
     return new ReportBooks(
         List.copyOf(saleBills),
         List.copyOf(saleReturns),
@@ -288,7 +307,8 @@ public final class ReportLoad {
         List.copyOf(payments),
         List.copyOf(products),
         List.copyOf(offers),
-        List.copyOf(udhaar));
+        List.copyOf(udhaar),
+        List.copyOf(hospitalReceipts));
   }
 
   private static Map<UUID, List<BillLine>> groupLines(List<BillLine> lines) {
