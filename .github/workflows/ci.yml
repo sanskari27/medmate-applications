@@ -67,9 +67,11 @@ jobs:
           node tools/medmate/cli.mjs build-plan "${{ matrix.app }}" > "$RUNNER_TEMP/plan.json"
           context="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).context)' "$RUNNER_TEMP/plan.json")"
           file="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).file)' "$RUNNER_TEMP/plan.json")"
+          target="${{ matrix.gate }}"
+          if [ "$target" = "docker" ]; then target="runtime"; fi
           docker buildx build \
             --output=type=cacheonly \
-            --target "${{ matrix.gate }}" \
+            --target "$target" \
             --cache-from "type=gha,scope=${{ matrix.app }}-${{ matrix.gate }}" \
             --cache-to "type=gha,scope=${{ matrix.app }}-${{ matrix.gate }},mode=max" \
             -f "$file" \
