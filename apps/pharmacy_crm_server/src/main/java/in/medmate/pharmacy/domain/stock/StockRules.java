@@ -78,7 +78,7 @@ public final class StockRules {
   private static final String RETURN_RECEIVED = "Return is more than the quantity received";
   private static final String RETURN_BATCH = "Return is more than the batch";
   private static final String HSN_REQUIRED = "HSN is required";
-  private static final String HSN_DIGITS = "HSN must be 4 or 6 digits";
+  private static final String HSN_DIGITS = "HSN must be 4, 6, or 8 digits";
   private static final String ONLINE_MRP_REQUIRED = "Online MRP is required";
   private static final String ONLINE_MRP = "Online MRP is not valid";
   private static final String ONLINE_PRICE = "Online price is not valid";
@@ -532,7 +532,7 @@ public final class StockRules {
     if (code.isEmpty()) {
       return null;
     }
-    if (!code.matches("\\d{4}|\\d{6}")) {
+    if (!code.matches("\\d{4}|\\d{6}|\\d{8}")) {
       throw new Invalid(HSN_DIGITS);
     }
     return code;
