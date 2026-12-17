@@ -98,6 +98,8 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
   const due = outstanding > 0;
   const half = (outstanding / 2).toFixed(2);
   const choices = presets.filter((value) => value < outstanding);
+  const entered = Math.round(Number(amount) * 100);
+  const over = entered > Math.round(outstanding * 100);
 
   async function collect() {
     const result = await dispatch(
@@ -195,7 +197,7 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
                 <Button
                   type="button"
                   className="shrink-0"
-                  disabled={!(Number(amount) > 0)}
+                  disabled={over || !(entered > 0)}
                   onClick={() => void collect()}
                 >
                   Collect {rupee(amount)}
@@ -203,7 +205,11 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
               </Box>
             </Box>
           </Box>
-          {error ? (
+          {over ? (
+            <Text role="alert" className="mt-3 text-[12.5px] font-bold text-rose">
+              Repayment is more than the balance
+            </Text>
+          ) : error ? (
             <Text role="alert" className="mt-3 text-[12.5px] font-bold text-rose">
               {problemMessage(error, "The repayment could not be saved")}
             </Text>

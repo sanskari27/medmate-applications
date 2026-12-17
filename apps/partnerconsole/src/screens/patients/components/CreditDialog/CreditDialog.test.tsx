@@ -117,6 +117,21 @@ describe("CreditDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
   });
 
+  it("refuses a collection above the outstanding balance", () => {
+    renderDialog(patient());
+    fireEvent.change(screen.getByLabelText("Repayment amount"), { target: { value: "2500.01" } });
+    expect(screen.getByRole("alert").textContent).toBe("Repayment is more than the balance");
+    expect((screen.getByRole("button", { name: /Collect/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Collect/ }));
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Repayment amount"), { target: { value: "2500.00" } });
+    expect((screen.getByRole("button", { name: /Collect/ }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
   it("hides collection when nothing is due", () => {
     renderDialog(
       patient({
