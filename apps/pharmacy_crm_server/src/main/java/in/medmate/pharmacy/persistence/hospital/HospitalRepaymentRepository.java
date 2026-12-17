@@ -13,4 +13,6 @@ public interface HospitalRepaymentRepository extends JpaRepository<HospitalRepay
 
   List<HospitalRepayment> findByPharmacyIdAndHospitalIdOrderByRecordedAtDesc(
       UUID pharmacyId, UUID hospitalId);
+
+  List<HospitalRepayment> findByPharmacyId(UUID pharmacyId);
 }
