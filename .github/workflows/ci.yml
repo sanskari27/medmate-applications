@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.set.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: set
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            base=""
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git diff --name-only "$base" "${{ github.sha }}" > "$RUNNER_TEMP/paths"
+          else
+            git ls-files > "$RUNNER_TEMP/paths"
+          fi
+          apps="$(node tools/medmate/cli.mjs release-apps < "$RUNNER_TEMP/paths")"
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$apps" > release-apps.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apps
+          path: release-apps.json
+
+  gates:
+    needs: changes
+    if: needs.changes.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - name: Quality gates
+        run: |
+          set -euo pipefail
+          while IFS= read -r gate; do
+            echo "::group::${{ matrix.app }} $gate"
+            pnpm exec nx run "${{ matrix.app }}:$gate"
+            echo "::endgroup::"
+          done < <(node tools/medmate/cli.mjs gates "${{ matrix.app }}")
+
+  ci:
+    needs: [changes, gates]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the change list and every gate
+        run: |
+          set -euo pipefail
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "change detection failed" >&2
+            exit 1
+          fi
+          case "${{ needs.gates.result }}" in
+            success|skipped) exit 0 ;;
+            *) echo "gates ${{ needs.gates.result }}" >&2; exit 1 ;;
+          esac

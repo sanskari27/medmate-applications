@@ -1,32 +1,191 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to publish and deploy. Empty means the current main commit.
+        required: false
+        type: string
+      rollback:
+        description: Start the previous successful release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+  packages: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
 
 jobs:
+  guard:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    outputs:
+      proceed: ${{ steps.plan.outputs.proceed }}
+      sha: ${{ steps.plan.outputs.sha }}
+      apps: ${{ steps.plan.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.run_id }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          sha="${INPUT_SHA:-${HEAD_SHA:-$GITHUB_SHA}}"
+          sha="$(git rev-parse "$sha")"
+          runs="$(gh run list --workflow deploy.yml --limit 40 --json databaseId,status,conclusion)"
+          proceed="$(RUN_ID="$RUN_ID" RUNS="$runs" node --input-type=module -e '
+            import { newerRunOwnsDeploy } from "./tools/medmate/runs.mjs";
+            const newer = newerRunOwnsDeploy(process.env.RUN_ID, JSON.parse(process.env.RUNS));
+            process.stdout.write(newer ? "false" : "true");
+          ')"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            apps="$(git ls-files | node tools/medmate/cli.mjs release-apps)"
+          else
+            gh run download "$CI_RUN" --name release-apps --dir "$RUNNER_TEMP/release"
+            apps="$(tr -d "[:space:]" < "$RUNNER_TEMP/release/release-apps.json")"
+          fi
+          echo "proceed=$proceed" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: guard
+    if: >-
+      needs.guard.outputs.proceed == 'true' &&
+      inputs.rollback != true &&
+      needs.guard.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.guard.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the runtime image
+        env:
+          MEDMATE_APP_ENVS: ${{ secrets.MEDMATE_APP_ENVS }}
+          MEDMATE_VITE_ARGS: ${{ runner.temp }}/vite-args
+          SHA: ${{ needs.guard.outputs.sha }}
+        run: |
+          set -euo pipefail
+          repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/${repo}/${{ matrix.app }}:${SHA}"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            echo "Image already published"
+            exit 0
+          fi
+          node tools/medmate/cli.mjs build-plan "${{ matrix.app }}" > "$RUNNER_TEMP/plan.json"
+          context="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).context)' "$RUNNER_TEMP/plan.json")"
+          file="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).file)' "$RUNNER_TEMP/plan.json")"
+          node tools/medmate/cli.mjs vite-env "${{ matrix.app }}"
+          args=()
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            args+=(--build-arg "$line")
+          done < "$MEDMATE_VITE_ARGS"
+          docker buildx build \
+            --platform linux/amd64 \
+            --target runtime \
+            --push \
+            --provenance=false \
+            --sbom=false \
+            --cache-from "type=gha,scope=${{ matrix.app }}" \
+            --cache-to "type=gha,scope=${{ matrix.app }},mode=max" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${SHA}" \
+            -t "$image" \
+            -f "$file" \
+            "${args[@]}" \
+            "$context"
+          rm -f "$MEDMATE_VITE_ARGS"
+
   deploy:
+    needs: [guard, publish]
+    if: >-
+      always() &&
+      needs.guard.outputs.proceed == 'true' &&
+      needs.publish.result != 'failure' &&
+      needs.publish.result != 'cancelled' &&
+      (needs.guard.outputs.apps != '[]' || inputs.rollback == true)
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy on the VPS
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.guard.outputs.sha }}
+      - name: Deploy the pinned images
         env:
           SSH_KEY: ${{ secrets.MEDMATE_SSH_PRIVATE_KEY }}
           HOST: ${{ secrets.MEDMATE_HOST }}
           USERNAME: ${{ secrets.MEDMATE_USER }}
-          APP_ENVS: ${{ secrets.MEDMATE_APP_ENVS }}
+          MEDMATE_APP_ENVS: ${{ secrets.MEDMATE_APP_ENVS }}
+          MEDMATE_GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MEDMATE_GHCR_USER: ${{ github.actor }}
+          MEDMATE_SHA: ${{ needs.guard.outputs.sha }}
+          MEDMATE_RUN_ID: ${{ github.run_id }}
+          MEDMATE_APPS: ${{ needs.guard.outputs.apps }}
+          MEDMATE_ROLLBACK: ${{ inputs.rollback == true && '1' || '' }}
         run: |
           set -euo pipefail
           if [ -z "${SSH_KEY}" ] || [ -z "${HOST}" ] || [ -z "${USERNAME}" ]; then
-            echo "Set the GitHub secrets MEDMATE_SSH_PRIVATE_KEY, MEDMATE_HOST, and MEDMATE_USER." >&2
+            echo "Set MEDMATE_SSH_PRIVATE_KEY, MEDMATE_HOST, and MEDMATE_USER." >&2
             exit 1
           fi
+          repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          export MEDMATE_IMAGE_PREFIX="ghcr.io/${repo}"
+          if [ "${MEDMATE_ROLLBACK}" = "1" ]; then
+            export MEDMATE_APPS=""
+            export MEDMATE_SHA=""
+          else
+            export MEDMATE_APPS="$(node -e 'const apps=JSON.parse(process.argv[1]); process.stdout.write(apps.join(","))' "$MEDMATE_APPS")"
+          fi
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "${SSH_KEY}" > ~/.ssh/medmate
           chmod 600 ~/.ssh/medmate
-          ssh-keyscan -H "${HOST}" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/medmate -o StrictHostKeyChecking=yes "${USERNAME}@${HOST}" \
-            "cd /home/medmate/medmate-applications && git fetch origin main && git checkout -f main && git reset --hard FETCH_HEAD && CI=true pnpm install --frozen-lockfile --prefer-offline"
-          printf '%s' "${APP_ENVS}" | ssh -i ~/.ssh/medmate -o StrictHostKeyChecking=yes \
-            "${USERNAME}@${HOST}" "cd /home/medmate/medmate-applications && pnpm medmate load-env"
-          ssh -i ~/.ssh/medmate -o StrictHostKeyChecking=yes "${USERNAME}@${HOST}" \
-            "cd /home/medmate/medmate-applications && pnpm medmate deploy"
+          scan="$(mktemp)"
+          ssh-keyscan -T 10 -t ed25519 "${HOST}" > "$scan"
+          fingerprint="$(ssh-keygen -lf "$scan" | awk '{print $2}')"
+          expected="SHA256:aqAb4LTqwubfGKy7t7qE+iyGbKKvo4S5SulOO6DXFaI"
+          if [ "$fingerprint" != "$expected" ]; then
+            echo "SSH host key fingerprint does not match the pinned key." >&2
+            exit 1
+          fi
+          cat "$scan" >> ~/.ssh/known_hosts
+          rm -f "$scan"
+          payload="$(mktemp)"
+          node tools/medmate/cli.mjs payload > "$payload"
+          chmod 600 "$payload"
+          ssh -i ~/.ssh/medmate -T -o RequestTTY=no -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "${USERNAME}@${HOST}" deploy < "$payload"
+          rm -f "$payload"

@@ -11,6 +11,91 @@ const CREATE_DB = '/opt/stack/postgres/create-app-db.sh';
 const DB_ENV_DIR = '/opt/stack/postgres/apps';
 const STORAGE_ENV_DIR = '/opt/stack/storage/apps';
 
+export function shouldTakeDeploy(incoming, desired) {
+	if (!/^[0-9]+$/.test(String(incoming ?? ''))) return false;
+	if (!desired) return true;
+	return BigInt(incoming) >= BigInt(desired);
+}
+
+export function healthUrl(name, address, port) {
+	const pathName = name === 'pharmacy_crm_server' ? '/actuator/health' : '/';
+	return `http://${address}:${port}${pathName}`;
+}
+
+export function nextRelease(state, deployed, prior) {
+	return {
+		previous: prior,
+		current: { ...(state.current ?? {}), ...deployed },
+	};
+}
+
+export function containerName(name) {
+	return `${name}-${name}-1`;
+}
+
+export async function runtimePlan(repoRoot, name) {
+	const directory = path.join(repoRoot, 'apps', name);
+	let cwd = `apps/${name}`;
+	try {
+		const project = JSON.parse(
+			await readFile(path.join(directory, 'project.json'), 'utf8'),
+		);
+		cwd = project.targets?.docker?.options?.cwd ?? cwd;
+	} catch (error) {
+		if (error.code !== 'ENOENT') throw error;
+	}
+	if (cwd === '.' || cwd === '') {
+		return { context: '.', file: `apps/${name}/Dockerfile` };
+	}
+	return { context: cwd, file: path.posix.join(cwd, 'Dockerfile') };
+}
+
+export function renderCompose(app, build, image) {
+	const { name, database } = app.config;
+	const networks = database
+		? `      web:
+        aliases:
+          - ${name}
+      data: {}`
+		: `      web:
+        aliases:
+          - ${name}`;
+	const networkDefs = database
+		? `  web:
+    external: true
+    name: web
+  data:
+    external: true
+    name: data`
+		: `  web:
+    external: true
+    name: web`;
+	const source = image
+		? `    image: ${image}
+    pull_policy: ${image.startsWith('ghcr.io/') ? 'always' : 'never'}`
+		: `    build:
+      context: ${build.context}
+      dockerfile: ${build.dockerfile}
+      target: runtime
+      args:
+        VITE_GOOGLE_MAPS_API_KEY: \${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_API_BASE_URL: \${VITE_API_BASE_URL:-https://pharmacy-crm.medmate.in}
+    image: medmate-${name}`;
+	return `name: ${name}
+services:
+  ${name}:
+${source}
+    restart: unless-stopped
+    env_file:
+      - path: ../../../.secrets/${name}.env
+        required: false
+    networks:
+${networks}
+networks:
+${networkDefs}
+`;
+}
+
 export async function loadApps(repoRoot) {
 	const appsDir = path.join(repoRoot, 'apps');
 	let entries = [];
@@ -50,7 +135,15 @@ export async function loadApps(repoRoot) {
 }
 
 export async function deploy(repoRoot) {
-	const apps = await loadApps(repoRoot);
+	const release = releaseRequest();
+	let apps = await loadApps(repoRoot);
+	const state = await readReleaseState(release.stateDir);
+	if (release.rollback) {
+		apps = apps.filter((app) => state.previous?.[app.config.name]);
+	} else if (release.select) {
+		const wanted = new Set(release.apps);
+		apps = apps.filter((app) => wanted.has(app.config.name));
+	}
 	if (apps.length === 0) {
 		console.log('No apps to deploy.');
 		return;
@@ -60,49 +153,190 @@ export async function deploy(repoRoot) {
 		assertDomainPointsHere(app.config.domain, RESOLVERS, address);
 		console.log(`${app.config.domain} points at ${address}`);
 	}
-	for (const app of apps) {
-		for (const gate of orderedGates(app.config.qualityGates)) {
-			console.log(`Running ${app.config.name}:${gate}`);
-			execFileSync(
-				'pnpm',
-				['exec', 'nx', 'run', `${app.config.name}:${gate}`],
-				{
-					cwd: repoRoot,
-					stdio: 'inherit',
-				},
+	if (!release.pull) {
+		for (const app of apps) {
+			for (const gate of orderedGates(app.config.qualityGates)) {
+				console.log(`Running ${app.config.name}:${gate}`);
+				execFileSync(
+					'pnpm',
+					['exec', 'nx', 'run', `${app.config.name}:${gate}`],
+					{
+						cwd: repoRoot,
+						stdio: 'inherit',
+					},
+				);
+			}
+		}
+	}
+	const images = new Map();
+	if (release.rollback) {
+		for (const app of apps) {
+			const image = state.previous?.[app.config.name];
+			if (!image) {
+				throw new Error(`No previous release for ${app.config.name}`);
+			}
+			images.set(app.config.name, image);
+		}
+	} else if (release.pull) {
+		for (const app of apps) {
+			images.set(
+				app.config.name,
+				`${release.imagePrefix}/${app.config.name}:${release.sha}`,
 			);
 		}
 	}
-	for (const app of apps) {
-		if (app.config.database) await ensureDatabase(repoRoot, app.config.name);
-		await ensureStorage(repoRoot, app.config.name);
-		await writeCompose(app);
-		removeLegacyContainer(app.config.name);
-		// Every compose file lives in apps/<app>/.medmate. Without -p, Compose
-		// names that project "medmate" for every app, and --remove-orphans
-		// deletes the other apps.
-		const secretFile = path.join(
-			repoRoot,
-			'.secrets',
-			`${app.config.name}.env`,
-		);
-		const composeArgs = [
-			'compose',
-			'-p',
-			app.config.name,
-			'-f',
-			composePath(app),
-		];
-		try {
-			await access(secretFile);
-			composeArgs.push('--env-file', secretFile);
-		} catch {
-			// App may have no secrets yet.
+	const restore = new Map();
+	if (release.pull) {
+		for (const app of apps) {
+			restore.set(app.config.name, captureRunning(app.config.name));
+			const image = images.get(app.config.name);
+			if (image.startsWith('ghcr.io/')) {
+				execFileSync('docker', ['pull', image], { stdio: 'inherit' });
+			}
 		}
-		composeArgs.push('up', '-d', '--build', '--remove-orphans');
-		execFileSync('docker', composeArgs, { cwd: repoRoot, stdio: 'inherit' });
-		await writeCaddySite(app.config);
 	}
+	try {
+		for (const app of apps) {
+			await startApp(repoRoot, app, images.get(app.config.name));
+		}
+		if (apps.length > 0) reloadCaddy();
+		if (release.pull) {
+			for (const app of apps) {
+				await assertHealthy(app.config);
+			}
+		}
+	} catch (error) {
+		if (release.pull) {
+			console.error(error.message);
+			console.error('Health check failed. Starting the previous images.');
+			for (const app of apps) {
+				const previous = restore.get(app.config.name);
+				if (!previous) continue;
+				await startApp(repoRoot, app, previous);
+			}
+			reloadCaddy();
+		}
+		throw error;
+	}
+	if (release.pull) {
+		const deployed = Object.fromEntries(images);
+		const prior = Object.fromEntries(
+			[...restore.entries()].filter(([, image]) => image),
+		);
+		await writeReleaseState(
+			release.stateDir,
+			nextRelease(state, deployed, prior),
+		);
+	}
+	console.log(`Deployed ${apps.map((app) => app.config.name).join(', ')}`);
+}
+
+function releaseRequest() {
+	const sha = process.env.MEDMATE_SHA ?? '';
+	const imagePrefix = process.env.MEDMATE_IMAGE_PREFIX ?? '';
+	const pull = sha.length > 0 || process.env.MEDMATE_ROLLBACK === '1';
+	return {
+		pull,
+		rollback: process.env.MEDMATE_ROLLBACK === '1',
+		sha,
+		imagePrefix,
+		select: process.env.MEDMATE_SELECT === '1',
+		apps: (process.env.MEDMATE_APPS ?? '')
+			.split(',')
+			.map((name) => name.trim())
+			.filter(Boolean),
+		stateDir:
+			process.env.MEDMATE_STATE_DIR ??
+			path.join(process.env.HOME ?? '/home/medmate', '.medmate-deploy'),
+	};
+}
+
+async function startApp(repoRoot, app, image) {
+	if (app.config.database) await ensureDatabase(repoRoot, app.config.name);
+	await ensureStorage(repoRoot, app.config.name);
+	await writeCompose(app, image);
+	removeLegacyContainer(app.config.name);
+	// Every compose file lives in apps/<app>/.medmate. Without -p, Compose
+	// names that project "medmate" for every app, and --remove-orphans
+	// deletes the other apps.
+	const secretFile = path.join(repoRoot, '.secrets', `${app.config.name}.env`);
+	const composeArgs = [
+		'compose',
+		'-p',
+		app.config.name,
+		'-f',
+		composePath(app),
+	];
+	try {
+		await access(secretFile);
+		composeArgs.push('--env-file', secretFile);
+	} catch {
+		// App may have no secrets yet.
+	}
+	const pull = image?.startsWith('ghcr.io/') ? ['--pull', 'always'] : [];
+	composeArgs.push(
+		'up',
+		'-d',
+		...(image ? ['--no-build', ...pull] : ['--build']),
+		'--remove-orphans',
+	);
+	execFileSync('docker', composeArgs, { cwd: repoRoot, stdio: 'inherit' });
+	await writeCaddySite(app.config);
+}
+
+function captureRunning(name) {
+	const container = containerName(name);
+	let configured = '';
+	try {
+		configured = execFileSync(
+			'docker',
+			['inspect', '-f', '{{.Config.Image}}', container],
+			{ encoding: 'utf8' },
+		).trim();
+	} catch {
+		return '';
+	}
+	if (configured.startsWith('ghcr.io/')) return configured;
+	const keep = `medmate-${name}:pre-registry`;
+	try {
+		execFileSync('docker', ['image', 'inspect', keep], { stdio: 'ignore' });
+	} catch {
+		execFileSync('docker', ['commit', container, keep], { stdio: 'inherit' });
+	}
+	return keep;
+}
+
+async function assertHealthy(config) {
+	const ip = execFileSync(
+		'docker',
+		[
+			'inspect',
+			'-f',
+			'{{.NetworkSettings.Networks.web.IPAddress}}',
+			containerName(config.name),
+		],
+		{ encoding: 'utf8' },
+	).trim();
+	if (!ip) throw new Error(`${config.name} has no address on the web network`);
+	const url = healthUrl(config.name, ip, config.port);
+	let last = new Error(`${url} did not become healthy`);
+	for (let attempt = 1; attempt <= 20; attempt += 1) {
+		try {
+			const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+			if (response.ok) {
+				console.log(`${config.name} healthy ${response.status}`);
+				return;
+			}
+			last = new Error(`${url} returned ${response.status}`);
+		} catch (error) {
+			last = error;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 3000));
+	}
+	throw last;
+}
+
+function reloadCaddy() {
 	execFileSync(
 		'docker',
 		[
@@ -115,7 +349,26 @@ export async function deploy(repoRoot) {
 		],
 		{ stdio: 'inherit' },
 	);
-	console.log(`Deployed ${apps.map((app) => app.config.name).join(', ')}`);
+}
+
+async function readReleaseState(stateDir) {
+	try {
+		return JSON.parse(
+			await readFile(path.join(stateDir, 'releases.json'), 'utf8'),
+		);
+	} catch (error) {
+		if (error.code === 'ENOENT') return { current: {}, previous: {} };
+		throw error;
+	}
+}
+
+async function writeReleaseState(stateDir, state) {
+	await mkdir(stateDir, { recursive: true, mode: 0o700 });
+	await writeFile(
+		path.join(stateDir, 'releases.json'),
+		`${JSON.stringify(state)}\n`,
+		{ mode: 0o600 },
+	);
 }
 
 async function ensureDatabase(repoRoot, name) {
@@ -199,50 +452,13 @@ async function dockerCwd(app) {
 	}
 }
 
-async function writeCompose(app) {
-	const { name, database } = app.config;
-	const build = composeBuild(await dockerCwd(app), name);
-	const networks = database
-		? `      web:
-        aliases:
-          - ${name}
-      data: {}`
-		: `      web:
-        aliases:
-          - ${name}`;
-	const networkDefs = database
-		? `  web:
-    external: true
-    name: web
-  data:
-    external: true
-    name: data`
-		: `  web:
-    external: true
-    name: web`;
-	const yaml = `name: ${name}
-services:
-  ${name}:
-    build:
-      context: ${build.context}
-      dockerfile: ${build.dockerfile}
-      target: runtime
-      args:
-        VITE_GOOGLE_MAPS_API_KEY: \${VITE_GOOGLE_MAPS_API_KEY:-}
-        VITE_API_BASE_URL: \${VITE_API_BASE_URL:-https://pharmacy-crm.medmate.in}
-    image: medmate-${name}
-    restart: unless-stopped
-    env_file:
-      - path: ../../../.secrets/${name}.env
-        required: false
-    networks:
-${networks}
-networks:
-${networkDefs}
-`;
+async function writeCompose(app, image) {
+	const build = image
+		? null
+		: composeBuild(await dockerCwd(app), app.config.name);
 	const file = composePath(app);
 	await mkdir(path.dirname(file), { recursive: true });
-	await writeFile(file, yaml);
+	await writeFile(file, renderCompose(app, build, image));
 }
 
 async function writeCaddySite(config) {

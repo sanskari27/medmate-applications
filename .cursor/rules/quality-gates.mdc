@@ -7,7 +7,7 @@ alwaysApply: true
 
 Before declaring a task complete, run the quality gates for every app under `apps/` that the task changed. Read `qualityGates` from that app's `medmate.json`. Skip apps the task did not touch. A docs-only or rules-only change has no app gates.
 
-Run only the listed gates, in this order: `format`, `lint`, `typecheck`, `unit`, `integration`, `build`, `docker`. These are the same checks `pnpm medmate deploy` runs. Use the local commands below. They match the Dockerfile stages and fail faster than a Docker build.
+Run only the listed gates, in this order: `format`, `lint`, `typecheck`, `unit`, `integration`, `build`, `docker`. CI runs these gates. A production deploy pulls the image and does not run them again. Use the local commands below. They match the Dockerfile stages and fail faster than a Docker build.
 
 From `apps/admin` or `apps/partnerconsole`:
 

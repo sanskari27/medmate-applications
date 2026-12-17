@@ -1,0 +1,59 @@
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+
+const REBUILD_ALL = ["package.json", "pnpm-lock.yaml"];
+
+export function changedAppNames(paths, allNames, dependents) {
+  const known = new Set(allNames);
+  const names = new Set();
+  for (const file of paths) {
+    const parts = file.split("/");
+    if (parts[0] === "apps" && known.has(parts[1])) names.add(parts[1]);
+    if (parts[0] === "packages" && parts[1]) {
+      for (const app of dependents[parts[1]] ?? []) {
+        if (known.has(app)) names.add(app);
+      }
+    }
+  }
+  return [...names].sort();
+}
+
+export function releaseAppNames(paths, allNames, dependents) {
+  const all = [...allNames].sort();
+  const rebuildAll = paths.some(
+    (file) =>
+      REBUILD_ALL.includes(file) ||
+      file.startsWith(".github/workflows/") ||
+      file.startsWith("tools/medmate/"),
+  );
+  if (rebuildAll) return all;
+  return changedAppNames(paths, all, dependents);
+}
+
+export async function packageDependents(repoRoot) {
+  const appsDir = path.join(repoRoot, "apps");
+  const dependents = {};
+  let entries = [];
+  try {
+    entries = await readdir(appsDir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return dependents;
+    throw error;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    let text = "";
+    try {
+      text = await readFile(path.join(appsDir, entry.name, "package.json"), "utf8");
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      throw error;
+    }
+    for (const match of text.matchAll(/packages\/([A-Za-z0-9._-]+)/g)) {
+      const dir = match[1];
+      dependents[dir] ??= [];
+      if (!dependents[dir].includes(entry.name)) dependents[dir].push(entry.name);
+    }
+  }
+  return dependents;
+}

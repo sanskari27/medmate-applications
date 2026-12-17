@@ -1,6 +1,6 @@
 # medmate-applications
 
-Nx workspace for Medmate apps. A push to `main` deploys every app on this VPS with Docker. There are no apps in the repo yet.
+Nx workspace for Medmate apps. Merging to `main` publishes images for the changed apps and the VPS starts those exact commits.
 
 ## Add an app
 
@@ -33,15 +33,21 @@ The app config is `apps/<name>/medmate.json`.
 
 ## Deploy rules
 
-Deploy checks every app before it changes a running container.
+Open a pull request. CI runs each changed app's quality gates. `main` does not accept a direct push.
 
-DNS for each domain must already be an A record to this server's public IPv4 address. The check uses 1.1.1.1 and 8.8.8.8. If either resolver does not return only that address, deploy stops with an error and does not build.
+Merging publishes `ghcr.io/<repo>/<app>:<commit>` for the apps that changed, then the VPS checks out that commit and pulls those images. It does not build them. A failed health check starts the images that were running before the swap.
 
-Each selected gate runs as a Docker build target. A failing gate stops the deploy before containers are replaced.
+DNS for each domain must already be an A record to this server's public IPv4 address. The check uses 1.1.1.1 and 8.8.8.8. If either resolver does not return only that address, deploy stops before it replaces containers.
 
 `database: true` calls `/opt/stack/postgres/create-app-db.sh`. The app container receives `DATABASE_URL` for host `postgres` on the private `data` network. Your laptop still uses `medmate_remote` and chooses the database name.
 
 Caddy on this server receives a site file for the domain and proxies to the container.
+
+Flyway runs when the new process starts. Rollback starts the previous image and does not undo a migration.
+
+To deploy a commit that already has images, or to start the previous release, run the Deploy workflow manually. Use the `sha` input or the `rollback` input. A later merge to `main` deploys that merge.
+
+`pnpm medmate deploy` on the server still builds from the checkout. The GitHub path does not use it that way.
 
 ## GitHub
 
@@ -52,17 +58,17 @@ These Actions secrets are required:
 | `MEDMATE_SSH_PRIVATE_KEY` | Private key that can SSH to the server as `medmate` |
 | `MEDMATE_HOST` | Server address |
 | `MEDMATE_USER` | `medmate` |
-| `MEDMATE_APP_ENVS` | Optional env bundle |
+| `MEDMATE_APP_ENVS` | Env bundle written to `.secrets/` on each deploy |
 
 `MEDMATE_APP_ENVS` format:
 
 ```text
---- clinic
+--- clinic_server
 API_TOKEN=replace-me
---- web
-PUBLIC_URL=https://web.example.com
+--- admin
+VITE_API_BASE_URL=https://pharmacy-crm.medmate.in
 ```
 
-The files are written to `.secrets/` on the server and are not committed.
+`VITE_*` values are passed when the image is built. The other values are written on the server and are not committed.
 
-The server pulls `main` with its own read-only GitHub deploy key. The public half of that key has to be added to the GitHub repository before the first automatic deploy.
+The server pulls the deploy commit with its own read-only GitHub deploy key. The Actions key can only run the deploy wrapper.

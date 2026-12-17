@@ -1,9 +1,11 @@
 import { parseArgs } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeFileSync } from "node:fs";
 import { addApp } from "./add.mjs";
-import { GATES, KINDS } from "./config.mjs";
-import { deploy } from "./deploy.mjs";
+import { packageDependents, releaseAppNames } from "./changes.mjs";
+import { GATES, KINDS, orderedGates } from "./config.mjs";
+import { deploy, loadApps, runtimePlan } from "./deploy.mjs";
 import { parseEnvBundle, writeEnvFiles } from "./env.mjs";
 import { readFile } from "node:fs/promises";
 
@@ -35,6 +37,43 @@ try {
     await addApp(values);
   } else if (command === "deploy") {
     await deploy(repoRoot);
+  } else if (command === "release-apps") {
+    const text = await readStdin();
+    const paths = text.split("\n").map((line) => line.trim()).filter(Boolean);
+    const apps = await loadApps(repoRoot);
+    const names = releaseAppNames(
+      paths,
+      apps.map((app) => app.config.name),
+      await packageDependents(repoRoot),
+    );
+    process.stdout.write(`${JSON.stringify(names)}\n`);
+  } else if (command === "gates") {
+    const name = rest[0];
+    const config = JSON.parse(await readFile(path.join(repoRoot, "apps", name, "medmate.json"), "utf8"));
+    for (const gate of orderedGates(config.qualityGates)) console.log(gate);
+  } else if (command === "build-plan") {
+    const plan = await runtimePlan(repoRoot, rest[0]);
+    process.stdout.write(`${JSON.stringify(plan)}\n`);
+  } else if (command === "vite-env") {
+    const lines = viteLines(process.env.MEDMATE_APP_ENVS ?? "", rest[0]);
+    const file = process.env.MEDMATE_VITE_ARGS;
+    if (!file) throw new Error("MEDMATE_VITE_ARGS is required");
+    for (const line of lines) {
+      process.stdout.write(`::add-mask::${line.slice(line.indexOf("=") + 1)}\n`);
+    }
+    writeFileSync(file, lines.length === 0 ? "" : `${lines.join("\n")}\n`, { mode: 0o600 });
+  } else if (command === "payload") {
+    const body = {
+      sha: process.env.MEDMATE_SHA ?? "",
+      runId: process.env.MEDMATE_RUN_ID ?? "",
+      rollback: process.env.MEDMATE_ROLLBACK === "1",
+      apps: (process.env.MEDMATE_APPS ?? "").split(",").map((name) => name.trim()).filter(Boolean),
+      imagePrefix: process.env.MEDMATE_IMAGE_PREFIX ?? "",
+      ghcrUser: process.env.MEDMATE_GHCR_USER ?? "",
+      ghcrToken: process.env.MEDMATE_GHCR_TOKEN ?? "",
+      envs: process.env.MEDMATE_APP_ENVS ?? "",
+    };
+    process.stdout.write(JSON.stringify(body));
   } else if (command === "load-env") {
     const text = rest[0] ? await readFile(rest[0], "utf8") : await readStdin();
     const apps = parseEnvBundle(text);
@@ -50,6 +89,11 @@ try {
 } catch (error) {
   console.error(error.message);
   process.exit(1);
+}
+
+function viteLines(bundle, app) {
+  if (!bundle.trim()) return [];
+  return (parseEnvBundle(bundle).get(app) ?? []).filter((line) => line.startsWith("VITE_"));
 }
 
 async function readStdin() {
