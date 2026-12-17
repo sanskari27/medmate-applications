@@ -246,8 +246,17 @@ describe("sale search", () => {
     ]);
     expect(filterSales(rows, "srt").map((row) => row.number)).toEqual(["SRT-001"]);
     expect(filterSales(rows, "inv-0001").map((row) => row.number)).toEqual(["INV-0001"]);
+    expect(filterSales(rows, "INV 0001").map((row) => row.number)).toEqual(["INV-0001"]);
+    expect(filterSales(rows, "inv0001").map((row) => row.number)).toEqual(["INV-0001"]);
+    expect(filterSales(rows, "---")).toEqual([]);
     expect(filterSales(rows, "bea").map((row) => row.number)).toEqual(["INV-0002"]);
+    expect(
+      filterSales([{ ...rows[0], patientName: "Mary-Ann" }], "mary ann").map((row) => row.number),
+    ).toEqual(["INV-0001"]);
     expect(filterSales(rows, "udhaar").map((row) => row.number)).toEqual(["INV-0002"]);
+    expect(
+      filterSales([{ ...rows[0], tender: "cod" }], "delivery").map((row) => row.number),
+    ).toEqual(["INV-0001"]);
     expect(filterSales(rows, "nobody")).toEqual([]);
     expect(visibleBills(rows, "", "counter", "", "").map((row) => row.number)).toEqual([
       "INV-0001",
@@ -267,6 +276,11 @@ describe("sale search", () => {
     );
     expect(
       filterSales([{ ...rows[0], patientPhone: "9886012345" }], "9886012345").map(
+        (row) => row.number,
+      ),
+    ).toEqual(["INV-0001"]);
+    expect(
+      filterSales([{ ...rows[0], patientPhone: "+91 98860-12345" }], "98860 12345").map(
         (row) => row.number,
       ),
     ).toEqual(["INV-0001"]);
