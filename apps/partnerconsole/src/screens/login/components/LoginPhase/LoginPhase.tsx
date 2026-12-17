@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Button, Field, Heading, Input, PhoneInput, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconCheck } from "@/components/atoms/Icon";
 import type { PharmacyPortalRole } from "@/libs/types";
 import { RoleTabs } from "../RoleTabs";
@@ -43,7 +43,7 @@ export function LoginPhase({
   const phone = form.watch("phone");
   const otp = form.watch("otp");
   const pin = form.watch("pin");
-  const phoneOk = phone.replace(/\D/g, "").length >= 10;
+  const phoneOk = /^[0-9]{10}$/.test(phone);
   const expectedRole = mode === "signup" ? "owner" : role;
 
   useEffect(
@@ -157,31 +157,19 @@ export function LoginPhase({
             error={fault?.field === "phone" ? fault.message : undefined}
             data-field="phone"
           >
-            <Stack direction="row" align="stretch" className="gap-2">
-              <Text
-                as="span"
-                className="grid place-items-center rounded-sm border border-line-2 bg-wash px-3.5 font-extrabold text-dark"
-              >
-                +91
-              </Text>
-              <Input
-                id="login-phone"
-                className="min-w-0 flex-1"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(event) => {
-                  form.setValue("phone", event.target.value.replace(/\D/g, ""));
-                  setFault(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void continuePhone();
-                }}
-                placeholder="9886012345"
-                autoFocus
-                aria-invalid={fault?.field === "phone"}
-              />
-            </Stack>
+            <PhoneInput
+              id="login-phone"
+              value={phone}
+              onChange={(digits) => {
+                form.setValue("phone", digits);
+                setFault(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void continuePhone();
+              }}
+              autoFocus
+              aria-invalid={fault?.field === "phone"}
+            />
           </Field>
           <Button
             size="lg"

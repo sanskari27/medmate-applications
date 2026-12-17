@@ -67,7 +67,7 @@ describe("DistributorForm", () => {
     fireEvent.change(dialog.getByLabelText("Distributor / firm name"), {
       target: { value: "x".repeat(121) },
     });
-    fireEvent.change(dialog.getByLabelText("Phone number"), { target: { value: "abc" } });
+    fireEvent.change(dialog.getByLabelText("Phone number"), { target: { value: "12ab345" } });
     fireEvent.change(dialog.getByLabelText("Email address"), { target: { value: "not-an-email" } });
     fireEvent.change(dialog.getByLabelText("GSTIN"), { target: { value: "bad" } });
     fireEvent.change(dialog.getByLabelText("Contact person"), { target: { value: "Ramesh" } });

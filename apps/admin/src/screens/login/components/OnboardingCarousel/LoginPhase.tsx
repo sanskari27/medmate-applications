@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Button, Field, Heading, Input, PhoneInput, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconCheck } from "@/components/atoms/Icon";
 import { useAuthActions } from "@/store/slices/auth";
 import {
   loginFieldsSchema,
   otpSchema,
-  phoneSchema,
   pinSchema,
   type LoginFields,
 } from "@/libs/utils/auth/auth.schema";
@@ -27,7 +26,7 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
   const phone = form.watch("phone");
   const otp = form.watch("otp");
   const pin = form.watch("pin");
-  const phoneOk = phone.replace(/\D/g, "").length >= 10;
+  const phoneOk = /^[0-9]{10}$/.test(phone);
 
   useEffect(
     function focusOtp() {
@@ -37,16 +36,8 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
   );
 
   async function sendCode(purpose: "login" | "pin_reset") {
-    const parsed = phoneSchema.safeParse(phone);
-    if (!parsed.success) {
-      setFault({
-        field: "phone",
-        message: parsed.error.issues[0].message,
-      });
-      return;
-    }
     setFault(null);
-    const result = await auth.sendCode(parsed.data, purpose);
+    const result = await auth.sendCode(phone, purpose);
     if (result.error || !result.mode) {
       setFault({
         field: purpose === "pin_reset" ? "otp" : "phone",
@@ -112,30 +103,18 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
             error={fault?.field === "phone" ? fault.message : undefined}
             data-field="phone"
           >
-            <Stack direction="row" align="stretch" className="gap-2">
-              <Text
-                as="span"
-                className="grid place-items-center rounded-sm border border-line-2 bg-wash px-3.5 font-extrabold text-dark"
-              >
-                +91
-              </Text>
-              <Input
-                className="min-w-0 flex-1"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(event) => {
-                  form.setValue("phone", event.target.value.replace(/\D/g, ""));
-                  setFault(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") void continuePhone();
-                }}
-                placeholder="98860 12345"
-                autoFocus
-                aria-invalid={fault?.field === "phone"}
-              />
-            </Stack>
+            <PhoneInput
+              value={phone}
+              onChange={(digits) => {
+                form.setValue("phone", digits);
+                setFault(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void continuePhone();
+              }}
+              autoFocus
+              aria-invalid={fault?.field === "phone"}
+            />
           </Field>
           <Button
             size="lg"

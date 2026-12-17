@@ -15,6 +15,8 @@ import {
   LoadingState,
   Modal,
   OtpInput,
+  PhoneInput,
+  phoneDigits,
   Select,
   Stack,
   Switch,
@@ -34,6 +36,7 @@ import {
 describe("public exports", () => {
   it("loads every entry", () => {
     expect(cn("p-2", "p-4")).toBe("p-4");
+    expect(phoneDigits("+919876543210")).toBe("9876543210");
     expect(placeDigits("1", 4, 1, "2").value).toBe("12");
     expect(boxVariants({ display: "flex" })).toContain("flex");
     expect(buttonVariants({ variant: "ghost" })).toContain("bg-paper");
@@ -57,6 +60,7 @@ describe("public exports", () => {
     expect(Label).toBeTypeOf("function");
     expect(Modal).toBeTypeOf("function");
     expect(OtpInput).toBeTypeOf("function");
+    expect(PhoneInput).toBeTypeOf("function");
     expect(Select).toBeTypeOf("function");
     expect(Stack).toBeTypeOf("function");
     expect(Switch).toBeTypeOf("function");

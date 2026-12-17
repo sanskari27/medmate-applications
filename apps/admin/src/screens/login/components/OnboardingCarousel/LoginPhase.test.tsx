@@ -54,13 +54,12 @@ describe("LoginPhase", () => {
 
   it("walks phone, pin, and otp failures and successes", async () => {
     renderPhase();
-    const phone = screen.getByPlaceholderText("98860 12345");
+    const phone = screen.getByPlaceholderText("98XXXXXXXX");
     fireEvent.change(phone, { target: { value: "12ab" } });
     fireEvent.keyDown(phone, { key: "a" });
     fireEvent.keyDown(phone, { key: "Enter" });
     fireEvent.change(phone, { target: { value: "98860123456" } });
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(await screen.findByText("Enter a 10-digit mobile number")).toBeTruthy();
+    expect((phone as HTMLInputElement).value).toBe("9886012345");
 
     fireEvent.change(phone, { target: { value: "9886012345" } });
     vi.mocked(authService.sendOtp).mockRejectedValueOnce({ detail: "Too many codes" });

@@ -94,6 +94,8 @@ describe("employee model", () => {
     expect(draftIsValid(draft({ salary: "nope" }))).toBe(false);
     expect(draftIsValid(draft({ name: "  " }))).toBe(false);
     expect(draftIsValid(draft({ phone: "  " }))).toBe(false);
+    expect(draftIsValid(draft({ phone: "12345" }))).toBe(false);
+    expect(draftIsValid(draft({ emergencyPhone: "123" }))).toBe(false);
     expect(draftIsValid(draft({ position: "" }))).toBe(false);
     expect(draftIsValid(draft({ ifsc: "bad" }))).toBe(false);
     expect(draftIsValid(draft({ ifsc: "hdfc0001234" }))).toBe(true);

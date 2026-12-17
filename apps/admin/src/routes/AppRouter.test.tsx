@@ -75,7 +75,7 @@ describe("AppRouter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     expect(screen.queryByRole("radiogroup", { name: "Account" })).toBeNull();
     expect(screen.queryByText(/Business name/)).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -101,7 +101,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -123,7 +123,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -153,7 +153,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -230,7 +230,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -262,7 +262,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -292,7 +292,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -332,7 +332,7 @@ describe("AppRouter", () => {
 
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98860 12345"), {
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));

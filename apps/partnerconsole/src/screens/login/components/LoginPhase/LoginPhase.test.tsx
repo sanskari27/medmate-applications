@@ -100,10 +100,7 @@ describe("LoginPhase", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.queryByText("Enter a 10-digit mobile number")).toBeNull();
     fireEvent.change(phone, { target: { value: "98860123456" } });
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(await screen.findByText("Enter a 10-digit mobile number")).toBeTruthy();
-    fireEvent.change(phone, { target: { value: "9886012345" } });
-    expect(screen.queryByText("Enter a 10-digit mobile number")).toBeNull();
+    expect((phone as HTMLInputElement).value).toBe("9886012345");
     fireEvent.keyDown(phone, { key: "Enter" });
     expect(await screen.findByText("line busy")).toBeTruthy();
     stub(() => json({}));

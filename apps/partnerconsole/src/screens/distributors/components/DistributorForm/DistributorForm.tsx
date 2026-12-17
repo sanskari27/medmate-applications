@@ -1,5 +1,15 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  Field,
+  Heading,
+  Input,
+  PhoneInput,
+  phoneDigits,
+  Stack,
+  Text,
+} from "@medmate/ui";
 import {
   PAYMENT_TERMS,
   blankDraft,
@@ -31,9 +41,10 @@ export function DistributorForm({
   onClose: () => void;
   onSave: (draft: DistributorDraft) => void;
 }) {
-  const [form, setForm] = useState<DistributorDraft>(
-    distributor ? draftFromDistributor(distributor) : blankDraft(),
-  );
+  const [form, setForm] = useState<DistributorDraft>(() => {
+    const draft = distributor ? draftFromDistributor(distributor) : blankDraft();
+    return { ...draft, phone: phoneDigits(draft.phone) };
+  });
   const locked = Boolean(distributor) && !access.update;
   const balanceLocked = Boolean(
     distributor && (hasLedger || (distributor.transactions?.length ?? 0) > 0),
@@ -110,12 +121,11 @@ export function DistributorForm({
                 />
               </Field>
               <Field label="Phone number *" error={errors.phone}>
-                <Input
+                <PhoneInput
                   aria-label="Phone number"
                   value={form.phone}
                   disabled={locked}
-                  placeholder="+91 …"
-                  onChange={(event) => patch({ phone: event.target.value })}
+                  onChange={(phone) => patch({ phone })}
                 />
               </Field>
               <Field label="Email address" error={errors.email} className="md:col-span-2">
