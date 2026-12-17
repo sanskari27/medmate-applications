@@ -135,11 +135,25 @@ export function visibleBills(
 export function filterSales(rows: SaleRow[], query: string): SaleRow[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return rows;
-  return rows.filter((row) =>
-    [row.number, row.patientName, row.patientPhone, row.tender ?? "", payLabel(row.tender)].some(
-      (value) => value.toLowerCase().includes(needle),
-    ),
-  );
+  const compactNeedle = compact(needle);
+  const digitNeedle = digits(needle);
+  return rows.filter((row) => {
+    if (compactNeedle && compact(row.number).includes(compactNeedle)) return true;
+    if (compactNeedle && compact(row.patientName).includes(compactNeedle)) return true;
+    if (digitNeedle && digits(row.patientPhone).includes(digitNeedle)) return true;
+    return (
+      (row.tender ?? "").toLowerCase().includes(needle) ||
+      payLabel(row.tender).toLowerCase().includes(needle)
+    );
+  });
+}
+
+function compact(value: string) {
+  return value.toLowerCase().replace(/[\s-]+/g, "");
+}
+
+function digits(value: string) {
+  return value.replace(/\D/g, "");
 }
 
 export function inr2(amount: string) {

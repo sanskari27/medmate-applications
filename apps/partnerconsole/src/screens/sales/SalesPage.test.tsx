@@ -234,6 +234,13 @@ describe("SalesPage", () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search sales" }), {
+      target: { value: "INV 0001" },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "INV-0002" })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search sales" }), {
       target: { value: "nobody" },
     });
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();

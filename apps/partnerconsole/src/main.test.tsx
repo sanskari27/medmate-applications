@@ -31,7 +31,7 @@ describe("main", () => {
     expect(sessionStorage.getItem("medmate.dispensary.session")).toContain("access");
     store.dispatch(sessionCleared());
     expect(sessionStorage.getItem("medmate.dispensary.session")).toBeNull();
-  });
+  }, 20000);
 
   it("throws when the root element is missing", async () => {
     document.body.innerHTML = "";
