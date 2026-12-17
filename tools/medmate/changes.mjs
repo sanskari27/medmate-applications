@@ -16,12 +16,6 @@ const CI_FILES = new Set([
   "tools/medmate/cli.mjs",
 ]);
 
-const GATE_RANK = new Map(
-  ["integration", "unit", "build", "docker", "format", "typecheck", "lint"].map(
-    (gate, index) => [gate, index],
-  ),
-);
-
 export function changedAppNames(paths, allNames, dependents) {
   const known = new Set(allNames);
   const names = new Set();
@@ -47,16 +41,6 @@ export function releaseAppNames(paths, allNames, dependents) {
 export function ciAppNames(paths, allNames, dependents) {
   if (paths.some((file) => CI_FILES.has(file))) return [...allNames].sort();
   return releaseAppNames(paths, allNames, dependents);
-}
-
-export function gatePairs(selected) {
-  return selected
-    .flatMap(({ name, gates }) => gates.map((gate) => ({ app: name, gate })))
-    .sort(
-      (a, b) =>
-        (GATE_RANK.get(a.gate) ?? 99) - (GATE_RANK.get(b.gate) ?? 99) ||
-        a.app.localeCompare(b.app),
-    );
 }
 
 export async function packageDependents(repoRoot) {

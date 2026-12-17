@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { addApp } from "./add.mjs";
-import { ciAppNames, gatePairs, packageDependents, releaseAppNames } from "./changes.mjs";
+import { ciAppNames, packageDependents, releaseAppNames } from "./changes.mjs";
 import { GATES, KINDS, orderedGates } from "./config.mjs";
 import { deploy, loadApps, runtimePlan } from "./deploy.mjs";
 import { parseEnvBundle, writeEnvFiles } from "./env.mjs";
@@ -47,7 +47,7 @@ try {
       await packageDependents(repoRoot),
     );
     process.stdout.write(`${JSON.stringify(names)}\n`);
-  } else if (command === "ci-pairs") {
+  } else if (command === "ci-apps") {
     const paths = (await readStdin()).split("\n").map((line) => line.trim()).filter(Boolean);
     const apps = await loadApps(repoRoot);
     const names = ciAppNames(
@@ -55,13 +55,7 @@ try {
       apps.map((app) => app.config.name),
       await packageDependents(repoRoot),
     );
-    const selected = apps
-      .filter((app) => names.includes(app.config.name))
-      .map((app) => ({
-        name: app.config.name,
-        gates: orderedGates(app.config.qualityGates),
-      }));
-    process.stdout.write(`${JSON.stringify(gatePairs(selected))}\n`);
+    process.stdout.write(`${JSON.stringify(names)}\n`);
   } else if (command === "gates") {
     const name = rest[0];
     const config = JSON.parse(await readFile(path.join(repoRoot, "apps", name, "medmate.json"), "utf8"));
