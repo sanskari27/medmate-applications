@@ -208,11 +208,16 @@ export function isValidIfsc(value: string): boolean {
   return /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value.trim().toUpperCase());
 }
 
+function tenDigits(value: string): boolean {
+  return /^[0-9]{10}$/.test(value.trim());
+}
+
 export function draftIsValid(draft: EmployeeDraft): boolean {
   const salary = draft.salary.trim() === "" ? 0 : Number(draft.salary);
   return Boolean(
     draft.name.trim() &&
-    draft.phone.trim() &&
+    tenDigits(draft.phone) &&
+    (!draft.emergencyPhone.trim() || tenDigits(draft.emergencyPhone)) &&
     draft.position &&
     Number.isInteger(salary) &&
     salary >= 0 &&

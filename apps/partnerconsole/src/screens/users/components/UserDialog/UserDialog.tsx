@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Box, Button, Field, Heading, Input, PhoneInput, Stack, Text } from "@medmate/ui";
 import {
   PERMISSION_AREAS,
   PERMISSION_KEYS,
@@ -114,14 +114,7 @@ export function UserDialog({
                   />
                 </Field>
                 <Field label="Mobile number" htmlFor="staff-phone" error={phoneError ?? undefined}>
-                  <Input
-                    id="staff-phone"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value.replace(/\D/g, ""))}
-                    placeholder="98860 12345"
-                  />
+                  <PhoneInput id="staff-phone" value={phone} onChange={setPhone} />
                 </Field>
                 <Field
                   label="4-digit PIN"

@@ -1,5 +1,15 @@
 import { useState, type ChangeEvent } from "react";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  Field,
+  Heading,
+  Input,
+  PhoneInput,
+  phoneDigits,
+  Stack,
+  Text,
+} from "@medmate/ui";
 import {
   BLOOD_GROUPS,
   DOCUMENT_LABELS,
@@ -40,9 +50,14 @@ export function EmployeeForm({
   ) => void;
   onIdCard?: () => void;
 }) {
-  const [form, setForm] = useState<EmployeeDraft>(
-    employee ? draftFromEmployee(employee) : blankDraft(),
-  );
+  const [form, setForm] = useState<EmployeeDraft>(() => {
+    const draft = employee ? draftFromEmployee(employee) : blankDraft();
+    return {
+      ...draft,
+      phone: phoneDigits(draft.phone),
+      emergencyPhone: draft.emergencyPhone ? phoneDigits(draft.emergencyPhone) : "",
+    };
+  });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(employee?.photo?.url ?? null);
   const [photoRemoved, setPhotoRemoved] = useState(false);
@@ -168,14 +183,14 @@ export function EmployeeForm({
               placeholder="e.g. Anjali Menon"
               onChange={(value) => patch({ name: value })}
             />
-            <TextInput
-              label="Phone *"
-              id="employee-phone"
-              value={form.phone}
-              disabled={locked}
-              placeholder="+91 …"
-              onChange={(value) => patch({ phone: value })}
-            />
+            <Field label="Phone *" htmlFor="employee-phone">
+              <PhoneInput
+                id="employee-phone"
+                value={form.phone}
+                disabled={locked}
+                onChange={(phone) => patch({ phone })}
+              />
+            </Field>
             <TextInput
               label="Email"
               id="employee-email"
@@ -460,14 +475,14 @@ export function EmployeeForm({
               placeholder="Name"
               onChange={(value) => patch({ emergencyName: value })}
             />
-            <TextInput
-              label="Contact phone"
-              id="employee-emergency-phone"
-              value={form.emergencyPhone}
-              disabled={locked}
-              placeholder="+91 …"
-              onChange={(value) => patch({ emergencyPhone: value })}
-            />
+            <Field label="Contact phone" htmlFor="employee-emergency-phone">
+              <PhoneInput
+                id="employee-emergency-phone"
+                value={form.emergencyPhone}
+                disabled={locked}
+                onChange={(emergencyPhone) => patch({ emergencyPhone })}
+              />
+            </Field>
           </Box>
           <Section title="Notes" />
           <TextInput

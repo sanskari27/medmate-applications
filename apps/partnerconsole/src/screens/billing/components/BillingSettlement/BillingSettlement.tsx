@@ -1,4 +1,15 @@
-import { Box, Button, FitText, Heading, Input, Label, Select, Stack, Text } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  FitText,
+  Heading,
+  Input,
+  Label,
+  PhoneInput,
+  Select,
+  Stack,
+  Text,
+} from "@medmate/ui";
 
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -96,14 +107,10 @@ export function BillingSettlement({
           ) : (
             <>
               <Field id="patient-phone" label="Phone">
-                <Input
+                <PhoneInput
                   id="patient-phone"
-                  inputMode="numeric"
                   value={patientPhone}
-                  placeholder="10 digits"
-                  onChange={(event) =>
-                    onPatient(patientName, event.target.value.replace(/\D/g, "").slice(0, 10))
-                  }
+                  onChange={(digits) => onPatient(patientName, digits)}
                   controlSize="sm"
                 />
               </Field>

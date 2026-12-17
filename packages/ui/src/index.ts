@@ -21,6 +21,7 @@ export type { LabelProps } from "./Label";
 export { LoadingState } from "./LoadingState";
 export { Modal } from "./Modal";
 export { OtpInput } from "./OtpInput";
+export { PhoneInput, phoneDigits } from "./PhoneInput";
 export { placeDigits } from "./placeDigits";
 export { Select } from "./Select";
 export { Stack, stackVariants } from "./Stack";

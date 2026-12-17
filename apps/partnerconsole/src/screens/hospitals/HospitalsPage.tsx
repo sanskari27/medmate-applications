@@ -30,6 +30,8 @@ import {
   Input,
   Label,
   LoadingState,
+  PhoneInput,
+  phoneDigits,
   Select,
   Stack,
   Text,
@@ -193,13 +195,17 @@ function HospitalForm({
   const save = asyncView(useAppSelector(selectHospitalSave));
   const [draft, setDraft] = useState<HospitalDraft>(
     hospital
-      ? { name: hospital.name, phone: hospital.phone, contactName: hospital.contactName }
+      ? {
+          name: hospital.name,
+          phone: phoneDigits(hospital.phone),
+          contactName: hospital.contactName,
+        }
       : emptyDraft,
   );
 
   async function submit() {
     const saved = await dispatch(
-      saveHospitalRequest({ id: hospital?.id, body: { ...draft, phone: draft.phone.trim() } }),
+      saveHospitalRequest({ id: hospital?.id, body: { ...draft, phone: draft.phone } }),
     );
     if (saveHospitalRequest.fulfilled.match(saved)) onClose();
   }
@@ -223,13 +229,14 @@ function HospitalForm({
             value={draft.name}
             onChange={(name) => setDraft({ ...draft, name })}
           />
-          <Field
-            label="Phone"
-            value={draft.phone}
-            onChange={(phone) =>
-              setDraft({ ...draft, phone: phone.replace(/\D/g, "").slice(0, 10) })
-            }
-          />
+          <Label>
+            Phone
+            <PhoneInput
+              aria-label="Phone"
+              value={draft.phone}
+              onChange={(phone) => setDraft({ ...draft, phone })}
+            />
+          </Label>
           <Field
             label="Person of contact"
             value={draft.contactName}
@@ -244,7 +251,11 @@ function HospitalForm({
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={save.isLoading} onClick={() => void submit()}>
+            <Button
+              type="button"
+              disabled={save.isLoading || !/^[0-9]{10}$/.test(draft.phone)}
+              onClick={() => void submit()}
+            >
               Save
             </Button>
           </Stack>

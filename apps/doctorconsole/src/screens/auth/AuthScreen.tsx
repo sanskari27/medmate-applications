@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Field, Heading, Input, OtpInput, Stack, Text } from "@medmate/ui";
+import { Button, Field, Heading, Input, OtpInput, PhoneInput, Stack, Text } from "@medmate/ui";
 import { Arrow } from "@/components/atoms/Arrow";
 import { Back } from "@/components/atoms/Back";
 import { AuthFrame } from "@/components/organisms/AuthFrame";
@@ -239,29 +239,16 @@ export function AuthScreen({ phase, onPhase }: { phase: Phase; onPhase: (phase: 
               </Stack>
             ) : null}
             <Field label="Mobile number" htmlFor="login-phone" error={phoneFault}>
-              <Stack direction="row" align="stretch" className="gap-2">
-                <Text
-                  as="span"
-                  className="grid place-items-center rounded-sm border border-line-2 bg-wash px-3.5 font-extrabold text-dark"
-                >
-                  +91
-                </Text>
-                <Input
-                  id="login-phone"
-                  className="min-w-0 flex-1"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  maxLength={10}
-                  value={phone}
-                  autoFocus={phase === "login"}
-                  placeholder="9886012345"
-                  aria-invalid={Boolean(phoneFault)}
-                  onChange={(event) => {
-                    setPhone(event.target.value.replace(/\D/g, ""));
-                    wipeFault();
-                  }}
-                />
-              </Stack>
+              <PhoneInput
+                id="login-phone"
+                value={phone}
+                autoFocus={phase === "login"}
+                aria-invalid={Boolean(phoneFault)}
+                onChange={(digits: string) => {
+                  setPhone(digits);
+                  wipeFault();
+                }}
+              />
             </Field>
             <Button
               size="lg"

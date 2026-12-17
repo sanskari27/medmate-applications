@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Button, Field, Heading, Input, PhoneInput, Stack, Text } from "@medmate/ui";
 import { DialogClose, useModalDialog } from "@/libs/hooks/useDialog";
 import {
   isStaffRole,
@@ -60,8 +60,7 @@ export function StaffDialog({
       setLocalError("Display name is required");
       return;
     }
-    const nextPhone = phone.trim();
-    if (creating && nextPhone.length === 0) {
+    if (creating && !/^[0-9]{10}$/.test(phone)) {
       setLocalError("Enter an Indian mobile number");
       return;
     }
@@ -71,7 +70,7 @@ export function StaffDialog({
       return;
     }
     setLocalError(null);
-    onSave({ displayName: name, phone: nextPhone, subtypes });
+    onSave({ displayName: name, phone, subtypes });
   }
 
   return (
@@ -104,19 +103,15 @@ export function StaffDialog({
             </Field>
           ) : (
             <Field label="Mobile" htmlFor="staff-phone" hint="Indian mobile number">
-              <Input
+              <PhoneInput
                 id="staff-phone"
                 name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
                 enterKeyHint="next"
-                placeholder="98860 12345"
                 required
                 value={phone}
-                onChange={(event) => {
+                onChange={(digits) => {
                   setLocalError(null);
-                  setPhone(event.target.value);
+                  setPhone(digits);
                 }}
               />
             </Field>
