@@ -40,5 +40,6 @@ export function recordPayment(code: string, body: PaymentPayload) {
   return request<DistributorOne>(`/pharmacy/distributors/${code}/payments`, {
     method: "POST",
     body,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
   });
 }

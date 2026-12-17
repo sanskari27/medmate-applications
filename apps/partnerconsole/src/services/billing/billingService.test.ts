@@ -4,6 +4,12 @@ import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
 import { createBill } from "./billingService";
+
+function keyOf(input: RequestInfo | URL, init?: RequestInit) {
+  return new Headers(input instanceof Request ? input.headers : init?.headers).get(
+    "Idempotency-Key",
+  );
+}
 const session: Session = {
   accessToken: "access",
   refreshToken: "refresh",
@@ -37,9 +43,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe("createBill", () => {
   it("returns the server payload", async () => {
     authed();
+    const keys: Array<string | null> = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ bill: { number: "INV-1" } })),
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        keys.push(keyOf(input, init));
+        return json({ bill: { number: "INV-1" } });
+      }),
     );
     await expect(
       createBill({
@@ -52,6 +62,7 @@ describe("createBill", () => {
         lines: [],
       }),
     ).resolves.toEqual({ bill: { number: "INV-1" } });
+    expect(keys[0]).toBeTruthy();
   });
   it("throws the problem detail when the server rejects the call", async () => {
     authed();

@@ -22,5 +22,9 @@ export type BillPayload = {
 };
 
 export function createBill(body: BillPayload) {
-  return request<{ bill: PostedBill }>("/pharmacy/bills", { method: "POST", body });
+  return request<{ bill: PostedBill }>("/pharmacy/bills", {
+    method: "POST",
+    body,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
 }

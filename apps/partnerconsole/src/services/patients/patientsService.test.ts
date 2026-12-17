@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { listPatients } from "./patientsService";
+import { listPatients, repayPatient } from "./patientsService";
 
 const session: Session = {
   accessToken: "access",
@@ -62,5 +62,23 @@ describe("listPatients", () => {
     await expect(listPatients({ page: 1 })).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
+  });
+});
+
+describe("repayPatient", () => {
+  it("sends an idempotency key", async () => {
+    authed();
+    let key: string | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        key = new Headers(input instanceof Request ? input.headers : init?.headers).get(
+          "Idempotency-Key",
+        );
+        return json({ repayment: { code: "CR-1" } }, 201);
+      }),
+    );
+    await repayPatient("9886012345", { amount: "10.00", mode: "cash" });
+    expect(key).toBeTruthy();
   });
 });

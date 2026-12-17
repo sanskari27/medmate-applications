@@ -38,6 +38,7 @@ export function exportExpenses(query: Omit<ExpenseQuery, "page" | "size">) {
 export function createExpense(draft: ExpenseDraft) {
   return request<{ expense: ExpenseList["expenses"][number] }>("/pharmacy/expenses", {
     method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
     body: {
       spentOn: draft.spentOn,
       party: draft.party.trim(),
