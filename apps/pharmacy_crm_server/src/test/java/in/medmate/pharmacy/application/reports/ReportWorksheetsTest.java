@@ -220,6 +220,74 @@ class ReportWorksheetsTest {
   }
 
   @Test
+  void blankPhonesAreOneWalkInParty() {
+    ReportBooks books =
+        new ReportBooks(
+            List.of(
+                bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000a1"),
+                    "INV-W1",
+                    "Ravi",
+                    "",
+                    "cash",
+                    "2026-11-02",
+                    "10.00",
+                    line(0, "med-a", "Crocin", 1, 0, 0, "10.00", "1.00")),
+                bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000a2"),
+                    "INV-W2",
+                    "Mina",
+                    null,
+                    "cash",
+                    "2026-11-03",
+                    "20.00",
+                    line(0, "med-a", "Crocin", 2, 0, 0, "20.00", "1.00")),
+                bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000a3"),
+                    "INV-N",
+                    "Ada",
+                    "9886000001",
+                    "cash",
+                    "2026-11-04",
+                    "5.00",
+                    line(0, "med-b", "Zinc", 1, 0, 0, "5.00", "1.00"))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+
+    View ledger = build("party-ledger", books);
+    assertThat(ledger.rows()).hasSize(2);
+    assertThat(ledger.rows().get(0))
+        .containsEntry("party", "Walk-in")
+        .containsEntry("phone", "")
+        .containsEntry("bills", 2)
+        .containsEntry("billed", "30.00")
+        .containsEntry("received", "30.00")
+        .containsEntry("outstanding", "0.00");
+    assertThat(ledger.rows().get(1))
+        .containsEntry("party", "Ada")
+        .containsEntry("phone", "9886000001");
+    assertThat(build("party-outstanding", books).rows()).isEmpty();
+    assertThat(build("receivable-ageing", books).rows()).isEmpty();
+
+    View byParty = build("party-by-item", books);
+    assertThat(byParty.rows())
+        .anySatisfy(
+            row ->
+                assertThat(row)
+                    .containsEntry("party", "Walk-in")
+                    .containsEntry("item", "Crocin")
+                    .containsEntry("qty", 3)
+                    .containsEntry("value", "30.00"));
+  }
+
+  @Test
   void emptyPeriodAndTheOtherBranches() {
     ReportBooks empty = ReportBooks.empty();
     assertThat(build("gstr1", empty).note()).isEqualTo("No outward supplies in this period.");
