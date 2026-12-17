@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.set.outputs.apps }}
+      pairs: ${{ steps.set.outputs.pairs }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +39,9 @@ jobs:
             git ls-files > "$RUNNER_TEMP/paths"
           fi
           apps="$(node tools/medmate/cli.mjs release-apps < "$RUNNER_TEMP/paths")"
+          pairs="$(node tools/medmate/cli.mjs ci-pairs < "$RUNNER_TEMP/paths")"
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "pairs=$pairs" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$apps" > release-apps.json
       - uses: actions/upload-artifact@v4
         with:
@@ -47,31 +50,32 @@ jobs:
 
   gates:
     needs: changes
-    if: needs.changes.outputs.apps != '[]'
+    if: needs.changes.outputs.pairs != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 20
       matrix:
-        app: ${{ fromJSON(needs.changes.outputs.apps) }}
+        include: ${{ fromJSON(needs.changes.outputs.pairs) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-        env:
-          HUSKY: 0
-      - name: Quality gates
+      - uses: docker/setup-buildx-action@v3
+      - name: ${{ matrix.app }} ${{ matrix.gate }}
         run: |
           set -euo pipefail
-          while IFS= read -r gate; do
-            echo "::group::${{ matrix.app }} $gate"
-            pnpm exec nx run "${{ matrix.app }}:$gate"
-            echo "::endgroup::"
-          done < <(node tools/medmate/cli.mjs gates "${{ matrix.app }}")
+          node tools/medmate/cli.mjs build-plan "${{ matrix.app }}" > "$RUNNER_TEMP/plan.json"
+          context="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).context)' "$RUNNER_TEMP/plan.json")"
+          file="$(node -e 'const fs=require("fs"); process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).file)' "$RUNNER_TEMP/plan.json")"
+          target="${{ matrix.gate }}"
+          if [ "$target" = "docker" ]; then target="runtime"; fi
+          docker buildx build \
+            --output=type=cacheonly \
+            --target "$target" \
+            --cache-from "type=gha,scope=${{ matrix.app }}-${{ matrix.gate }}" \
+            --cache-to "type=gha,scope=${{ matrix.app }}-${{ matrix.gate }},mode=max" \
+            -f "$file" \
+            "$context"
 
   ci:
     needs: [changes, gates]

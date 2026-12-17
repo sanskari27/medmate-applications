@@ -1,7 +1,26 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
-const REBUILD_ALL = ["package.json", "pnpm-lock.yaml"];
+const REBUILD_FILES = new Set([
+  "package.json",
+  "pnpm-lock.yaml",
+  ".github/workflows/deploy.yml",
+  "tools/medmate/deploy.mjs",
+  "tools/medmate/dispatch.mjs",
+  "tools/medmate/remote-deploy.sh",
+]);
+
+const CI_FILES = new Set([
+  ".github/workflows/ci.yml",
+  "tools/medmate/changes.mjs",
+  "tools/medmate/cli.mjs",
+]);
+
+const GATE_RANK = new Map(
+  ["integration", "unit", "build", "docker", "format", "typecheck", "lint"].map(
+    (gate, index) => [gate, index],
+  ),
+);
 
 export function changedAppNames(paths, allNames, dependents) {
   const known = new Set(allNames);
@@ -20,14 +39,24 @@ export function changedAppNames(paths, allNames, dependents) {
 
 export function releaseAppNames(paths, allNames, dependents) {
   const all = [...allNames].sort();
-  const rebuildAll = paths.some(
-    (file) =>
-      REBUILD_ALL.includes(file) ||
-      file.startsWith(".github/workflows/") ||
-      file.startsWith("tools/medmate/"),
-  );
+  const rebuildAll = paths.some((file) => REBUILD_FILES.has(file));
   if (rebuildAll) return all;
   return changedAppNames(paths, all, dependents);
+}
+
+export function ciAppNames(paths, allNames, dependents) {
+  if (paths.some((file) => CI_FILES.has(file))) return [...allNames].sort();
+  return releaseAppNames(paths, allNames, dependents);
+}
+
+export function gatePairs(selected) {
+  return selected
+    .flatMap(({ name, gates }) => gates.map((gate) => ({ app: name, gate })))
+    .sort(
+      (a, b) =>
+        (GATE_RANK.get(a.gate) ?? 99) - (GATE_RANK.get(b.gate) ?? 99) ||
+        a.app.localeCompare(b.app),
+    );
 }
 
 export async function packageDependents(repoRoot) {
