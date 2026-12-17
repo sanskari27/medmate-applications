@@ -78,7 +78,8 @@ class AuthServiceTest {
                 mock(in.medmate.pharmacy.application.identity.ports.SmsSender.class),
                 mock(in.medmate.pharmacy.application.identity.ports.MailSender.class)),
             new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)),
-            "secret");
+            "secret",
+            30);
     when(secrets.otpCode()).thenReturn("123456");
     when(secrets.hash(any())).thenReturn("hash");
     when(secrets.sha256(any())).thenReturn("sha");

@@ -87,6 +87,18 @@ class ReportMoneyTest {
     assertThat(open.get(0).bucket()).isEqualTo("31–60");
     assertThat(open.get(1).outstanding()).isEqualByComparingTo("68.00");
     assertThat(open.get(1).bucket()).isEqualTo("0–30");
+    assertThat(ReportMoney.credit("udhaar")).isTrue();
+    assertThat(ReportMoney.credit("hospital")).isTrue();
+    assertThat(ReportMoney.credit("cash")).isFalse();
+    List<Open> hospital =
+        ReportMoney.udhaar(
+            List.of(
+                charge("hospital", "9886098765", "City", "INV-H", "2026-11-01", "200.00", "40.00"),
+                charge("cash", "9886098765", "City", "INV-C", "2026-11-01", "10.00", "0.00")),
+            Map.of("9886098765", new BigDecimal("50.00")),
+            TODAY);
+    assertThat(hospital).extracting(Open::number).containsExactly("INV-H");
+    assertThat(hospital.get(0).outstanding()).isEqualByComparingTo("110.00");
     assertThat(ReportMoney.age(LocalDate.of(2026, 11, 20), TODAY)).isZero();
     assertThat(ReportMoney.bucket(0)).isEqualTo("0–30");
     assertThat(ReportMoney.bucket(30)).isEqualTo("0–30");

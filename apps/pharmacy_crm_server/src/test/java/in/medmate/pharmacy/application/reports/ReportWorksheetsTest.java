@@ -23,6 +23,7 @@ class ReportWorksheetsTest {
   private static final UUID BILL_1 = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID BILL_2 = UUID.fromString("00000000-0000-0000-0000-000000000002");
   private static final UUID BILL_3 = UUID.fromString("00000000-0000-0000-0000-000000000003");
+  private static final UUID BILL_H = UUID.fromString("00000000-0000-0000-0000-00000000000a");
 
   @Test
   void novemberBooksMatchTheWorksheetRules() {
@@ -191,6 +192,33 @@ class ReportWorksheetsTest {
     assertThat(ageing.rows().get(1))
         .containsEntry("invoice", "INV-3")
         .containsEntry("bucket", "0–30");
+
+    ReportBooks hospital = hospitalCredit();
+    assertThat(ReportWorksheets.udhaarOutstanding(hospital, TODAY)).isEqualByComparingTo("110.00");
+    View hospitalAgeing = build("receivable-ageing", hospital);
+    assertThat(hospitalAgeing.rows()).hasSize(1);
+    assertThat(hospitalAgeing.rows().get(0))
+        .containsEntry("party", "City Hospital")
+        .containsEntry("invoice", "INV-H")
+        .containsEntry("outstanding", "110.00");
+    View hospitalDue = build("party-outstanding", hospital);
+    assertThat(hospitalDue.rows()).hasSize(1);
+    assertThat(hospitalDue.rows().get(0))
+        .containsEntry("party", "City Hospital")
+        .containsEntry("phone", "9886098765")
+        .containsEntry("outstanding", "110.00");
+    View hospitalCash = build("cash-bank", hospital);
+    assertThat(hospitalCash.rows().get(0))
+        .containsEntry("bills", 0)
+        .containsEntry("collected", "0.00");
+    assertThat(hospitalCash.rows().get(1))
+        .containsEntry("bills", 1)
+        .containsEntry("collected", "50.00");
+    View hospitalLedger = build("party-ledger", hospital);
+    assertThat(hospitalLedger.rows().get(0))
+        .containsEntry("party", "City Hospital")
+        .containsEntry("received", "50.00")
+        .containsEntry("outstanding", "110.00");
 
     View due = build("party-outstanding", books);
     assertThat(due.rows()).hasSize(1);
@@ -688,6 +716,58 @@ class ReportWorksheetsTest {
                 null,
                 "300490",
                 batch("B1", "2027-06", 1, "1.00", "2.00", 18))),
+        List.of(),
+        List.of());
+  }
+
+  private static ReportBooks hospitalCredit() {
+    return new ReportBooks(
+        List.of(
+            bill(
+                BILL_H,
+                "INV-H",
+                "City Hospital",
+                "9886098765",
+                "hospital",
+                "2026-11-01",
+                "200.00",
+                line(0, "med-a", "Crocin", 1, 0, 18, "200.00", "50.00"))),
+        List.of(
+            new ReportBooks.SaleReturn(
+                BILL_H,
+                "SRT-H",
+                "INV-H",
+                "City Hospital",
+                "9886098765",
+                "hospital",
+                at("2026-12-02"),
+                LocalDate.parse("2026-12-02"),
+                new BigDecimal("30.00"),
+                List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("30.00")))),
+            new ReportBooks.SaleReturn(
+                BILL_H,
+                "SRT-H2",
+                "INV-H",
+                "City Hospital",
+                "9886098765",
+                "hospital",
+                at("2026-12-03"),
+                LocalDate.parse("2026-12-03"),
+                new BigDecimal("10.00"),
+                List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("10.00"))))),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(
+            new ReportBooks.Repayment(
+                "HR-001",
+                "9886098765",
+                at("2026-11-10"),
+                LocalDate.parse("2026-11-10"),
+                new BigDecimal("50.00"),
+                "cash")),
+        List.of(),
+        List.of(),
         List.of(),
         List.of());
   }
