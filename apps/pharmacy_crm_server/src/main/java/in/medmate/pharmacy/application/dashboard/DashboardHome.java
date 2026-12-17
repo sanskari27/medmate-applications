@@ -437,7 +437,7 @@ public final class DashboardHome {
   private static List<SaleLines.Move> tender(List<SaleLines.Move> moves, boolean udhaar) {
     List<SaleLines.Move> matched = new ArrayList<>();
     for (SaleLines.Move move : moves) {
-      if (udhaar == ReportMoney.UDHAAR.equals(move.tender())) {
+      if (udhaar == ReportMoney.credit(move.tender())) {
         matched.add(move);
       }
     }
@@ -476,7 +476,7 @@ public final class DashboardHome {
       if (!inside(bill.soldOn(), from, to)) {
         continue;
       }
-      boolean credit = ReportMoney.UDHAAR.equals(bill.tender());
+      boolean credit = ReportMoney.credit(bill.tender());
       if (udhaar == null || udhaar == credit) {
         count++;
       }

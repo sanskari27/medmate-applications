@@ -18,6 +18,8 @@ import in.medmate.pharmacy.persistence.crm.PatientUdhaarRepository;
 import in.medmate.pharmacy.persistence.distributors.DistributorRepository;
 import in.medmate.pharmacy.persistence.distributors.DistributorTransactionRepository;
 import in.medmate.pharmacy.persistence.expenses.ExpenseRepository;
+import in.medmate.pharmacy.persistence.hospital.HospitalRepaymentRepository;
+import in.medmate.pharmacy.persistence.hospital.HospitalRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
@@ -63,6 +65,9 @@ class ReportServiceTest {
   private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final OfferRepository offers = mock(OfferRepository.class);
   private final PatientUdhaarRepository udhaar = mock(PatientUdhaarRepository.class);
+  private final HospitalRepository hospitals = mock(HospitalRepository.class);
+  private final HospitalRepaymentRepository hospitalRepayments =
+      mock(HospitalRepaymentRepository.class);
   private final AppClock clock =
       new AppClock(Clock.fixed(Instant.parse("2026-11-13T08:00:00Z"), ZoneId.of("Asia/Kolkata")));
   private final ReportService service =
@@ -84,6 +89,8 @@ class ReportServiceTest {
           batches,
           offers,
           udhaar,
+          hospitals,
+          hospitalRepayments,
           clock);
   private final UUID pharmacyId = UUID.randomUUID();
 
@@ -106,6 +113,8 @@ class ReportServiceTest {
     when(batches.findByPharmacyId(any())).thenReturn(List.of());
     when(offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(any())).thenReturn(List.of());
     when(udhaar.findByPharmacyId(any())).thenReturn(List.of());
+    when(hospitals.findByPharmacyIdOrderByNameAsc(any())).thenReturn(List.of());
+    when(hospitalRepayments.findByPharmacyId(any())).thenReturn(List.of());
   }
 
   @AfterEach

@@ -209,11 +209,15 @@ public final class ReportMoney {
     return "90+";
   }
 
+  public static boolean credit(String tender) {
+    return UDHAAR.equals(tender) || BillRules.HOSPITAL.equals(tender);
+  }
+
   public static List<Open> udhaar(
       List<Charge> charges, Map<String, BigDecimal> repaid, LocalDate today) {
     Map<String, List<Charge>> byPhone = new LinkedHashMap<>();
     for (Charge charge : charges) {
-      if (!UDHAAR.equals(charge.tender())) {
+      if (!credit(charge.tender())) {
         continue;
       }
       byPhone.computeIfAbsent(charge.phone(), ignored -> new ArrayList<>()).add(charge);

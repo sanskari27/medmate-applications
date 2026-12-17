@@ -18,6 +18,9 @@ import in.medmate.pharmacy.domain.distributors.DistributorRules.Draft;
 import in.medmate.pharmacy.domain.distributors.DistributorTransaction;
 import in.medmate.pharmacy.domain.expenses.Expense;
 import in.medmate.pharmacy.domain.expenses.ExpenseRules;
+import in.medmate.pharmacy.domain.hospital.Hospital;
+import in.medmate.pharmacy.domain.hospital.HospitalRepayment;
+import in.medmate.pharmacy.domain.hospital.HospitalRules;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.offers.OfferRules;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
@@ -34,6 +37,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -252,6 +256,30 @@ class ReportLoadTest {
             NOW);
     PatientUdhaar udhaar =
         PatientUdhaar.open(pharmacyId, "9886011111", "INV-0", NOW, new BigDecimal("118.00"));
+    Hospital hospital =
+        Hospital.open(
+            pharmacyId,
+            HospitalRules.draft(
+                Map.of("name", "City Hospital", "phone", "9886098765", "contactName", "Neel")),
+            NOW);
+    HospitalRepayment hospitalPay =
+        HospitalRepayment.create(
+            pharmacyId,
+            hospital.getId(),
+            "HR-001",
+            HospitalRules.repayment(Map.of("amount", "50.00", "mode", "cash")),
+            "hr-1",
+            actor,
+            NOW);
+    HospitalRepayment orphanPay =
+        HospitalRepayment.create(
+            pharmacyId,
+            UUID.randomUUID(),
+            "HR-999",
+            HospitalRules.repayment(Map.of("amount", "1.00", "mode", "upi")),
+            "hr-miss",
+            actor,
+            NOW);
 
     ReportBooks books =
         ReportLoad.books(
@@ -271,7 +299,9 @@ class ReportLoadTest {
                 List.of(product, plain),
                 List.of(batch),
                 List.of(active, inactive),
-                List.of(udhaar)),
+                List.of(udhaar),
+                List.of(hospital),
+                List.of(hospitalPay, orphanPay)),
             CLOCK);
 
     assertThat(books.bills()).hasSize(2);
@@ -309,6 +339,8 @@ class ReportLoadTest {
                 List.of(),
                 List.of(),
                 List.of(),
+                List.of(),
+                List.of(),
                 List.of()),
             CLOCK);
     assertThat(unnamed.payments().get(0).party()).isEqualTo("Distributor");
@@ -319,7 +351,11 @@ class ReportLoadTest {
     assertThat(books.products().get(1).batches()).isEmpty();
     assertThat(books.udhaar()).hasSize(1);
     assertThat(books.expenses()).hasSize(1);
-    assertThat(books.repayments()).hasSize(1);
+    assertThat(books.repayments()).hasSize(2);
+    assertThat(books.repayments())
+        .extracting(ReportBooks.Repayment::code)
+        .containsExactly("CR-001", "HR-001");
+    assertThat(books.repayments().get(1).phone()).isEqualTo("9886098765");
     assertThat(books.bills().get(0).soldOn()).isEqualTo(LocalDate.of(2026, 11, 13));
   }
 }

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 public final class ReportWorksheets {
 
@@ -199,7 +200,7 @@ public final class ReportWorksheets {
         continue;
       }
       units += move.qty();
-      if (ReportMoney.UDHAAR.equals(move.tender())) {
+      if (ReportMoney.credit(move.tender())) {
         credit = ReportMoney.money(credit.add(move.inclusive()));
       } else {
         cash = ReportMoney.money(cash.add(move.inclusive()));
@@ -433,7 +434,7 @@ public final class ReportWorksheets {
       }
     }
     for (SaleLines.Move move : SaleLines.moves(books)) {
-      if (inRange(move.day(), from, to) && !ReportMoney.UDHAAR.equals(move.tender())) {
+      if (inRange(move.day(), from, to) && !ReportMoney.credit(move.tender())) {
         cashSales = ReportMoney.money(cashSales.add(move.inclusive()));
       }
     }
@@ -1043,7 +1044,7 @@ public final class ReportWorksheets {
           ledgers.computeIfAbsent(
               move.phone(), ignored -> ledger(move.phone(), names, owed, move.party()));
       ledger.billed = ReportMoney.money(ledger.billed.add(move.inclusive()));
-      if (!ReportMoney.UDHAAR.equals(move.tender())) {
+      if (!ReportMoney.credit(move.tender())) {
         ledger.received = ReportMoney.money(ledger.received.add(move.inclusive()));
       }
     }
@@ -1237,10 +1238,20 @@ public final class ReportWorksheets {
     for (ReportBooks.Udhaar bill : books.udhaar()) {
       udhaar.put(bill.number(), bill);
     }
+    Map<UUID, BigDecimal> returnedByBill = new LinkedHashMap<>();
+    for (SaleReturn returned : books.saleReturns()) {
+      returnedByBill.merge(
+          returned.billId(),
+          returned.amount(),
+          (left, right) -> ReportMoney.money(left.add(right)));
+    }
     for (Bill bill : books.bills()) {
       ReportBooks.Udhaar credit = udhaar.get(bill.number());
       BigDecimal payable = credit == null ? bill.payable() : credit.payable();
-      BigDecimal returned = credit == null ? ReportMoney.ZERO : credit.returned();
+      BigDecimal returned =
+          credit == null
+              ? returnedByBill.getOrDefault(bill.id(), ReportMoney.ZERO)
+              : credit.returned();
       charges.add(
           new Charge(
               bill.tender(),
