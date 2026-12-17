@@ -144,6 +144,43 @@ class DashboardHomeTest {
   }
 
   @Test
+  void hospitalCreditCountsOnDuesAndCollections() {
+    ReportBooks books =
+        new ReportBooks(
+            List.of(
+                bill(
+                    "INV-H",
+                    "City Hospital",
+                    "9886098765",
+                    "hospital",
+                    "2026-12-13",
+                    "100.00",
+                    line(1, 0, "100.00", null))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(
+                new Repayment(
+                    "HR-001",
+                    "9886098765",
+                    instant("2026-12-13"),
+                    TODAY,
+                    new BigDecimal("40.00"),
+                    "cash")),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    DashboardHome.Snapshot snapshot =
+        DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
+    assertThat(snapshot.dues().patients()).isEqualTo("60.00");
+    assertThat(snapshot.today().udhaar()).isEqualTo("100.00");
+    assertThat(snapshot.today().cash()).isEqualTo("0.00");
+    assertThat(snapshot.window().collected().cash()).isEqualTo("40.00");
+  }
+
+  @Test
   void recentBillsStopAtSixAndABlankSellerTakesTheNextName() {
     List<Bill> bills = new java.util.ArrayList<>();
     for (int index = 0; index < 7; index++) {
