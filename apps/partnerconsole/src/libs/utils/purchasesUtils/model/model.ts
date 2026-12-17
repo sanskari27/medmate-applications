@@ -181,13 +181,16 @@ export function lineComplete(line: DraftLine): boolean {
   );
 }
 
+export function draftProblem(draft: PurchaseDraft): string | null {
+  if (!draft.distributorId.trim()) return "Choose a distributor";
+  if (!draft.invoiceNo.trim()) return "Enter invoice number";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate)) return "Enter invoice date";
+  if (!draft.lines.some(lineComplete)) return "Add at least one complete line";
+  return null;
+}
+
 export function draftReady(draft: PurchaseDraft): boolean {
-  return (
-    draft.distributorId.trim().length > 0 &&
-    draft.invoiceNo.trim().length > 0 &&
-    /^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate) &&
-    draft.lines.some(lineComplete)
-  );
+  return draftProblem(draft) == null;
 }
 
 export function purchasePayload(draft: PurchaseDraft) {

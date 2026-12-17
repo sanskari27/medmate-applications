@@ -289,8 +289,14 @@ export function savedCategory(draft: ExpenseDraft) {
   return custom || draft.category;
 }
 
+export function expenseProblem(draft: ExpenseDraft): string | null {
+  if (!draft.party.trim()) return "Enter who was paid";
+  if (!(toPaise(draft.amount) > 0)) return "Enter amount";
+  return null;
+}
+
 export function canSaveExpense(draft: ExpenseDraft) {
-  return draft.party.trim().length > 0 && toPaise(draft.amount) > 0;
+  return expenseProblem(draft) == null;
 }
 
 function quarter(year: number, month: number, label: string) {

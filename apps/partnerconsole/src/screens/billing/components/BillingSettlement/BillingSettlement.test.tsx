@@ -172,5 +172,7 @@ describe("BillingSettlement", () => {
     expect(screen.queryByRole("radio", { name: "Cash" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
     expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");
+    expect((screen.getByLabelText("Hospital") as HTMLSelectElement).className).toContain("w-full");
+    expect(screen.getByLabelText("Hospital").closest("[class*='col-span-2']")).toBeTruthy();
   });
 });

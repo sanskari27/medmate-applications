@@ -14,7 +14,9 @@ import { batchLabel, lineFigures, rupee } from "../../billingView";
 export const smallCell =
   "h-8 w-full rounded-sm border border-line-2 bg-paper px-2 text-[13px] text-ink outline-none focus:border-mid focus:shadow-focus";
 
-const stickyHead = "sticky z-20 bg-canvas";
+const stickyCell = "sticky z-20 bg-canvas";
+const leftEdge = "shadow-[1px_0_0_var(--color-line)]";
+const rightEdge = "shadow-[-1px_0_0_var(--color-line)]";
 const headCell = "border-b border-line px-3 py-2 font-bold whitespace-nowrap";
 const bodyCell = "px-3 py-2 align-middle";
 const moneyCell = `${bodyCell} text-right font-display text-[13px] leading-4 whitespace-nowrap tabular-nums`;
@@ -67,14 +69,8 @@ export function BillingCart({
         >
           <thead className="sticky top-0 z-10 bg-canvas text-[11px] font-bold tracking-wide text-muted uppercase">
             <tr>
-              <th
-                className={`${headCell} ${stickyHead} left-0 w-9 min-w-9 shadow-[1px_0_0_var(--color-line)]`}
-              >
-                #
-              </th>
-              <th
-                className={`${headCell} ${stickyHead} left-9 min-w-[180px] shadow-[1px_0_0_var(--color-line)]`}
-              >
+              <th className={`${headCell} ${stickyCell} left-0 w-9 min-w-9 ${leftEdge}`}>#</th>
+              <th className={`${headCell} ${stickyCell} left-9 min-w-[180px] ${leftEdge}`}>
                 Product
               </th>
               <th className={`${headCell} min-w-[200px]`}>Batch</th>
@@ -87,8 +83,10 @@ export function BillingCart({
               <th className={`${headCell} text-right`}>SGST</th>
               <th className={`${headCell} text-right`}>GST</th>
               <th className={`${headCell} text-right`}>Discount</th>
-              <th className={`${headCell} text-right`}>Amount</th>
-              <th className={`${headCell} w-10 text-center`} />
+              <th className={`${headCell} ${stickyCell} right-10 text-right ${rightEdge}`}>
+                Amount
+              </th>
+              <th className={`${headCell} ${stickyCell} right-0 w-10 text-center ${rightEdge}`} />
             </tr>
           </thead>
           <tbody>
@@ -104,10 +102,12 @@ export function BillingCart({
                   data-line-key={line.key}
                   className="group border-t border-line align-middle focus-within:bg-wash-2"
                 >
-                  <td className={`${bodyCell} text-center font-mono text-[12px] text-muted`}>
+                  <td
+                    className={`${bodyCell} ${stickyCell} left-0 w-9 min-w-9 text-center font-mono text-[12px] text-muted ${leftEdge}`}
+                  >
                     {index + 1}
                   </td>
-                  <td className={bodyCell}>
+                  <td className={`${bodyCell} ${stickyCell} left-9 min-w-[180px] ${leftEdge}`}>
                     <Text as="span" className="block truncate text-[13px] leading-4 font-bold">
                       {name}{" "}
                       <Text as="span" className="font-medium text-muted">
@@ -219,10 +219,12 @@ export function BillingCart({
                   <td className={`${moneyCell} text-dark`}>
                     {view && view.discount > 0 ? `-${rupee(view.discount)}` : "—"}
                   </td>
-                  <td className={`${moneyCell} font-bold text-ink`}>
+                  <td
+                    className={`${moneyCell} ${stickyCell} right-10 font-bold text-ink ${rightEdge}`}
+                  >
                     {view ? rupee(view.net) : "—"}
                   </td>
-                  <td className="px-1 py-2 text-center">
+                  <td className={`px-1 py-2 text-center ${stickyCell} right-0 w-10 ${rightEdge}`}>
                     <Button
                       type="button"
                       variant="ghost"

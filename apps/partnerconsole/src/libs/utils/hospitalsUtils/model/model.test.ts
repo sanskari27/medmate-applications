@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canCreateHospitals, canOpenHospitals, canUpdateHospitals } from "./model";
+import {
+  canCreateHospitals,
+  canOpenHospitals,
+  canUpdateHospitals,
+  hospitalDraftProblem,
+} from "./model";
 
 describe("hospital access", () => {
   it("lets the owner through and otherwise checks the key", () => {
@@ -13,5 +18,19 @@ describe("hospital access", () => {
     expect(canCreateHospitals("owner", undefined)).toBe(true);
     expect(canCreateHospitals("staff", ["hospitals:create"])).toBe(true);
     expect(canCreateHospitals("staff", [])).toBe(false);
+  });
+});
+
+describe("hospitalDraftProblem", () => {
+  it("requires a name and a 10-digit phone", () => {
+    expect(hospitalDraftProblem({ name: "", phone: "9886012345", contactName: "" })).toBe(
+      "Name is required",
+    );
+    expect(hospitalDraftProblem({ name: "City Clinic", phone: "98860", contactName: "" })).toBe(
+      "Enter a 10-digit phone",
+    );
+    expect(
+      hospitalDraftProblem({ name: "City Clinic", phone: "9886012345", contactName: "" }),
+    ).toBeNull();
   });
 });

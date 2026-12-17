@@ -51,3 +51,9 @@ export function canCreateHospitals(
 ) {
   return role === "owner" || (permissions ?? []).includes("hospitals:create");
 }
+
+export function hospitalDraftProblem(draft: HospitalDraft): string | null {
+  if (!draft.name.trim()) return "Name is required";
+  if (!/^[6-9]\d{9}$/.test(draft.phone.replace(/\D/g, ""))) return "Enter a 10-digit phone";
+  return null;
+}

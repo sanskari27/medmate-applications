@@ -109,6 +109,10 @@ describe("BillingCart", () => {
   it("prices a chosen batch, edits the row, and removes it", () => {
     expect(smallCell.startsWith("h-8")).toBe(true);
     const handlers = renderCart({ qtyDraft: { "line-1": "9" } });
+    expect(screen.getByText("Amount").className).toContain("right-10");
+    expect(
+      screen.getByRole("button", { name: "Remove Crocin Advance" }).closest("td")?.className,
+    ).toContain("right-0");
     expect(screen.getByText("Ten percent")).toBeTruthy();
     expect(screen.getByText(/Rows 1 · Units 2/)).toBeTruthy();
     expect(screen.getByText("F3 search · Tab next cell · +/− quantity")).toBeTruthy();
