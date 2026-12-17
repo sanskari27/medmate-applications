@@ -56,6 +56,7 @@ public class AuthService {
   private final OutboundNotes notes;
   private final AppClock clock;
   private final String bootstrapToken;
+  private final int otpIpSendCap;
 
   public AuthService(
       AccountRepository accounts,
@@ -72,7 +73,8 @@ public class AuthService {
       AccountViews views,
       OutboundNotes notes,
       AppClock clock,
-      @Value("${app.security.bootstrap-token:}") String bootstrapToken) {
+      @Value("${app.security.bootstrap-token:}") String bootstrapToken,
+      @Value("${app.security.otp-ip-send-cap:30}") int otpIpSendCap) {
     this.accounts = accounts;
     this.pharmacies = pharmacies;
     this.permissions = permissions;
@@ -88,6 +90,7 @@ public class AuthService {
     this.notes = notes;
     this.clock = clock;
     this.bootstrapToken = bootstrapToken;
+    this.otpIpSendCap = otpIpSendCap;
   }
 
   @Transactional
@@ -340,7 +343,7 @@ public class AuthService {
   private OtpMode dispatch(String phone, String type, String purpose, String clientIp) {
     admit("phone:" + phone, AuthRules.PHONE_SEND_CAP);
     if (clientIp != null && !clientIp.isBlank()) {
-      admit("ip:" + clientIp, AuthRules.IP_SEND_CAP);
+      admit("ip:" + clientIp, otpIpSendCap);
     }
     Instant now = clock.instant();
     String code = secrets.otpCode();
