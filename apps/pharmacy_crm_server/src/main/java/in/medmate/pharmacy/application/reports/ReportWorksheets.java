@@ -708,9 +708,11 @@ public final class ReportWorksheets {
       if (!inRange(move.day(), from, to) || move.productId().isEmpty()) {
         continue;
       }
-      String key = move.productId() + "\n" + move.phone();
+      String phone = phoneKey(move.phone());
+      String key = move.productId() + "\n" + phone;
       PartyAcc acc =
-          groups.computeIfAbsent(key, ignored -> new PartyAcc(move.name(), move.party()));
+          groups.computeIfAbsent(
+              key, ignored -> new PartyAcc(move.name(), partyName(phone, move.party())));
       acc.qty += move.qty();
       acc.value = ReportMoney.money(acc.value.add(SaleLines.of(move).taxable()));
     }
@@ -1032,16 +1034,16 @@ public final class ReportWorksheets {
     Map<String, String> names = names(books);
     Map<String, Ledger> ledgers = new LinkedHashMap<>();
     for (Bill bill : books.bills()) {
-      ledgers.computeIfAbsent(
-          bill.phone(), ignored -> ledger(bill.phone(), names, owed, bill.party()));
+      String phone = phoneKey(bill.phone());
+      ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, bill.party()));
     }
     for (SaleLines.Move move : SaleLines.moves(books)) {
-      if (!inRange(move.day(), from, to) || move.phone().isEmpty()) {
+      if (!inRange(move.day(), from, to)) {
         continue;
       }
+      String phone = phoneKey(move.phone());
       Ledger ledger =
-          ledgers.computeIfAbsent(
-              move.phone(), ignored -> ledger(move.phone(), names, owed, move.party()));
+          ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, move.party()));
       ledger.billed = ReportMoney.money(ledger.billed.add(move.inclusive()));
       if (!ReportMoney.UDHAAR.equals(move.tender())) {
         ledger.received = ReportMoney.money(ledger.received.add(move.inclusive()));
@@ -1049,17 +1051,16 @@ public final class ReportWorksheets {
     }
     for (Bill bill : books.bills()) {
       if (inRange(bill.soldOn(), from, to)) {
-        ledgers.get(bill.phone()).bills++;
+        ledgers.get(phoneKey(bill.phone())).bills++;
       }
     }
     for (Repayment repayment : books.repayments()) {
       if (!inRange(repayment.on(), from, to)) {
         continue;
       }
+      String phone = phoneKey(repayment.phone());
       Ledger ledger =
-          ledgers.computeIfAbsent(
-              repayment.phone(),
-              ignored -> ledger(repayment.phone(), names, owed, repayment.phone()));
+          ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, repayment.phone()));
       ledger.received = ReportMoney.money(ledger.received.add(repayment.amount()));
     }
     List<Ledger> source = new ArrayList<>();
@@ -1294,13 +1295,27 @@ public final class ReportWorksheets {
     return names;
   }
 
+  private static String phoneKey(String phone) {
+    if (phone == null || phone.isBlank()) {
+      return "";
+    }
+    return phone;
+  }
+
+  private static String partyName(String phone, String name) {
+    if (phone.isEmpty()) {
+      return "Walk-in";
+    }
+    return name;
+  }
+
   private static Ledger ledger(
       String phone, Map<String, String> names, Map<String, Open> owed, String fallback) {
     Open open = owed.get(phone);
-    String name = names.get(phone);
+    String resolved = names.get(phone);
     return new Ledger(
         phone,
-        name == null ? fallback : name,
+        partyName(phone, resolved == null ? fallback : resolved),
         open == null ? ReportMoney.ZERO : open.outstanding());
   }
 
