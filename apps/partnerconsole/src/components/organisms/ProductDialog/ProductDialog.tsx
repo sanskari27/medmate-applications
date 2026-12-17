@@ -198,8 +198,8 @@ export function ProductDialog({
                           value={hsn}
                           onChange={(event) => setHsnCode(event.target.value)}
                           onBlur={() => setHsnTouched(true)}
-                          placeholder="300490"
-                          className="w-[110px] font-mono"
+                          placeholder="30049011"
+                          className="w-[132px] font-mono"
                         />
                         <Button
                           type="button"
