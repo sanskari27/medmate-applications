@@ -47,6 +47,10 @@ export function readPatient(phone: string) {
 export function repayPatient(phone: string, body: unknown) {
   return request<{ repayment: { code: string } }>(
     `/pharmacy/patients/${encodeURIComponent(phone)}/repayments`,
-    { method: "POST", body },
+    {
+      method: "POST",
+      body,
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    },
   );
 }
