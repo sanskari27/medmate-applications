@@ -15,7 +15,7 @@ export function createDistributor(body: DistributorPayload) {
   return request<DistributorOne>("/pharmacy/distributors", { method: "POST", body });
 }
 
-export function updateDistributor(code: string, body: DistributorPayload | { active: false }) {
+export function updateDistributor(code: string, body: DistributorPayload) {
   return request<DistributorOne>(`/pharmacy/distributors/${code}`, { method: "PATCH", body });
 }
 

@@ -156,12 +156,18 @@ class DistributorServiceTest {
   void updateChecksTheKeyBeforeTheCodeAndLocksTheOpeningBalance() {
     Distributor row = firm(1, 1000, true);
     when(distributors.findByPharmacyIdAndCode(pharmacyId, "DST-001")).thenReturn(Optional.of(row));
-    staff("distributors:delete");
+    staff(DistributorRules.READ);
     assertStatus(
         () -> service.update("DST-001", json("{\"city\":1}")),
         HttpStatus.FORBIDDEN,
         DistributorRules.CANNOT_UPDATE);
     verify(distributors, never()).findByPharmacyIdAndCode(any(), any());
+
+    staff(DistributorRules.DELETE);
+    DistributorView edited =
+        service.update("DST-001", json("{\"city\":\"Hubli\",\"active\":false}")).distributor();
+    assertThat(edited.city()).isEqualTo("Hubli");
+    assertThat(edited.active()).isFalse();
 
     staff(DistributorRules.UPDATE);
     assertStatus(

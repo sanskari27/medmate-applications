@@ -193,8 +193,11 @@ describe("thunk branches", () => {
       "fulfilled",
     );
     expect(
-      (await next.dispatch(updateDistributorRequest({ code: "MED", body: { active: false } }))).meta
-        .requestStatus,
+      (
+        await next.dispatch(
+          updateDistributorRequest({ code: "MED", body: { ...distributor, active: false } }),
+        )
+      ).meta.requestStatus,
     ).toBe("fulfilled");
     expect((await next.dispatch(createEmployee(new FormData()))).meta.requestStatus).toBe(
       "fulfilled",

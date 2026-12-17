@@ -13,6 +13,7 @@ public final class DistributorRules {
   public static final String READ = "distributors:read";
   public static final String CREATE = "distributors:create";
   public static final String UPDATE = "distributors:update";
+  public static final String DELETE = "distributors:delete";
   public static final String PAY = "distributors:pay";
 
   public static final String CANNOT_READ = "Distributors cannot be read";

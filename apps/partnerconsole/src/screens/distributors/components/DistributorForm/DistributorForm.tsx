@@ -45,16 +45,14 @@ export function DistributorForm({
     const draft = distributor ? draftFromDistributor(distributor) : blankDraft();
     return { ...draft, phone: phoneDigits(draft.phone) };
   });
-  const locked = Boolean(distributor) && !access.update;
+  const locked = Boolean(distributor) && !access.update && !access.inactivate;
   const balanceLocked = Boolean(
     distributor && (hasLedger || (distributor.transactions?.length ?? 0) > 0),
   );
   const errors = draftErrors(form);
   const [submitProblem, setSubmitProblem] = useState<string | null>(null);
   const alertRef = useRef<HTMLDivElement>(null);
-  const showSave = distributor
-    ? access.update || (access.inactivate && !form.active && distributor.active)
-    : access.create;
+  const showSave = distributor ? access.update || access.inactivate : access.create;
   const title = distributor ? "Edit distributor" : "Add distributor";
 
   function patch(next: Partial<DistributorDraft>) {
