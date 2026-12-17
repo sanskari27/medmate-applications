@@ -5,13 +5,13 @@ import {
   channelLabel,
   channelTone,
   filterSales,
-  visibleBills,
   inr2,
   payLabel,
   refundAmount,
   returnBlockReason,
   returnDraft,
   saleDate,
+  visibleBills,
   type SaleLine,
   type SaleRow,
 } from "./model";
@@ -36,42 +36,6 @@ describe("sale refund", () => {
     expect(refundAmount([line(0, 2, "0.00")], "1.00", [{ position: 0, qty: 2 }])).toBe("0.00");
   });
 });
-
-const rows: SaleRow[] = [
-  {
-    type: "sale",
-    number: "INV-0001",
-    patientName: "Ada",
-    patientPhone: "",
-    tender: "cash",
-    channel: "counter",
-    soldAt: "2026-11-12T05:00:00Z",
-    items: 2,
-    payable: "72.00",
-  },
-  {
-    type: "sale",
-    number: "INV-0002",
-    patientName: "Bea",
-    patientPhone: "",
-    tender: "udhaar",
-    channel: "online",
-    soldAt: "2026-11-12T06:00:00Z",
-    items: 1,
-    payable: "24.00",
-  },
-  {
-    type: "return",
-    number: "SRT-001",
-    patientName: "Ada",
-    patientPhone: "",
-    tender: null,
-    channel: "counter",
-    soldAt: "2026-11-12T07:00:00Z",
-    items: 1,
-    payable: "3.00",
-  },
-];
 
 describe("sale labels", () => {
   it("reads role, channel, and payment", () => {
@@ -236,6 +200,42 @@ describe("sale return draft", () => {
     ).toContain(".");
   });
 });
+
+const rows: SaleRow[] = [
+  {
+    type: "sale",
+    number: "INV-0001",
+    patientName: "Ada",
+    patientPhone: "",
+    tender: "cash",
+    channel: "counter",
+    soldAt: "2026-11-12T05:00:00Z",
+    items: 2,
+    payable: "72.00",
+  },
+  {
+    type: "sale",
+    number: "INV-0002",
+    patientName: "Bea",
+    patientPhone: "",
+    tender: "udhaar",
+    channel: "online",
+    soldAt: "2026-11-12T06:00:00Z",
+    items: 1,
+    payable: "24.00",
+  },
+  {
+    type: "return",
+    number: "SRT-001",
+    patientName: "Ada",
+    patientPhone: "",
+    tender: null,
+    channel: "counter",
+    soldAt: "2026-11-12T07:00:00Z",
+    items: 1,
+    payable: "3.00",
+  },
+];
 
 describe("sale search", () => {
   it("matches invoice, patient, phone, and tender", () => {

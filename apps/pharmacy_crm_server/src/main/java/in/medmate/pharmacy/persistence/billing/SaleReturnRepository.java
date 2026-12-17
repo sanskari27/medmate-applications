@@ -1,6 +1,8 @@
 package in.medmate.pharmacy.persistence.billing;
 
 import in.medmate.pharmacy.domain.billing.SaleReturn;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -15,5 +17,18 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, UUID> {
 
   List<SaleReturn> findByPharmacyId(UUID pharmacyId);
 
+  List<SaleReturn> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
+
   List<SaleReturn> findByPharmacyIdAndBillIdIn(UUID pharmacyId, Collection<UUID> billIds);
+
+  @Query(
+      """
+      select coalesce(sum(saleReturn.amount), 0)
+      from SaleReturn saleReturn
+      where saleReturn.pharmacyId = :pharmacyId
+        and saleReturn.recordedAt >= :from
+        and saleReturn.recordedAt < :to
+      """)
+  BigDecimal monthAmount(
+      @Param("pharmacyId") UUID pharmacyId, @Param("from") Instant from, @Param("to") Instant to);
 }

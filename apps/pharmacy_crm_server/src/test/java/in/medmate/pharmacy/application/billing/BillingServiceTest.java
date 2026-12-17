@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -114,6 +115,13 @@ class BillingServiceTest {
     when(bills.findByPharmacyIdAndIdempotencyKey(any(), any())).thenReturn(Optional.empty());
     when(bills.findByPharmacyIdAndOrderId(any(), any())).thenReturn(Optional.empty());
     when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyLong()))
+        .thenReturn(List.of());
+    when(bills.countPapers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any()))
+        .thenReturn(0L);
     when(billLines.save(any()))
         .thenAnswer(
             invocation -> {
@@ -196,17 +204,34 @@ class BillingServiceTest {
 
     BillBody second = service.create("bill-2", json(cash(1)));
     assertThat(second.bill().number()).isEqualTo("INV-0002");
-    assertThat(service.list().bills()).isEmpty();
-    assertThat(service.list().salesThisMonth()).isEqualTo("0.00");
-    assertThat(service.list().netThisMonth()).isEqualTo("0.00");
-    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)).thenReturn(List.of(bill));
-    assertThat(service.list().bills().get(0).type()).isEqualTo("sale");
-    assertThat(service.list().bills().get(0).number()).isEqualTo("INV-0001");
-    assertThat(service.list().bills().get(0).items()).isEqualTo(2);
-    assertThat(service.list().bills().get(0).tender()).isEqualTo("cash");
-    assertThat(service.list().bills().get(0).payable()).isEqualTo("60.00");
-    assertThat(service.list().salesThisMonth()).isEqualTo("60.00");
-    assertThat(service.list().returnsThisMonth()).isEqualTo("0.00");
+    assertThat(service.list(null, null, null, null, null, null).bills()).isEmpty();
+    assertThat(service.list(null, null, null, null, null, null).salesThisMonth()).isEqualTo("0.00");
+    assertThat(service.list(null, null, null, null, null, null).netThisMonth()).isEqualTo("0.00");
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyLong()))
+        .thenReturn(List.<Object[]>of(new Object[] {"sale", bill.getId()}));
+    when(bills.countPapers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any()))
+        .thenReturn(1L);
+    when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of(bill));
+    when(billLines.qtyByBill(eq(pharmacyId), any()))
+        .thenReturn(List.<Object[]>of(new Object[] {bill.getId(), 2}));
+    when(bills.monthSales(any(), any(), any())).thenReturn(new BigDecimal("60.00"));
+    assertThat(service.list(null, null, null, null, null, null).bills().get(0).type())
+        .isEqualTo("sale");
+    assertThat(service.list(null, null, null, null, null, null).bills().get(0).number())
+        .isEqualTo("INV-0001");
+    assertThat(service.list(null, null, null, null, null, null).bills().get(0).items())
+        .isEqualTo(2);
+    assertThat(service.list(null, null, null, null, null, null).bills().get(0).tender())
+        .isEqualTo("cash");
+    assertThat(service.list(null, null, null, null, null, null).bills().get(0).payable())
+        .isEqualTo("60.00");
+    assertThat(service.list(null, null, null, null, null, null).salesThisMonth())
+        .isEqualTo("60.00");
+    assertThat(service.list(null, null, null, null, null, null).returnsThisMonth())
+        .isEqualTo("0.00");
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     assertThat(service.get("INV-0001").bill().lines().get(0).returnedQty()).isZero();
   }
@@ -300,7 +325,10 @@ class BillingServiceTest {
         () -> service.create("bill-1", json(cash(1))),
         HttpStatus.FORBIDDEN,
         BillRules.CANNOT_CREATE);
-    assertStatus(() -> service.list(), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
+    assertStatus(
+        () -> service.list(null, null, null, null, null, null),
+        HttpStatus.FORBIDDEN,
+        BillRules.CANNOT_READ);
     assertStatus(() -> service.get("INV-0001"), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
     assertStatus(
         () -> service.refund("INV-0001", json("{}")),
@@ -351,7 +379,10 @@ class BillingServiceTest {
         HttpStatus.NOT_FOUND,
         BillRules.PHARMACY_MISSING);
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
-    assertStatus(() -> service.list(), HttpStatus.NOT_FOUND, BillRules.PHARMACY_MISSING);
+    assertStatus(
+        () -> service.list(null, null, null, null, null, null),
+        HttpStatus.NOT_FOUND,
+        BillRules.PHARMACY_MISSING);
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     assertStatus(() -> service.get("INV-404"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
   }
@@ -819,39 +850,32 @@ class BillingServiceTest {
     Bill future =
         Bill.create(
             pharmacyId, "INV-0003", "counter", null, priced, "c", accountId, nextYear, null);
-    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId))
-        .thenReturn(List.of(older, current, future));
-    SaleReturn orphan =
-        SaleReturn.create(
-            pharmacyId, UUID.randomUUID(), "SRT-009", new BigDecimal("1.00"), accountId, NOW);
     SaleReturn later =
         SaleReturn.create(
             pharmacyId, current.getId(), "SRT-010", new BigDecimal("1.00"), accountId, nextYear);
-    when(returns.findByPharmacyId(pharmacyId))
-        .thenReturn(List.of(oldReturn, inMonth, orphan, later));
-    when(billLines.findByPharmacyId(pharmacyId))
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyLong()))
         .thenReturn(
             List.of(
-                BillLine.create(
-                    pharmacyId,
-                    current.getId(),
-                    pricedLine,
-                    new BigDecimal("10.00"),
-                    "3004",
-                    1,
-                    1)));
-    when(returnLines.findByPharmacyId(pharmacyId))
-        .thenReturn(
-            List.of(
-                SaleReturnLine.create(
-                    pharmacyId,
-                    inMonth.getId(),
-                    new BillRules.Take(0, 0, "med-a", "Para", "B1", 1, new BigDecimal("70.00"))),
-                SaleReturnLine.create(
-                    pharmacyId,
-                    oldReturn.getId(),
-                    new BillRules.Take(0, 0, "med-a", "Para", "B1", 2, new BigDecimal("5.00")))));
-    BillingService.BillList list = service.list();
+                new Object[] {"return", later.getId()},
+                new Object[] {"sale", future.getId()},
+                new Object[] {"return", inMonth.getId()},
+                new Object[] {"sale", current.getId()},
+                new Object[] {"return", oldReturn.getId()},
+                new Object[] {"sale", older.getId()}));
+    when(bills.countPapers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any()))
+        .thenReturn(6L);
+    when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any()))
+        .thenReturn(List.of(older, current, future));
+    when(returns.findByPharmacyIdAndIdIn(eq(pharmacyId), any()))
+        .thenReturn(List.of(oldReturn, inMonth, later));
+    when(billLines.qtyByBill(eq(pharmacyId), any()))
+        .thenReturn(List.<Object[]>of(new Object[] {current.getId(), 2}));
+    when(bills.monthSales(eq(pharmacyId), any(), any())).thenReturn(new BigDecimal("60.00"));
+    when(returns.monthAmount(eq(pharmacyId), any(), any())).thenReturn(new BigDecimal("71.00"));
+    BillingService.BillList list = service.list(null, null, null, null, null, null);
     assertThat(list.bills()).hasSize(6);
     assertThat(list.bills().get(0).number()).isEqualTo("SRT-010");
     assertThat(list.bills().get(0).type()).isEqualTo("return");
@@ -871,6 +895,93 @@ class BillingServiceTest {
     assertThat(list.salesThisMonth()).isEqualTo("60.00");
     assertThat(list.returnsThisMonth()).isEqualTo("71.00");
     assertThat(list.netThisMonth()).isEqualTo("-11.00");
+    assertThat(list.page()).isEqualTo(1);
+    assertThat(list.size()).isEqualTo(25);
+    assertThat(list.total()).isEqualTo(6);
+  }
+
+  @Test
+  void listAsksForOnePageAndLeavesHospitalOffTheMainRegister() {
+    owner();
+    service.list("2", "1000", "Udhaar", "2026-12-18", "2026-12-18", null);
+    verify(bills)
+        .papers(
+            eq(pharmacyId),
+            eq(List.of("counter", "online")),
+            eq(0),
+            eq(Instant.parse("2026-12-17T18:30:00Z")),
+            eq(0),
+            eq(Instant.parse("2026-12-18T18:30:00Z")),
+            eq(0),
+            eq("%udhaar%"),
+            eq(1),
+            eq(List.of("udhaar")),
+            eq(50),
+            eq(50L));
+    service.list(null, null, null, null, null, "hospital");
+    verify(bills)
+        .papers(
+            eq(pharmacyId),
+            eq(List.of("hospital")),
+            eq(1),
+            eq(Instant.EPOCH),
+            eq(1),
+            eq(Instant.EPOCH),
+            eq(1),
+            eq("%"),
+            eq(0),
+            eq(List.of("")),
+            eq(25),
+            eq(0L));
+    ArgumentCaptor<Instant> monthFrom = ArgumentCaptor.forClass(Instant.class);
+    ArgumentCaptor<Instant> monthTo = ArgumentCaptor.forClass(Instant.class);
+    verify(bills, times(2)).monthSales(eq(pharmacyId), monthFrom.capture(), monthTo.capture());
+    assertThat(monthFrom.getAllValues()).containsOnly(Instant.parse("2026-11-30T18:30:00Z"));
+    assertThat(monthTo.getAllValues()).containsOnly(Instant.parse("2026-12-31T18:30:00Z"));
+    assertStatus(
+        () -> service.list("0", "25", null, null, null, null),
+        HttpStatus.BAD_REQUEST,
+        BillRules.PAGE);
+    assertStatus(
+        () -> service.list("1", "25", null, "2026-12-18", "2026-12-01", null),
+        HttpStatus.BAD_REQUEST,
+        BillRules.RANGE);
+    assertStatus(
+        () -> service.list("1", "25", null, null, null, "shop"),
+        HttpStatus.BAD_REQUEST,
+        BillRules.CHANNEL);
+  }
+
+  @Test
+  void listDropsAMissingRowAndCapsTheTotal() {
+    owner();
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyLong()))
+        .thenReturn(null);
+    assertThat(service.list(null, null, null, null, null, null).bills()).isEmpty();
+    UUID missingSale = UUID.randomUUID();
+    UUID missingReturn = UUID.randomUUID();
+    SaleReturn orphan =
+        SaleReturn.create(
+            pharmacyId, UUID.randomUUID(), "SRT-009", new BigDecimal("1.00"), accountId, NOW);
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyLong()))
+        .thenReturn(
+            List.of(
+                new Object[] {"sale", missingSale.toString()},
+                new Object[] {"return", missingReturn.toString()},
+                new Object[] {"return", orphan.getId().toString()}));
+    when(bills.countPapers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any()))
+        .thenReturn(Long.MAX_VALUE);
+    when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of());
+    when(returns.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of(orphan));
+    when(returnLines.qtyByReturn(eq(pharmacyId), any())).thenReturn(null);
+    BillingService.BillList list = service.list(null, null, null, null, null, null);
+    assertThat(list.bills()).isEmpty();
+    assertThat(list.total()).isEqualTo(Integer.MAX_VALUE);
   }
 
   @Test

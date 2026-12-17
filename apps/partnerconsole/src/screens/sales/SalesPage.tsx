@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, DateFields, FilterField, Input, Select, Stack, Text } from "@medmate/ui";
 
+import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
+import { kolkataDay } from "@/libs/utils/dateUtils";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
@@ -19,9 +21,7 @@ import {
   inr2,
   payLabel,
   saleDate,
-  visibleBills,
   canReturnSale,
-  type SaleRow,
 } from "@/libs/utils/salesUtils/model";
 import { cn } from "@/libs/utils/className";
 import {
@@ -48,12 +48,29 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const detail = asyncView(useAppSelector(selectSaleDetail));
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
+  const today = kolkataDay();
   useEffect(() => {
-    void dispatch(loadSales());
-  }, [dispatch]);
-  const salesCache = useRef<SaleRow[]>([]);
+    if (register.from || register.to) return;
+    const day = kolkataDay();
+    register.setQuery({ from: day, to: day });
+  }, [register, register.from, register.to]);
+  useEffect(() => {
+    if (!register.from && !register.to) return;
+    void dispatch(
+      loadSales({
+        page: register.page,
+        size: 25,
+        q: needle || undefined,
+        from: register.from,
+        to: register.to,
+        channel: channel || undefined,
+      }),
+    );
+  }, [channel, dispatch, needle, register.from, register.page, register.to]);
+  const held = useRef(list.data);
+  if (list.data) held.current = list.data;
+  const shown = list.data ?? held.current;
   const saleRows = useAppSelector(selectSaleRows);
-  if (saleRows) salesCache.current = saleRows;
   const [opened, setOpened] = useState<string | null>(null);
   const [returning, setReturning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,13 +80,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     void dispatch(readSaleDetail(selectedId));
     void dispatch(loadInvoiceSettings());
   }, [dispatch, selectedId]);
-  const listed = visibleBills(
-    saleRows ?? salesCache.current,
-    needle,
-    channel,
-    register.from,
-    register.to,
-  );
+  const listed = saleRows ?? [];
   const loaded = detail.data?.bill;
   const sale = selectedId && loaded?.number === selectedId ? loaded : null;
   usePageChrome(sale ? `Invoice ${sale.number}` : undefined, sale ? "Sale detail" : undefined);
@@ -81,12 +92,15 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     if (params.id) navigate(home);
   }
 
-  if (list.isLoading && !list.data && salesCache.current.length === 0) {
+  if (list.isLoading && !shown) {
     return <Text className="text-[13.5px] text-muted">Loading sales</Text>;
   }
 
   const filtered =
-    needle.length > 0 || register.from.length > 0 || register.to.length > 0 || channel.length > 0;
+    needle.length > 0 ||
+    (!lockedChannel && channel.length > 0) ||
+    register.from !== today ||
+    register.to !== today;
   const headings = [
     "Channel",
     "Invoice no.",
@@ -97,7 +111,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     "Items",
     "Amount",
   ];
-  const month = list.data;
+  const month = shown;
 
   return (
     <Box className="mx-auto max-w-[1680px]">
@@ -250,6 +264,12 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           </table>
         </Box>
       </Box>
+      <PageBar
+        page={shown?.page ?? register.page}
+        size={shown?.size ?? 25}
+        total={shown?.total ?? listed.length}
+        onPage={(next) => register.setQuery({ page: next })}
+      />
       {sale && !returning ? (
         <InvoiceDialog
           sale={sale}
