@@ -1,15 +1,98 @@
 package in.medmate.pharmacy.persistence.billing;
 
 import in.medmate.pharmacy.domain.billing.Bill;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface BillRepository extends JpaRepository<Bill, UUID> {
 
   List<Bill> findByPharmacyIdOrderBySoldAtDescNumberDesc(UUID pharmacyId);
+
+  List<Bill> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
+
+  String REGISTER =
+      """
+      select kind, id, at, code from (
+        select 'sale' as kind, bill.id as id, bill.sold_at as at, bill.number as code
+        from bill
+        where bill.pharmacy_id = :pharmacyId
+          and bill.channel in (:channels)
+          and (:fromOpen = 1 or bill.sold_at >= :from)
+          and (:toOpen = 1 or bill.sold_at < :to)
+          and (
+            :textOpen = 1
+            or lower(bill.number) like :needle escape '!'
+            or lower(bill.patient_name) like :needle escape '!'
+            or bill.patient_phone like :needle escape '!'
+            or lower(bill.tender) like :needle escape '!'
+            or (:tenderHit = 1 and bill.tender in (:tenders))
+          )
+        union all
+        select 'return', sale_return.id, sale_return.recorded_at, sale_return.code
+        from sale_return
+        join bill on bill.id = sale_return.bill_id
+        where sale_return.pharmacy_id = :pharmacyId
+          and bill.channel in (:channels)
+          and (:fromOpen = 1 or sale_return.recorded_at >= :from)
+          and (:toOpen = 1 or sale_return.recorded_at < :to)
+          and (
+            :textOpen = 1
+            or lower(sale_return.code) like :needle escape '!'
+            or lower(bill.patient_name) like :needle escape '!'
+            or bill.patient_phone like :needle escape '!'
+            or lower(bill.tender) like :needle escape '!'
+            or (:tenderHit = 1 and bill.tender in (:tenders))
+          )
+      ) papers
+      """;
+
+  @Query(
+      value = REGISTER + " order by at desc, code desc limit :limit offset :offset",
+      nativeQuery = true)
+  List<Object[]> papers(
+      @Param("pharmacyId") UUID pharmacyId,
+      @Param("channels") List<String> channels,
+      @Param("fromOpen") int fromOpen,
+      @Param("from") Instant from,
+      @Param("toOpen") int toOpen,
+      @Param("to") Instant to,
+      @Param("textOpen") int textOpen,
+      @Param("needle") String needle,
+      @Param("tenderHit") int tenderHit,
+      @Param("tenders") List<String> tenders,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  @Query(value = "select count(*) from (" + REGISTER + ") counted", nativeQuery = true)
+  long countPapers(
+      @Param("pharmacyId") UUID pharmacyId,
+      @Param("channels") List<String> channels,
+      @Param("fromOpen") int fromOpen,
+      @Param("from") Instant from,
+      @Param("toOpen") int toOpen,
+      @Param("to") Instant to,
+      @Param("textOpen") int textOpen,
+      @Param("needle") String needle,
+      @Param("tenderHit") int tenderHit,
+      @Param("tenders") List<String> tenders);
+
+  @Query(
+      """
+      select coalesce(sum(bill.payable), 0)
+      from Bill bill
+      where bill.pharmacyId = :pharmacyId
+        and bill.soldAt >= :from
+        and bill.soldAt < :to
+      """)
+  BigDecimal monthSales(
+      @Param("pharmacyId") UUID pharmacyId, @Param("from") Instant from, @Param("to") Instant to);
 
   Optional<Bill> findByPharmacyIdAndNumber(UUID pharmacyId, String number);
 

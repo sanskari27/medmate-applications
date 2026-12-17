@@ -142,10 +142,41 @@ class BillingFlowIT {
         .andExpect(jsonPath("$.data.bill.tender").value("cash"));
     mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.page").value(1))
+        .andExpect(jsonPath("$.data.size").value(25))
+        .andExpect(jsonPath("$.data.total").value(2))
         .andExpect(jsonPath("$.data.bills[0].number").value("SRT-001"))
         .andExpect(jsonPath("$.data.bills[0].payable").value("30.00"))
         .andExpect(jsonPath("$.data.bills[1].number").value("INV-0001"))
-        .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"));
+        .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"))
+        .andExpect(jsonPath("$.data.salesThisMonth").value("60.00"))
+        .andExpect(jsonPath("$.data.returnsThisMonth").value("30.00"));
+    mvc.perform(get("/pharmacy/bills").param("size", "1").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bills.length()").value(1))
+        .andExpect(jsonPath("$.data.total").value(2))
+        .andExpect(jsonPath("$.data.bills[0].number").value("SRT-001"));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("from", "2000-01-01")
+                .param("to", "2000-01-01")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bills").isEmpty())
+        .andExpect(jsonPath("$.data.total").value(0))
+        .andExpect(jsonPath("$.data.salesThisMonth").value("60.00"))
+        .andExpect(jsonPath("$.data.returnsThisMonth").value("30.00"));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("channel", "hospital")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("channel", "shop")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isBadRequest());
     mvc.perform(
             post("/pharmacy/bills/INV-0001/returns")
                 .header(HttpHeaders.AUTHORIZATION, bearer)

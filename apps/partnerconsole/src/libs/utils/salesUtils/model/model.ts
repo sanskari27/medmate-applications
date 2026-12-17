@@ -78,6 +78,9 @@ export type SaleList = {
   salesThisMonth?: string;
   returnsThisMonth?: string;
   netThisMonth?: string;
+  page?: number;
+  size?: number;
+  total?: number;
 };
 
 export type SaleOne = {

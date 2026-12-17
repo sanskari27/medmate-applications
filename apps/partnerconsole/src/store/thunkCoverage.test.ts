@@ -239,8 +239,8 @@ describe("thunk branches", () => {
       (await next.dispatch(createPurchaseReturn({ id: "p1", body: {} }))).meta.requestStatus,
     ).toBe("fulfilled");
     const returned = (await next.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))) as Ran;
-    expect(returned.payload).toEqual({ ok: true });
-    await next.dispatch(loadSales());
+    expect(returned.payload).toBeNull();
+    await next.dispatch(loadSales({ page: 1, size: 25 }));
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-2"));
@@ -567,7 +567,9 @@ describe("thunk branches", () => {
     expect((await failed.dispatch(validateMedicinesRequest({ ids: [] }))).meta.requestStatus).toBe(
       "rejected",
     );
-    expect((await failed.dispatch(loadSales())).meta.requestStatus).toBe("rejected");
+    expect((await failed.dispatch(loadSales({ page: 1, size: 25 }))).meta.requestStatus).toBe(
+      "rejected",
+    );
     expect((await failed.dispatch(readSaleDetail("sale-1"))).meta.requestStatus).toBe("rejected");
     expect(
       (await failed.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))).meta.requestStatus,

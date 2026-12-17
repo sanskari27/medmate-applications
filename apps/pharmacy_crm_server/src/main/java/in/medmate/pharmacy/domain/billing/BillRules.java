@@ -4,12 +4,16 @@ import in.medmate.pharmacy.domain.offers.OfferWinner;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -58,6 +62,12 @@ public final class BillRules {
   public static final String RETURN_OVER = "Return is more than the quantity sold";
   public static final String REFERENCE = "Card and UPI need a reference number.";
   public static final String REFERENCE_BAD = "Reference number is not valid.";
+  public static final String PAGE = "Page is not valid";
+  public static final String RANGE = "The date range is not valid.";
+  public static final String CHANNEL = "Channel is not valid";
+  public static final String QUERY = "Search is too long";
+  public static final int PAGE_SIZE = 25;
+  public static final int PAGE_CAP = 50;
 
   public static final String COUNTER = "counter";
   public static final String ONLINE = "online";
@@ -67,6 +77,13 @@ public final class BillRules {
 
   private static final List<String> COUNTER_TENDERS =
       List.of("cash", "udhaar", "card", "upi", "cod");
+  private static final Map<String, String> PAY_LABELS =
+      Map.of(
+          "cash", "Cash",
+          "udhaar", "Udhaar",
+          "card", "Card",
+          "upi", "UPI",
+          "cod", "Cash on delivery");
   private static final List<String> ONLINE_TENDERS = List.of("card", "upi", "cod");
   private static final Set<Integer> GST_SLABS = Set.of(0, 5, 12, 18);
   private static final BigDecimal HUNDRED = new BigDecimal("100");
@@ -360,6 +377,94 @@ public final class BillRules {
 
   public static String money(BigDecimal amount) {
     return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+  }
+
+  public record PageQuery(int page, int size) {}
+
+  public record Dates(LocalDate from, LocalDate to) {}
+
+  /** Inclusive calendar dates as a half-open instant window in the pharmacy zone. */
+  public record Window(Instant from, Instant to) {}
+
+  public static PageQuery page(String page, String size) {
+    return new PageQuery(pageNumber(page), pageSize(size));
+  }
+
+  public static Dates dates(String from, String to) {
+    LocalDate start = day(from);
+    LocalDate end = day(to);
+    if (start != null && end != null && start.isAfter(end)) {
+      throw new Invalid(RANGE);
+    }
+    return new Dates(start, end);
+  }
+
+  public static Window window(Dates dates, ZoneId zone) {
+    Instant start = dates.from() == null ? null : dates.from().atStartOfDay(zone).toInstant();
+    Instant end = dates.to() == null ? null : dates.to().plusDays(1).atStartOfDay(zone).toInstant();
+    return new Window(start, end);
+  }
+
+  /** Blank keeps hospital bills off the main register. */
+  public static List<String> channels(String channel) {
+    if (channel == null || channel.isBlank()) {
+      return List.of(COUNTER, ONLINE);
+    }
+    if (COUNTER.equals(channel) || ONLINE.equals(channel) || HOSPITAL.equals(channel)) {
+      return List.of(channel);
+    }
+    throw new Invalid(CHANNEL);
+  }
+
+  public static String needle(String q) {
+    if (q == null || q.isBlank()) {
+      return null;
+    }
+    String folded = q.trim().toLowerCase(Locale.ROOT);
+    if (folded.length() > 80) {
+      throw new Invalid(QUERY);
+    }
+    return folded;
+  }
+
+  /** SQL LIKE pattern. `!` escapes `%`, `_`, and itself. */
+  public static String like(String q) {
+    String folded = needle(q);
+    if (folded == null) {
+      return null;
+    }
+    String escaped = folded.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    return "%" + escaped + "%";
+  }
+
+  public static List<String> tenderHits(String needle) {
+    String folded = needle(needle);
+    if (folded == null) {
+      return List.of();
+    }
+    List<String> hits = new ArrayList<>();
+    for (Map.Entry<String, String> label : PAY_LABELS.entrySet()) {
+      if (label.getKey().contains(folded)
+          || label.getValue().toLowerCase(Locale.ROOT).contains(folded)) {
+        hits.add(label.getKey());
+      }
+    }
+    return List.copyOf(hits);
+  }
+
+  public static boolean hit(
+      String needle, String number, String name, String phone, String tender) {
+    String folded = needle(needle);
+    if (folded == null) {
+      return true;
+    }
+    if (contains(folded, number)
+        || contains(folded, name)
+        || contains(folded, phone)
+        || contains(folded, tender)) {
+      return true;
+    }
+    return tender != null && tenderHits(folded).contains(tender);
   }
 
   public static String tenderReference(String channel, String tender, Object raw) {
@@ -1150,5 +1255,46 @@ public final class BillRules {
       throw new Invalid(RETURN_OVER);
     }
     return number;
+  }
+
+  private static int pageNumber(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return 1;
+    }
+    return positive(raw);
+  }
+
+  private static int pageSize(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return PAGE_SIZE;
+    }
+    return Math.min(positive(raw), PAGE_CAP);
+  }
+
+  private static int positive(String raw) {
+    try {
+      int value = Integer.parseInt(raw.trim());
+      if (value < 1) {
+        throw new Invalid(PAGE);
+      }
+      return value;
+    } catch (NumberFormatException ex) {
+      throw new Invalid(PAGE);
+    }
+  }
+
+  private static LocalDate day(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      return LocalDate.parse(raw.trim());
+    } catch (DateTimeException ex) {
+      throw new Invalid(RANGE);
+    }
+  }
+
+  private static boolean contains(String needle, String value) {
+    return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
   }
 }

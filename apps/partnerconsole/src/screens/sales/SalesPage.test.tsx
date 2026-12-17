@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { filterSales, type SaleRow } from "@/libs/utils/salesUtils/model";
 import { canOpenSales } from ".";
 import { SalesPage } from "./SalesPage";
 
@@ -147,7 +149,29 @@ function json(body: unknown, status = 200) {
 }
 
 const requested: string[] = [];
-let salesMode: "ok" | "hang" | "error" | "empty" | "return-fail" = "ok";
+let salesMode: "ok" | "hang" | "error" | "empty" | "return-fail" | "paged" = "ok";
+
+function billsFor(url: string) {
+  const params = new URL(url, "http://local").searchParams;
+  const q = params.get("q") ?? "";
+  const searching = q === "nobody" || url.includes("from=2026-01-01");
+  const channel = params.get("channel");
+  const bills = searching
+    ? []
+    : filterSales(
+        list.bills.filter((row) =>
+          channel ? row.channel === channel : row.channel !== "hospital",
+        ) as SaleRow[],
+        q,
+      );
+  return {
+    ...list,
+    bills,
+    page: url.includes("page=2") ? 2 : 1,
+    size: 25,
+    total: salesMode === "paged" ? 40 : bills.length,
+  };
+}
 
 function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital") {
   writeSession({ ...session, account: { ...session.account, permissions } });
@@ -158,7 +182,7 @@ function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital
       requested.push(url);
       if (salesMode === "hang") return new Promise(() => undefined);
       if (salesMode === "error") return json({ detail: "Sales down" }, 500);
-      if (salesMode === "empty") return json({ bills: [] });
+      if (salesMode === "empty") return json({ bills: [], page: 1, size: 25, total: 0 });
       if (salesMode === "return-fail" && url.includes("/returns")) {
         return json({ detail: "Return refused" }, 400);
       }
@@ -166,7 +190,7 @@ function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital
         return json({ saleReturn: { number: "SRT-001" } }, 201);
       }
       if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
-      if (url.includes("/pharmacy/bills")) return json(list);
+      if (url.includes("/pharmacy/bills")) return json(billsFor(url));
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
       return json({ detail: "Not found" }, 404);
     }),
@@ -192,6 +216,13 @@ describe("SalesPage", () => {
   it("shows the bills and opens the invoice paper", async () => {
     renderPage(["sales:read", "sales:return"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    const day = kolkataDay();
+    expect(
+      requested.some(
+        (url) =>
+          url.includes("size=25") && url.includes(`from=${day}`) && url.includes(`to=${day}`),
+      ),
+    ).toBe(true);
     expect(screen.getByText("SRT-001")).toBeTruthy();
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText(/Returns this month/)).toBeTruthy();
@@ -213,12 +244,19 @@ describe("SalesPage", () => {
     expect(screen.getByLabelText("To")).toHaveProperty("value", "2025-05-13");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
-    expect(screen.getByText("No sales match your search.")).toBeTruthy();
+    expect(await screen.findByText("No sales match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
-    expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     await waitFor(() => {
-      expect(requested.some((url) => url.includes("/pharmacy/bills"))).toBe(true);
+      expect(
+        requested.some(
+          (url) =>
+            url.includes("q=9886012345") &&
+            url.includes("from=2026-01-01") &&
+            url.includes("size=25"),
+        ),
+      ).toBe(true);
     });
   });
 
@@ -230,13 +268,24 @@ describe("SalesPage", () => {
     expect(screen.queryByRole("button", { name: "Return" })).toBeNull();
   });
 
-  it("filters the loaded bills in the browser", async () => {
+  it("loads the next page from the server", async () => {
+    salesMode = "paged";
+    renderPage(["sales:read"]);
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("page=2") && url.includes("size=25"))).toBe(true);
+    });
+  });
+
+  it("asks the server to search", async () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Search sales" }), {
       target: { value: "INV 0001" },
     });
     await waitFor(() => {
+      expect(requested.some((url) => url.includes("q=INV+0001"))).toBe(true);
       expect(screen.queryByRole("button", { name: "INV-0002" })).toBeNull();
     });
     expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();

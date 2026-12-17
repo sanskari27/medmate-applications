@@ -44,11 +44,31 @@ afterEach(() => {
 describe("listSales", () => {
   it("returns the server payload", async () => {
     authed();
+    let url = "";
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ bills: [] })),
+      vi.fn(async (input: RequestInfo | URL) => {
+        url = String(input);
+        return json({ bills: [], page: 1, size: 25, total: 0 });
+      }),
     );
-    await expect(listSales()).resolves.toEqual({ bills: [] });
+    await expect(
+      listSales({
+        page: 1,
+        size: 25,
+        q: "Ada",
+        from: "2026-12-18",
+        to: "2026-12-18",
+        channel: "counter",
+      }),
+    ).resolves.toEqual({ bills: [], page: 1, size: 25, total: 0 });
+    expect(url).toContain("/pharmacy/bills?");
+    expect(url).toContain("page=1");
+    expect(url).toContain("size=25");
+    expect(url).toContain("q=Ada");
+    expect(url).toContain("from=2026-12-18");
+    expect(url).toContain("to=2026-12-18");
+    expect(url).toContain("channel=counter");
   });
 
   it("throws the problem detail when the server rejects the call", async () => {
@@ -59,7 +79,7 @@ describe("listSales", () => {
         json({ detail: "The pharmacy server rejected this request. Try again." }, 400),
       ),
     );
-    await expect(listSales()).rejects.toMatchObject({
+    await expect(listSales({ page: 1, size: 25 })).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
   });

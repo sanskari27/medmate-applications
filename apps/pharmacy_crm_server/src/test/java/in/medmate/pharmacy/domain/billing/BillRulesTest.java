@@ -17,7 +17,9 @@ import in.medmate.pharmacy.domain.billing.BillRules.Take;
 import in.medmate.pharmacy.domain.offers.OfferWinner;
 import java.lang.reflect.Constructor;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1232,6 +1234,48 @@ class BillRulesTest {
 
   private static Shelf shelf() {
     return shelf("10.00", 5, 12, "2027-06", false, "28.00");
+  }
+
+  @Test
+  void listQueryPagesTodayAndMatchesAPayLabel() {
+    assertThat(BillRules.page(null, null)).isEqualTo(new BillRules.PageQuery(1, 25));
+    assertThat(BillRules.page(" ", " ")).isEqualTo(new BillRules.PageQuery(1, 25));
+    assertThat(BillRules.page("2", "1000").size()).isEqualTo(50);
+    assertThat(BillRules.page(" 3 ", " 10 ").page()).isEqualTo(3);
+    invalid(BillRules.PAGE, () -> BillRules.page("0", "25"));
+    invalid(BillRules.PAGE, () -> BillRules.page("1", "nope"));
+    invalid(BillRules.RANGE, () -> BillRules.dates("2026-12-18", "2026-12-01"));
+    invalid(BillRules.RANGE, () -> BillRules.dates("yesterday", null));
+    assertThat(BillRules.dates(" ", " ").from()).isNull();
+    assertThat(BillRules.dates("2026-12-18", " ").to()).isNull();
+    BillRules.Window window =
+        BillRules.window(BillRules.dates("2026-12-18", "2026-12-18"), ZoneId.of("Asia/Kolkata"));
+    assertThat(window.from()).isEqualTo(Instant.parse("2026-12-17T18:30:00Z"));
+    assertThat(window.to()).isEqualTo(Instant.parse("2026-12-18T18:30:00Z"));
+    assertThat(BillRules.window(BillRules.dates(null, null), ZoneId.of("Asia/Kolkata")).from())
+        .isNull();
+    assertThat(BillRules.channels(null)).containsExactly("counter", "online");
+    assertThat(BillRules.channels(" ")).containsExactly("counter", "online");
+    assertThat(BillRules.channels("hospital")).containsExactly("hospital");
+    assertThat(BillRules.channels("counter")).containsExactly("counter");
+    assertThat(BillRules.channels("online")).containsExactly("online");
+    invalid(BillRules.CHANNEL, () -> BillRules.channels("shop"));
+    assertThat(BillRules.needle("  ")).isNull();
+    assertThat(BillRules.like("100%")).isEqualTo("%100!%%");
+    assertThat(BillRules.like("a_b!")).isEqualTo("%a!_b!!%");
+    invalid(BillRules.QUERY, () -> BillRules.needle("x".repeat(81)));
+    assertThat(BillRules.tenderHits("cash")).contains("cash", "cod");
+    assertThat(BillRules.tenderHits("upi")).containsExactly("upi");
+    assertThat(BillRules.tenderHits(null)).isEmpty();
+    assertThat(BillRules.hit("Udhaar", "INV-0002", "Bea", "9999999999", "udhaar")).isTrue();
+    assertThat(BillRules.hit("cash on delivery", "INV-0001", "Ada", "9999999999", "cod")).isTrue();
+    assertThat(BillRules.hit("98860", "INV-0001", "Ada", "9886012345", "cash")).isTrue();
+    assertThat(BillRules.hit("Bea", "INV-0001", "Bea", "9999999999", "cash")).isTrue();
+    assertThat(BillRules.hit("nobody", "INV-0001", "Ada", "9999999999", "cash")).isFalse();
+    assertThat(BillRules.hit("nobody", "INV-0001", "Ada", "9999999999", null)).isFalse();
+    assertThat(BillRules.hit("zzz", "INV-0001", null, "9999999999", "cash")).isFalse();
+    assertThat(BillRules.hit(null, "INV-0001", "Ada", "9999999999", "cash")).isTrue();
+    assertThat(BillRules.hit("srt", "SRT-001", "Ada", "9999999999", null)).isTrue();
   }
 
   private static Shelf shelf(
