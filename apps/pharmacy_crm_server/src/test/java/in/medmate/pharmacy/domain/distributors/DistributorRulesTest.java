@@ -54,7 +54,7 @@ class DistributorRulesTest {
                 "gstin",
                 " 29aaaaa0000a1z5 ",
                 "drugLicenceNumber",
-                " dl-1 ",
+                " dl-12 ",
                 "address",
                 " 1 Road ",
                 "city",
@@ -72,7 +72,7 @@ class DistributorRulesTest {
     assertThat(full.contactPerson()).isEqualTo("Ann");
     assertThat(full.email()).isEqualTo("a@b.c");
     assertThat(full.gstin()).isEqualTo("29AAAAA0000A1Z5");
-    assertThat(full.drugLicenceNumber()).isEqualTo("DL-1");
+    assertThat(full.drugLicenceNumber()).isEqualTo("DL-12");
     assertThat(full.address()).isEqualTo("1 Road");
     assertThat(full.city()).isEqualTo("Bengaluru");
     assertThat(full.state()).isEqualTo("Karnataka");
@@ -132,6 +132,47 @@ class DistributorRulesTest {
     assertInvalid(
         () -> DistributorRules.create(body("name", "North", "phone", " ")),
         DistributorRules.PHONE_REQUIRED);
+    assertInvalid(
+        () -> DistributorRules.create(body("name", "North", "phone", "0000000000")),
+        DistributorRules.PHONE_INVALID);
+    assertThat(DistributorRules.create(body("name", "North", "phone", "+919000000000")).phone())
+        .isEqualTo("9000000000");
+    assertThat(DistributorRules.create(body("name", "North", "phone", "09000000000")).phone())
+        .isEqualTo("9000000000");
+    assertThat(DistributorRules.create(body("name", "North", "phone", "919000000000")).phone())
+        .isEqualTo("9000000000");
+    assertThat(DistributorRules.create(body("name", "North", "phone", "9190000000")).phone())
+        .isEqualTo("9190000000");
+    assertInvalid(
+        () ->
+            DistributorRules.create(
+                body("name", "North", "phone", "9000000000", "gstin", "00AAAAA0000A1Z5")),
+        DistributorRules.GSTIN_INVALID);
+    assertInvalid(
+        () ->
+            DistributorRules.create(
+                body("name", "North", "phone", "9000000000", "gstin", "99AAAAA0000A1Z5")),
+        DistributorRules.GSTIN_INVALID);
+    assertThat(
+            DistributorRules.create(
+                    body("name", "North", "phone", "9000000000", "gstin", "97aaaaa0000a1z5"))
+                .gstin())
+        .isEqualTo("97AAAAA0000A1Z5");
+    assertInvalid(
+        () ->
+            DistributorRules.create(
+                body("name", "North", "phone", "9000000000", "drugLicenceNumber", "AB")),
+        DistributorRules.LICENCE);
+    assertInvalid(
+        () ->
+            DistributorRules.create(
+                body("name", "North", "phone", "9000000000", "drugLicenceNumber", "A".repeat(41))),
+        DistributorRules.LICENCE);
+    assertThat(
+            DistributorRules.create(
+                    body("name", "North", "phone", "9000000000", "drugLicenceNumber", "abcde"))
+                .drugLicenceNumber())
+        .isEqualTo("ABCDE");
     assertThat(DistributorRules.update(body("name", null), sample()).name()).isEqualTo("North");
     assertInvalid(
         () -> DistributorRules.update(body("name", " "), sample()), DistributorRules.NAME_REQUIRED);
@@ -486,7 +527,7 @@ class DistributorRulesTest {
         "9000000000",
         "a@b.c",
         "29AAAAA0000A1Z5",
-        "DL-1",
+        "DL-12",
         "1 Road",
         "Bengaluru",
         "Karnataka",

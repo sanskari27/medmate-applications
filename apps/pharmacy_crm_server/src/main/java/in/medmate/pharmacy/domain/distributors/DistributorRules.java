@@ -24,6 +24,7 @@ public final class DistributorRules {
   public static final String NOT_OBJECT = "Distributor update must be a JSON object";
   public static final String NAME_REQUIRED = "Name is required";
   public static final String PHONE_REQUIRED = "Phone is required";
+  public static final String PHONE_INVALID = "Phone is invalid";
   public static final String TERMS = "Payment terms are not recognised";
   public static final String OPENING = "Opening balance must be zero or more";
   public static final String OPENING_LOCKED = "Opening balance is locked";
@@ -66,6 +67,9 @@ public final class DistributorRules {
   private static final List<String> MODES = List.of("cash", "upi", "card", "bank_transfer");
   private static final Pattern GSTIN =
       Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
+  private static final Pattern MOBILE = Pattern.compile("^[6-9][0-9]{9}$");
+  private static final int LICENCE_MIN = 5;
+  private static final int LICENCE_MAX = 40;
   private static final int KEY_MAX = 64;
   private static final int PAGE_SIZE = 25;
   private static final int PAGE_SIZE_MAX = 100;
@@ -230,9 +234,7 @@ public final class DistributorRules {
   private static Draft draft(Map<String, Object> fields, boolean creating, Draft current) {
     String name =
         required(fields, "name", creating, current == null ? null : current.name(), NAME_REQUIRED);
-    String phone =
-        required(
-            fields, "phone", creating, current == null ? null : current.phone(), PHONE_REQUIRED);
+    String phone = phone(fields, creating, current == null ? null : current.phone());
     String gstin =
         optional(
             fields,
@@ -241,8 +243,19 @@ public final class DistributorRules {
             creating,
             true,
             GSTIN_INVALID);
-    if (gstin != null && !GSTIN.matcher(gstin).matches()) {
+    if (gstin != null && !validGstin(gstin)) {
       throw new Invalid(GSTIN_INVALID);
+    }
+    String licence =
+        optional(
+            fields,
+            "drugLicenceNumber",
+            current == null ? null : current.drugLicenceNumber(),
+            creating,
+            true,
+            LICENCE);
+    if (licence != null && (licence.length() < LICENCE_MIN || licence.length() > LICENCE_MAX)) {
+      throw new Invalid(LICENCE);
     }
     return new Draft(
         name,
@@ -256,13 +269,7 @@ public final class DistributorRules {
         phone,
         optional(fields, "email", current == null ? null : current.email(), creating, false, EMAIL),
         gstin,
-        optional(
-            fields,
-            "drugLicenceNumber",
-            current == null ? null : current.drugLicenceNumber(),
-            creating,
-            true,
-            LICENCE),
+        licence,
         optional(
             fields,
             "address",
@@ -286,6 +293,39 @@ public final class DistributorRules {
             creating,
             current == null || current.showInPurchases(),
             SHOW));
+  }
+
+  private static String phone(Map<String, Object> body, boolean creating, String kept) {
+    if (!body.containsKey("phone") || body.get("phone") == null) {
+      if (creating) {
+        throw new Invalid(PHONE_REQUIRED);
+      }
+      return kept;
+    }
+    return national(required(body, "phone", true, kept, PHONE_REQUIRED));
+  }
+
+  private static String national(String raw) {
+    String compact = raw.replaceAll("[\\s()-]", "");
+    if (compact.startsWith("+91")) {
+      compact = compact.substring(3);
+    } else if (compact.startsWith("91") && compact.length() == 12) {
+      compact = compact.substring(2);
+    } else if (compact.startsWith("0") && compact.length() == 11) {
+      compact = compact.substring(1);
+    }
+    if (!MOBILE.matcher(compact).matches()) {
+      throw new Invalid(PHONE_INVALID);
+    }
+    return compact;
+  }
+
+  private static boolean validGstin(String gstin) {
+    if (!GSTIN.matcher(gstin).matches()) {
+      return false;
+    }
+    int state = Integer.parseInt(gstin.substring(0, 2));
+    return (state >= 1 && state <= 38) || state == 97;
   }
 
   private static String required(
