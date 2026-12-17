@@ -117,8 +117,23 @@ export type ProfileSaveResult = {
   pinSetupRequired: boolean;
 };
 
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
 function text(value: string | null | undefined) {
   return value ?? "";
+}
+
+export function gstinProblem(value: string): string | null {
+  return GSTIN.test(code(value)) ? null : "Enter a valid GSTIN";
+}
+
+export function panProblem(value: string): string | null {
+  return PAN.test(code(value)) ? null : "PAN number is required";
+}
+
+export function profileProblem(draft: ProfileForm): string | null {
+  return gstinProblem(draft.gstin) ?? panProblem(draft.pan);
 }
 
 export function formFromApplication(application: ProfileApplication): ProfileForm {

@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveBar } from "./SaveBar";
+
+afterEach(cleanup);
 
 describe("SaveBar", () => {
   it("saves and discards only while the form is dirty", () => {
@@ -14,5 +16,23 @@ describe("SaveBar", () => {
     expect(onDiscard).toHaveBeenCalledOnce();
     view.rerender(<SaveBar dirty={false} onSave={onSave} onDiscard={onDiscard} />);
     expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("keeps Save off while PAN is missing", () => {
+    const onSave = vi.fn();
+    render(
+      <SaveBar
+        dirty
+        problem="PAN number is required"
+        onSave={onSave}
+        onDiscard={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("PAN number is required");
+    expect(
+      (screen.getByRole("button", { name: /Save changes/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Save changes/ }));
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

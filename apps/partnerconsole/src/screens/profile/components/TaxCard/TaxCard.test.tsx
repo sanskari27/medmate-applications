@@ -76,5 +76,17 @@ describe("TaxCard", () => {
       />,
     );
     expect(screen.getByLabelText("GSTIN *")).toBeTruthy();
+    expect(screen.getByText("Enter a valid GSTIN")).toBeTruthy();
+    expect(screen.getByText("PAN number is required")).toBeTruthy();
+
+    view.rerender(
+      <TaxCard
+        draft={draft({ gstin: "29ABCDE1234F1Z5", pan: "ABCDE1234F" })}
+        documents={[]}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.queryByText("Enter a valid GSTIN")).toBeNull();
+    expect(screen.queryByText("PAN number is required")).toBeNull();
   });
 });
