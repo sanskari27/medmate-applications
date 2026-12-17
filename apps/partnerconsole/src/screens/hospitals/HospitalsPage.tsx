@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { IconCredit, IconEdit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
+import { EmptyState } from "@/components/molecules/EmptyState";
+import { useDebounced } from "@/libs/hooks/useDebounced";
+import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
-import { problemMessage } from "@/libs/utils/problemMessage";
 import {
   canCreateHospitals,
   canUpdateHospitals,
+  hospitalDraftProblem,
   type HospitalDraft,
   type HospitalRow,
 } from "@/libs/utils/hospitalsUtils/model";
+import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -20,8 +23,6 @@ import {
   selectHospitalSave,
   selectHospitals,
 } from "@/store/slices/hospitals";
-import { useDebounced } from "@/libs/hooks/useDebounced";
-import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import {
   Box,
   Button,
@@ -31,13 +32,13 @@ import {
   Label,
   LoadingState,
   PhoneInput,
-  phoneDigits,
   Select,
   Stack,
   Text,
+  phoneDigits,
 } from "@medmate/ui";
-import { EmptyState } from "@/components/molecules/EmptyState";
-import { IconCredit, IconEdit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const emptyDraft: HospitalDraft = { name: "", phone: "", contactName: "" };
 
@@ -202,6 +203,7 @@ function HospitalForm({
         }
       : emptyDraft,
   );
+  const problem = hospitalDraftProblem(draft);
 
   async function submit() {
     const saved = await dispatch(
@@ -247,13 +249,16 @@ function HospitalForm({
               {problemMessage(save.error, "Could not save this hospital")}
             </Text>
           ) : null}
-          <Stack direction="row" justify="end" gap={2}>
+          <Stack direction="row" align="center" justify="end" gap={2}>
+            {problem && !save.isLoading ? (
+              <Text className="mr-auto text-xs text-muted">{problem}</Text>
+            ) : null}
             <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="button"
-              disabled={save.isLoading || !/^[0-9]{10}$/.test(draft.phone)}
+              disabled={save.isLoading || !/^[0-9]{10}$/.test(draft.phone) || problem != null}
               onClick={() => void submit()}
             >
               Save

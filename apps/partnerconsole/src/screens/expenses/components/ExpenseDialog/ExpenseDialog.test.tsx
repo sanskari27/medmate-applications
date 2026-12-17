@@ -18,6 +18,10 @@ describe("ExpenseDialog", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Create expense" }));
     expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText("Enter who was paid")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Create expense" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-01" } });
     fireEvent.change(screen.getByLabelText("Paid to (party)"), { target: { value: "Landlord" } });
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Miscellaneous" } });

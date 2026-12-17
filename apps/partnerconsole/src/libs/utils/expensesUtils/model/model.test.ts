@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateExpense,
   canOpenExpenses,
+  canSaveExpense,
   displayPartyName,
   expenseCsv,
   expensePdf,
+  expenseProblem,
   expensesFromCsv,
   expenseRange,
   expenseTax,
+  type ExpenseDraft,
   type ExpenseRow,
 } from "./model";
 
@@ -85,6 +88,25 @@ describe("expense register", () => {
       expensesFromCsv("h\n1,2026-01-01,P,C,card,1.00,0,,\n2,2026-01-02,Q,C,cod,2.00,0,,").length,
     ).toBe(2);
     expect(expensePdf([row])).toContain("TOTAL");
+  });
+});
+
+describe("expenseProblem", () => {
+  it("names party then amount", () => {
+    const draft: ExpenseDraft = {
+      spentOn: "2026-01-15",
+      party: "",
+      category: "Rent Expense",
+      customCategory: "",
+      paymentMode: "cash",
+      amount: "",
+      gst: 0,
+      note: "",
+    };
+    expect(expenseProblem(draft)).toBe("Enter who was paid");
+    expect(canSaveExpense(draft)).toBe(false);
+    expect(expenseProblem({ ...draft, party: "Landlord" })).toBe("Enter amount");
+    expect(canSaveExpense({ ...draft, party: "Landlord", amount: "10" })).toBe(true);
   });
 });
 
