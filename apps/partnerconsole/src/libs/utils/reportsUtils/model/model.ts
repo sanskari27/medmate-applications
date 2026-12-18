@@ -1,3 +1,7 @@
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export function canOpenReports(role: string | null | undefined, permissions: string[] | undefined) {
   return role === "owner" || (permissions ?? []).includes("reports:read");
 }
@@ -112,15 +116,6 @@ export function reportRange(
   return { from: customFrom, to: customTo };
 }
 
-export function inr(amount: string) {
-  const negative = amount.startsWith("-");
-  const body = (Math.abs(toPaise(amount)) / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return negative ? `-₹${body}` : `₹${body}`;
-}
-
 export function reportCell(value: ReportCell, money: boolean) {
   if (typeof value === "number") return value.toLocaleString("en-IN");
   if (money && value !== "") return inr(value);
@@ -143,12 +138,4 @@ function iso(year: number, month: number, day: number) {
 
 function lastDay(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-function toPaise(amount: string) {
-  const [rupees, paise = ""] = amount.replace("-", "").split(".");
-  const whole = Number(rupees || "0");
-  const fraction = Number(paise.padEnd(2, "0").slice(0, 2));
-  if (!Number.isFinite(whole) || !Number.isFinite(fraction)) return 0;
-  return whole * 100 + fraction;
 }

@@ -1,22 +1,14 @@
+import { displayDate } from "@/libs/utils/dateUtils";
+import { inr } from "@/libs/utils/moneyUtils";
 import type { PatientRow } from "@/libs/utils/patientsUtils/model";
 
 export function rupee(amount: string | null | undefined) {
   if (!amount) return "—";
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return `₹${amount}`;
-  return `₹${value.toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+  return inr(amount);
 }
 
 export function visitDate(iso: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(iso));
+  return displayDate(iso);
 }
 
 export function segmentLabel(segment: string) {

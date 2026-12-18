@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import type { Tender } from "@/services/billing";
 import { rupee, type BillTotals } from "../../billingView";
@@ -105,7 +106,7 @@ export function BillingSettlement({
                 <option value="">Choose a hospital</option>
                 {hospitals.map((hospital) => (
                   <option key={hospital.id} value={hospital.id}>
-                    {hospital.name} · {hospital.phone}
+                    {hospital.name} · {displayPhone(hospital.phone)}
                   </option>
                 ))}
               </Select>

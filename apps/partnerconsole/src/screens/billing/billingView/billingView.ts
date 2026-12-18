@@ -1,5 +1,6 @@
 import type { InventoryBatch, InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
+import { inr } from "@/libs/utils/moneyUtils";
 import {
   discountAmount,
   includedGst,
@@ -11,13 +12,13 @@ import {
 } from "@/libs/utils/billingUtils/model";
 
 export function rupee(value: number) {
-  return `₹${round2(value).toFixed(2)}`;
+  return inr(round2(value));
 }
 
 export function batchLabel(batch: InventoryBatch, cost = false) {
   const open = batch.looseQty ?? 0;
   const loose = batch.sellLoose && open > 0 ? ` + ${open}` : "";
-  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ₹${cost ? batch.rate : batch.mrp}`;
+  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ${inr(cost ? batch.rate : batch.mrp)}`;
 }
 
 export function shortComposition(value: string | null | undefined) {

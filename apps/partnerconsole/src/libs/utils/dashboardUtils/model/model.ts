@@ -1,3 +1,7 @@
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export type DashboardRange = "7d" | "30d" | "12m";
 
 export type DashboardSales = {
@@ -96,16 +100,6 @@ export type DashboardSnapshot = {
 export function moneyNumber(amount: string) {
   const parsed = Number(amount);
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-export function inr(amount: string | number) {
-  const text = typeof amount === "number" ? amount.toFixed(2) : amount;
-  const negative = text.startsWith("-");
-  const body = Math.abs(moneyNumber(text)).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return negative ? `-₹${body}` : `₹${body}`;
 }
 
 export function payLabel(mode: string) {

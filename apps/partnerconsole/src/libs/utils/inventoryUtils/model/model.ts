@@ -1,3 +1,7 @@
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export type InventoryAccess = {
   update: boolean;
   export: boolean;
@@ -177,16 +181,6 @@ export function matches(
   if (filter === "expiring") return isExpiring(product, today);
   if (filter === "expired") return isExpired(product, today);
   return true;
-}
-
-export function inr(amount: number): string {
-  return (
-    "₹" +
-    amount.toLocaleString("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-  );
 }
 
 export function hsnProblem(value: string): string | null {

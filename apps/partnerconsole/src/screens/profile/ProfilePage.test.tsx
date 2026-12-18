@@ -139,7 +139,7 @@ describe("ProfilePage", () => {
   it("keeps the phone read-only and omits the store, distributor, and wizard blocks", async () => {
     renderPage();
     const phone = (await screen.findByLabelText("Company Phone Number")) as HTMLInputElement;
-    expect(phone.value).toBe("+919876543210");
+    expect(phone.value).toBe("+91 98765 43210");
     expect(phone.readOnly).toBe(true);
     expect(screen.getByText("Login uses this number, so it cannot be changed.")).toBeTruthy();
     const pharmacyType = screen.getByLabelText("Pharmacy type") as HTMLSelectElement;

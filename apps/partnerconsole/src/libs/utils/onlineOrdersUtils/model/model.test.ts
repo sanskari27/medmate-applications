@@ -37,7 +37,7 @@ describe("online order labels", () => {
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-06-01T04:30:00Z")).toContain("2026");
     expect(money(undefined)).toBe("—");
-    expect(money("12")).toBe("₹12");
+    expect(money("12")).toBe("₹12.00");
     expect(shortOrderId("abcd-ef")).toBe("#ABCDEF");
     expect(shortOrderId("---")).toBe("—");
   });

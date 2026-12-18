@@ -17,6 +17,7 @@ import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialo
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
+import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAuthState } from "@/store/slices/auth";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -167,7 +168,7 @@ export function InventoryPage() {
         </Box>
       </Box>
       <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
-        <Stat label="Total SKUs" value={String(skuCount)} hint={`${stockUnits} units`} />
+        <Stat label="Total SKUs" value={String(skuCount)} hint={countLabel(stockUnits, "unit")} />
         <Stat label="Stock value at cost" value={inr(costValue)} />
         <Stat label="Retail value at MRP" value={inr(retailValue)} />
         <Stat

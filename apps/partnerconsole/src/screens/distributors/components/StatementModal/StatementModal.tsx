@@ -13,6 +13,7 @@ import {
   Text,
 } from "@medmate/ui";
 
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { PageBar } from "@/components/molecules/PageBar";
 import {
   PAYMENT_MODES,
@@ -100,7 +101,7 @@ export function StatementModal({
         >
           <Box>
             <Heading level={3}>{distributor.name}</Heading>
-            <Text className="mt-1 text-[12.5px] text-muted">{distributor.phone}</Text>
+            <Text className="mt-1 text-[12.5px] text-muted">{displayPhone(distributor.phone)}</Text>
           </Box>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
             Close

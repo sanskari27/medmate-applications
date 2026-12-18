@@ -1,3 +1,9 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+export const inr2 = formatInr;
+
 export type PurchaseAccess = {
   create: boolean;
   returnBill: boolean;
@@ -112,17 +118,6 @@ export function purchaseAccess(
   };
 }
 
-export function inr(amount: number): string {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
-}
-
-export function inr2(amount: string | number): string {
-  const value = typeof amount === "number" ? amount : Number(amount);
-  return (
-    "₹" + value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  );
-}
-
 export function moneyTone(amount: number): string {
   if (amount > 0) return "text-[#b4232a]";
   if (amount < 0) return "text-green";
@@ -134,15 +129,7 @@ export function typeLabel(type: PurchaseDocument["type"]): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return displayDateTime(value);
 }
 
 export function blankLine(): DraftLine {

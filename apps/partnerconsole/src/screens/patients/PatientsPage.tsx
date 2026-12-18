@@ -22,6 +22,7 @@ import {
 
 import { IconCredit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
 
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
@@ -217,7 +218,7 @@ export function PatientsPage() {
               {rows.map((row) => (
                 <tr key={row.phone}>
                   <td className="border-b border-line px-3 py-2">{row.name}</td>
-                  <td className="border-b border-line px-3 py-2">{row.phone}</td>
+                  <td className="border-b border-line px-3 py-2">{displayPhone(row.phone)}</td>
                   <td className="border-b border-line px-3 py-2">{row.orders}</td>
                   <td className="border-b border-line px-3 py-2 text-right whitespace-nowrap tabular-nums">
                     {rupee(row.spent)}

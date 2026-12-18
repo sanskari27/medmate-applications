@@ -14,6 +14,7 @@ import {
   type LoginFields,
 } from "@/libs/utils/authUtils/auth.schema";
 import type { FieldFault } from "@/libs/utils/authUtils/auth.types";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 
 const SIGN_UP = "No account uses this phone number. Sign up to continue.";
 
@@ -137,9 +138,9 @@ export function LoginPhase({
         ? "Create your pharmacy"
         : "Log in to continue";
   const subtitle = otpSent
-    ? `We sent a 6-digit code to ${phone}.`
+    ? `We sent a 6-digit code to ${displayPhone(phone)}.`
     : pinMode
-      ? `Signing in as ${phone}.`
+      ? `Signing in as ${displayPhone(phone)}.`
       : "Your pharmacy, on one screen.";
 
   return (

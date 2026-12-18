@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Box, Heading, Stack, Text } from "@medmate/ui";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import {
   FOOTER_NOTE,
@@ -152,7 +153,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
               {props.pharmacy.address}
             </Text>
             <Text variant="caption" className={modern ? "text-white/80" : undefined}>
-              Ph: {props.pharmacy.phone} · {props.pharmacy.email}
+              Ph: {displayPhone(props.pharmacy.phone)} · {props.pharmacy.email}
             </Text>
             <Text variant="caption" className={modern ? "text-white/80" : undefined}>
               <Text as="span" variant="caption" className={cn("font-bold", modern && "text-white")}>
@@ -193,7 +194,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         <Box className="mb-3 grid grid-cols-1 gap-2 border-b border-[#e4e4e4] pb-3 sm:grid-cols-2">
           <Meta label="Billed to:">{sale.patientName}</Meta>
           <Meta label="Payment:">{sale.payment}</Meta>
-          <Meta label="Phone:">{sale.phone}</Meta>
+          <Meta label="Phone:">{displayPhone(sale.phone)}</Meta>
           <Meta label="Prescribed by:">{sale.doctor}</Meta>
           {sale.address ? (
             <Text as="span" className="sm:col-span-2">
@@ -301,7 +302,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
       {logo ? <SafeImg src={logo} alt="logo" className="mx-auto h-10 w-auto" /> : null}
       <Heading level={4}>{props.pharmacy.name}</Heading>
       <Text variant="caption">{props.pharmacy.address}</Text>
-      <Text variant="caption">Ph {props.pharmacy.phone}</Text>
+      <Text variant="caption">Ph {displayPhone(props.pharmacy.phone)}</Text>
       <Text variant="caption">
         GSTIN {props.pharmacy.gstin} · DL {props.pharmacy.drugLicenceNo}
       </Text>

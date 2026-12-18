@@ -89,7 +89,7 @@ describe("setup steps", () => {
     fireEvent.change(screen.getByPlaceholderText("store@email.com"), {
       target: { value: "a@b.co" },
     });
-    expect((screen.getByDisplayValue("9886012345") as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByDisplayValue("+91 98860 12345") as HTMLInputElement).readOnly).toBe(true);
     fireEvent.click(screen.getAllByRole("checkbox")[0]);
     const logo = new File(["a"], "logo.png", { type: "image/png" });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {

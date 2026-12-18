@@ -14,6 +14,7 @@ import {
 
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
+import { countLabel } from "@/libs/utils/countLabel";
 import { displayDate } from "@/libs/utils/dateUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
@@ -202,7 +203,7 @@ export function PurchasesPage() {
           <Stat
             label="Purchases this month"
             value={inr2(stats.purchasesThisMonth)}
-            hint={`${stats.purchaseCount} bills`}
+            hint={countLabel(stats.purchaseCount, "bill")}
           />
           <Stat
             label="Total outstanding payable"
@@ -212,7 +213,7 @@ export function PurchasesPage() {
           <Stat
             label="Returns this month"
             value={inr2(stats.returnsThisMonth)}
-            hint={`${stats.returnCount} returns`}
+            hint={countLabel(stats.returnCount, "return")}
           />
         </Box>
       ) : null}

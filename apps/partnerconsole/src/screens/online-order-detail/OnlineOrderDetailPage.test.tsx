@@ -188,7 +188,7 @@ describe("OnlineOrderDetailPage", () => {
       }),
       { role: "staff", permissions: [] },
     );
-    expect((await screen.findAllByText("9999999999")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("+91 99999 99999")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Accept order" })).toBeNull();
     expect(screen.queryByText("Discount")).toBeNull();
     cleanup();
