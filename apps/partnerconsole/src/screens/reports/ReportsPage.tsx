@@ -34,6 +34,7 @@ export function ReportsPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReportFilter | null>(null);
   const shown = matchingReports(query, filter);
+  const searching = query.trim().length > 0;
 
   function chooseFilter(next: ReportFilter) {
     setFilter((current) => (current === next ? null : next));
@@ -74,24 +75,29 @@ export function ReportsPage() {
           />
         </Box>
       </Box>
-      <Box className="grid grid-cols-3 gap-x-[38px] max-[1099px]:grid-cols-2 max-[767px]:grid-cols-1">
-        {REPORT_COLUMNS.map((cat) => {
-          const items = columnReports(shown, cat);
-          return (
-            <Box key={cat} className="border-t border-line pt-1.5">
-              <Box className="flex items-center gap-[7px] px-0.5 pt-3 pb-2 font-display text-[13.5px] font-extrabold text-muted">
-                {COLUMN_ICON[cat]} {COLUMN_LABEL[cat]}
+      {searching && shown.length === 0 ? (
+        <Text className="px-0.5 py-2 text-[12.5px] text-muted">No matches</Text>
+      ) : (
+        <Box className="grid grid-cols-3 gap-x-[38px] max-[1099px]:grid-cols-2 max-[767px]:grid-cols-1">
+          {REPORT_COLUMNS.map((cat) => {
+            const items = columnReports(shown, cat);
+            if (searching && items.length === 0) return null;
+            return (
+              <Box key={cat} className="border-t border-line pt-1.5">
+                <Box className="flex items-center gap-[7px] px-0.5 pt-3 pb-2 font-display text-[13.5px] font-extrabold text-muted">
+                  {COLUMN_ICON[cat]} {COLUMN_LABEL[cat]}
+                </Box>
+                {items.map((report) => (
+                  <ReportCard key={report.id} report={report} />
+                ))}
+                {items.length === 0 ? (
+                  <Text className="px-0.5 py-2 text-[12.5px] text-muted">No matches</Text>
+                ) : null}
               </Box>
-              {items.map((report) => (
-                <ReportCard key={report.id} report={report} />
-              ))}
-              {items.length === 0 ? (
-                <Text className="px-0.5 py-2 text-[12.5px] text-muted">No matches</Text>
-              ) : null}
-            </Box>
-          );
-        })}
-      </Box>
+            );
+          })}
+        </Box>
+      )}
     </Box>
   );
 }

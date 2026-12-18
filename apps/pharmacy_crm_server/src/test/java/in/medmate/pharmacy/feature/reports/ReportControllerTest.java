@@ -26,7 +26,7 @@ class ReportControllerTest {
             true,
             ReportMoney.DISCLAIMER,
             "sales-summary",
-            "Sales Summary",
+            "Sales summary",
             "Sales dashboard & trends",
             LocalDate.of(2026, 11, 1),
             LocalDate.of(2026, 11, 30),
