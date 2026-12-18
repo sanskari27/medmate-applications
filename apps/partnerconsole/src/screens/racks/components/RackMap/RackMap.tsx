@@ -150,7 +150,7 @@ function ProductLine({
       className="h-auto w-full justify-start gap-[9px] rounded-none border-0 border-b border-line bg-transparent px-3.5 py-2 text-left font-normal shadow-none last:border-b-0"
       onClick={() => onProduct(product.productId)}
     >
-      <Text className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-ink">
+      <Text className="min-w-0 flex-1 text-[12.5px] font-bold break-words whitespace-normal text-ink">
         {product.name}
       </Text>
       <Text

@@ -256,7 +256,7 @@ export function InventoryPage() {
                       <Button
                         type="button"
                         variant="link"
-                        className="max-w-full truncate text-[13px] font-bold text-ink"
+                        className="h-auto min-w-0 w-full max-w-full justify-start text-left text-[13px] font-bold break-words whitespace-normal text-ink"
                         onClick={() => setSelected(product.productId)}
                       >
                         {product.name}

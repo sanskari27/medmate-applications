@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
 import type { CartLine, StockWarning } from "@/libs/utils/billingUtils/model";
+import { batchLabel } from "../../billingView";
 import { BillingCart, smallCell } from ".";
 
 const offer: Offer = {
@@ -111,6 +112,14 @@ describe("BillingCart", () => {
   it("prices a chosen batch, edits the row, and removes it", () => {
     expect(smallCell.startsWith("h-8")).toBe(true);
     const handlers = renderCart({ qtyDraft: { "line-1": "9" } });
+    expect(screen.getByText("med-a").parentElement?.className).toContain("whitespace-normal");
+    expect(screen.getByText("Batch").className).toContain("min-w-[280px]");
+    const batchSelect = screen.getByLabelText("Batch for Crocin Advance");
+    expect(batchSelect).toHaveProperty("title", batchLabel(product.batches[0]!));
+    expect(screen.getByRole("option", { name: batchLabel(product.batches[0]!) })).toHaveProperty(
+      "title",
+      batchLabel(product.batches[0]!),
+    );
     expect(screen.getByText("Amount").className).toContain("right-10");
     expect(
       screen.getByRole("button", { name: "Remove Crocin Advance" }).closest("td")?.className,

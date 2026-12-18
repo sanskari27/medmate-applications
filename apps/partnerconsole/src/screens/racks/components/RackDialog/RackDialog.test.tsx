@@ -69,6 +69,7 @@ describe("RackDialog", () => {
     fireEvent.change(search, { target: { value: "ghost" } });
     fireEvent.click(screen.getByRole("button", { name: /Ghost/ }));
     expect(onAdd).toHaveBeenCalledWith("ghost");
+    expect(screen.getByText(/Crocin/).className).toContain("whitespace-normal");
     fireEvent.click(screen.getByRole("button", { name: /Crocin/ }));
     expect(onProduct).toHaveBeenCalledWith("here");
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
