@@ -382,7 +382,9 @@ describe("SalesPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Return" }));
     fireEvent.click(screen.getByRole("dialog"));
     fireEvent.change(screen.getByLabelText("Return Crocin Advance"), { target: { value: "9" } });
-    expect(screen.getByText("Return qty is more than sold")).toBeTruthy();
+    expect(
+      screen.getByText("Return quantity cannot be more than what was sold on this bill."),
+    ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Return Crocin Advance"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
     expect(await screen.findByText("Return refused")).toBeTruthy();

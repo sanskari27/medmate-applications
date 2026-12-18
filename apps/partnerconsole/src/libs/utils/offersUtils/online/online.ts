@@ -72,43 +72,70 @@ export function onlineProblem(
   draft: OnlineDraft,
   creating: boolean,
 ): { id: string; message: string } | null {
-  if (!draft.code.trim()) return { id: "online-code", message: "Coupon code is required" };
-  if (!/^[A-Za-z0-9-]{4,20}$/.test(draft.code.trim())) {
-    return { id: "online-code", message: "Use 4–20 letters, numbers, or hyphens" };
+  if (!draft.code.trim()) {
+    return { id: "online-code", message: "Enter a coupon code customers can type at checkout." };
   }
-  if (!draft.title.trim()) return { id: "online-title", message: "Title is required" };
-  if (draft.title.trim().length > 80) return { id: "online-title", message: "Title is too long" };
+  if (!/^[A-Za-z0-9-]{4,20}$/.test(draft.code.trim())) {
+    return {
+      id: "online-code",
+      message: "Use 4–20 letters, numbers, or hyphens in the coupon code.",
+    };
+  }
+  if (!draft.title.trim()) {
+    return { id: "online-title", message: "Enter a title so customers can recognise this offer." };
+  }
+  if (draft.title.trim().length > 80) {
+    return { id: "online-title", message: "Shorten the title to 80 characters or fewer." };
+  }
   const discount = Number(draft.discountValue);
   if (!draft.discountValue.trim() || !Number.isFinite(discount) || discount <= 0) {
-    return { id: "online-discount", message: "Discount must be greater than zero" };
+    return { id: "online-discount", message: "Enter a discount greater than zero." };
   }
   if (draft.discountType === "pct" && discount > 100) {
-    return { id: "online-discount", message: "Percent discount cannot exceed 100" };
+    return {
+      id: "online-discount",
+      message: "Percent off cannot be more than 100. Enter 100 or less.",
+    };
   }
   if (draft.discountType === "pct" && draft.maxDiscount.trim() && !money(draft.maxDiscount)) {
-    return { id: "online-max", message: "Maximum discount must be greater than zero" };
+    return {
+      id: "online-max",
+      message: "Enter a maximum rupee discount greater than zero, or leave it blank.",
+    };
   }
   if (draft.minOrder.trim() && !money(draft.minOrder)) {
-    return { id: "online-min", message: "Minimum order must be greater than zero" };
+    return {
+      id: "online-min",
+      message: "Enter a minimum order amount greater than zero, or leave it blank.",
+    };
   }
   if (draft.maxRedemptions.trim() && countOrNull(draft.maxRedemptions) == null) {
-    return { id: "online-uses", message: "Use limit is invalid" };
+    return {
+      id: "online-uses",
+      message:
+        "Enter a whole number for how many times this coupon can be used, or leave it blank.",
+    };
   }
   if (draft.maxPerCustomer.trim() && countOrNull(draft.maxPerCustomer) == null) {
-    return { id: "online-per-customer", message: "Per-customer limit is invalid" };
+    return {
+      id: "online-per-customer",
+      message: "Enter a whole number for uses per customer, or leave it blank.",
+    };
   }
   if (draft.startsAt && Number.isNaN(new Date(draft.startsAt).getTime())) {
-    return { id: "online-starts", message: "Start is invalid" };
+    return { id: "online-starts", message: "Enter a valid start date and time." };
   }
   if (draft.endsAt && Number.isNaN(new Date(draft.endsAt).getTime())) {
-    return { id: "online-ends", message: "End is invalid" };
+    return { id: "online-ends", message: "Enter a valid end date and time." };
   }
   if (draft.startsAt && draft.endsAt && new Date(draft.endsAt) <= new Date(draft.startsAt)) {
-    return { id: "online-ends", message: "End must be after the start" };
+    return { id: "online-ends", message: "End the offer after it starts." };
   }
-  if (creating && !draft.banner) return { id: "online-banner", message: "Banner is required" };
+  if (creating && !draft.banner) {
+    return { id: "online-banner", message: "Add a banner image for this online offer." };
+  }
   if (draft.banner && !IMAGES.includes(draft.banner.type)) {
-    return { id: "online-banner", message: "Banner must be a JPEG, PNG, or WebP" };
+    return { id: "online-banner", message: "Use a JPEG, PNG, or WebP file for the banner." };
   }
   return null;
 }

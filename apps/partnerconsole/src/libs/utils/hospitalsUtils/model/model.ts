@@ -53,7 +53,9 @@ export function canCreateHospitals(
 }
 
 export function hospitalDraftProblem(draft: HospitalDraft): string | null {
-  if (!draft.name.trim()) return "Name is required";
-  if (!/^[6-9]\d{9}$/.test(draft.phone.replace(/\D/g, ""))) return "Enter a 10-digit phone";
+  if (!draft.name.trim()) return "Enter the hospital's name.";
+  if (!/^[6-9]\d{9}$/.test(draft.phone.replace(/\D/g, ""))) {
+    return "Enter a 10-digit Indian mobile number starting with 6–9.";
+  }
   return null;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { asyncView } from "@/libs/types/asyncState";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { loadDistributors, selectDistributors } from "@/store/slices/distributors";
@@ -365,7 +365,7 @@ export function PurchaseForm({
                         />
                       </td>
                       <td className={cell}>
-                        <Input
+                        <AmountInput
                           aria-label={`Quantity ${index + 1}`}
                           controlSize="sm"
                           inputMode="numeric"
@@ -374,7 +374,7 @@ export function PurchaseForm({
                         />
                       </td>
                       <td className={cell}>
-                        <Input
+                        <AmountInput
                           aria-label={`Free quantity ${index + 1}`}
                           controlSize="sm"
                           inputMode="numeric"
@@ -385,19 +385,17 @@ export function PurchaseForm({
                         />
                       </td>
                       <td className={cell}>
-                        <Input
+                        <AmountInput
                           aria-label={`Rate ${index + 1}`}
                           controlSize="sm"
-                          inputMode="decimal"
                           value={line.rate}
                           onChange={(event) => updateLine(line.key, { rate: event.target.value })}
                         />
                       </td>
                       <td className={cell}>
-                        <Input
+                        <AmountInput
                           aria-label={`MRP ${index + 1}`}
                           controlSize="sm"
-                          inputMode="decimal"
                           value={line.mrp}
                           onChange={(event) => updateLine(line.key, { mrp: event.target.value })}
                         />
@@ -432,7 +430,7 @@ export function PurchaseForm({
                         />
                       </td>
                       <td className={cell}>
-                        <Input
+                        <AmountInput
                           aria-label={`Tablets per strip ${index + 1}`}
                           controlSize="sm"
                           inputMode="numeric"

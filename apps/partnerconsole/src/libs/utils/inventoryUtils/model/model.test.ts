@@ -66,14 +66,16 @@ describe("inventory stock rules", () => {
     expect(hsnProblem("300490")).toBeNull();
     expect(hsnProblem("30049011")).toBeNull();
     expect(hsnProblem("")).toBeNull();
-    expect(hsnProblem("30049")).toBe("HSN must be 4, 6, or 8 digits");
-    expect(hsnProblem("3004901")).toBe("HSN must be 4, 6, or 8 digits");
+    expect(hsnProblem("30049")).toBe("Enter an HSN of 4, 6, or 8 digits, or leave it blank.");
+    expect(hsnProblem("3004901")).toBe("Enter an HSN of 4, 6, or 8 digits, or leave it blank.");
   });
 
   it("accepts an online price at or under the online MRP", () => {
     expect(onlinePriceProblem("120.00", "99")).toBeNull();
-    expect(onlinePriceProblem("90", "99")).toBe("Online price cannot exceed online MRP");
-    expect(onlinePriceProblem("", "10")).toBe("Online MRP is not valid");
+    expect(onlinePriceProblem("90", "99")).toBe(
+      "Online price cannot be higher than online MRP. Enter MRP or less.",
+    );
+    expect(onlinePriceProblem("", "10")).toBe("Enter a valid online MRP in rupees.");
     const row = inventoryCsv([
       product([{ batchNo: "B", expiry: "2027-03", qty: 1, rate: "10.00", mrp: "18.00" }], 20),
     ]);

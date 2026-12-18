@@ -157,7 +157,7 @@ describe("HospitalsPage", () => {
     fireEvent.click(dialog);
     expect(screen.getByRole("dialog", { name: "Add hospital" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Name is required")).toBeTruthy();
+    expect(screen.getByText("Enter the hospital's name.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Hospital" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "98ab86012345999" } });
     fireEvent.change(screen.getByLabelText("Person of contact"), { target: { value: "Neel" } });

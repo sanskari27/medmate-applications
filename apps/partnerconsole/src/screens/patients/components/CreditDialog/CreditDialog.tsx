@@ -3,7 +3,18 @@ import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { repayPatientRequest, selectPatientSave } from "@/store/slices/patients";
-import { Box, Button, CardLine, FitText, Heading, Input, Label, Stack, Text } from "@medmate/ui";
+import {
+  AmountInput,
+  Box,
+  Button,
+  CardLine,
+  FitText,
+  Heading,
+  Input,
+  Label,
+  Stack,
+  Text,
+} from "@medmate/ui";
 
 import { IconPhone, IconWhatsApp, IconX } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
@@ -161,10 +172,9 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
           <Box className="grid gap-3 sm:grid-cols-2">
             <Box className="flex flex-col gap-1.5">
               <Label htmlFor="repay-amount">Amount</Label>
-              <Input
+              <AmountInput
                 id="repay-amount"
                 aria-label="Repayment amount"
-                inputMode="decimal"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
               />

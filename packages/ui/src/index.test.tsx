@@ -10,6 +10,8 @@ import {
   FilterChip,
   FitText,
   Heading,
+  AmountInput,
+  amountShakeClass,
   Input,
   Label,
   LoadingState,
@@ -56,6 +58,8 @@ describe("public exports", () => {
     expect(FilterChip).toBeTypeOf("function");
     expect(FitText).toBeTypeOf("function");
     expect(Heading).toBeTypeOf("function");
+    expect(AmountInput).toBeTypeOf("function");
+    expect(amountShakeClass(true)).toContain("pd-shake-odd");
     expect(Input).toBeTypeOf("function");
     expect(Label).toBeTypeOf("function");
     expect(Modal).toBeTypeOf("function");

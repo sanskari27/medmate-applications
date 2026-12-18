@@ -58,14 +58,18 @@ DRS091817,MLB24D0650,2027-08,20,2,18.27,22.84,12,skip this
   it("rejects a sheet that is missing a required column", () => {
     const parsed = parsePurchaseCsv("Product Id,Notes\nDRS091817,hello\n");
     expect(parsed.lines).toEqual([]);
-    expect(parsed.issues).toEqual([{ line: 1, message: "The sample columns are required" }]);
+    expect(parsed.issues).toEqual([
+      { line: 1, message: "Use the sample CSV headers so each column can be read." },
+    ]);
   });
 
   it("rejects an empty sheet and each bad cell", () => {
     expect(parsePurchaseCsv("").issues).toEqual([
-      { line: 1, message: "The sample columns are required" },
+      { line: 1, message: "Use the sample CSV headers so each column can be read." },
     ]);
-    expect(parsePurchaseCsv("\n  \n").issues[0]?.message).toBe("The sample columns are required");
+    expect(parsePurchaseCsv("\n  \n").issues[0]?.message).toBe(
+      "Use the sample CSV headers so each column can be read.",
+    );
     const parsed = parsePurchaseCsv(
       `\uFEFFproduct_id,batch_no,qty,quantity,expiry,free,rate,mrp,gst\r
 \r
@@ -84,17 +88,17 @@ P
 `,
     );
     expect(parsed.issues.map((issue) => issue.message)).toEqual([
-      "Product is required",
-      "Batch number is required",
-      "Batch number is required",
-      "Expiry is not valid",
-      "Quantity must be a whole number",
-      "Quantity must be a whole number",
-      "Add at least one unit",
-      "Rate is not valid",
-      "MRP is not valid",
-      "GST percent is not recognised",
-      "Batch number is required",
+      "Enter a product ID for this row.",
+      "Enter a batch number of 40 characters or fewer.",
+      "Enter a batch number of 40 characters or fewer.",
+      "Enter expiry as YYYY-MM, such as 2027-06.",
+      "Enter qty and free as whole numbers.",
+      "Enter qty and free as whole numbers.",
+      "Enter at least one billed or free unit.",
+      "Enter a valid purchase rate in rupees.",
+      "Enter a valid MRP in rupees.",
+      "Enter a recognised GST percent, such as 5, 12, or 18.",
+      "Enter a batch number of 40 characters or fewer.",
     ]);
     expect(parsed.lines).toEqual([
       expect.objectContaining({ productId: "P", qty: 1, freeQty: 0, gst: "0" }),
@@ -134,7 +138,12 @@ P
 DR100,B1,2027-06,1,0,10,12,12,true,
 `);
     expect(loose.lines).toEqual([]);
-    expect(loose.issues).toEqual([{ line: 2, message: "Tablets per strip must be from 2 to 999" }]);
+    expect(loose.issues).toEqual([
+      {
+        line: 2,
+        message: "For loose stock, enter tablets per strip as a whole number from 2 to 999.",
+      },
+    ]);
     const packed =
       parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
 DR100,B1,2027-06,1,0,10,12,12,yes,10

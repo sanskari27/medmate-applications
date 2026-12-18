@@ -3,6 +3,7 @@ import {
   Button,
   FitText,
   Heading,
+  AmountInput,
   Input,
   Label,
   PhoneInput,
@@ -26,6 +27,8 @@ export function BillingSettlement({
   needsRx,
   discountType,
   discountValue,
+  discountFault,
+  discountError,
   cashReceived,
   totals,
   change,
@@ -57,6 +60,8 @@ export function BillingSettlement({
   needsRx: boolean;
   discountType: DiscountKind;
   discountValue: number;
+  discountFault?: { source: string; tick: number } | null;
+  discountError?: string | null;
   cashReceived: string;
   totals: BillTotals;
   change: number;
@@ -231,6 +236,8 @@ export function BillingSettlement({
                 aria-label="Extra discount"
                 value={discountType}
                 onChange={(event) => onDiscountType(event.target.value as DiscountKind)}
+                aria-invalid={discountFault ? true : undefined}
+                shakeOnError={discountFault ? discountFault.tick : false}
                 className="h-8 py-0 text-[13px]"
               >
                 <option value="none">None</option>
@@ -244,12 +251,13 @@ export function BillingSettlement({
               <Field
                 id="bill-extra-value"
                 label={discountType === "percent" ? "Percent" : "Rupees"}
+                error={discountFault ? (discountError ?? undefined) : undefined}
               >
-                <Input
+                <AmountInput
                   id="bill-extra-value"
-                  inputMode="decimal"
                   value={discountValue}
                   onChange={(event) => onDiscountValue(Number(event.target.value))}
+                  shakeOnError={discountFault ? discountFault.tick : false}
                   controlSize="sm"
                 />
               </Field>
@@ -257,9 +265,8 @@ export function BillingSettlement({
             {cost ? null : (
               <>
                 <Field id="cash-received" label="Cash received">
-                  <Input
+                  <AmountInput
                     id="cash-received"
-                    inputMode="decimal"
                     value={cashReceived}
                     placeholder="0.00"
                     onChange={(event) => onCash(event.target.value.replace(/[^\d.]/g, ""))}
@@ -391,11 +398,13 @@ function Field({
   id,
   label,
   className,
+  error,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
+  error?: string;
   children: ReactNode;
 }) {
   return (
@@ -404,6 +413,11 @@ function Field({
         {label}
       </Label>
       {children}
+      {error ? (
+        <Text variant="caption" className="text-rose" role="alert">
+          {error}
+        </Text>
+      ) : null}
     </Box>
   );
 }

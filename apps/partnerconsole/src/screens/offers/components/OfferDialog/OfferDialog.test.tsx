@@ -64,23 +64,25 @@ describe("OfferDialog", () => {
   it("explains each missing field, then launches a valid offer", async () => {
     const { onSave, onClose } = renderDialog({ error: "Could not save the offer" });
     expect(screen.getByText("Could not save the offer")).toBeTruthy();
-    expect(screen.getByText("Enter a coupon code")).toBeTruthy();
+    expect(screen.getByText("Enter a coupon code for this offer.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Launch offer" })).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("NAMMA25"), { target: { value: "save10" } });
-    expect(screen.getByText("Enter an offer title")).toBeTruthy();
+    expect(screen.getByText("Enter a title so staff can recognise this offer.")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("Monsoon Health Sale"), {
       target: { value: "Monsoon" },
     });
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "101" } });
-    expect(screen.getAllByText("Percent discount cannot exceed 100").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Percent off cannot be more than 100. Enter 100 or less.").length,
+    ).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Discount type"), { target: { value: "flat" } });
     expect(screen.getByText("Amount off (₹)")).toBeTruthy();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "x" } });
-    expect(screen.getByText("Complete all required fields")).toBeTruthy();
+    expect(screen.getByText("Fill in every required field before saving.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Discount type"), { target: { value: "pct" } });
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Applies to"), { target: { value: "product" } });
-    expect(screen.getByText("Select a product")).toBeTruthy();
+    expect(screen.getByText("Choose which product this offer applies to.")).toBeTruthy();
     const dialog = screen.getByRole("dialog", { name: "Create offer" });
     fireEvent.click(dialog);
     expect(onClose).not.toHaveBeenCalled();
@@ -149,7 +151,7 @@ describe("OfferDialog", () => {
           pending.push(resolve);
         }),
     );
-    expect(screen.queryByText("Enter a coupon code")).toBeNull();
+    expect(screen.queryByText("Enter a coupon code for this offer.")).toBeNull();
     expect(
       (screen.getByRole("button", { name: "Launch offer" }) as HTMLButtonElement).disabled,
     ).toBe(true);

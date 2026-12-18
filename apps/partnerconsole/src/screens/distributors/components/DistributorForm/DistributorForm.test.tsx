@@ -60,7 +60,7 @@ describe("DistributorForm", () => {
     const { onSave, onClose, dialog } = renderForm(null, open, { error: "Duplicate GSTIN" });
     expect(dialog.getByText("Duplicate GSTIN")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Add distributor" }));
-    expect(dialog.getByText("Name is required")).toBeTruthy();
+    expect(dialog.getByText("Enter the distributor's name.")).toBeTruthy();
     expect(scroll).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Add distributor" }));
     expect(scroll).toHaveBeenCalled();
@@ -78,7 +78,9 @@ describe("DistributorForm", () => {
     fireEvent.change(dialog.getByLabelText("Payment terms"), { target: { value: "Advance" } });
     fireEvent.change(dialog.getByLabelText("Outstanding payable"), { target: { value: "-1" } });
     fireEvent.click(dialog.getByRole("button", { name: "Add distributor" }));
-    expect(dialog.getAllByText("Name is too long").length).toBeGreaterThan(0);
+    expect(
+      dialog.getAllByText("Shorten the name to 120 characters or fewer.").length,
+    ).toBeGreaterThan(0);
     fireEvent.change(dialog.getByLabelText("Distributor / firm name"), {
       target: { value: "City Wholesale" },
     });

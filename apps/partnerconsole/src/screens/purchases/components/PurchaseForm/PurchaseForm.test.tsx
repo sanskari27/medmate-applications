@@ -146,7 +146,7 @@ describe("PurchaseForm", () => {
     });
     expect(screen.getByText("Row 2: Product was not found")).toBeTruthy();
     expect(screen.getByText("Could not save this purchase")).toBeTruthy();
-    expect(screen.getByText("Choose a distributor")).toBeTruthy();
+    expect(screen.getByText("Choose the distributor for this purchase.")).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Save purchase" }) as HTMLButtonElement).disabled,
     ).toBe(true);

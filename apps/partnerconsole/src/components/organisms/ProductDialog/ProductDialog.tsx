@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
@@ -307,9 +307,8 @@ export function ProductDialog({
                       >
                         <label className="flex flex-col gap-1 text-[12px] font-semibold text-muted">
                           Online MRP
-                          <Input
+                          <AmountInput
                             name="onlineMrp"
-                            inputMode="decimal"
                             autoComplete="off"
                             autoCorrect="off"
                             spellCheck={false}
@@ -325,9 +324,8 @@ export function ProductDialog({
                         </label>
                         <label className="flex flex-col gap-1 text-[12px] font-semibold text-muted">
                           Online price
-                          <Input
+                          <AmountInput
                             name="onlinePrice"
-                            inputMode="decimal"
                             autoComplete="off"
                             autoCorrect="off"
                             spellCheck={false}

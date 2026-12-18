@@ -378,16 +378,35 @@ describe("BillingPage", () => {
     });
     const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
     fireEvent.change(special, { target: { value: "150" } });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(screen.getByText("Staff can give up to 10% off. Enter 10 or less.")).toBeTruthy();
     expect(special.value).toBe("0");
-    fireEvent.change(special, { target: { value: "100" } });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
-    expect(special.value).toBe("0");
+    expect(special.getAttribute("aria-invalid")).toBe("true");
+    expect(special.className).toContain("pd-shake");
+    expect(screen.getByLabelText("Special discount for Crocin Advance").className).toContain(
+      "pd-shake",
+    );
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByRole("option", { name: /Crocin Advance/ })).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    expect(
+      screen.getByLabelText("Special value for Crocin Advance").getAttribute("aria-invalid"),
+    ).toBeNull();
+    fireEvent.change(screen.getByLabelText("Special value for Crocin Advance"), {
+      target: { value: "100" },
+    });
+    expect(screen.getByText("Staff can give up to 10% off. Enter 10 or less.")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement).value,
+    ).toBe("0");
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
     const percent = screen.getByLabelText("Percent") as HTMLInputElement;
     fireEvent.change(percent, { target: { value: "100" } });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(
+      screen.getAllByText("Staff can give up to 10% off. Enter 10 or less.").length,
+    ).toBeGreaterThan(0);
     expect(percent.value).toBe("0");
+    expect(percent.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText("Extra discount").className).toContain("pd-shake");
   });
 
   it("lets the owner discount past the staff cap and stops below cost", async () => {
@@ -402,10 +421,15 @@ describe("BillingPage", () => {
     const special = screen.getByLabelText("Special value for Crocin Advance") as HTMLInputElement;
     fireEvent.change(special, { target: { value: "20" } });
     expect(special.value).toBe("20");
-    expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
+    expect(screen.queryByText("Staff can give up to 10% off. Enter 10 or less.")).toBeNull();
     fireEvent.change(special, { target: { value: "100" } });
-    expect(screen.getByText("Discount is below cost")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "This discount would bring the selling price below cost. Enter a smaller amount.",
+      ),
+    ).toBeTruthy();
     expect(special.value).toBe("20");
+    expect(special.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("hides Charge without billing:create", async () => {
@@ -634,12 +658,15 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "LO" },
     });
+    expect(await screen.findByText(/Staff can give up to ₹/)).toBeTruthy();
+    expect(
+      screen.getByLabelText("Special value for Crocin Advance").getAttribute("aria-invalid"),
+    ).toBe("true");
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "..." } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "1000" } });
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
-    expect(await screen.findByText("Discount cannot exceed 10%")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
   });
 
@@ -695,6 +722,7 @@ describe("BillingPage", () => {
     );
     pending.release?.(json({ detail: "Counter is closed" }, 500));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Counter is closed");
+    expect(screen.getAllByText("Counter is closed").length).toBeGreaterThan(1);
   });
 
   it("restores matching ids and reports a line the shelf no longer has", async () => {
@@ -847,23 +875,25 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
       target: { value: "percent" },
     });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(screen.getByText("Staff can give up to 10% off. Enter 10 or less.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
       target: { value: "none" },
     });
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(
+      screen.getAllByText("Staff can give up to 10% off. Enter 10 or less.").length,
+    ).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "30" } });
-    expect(screen.queryByText("Discount cannot exceed 10%")).toBeNull();
+    expect(screen.queryByText("Staff can give up to 10% off. Enter 10 or less.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Remove Dolo" }));
     fireEvent.change(first, { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
-    expect(screen.getByText("Discount cannot exceed 10%")).toBeTruthy();
+    expect(screen.getAllByText(/Staff can give up to ₹/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Remove Crocin Advance" }));
     expect(document.activeElement).toBe(scan);

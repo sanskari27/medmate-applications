@@ -93,7 +93,7 @@ describe("PinSetupPage", () => {
     fireEvent.change(again, { target: { value: "1234" } });
     fireEvent.keyDown(again, { key: "Tab" });
     fireEvent.keyDown(again, { key: "Enter" });
-    expect(screen.getByText("Enter the 4-digit PIN")).toBeTruthy();
+    expect(screen.getByText("Enter your 4-digit PIN.")).toBeTruthy();
     vi.spyOn(pinSetupSchema, "safeParse").mockReturnValue({
       success: false,
       error: { issues: [{ path: ["pin"], message: "PIN only" }] },

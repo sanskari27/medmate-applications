@@ -1,6 +1,6 @@
 import type { ChangeEvent } from "react";
 import { useEffect, useState } from "react";
-import { Box, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/atoms/Icon";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useAppDispatch } from "@/store/hooks";
@@ -139,7 +139,7 @@ export function OfferDialog({
             </Box>
             <Box className="flex flex-col gap-1.5">
               <Label>{draft.type === "pct" ? "Percent off" : "Amount off (₹)"}</Label>
-              <Input
+              <AmountInput
                 type="number"
                 value={draft.value}
                 onChange={(event) => patch({ value: event.target.value })}

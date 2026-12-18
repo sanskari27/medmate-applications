@@ -24,10 +24,10 @@ describe("hospital access", () => {
 describe("hospitalDraftProblem", () => {
   it("requires a name and a 10-digit phone", () => {
     expect(hospitalDraftProblem({ name: "", phone: "9886012345", contactName: "" })).toBe(
-      "Name is required",
+      "Enter the hospital's name.",
     );
     expect(hospitalDraftProblem({ name: "City Clinic", phone: "98860", contactName: "" })).toBe(
-      "Enter a 10-digit phone",
+      "Enter a 10-digit Indian mobile number starting with 6–9.",
     );
     expect(
       hospitalDraftProblem({ name: "City Clinic", phone: "9886012345", contactName: "" }),

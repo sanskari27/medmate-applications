@@ -21,7 +21,7 @@ const session: Session = {
 };
 
 describe("main", () => {
-  it("renders the app and persists auth changes", async () => {
+  it("renders the app and persists auth changes", { timeout: 15_000 }, async () => {
     document.body.innerHTML = '<div id="root"></div>';
     vi.resetModules();
     await import("./main");
@@ -31,7 +31,7 @@ describe("main", () => {
     expect(sessionStorage.getItem("medmate.dispensary.session")).toContain("access");
     store.dispatch(sessionCleared());
     expect(sessionStorage.getItem("medmate.dispensary.session")).toBeNull();
-  }, 20000);
+  });
 
   it("throws when the root element is missing", async () => {
     document.body.innerHTML = "";

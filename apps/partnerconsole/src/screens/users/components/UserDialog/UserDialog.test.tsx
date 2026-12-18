@@ -34,7 +34,9 @@ describe("UserDialog", () => {
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9876543210" } });
     fireEvent.change(screen.getByLabelText("4-digit PIN"), { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: "Create user" }));
-    expect(screen.getAllByText("PIN must be 4 digits").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Enter a 4-digit PIN using numbers only.").length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("blocks a bad form, then saves and copies a pin", () => {
@@ -53,12 +55,16 @@ describe("UserDialog", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Create user" }));
-    expect(screen.getAllByText("Display name is required").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Enter a display name of 80 characters or fewer.").length,
+    ).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "A".repeat(81) } });
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "12345abc" } });
     fireEvent.change(screen.getByLabelText("4-digit PIN"), { target: { value: "12ab" } });
     fireEvent.click(screen.getByRole("button", { name: "Create user" }));
-    expect(screen.getAllByText("Display name is required").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Enter a display name of 80 characters or fewer.").length,
+    ).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "  Priya  " } });
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9876543210" } });

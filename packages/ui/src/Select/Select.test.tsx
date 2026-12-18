@@ -11,4 +11,14 @@ describe("Select", () => {
     );
     expect(screen.getByRole("combobox", { name: "Role" }).getAttribute("data-slot")).toBe("select");
   });
+
+  it("shakes when a refuse ticks", () => {
+    render(
+      <Select aria-label="Kind" shakeOnError={2}>
+        <option value="percent">%</option>
+      </Select>,
+    );
+    expect(screen.getByRole("combobox", { name: "Kind" }).className).toContain("pd-shake-even");
+    expect(screen.getByRole("combobox", { name: "Kind" }).className).toContain("focus:border-rose");
+  });
 });

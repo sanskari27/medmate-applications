@@ -23,17 +23,21 @@ function fileIssue(file: File | undefined, label: string, imageOnly: boolean) {
   if (!file) return null;
   const allowed = imageOnly ? IMAGE_TYPES : DOCUMENT_TYPES;
   if (!allowed.has(media(file.type))) {
-    return imageOnly ? `${label} must be an image` : `${label} must be an image or PDF`;
+    return imageOnly
+      ? `${label} must be a JPEG, PNG, or WebP image.`
+      : `${label} must be a JPEG, PNG, WebP, or PDF.`;
   }
   const max = imageOnly ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
-  if (file.size > max) return `${label} is too large`;
+  if (file.size > max) {
+    return imageOnly ? `${label} must be 2 MB or smaller.` : `${label} must be 5 MB or smaller.`;
+  }
   return null;
 }
 
 function requiredFile(draft: SetupDraft, slot: DocumentSlot, label: string, imageOnly = false) {
   const chosen = fileIssue(draft.files[slot], label, imageOnly);
   if (chosen) return chosen;
-  if (!hasDocument(draft, slot)) return `${label} is required`;
+  if (!hasDocument(draft, slot)) return `Add the ${label} to continue.`;
   return null;
 }
 
@@ -52,52 +56,68 @@ export function stepIssue(draft: SetupDraft, step: number) {
 }
 
 function pinIssue(draft: SetupDraft) {
-  if (draft.latitude == null || draft.longitude == null) return "Pin your pharmacy on the map";
+  if (draft.latitude == null || draft.longitude == null) {
+    return "Pin your pharmacy on the map so we can save its location.";
+  }
   if (!Number.isFinite(draft.latitude) || draft.latitude < -90 || draft.latitude > 90) {
-    return "Latitude is out of range";
+    return "Latitude must be between -90 and 90. Move the pin and try again.";
   }
   if (!Number.isFinite(draft.longitude) || draft.longitude < -180 || draft.longitude > 180) {
-    return "Longitude is out of range";
+    return "Longitude must be between -180 and 180. Move the pin and try again.";
   }
   return null;
 }
 
 function businessIssue(draft: SetupDraft) {
   if (draft.pharmacyType !== "pharmacy" && draft.pharmacyType !== "hospital") {
-    return "Pharmacy type is required";
+    return "Choose whether this is a pharmacy or a hospital pharmacy.";
   }
-  if (blank(draft.name) || draft.name.trim().length > 160) return "Pharmacy name is required";
-  if (draft.tagline.trim().length > 160) return "Tagline is too long";
+  if (blank(draft.name) || draft.name.trim().length > 160) {
+    return "Enter a pharmacy name of 160 characters or fewer.";
+  }
+  if (draft.tagline.trim().length > 160) return "Shorten the tagline to 160 characters or fewer.";
   for (const type of draft.businessTypes) {
-    if (!known(type, BUSINESS_TYPES)) return "Business type is not recognised";
+    if (!known(type, BUSINESS_TYPES)) return "Choose a business type from the list.";
   }
-  if (!known(draft.registrationType, REGISTRATION_TYPES)) return "Registration type is required";
-  if (!known(draft.industry, INDUSTRIES)) return "Industry is required";
+  if (!known(draft.registrationType, REGISTRATION_TYPES)) {
+    return "Choose a registration type from the list.";
+  }
+  if (!known(draft.industry, INDUSTRIES)) return "Choose an industry from the list.";
   if (blank(draft.email) || draft.email.trim().length > 160 || !EMAIL.test(draft.email.trim())) {
-    return "Email is required";
+    return "Enter a valid email address of 160 characters or fewer.";
   }
   return null;
 }
 
 function locationIssue(draft: SetupDraft) {
   if (blank(draft.address) || draft.address.trim().length > 300)
-    return "Billing address is required";
-  if (blank(draft.city) || draft.city.trim().length > 80) return "City is required";
-  if (!PINCODE.test(draft.pincode.trim())) return "Pincode is required";
-  if (!known(draft.state, REGIONS)) return "State is required";
+    return "Enter the billing address, up to 300 characters.";
+  if (blank(draft.city) || draft.city.trim().length > 80) {
+    return "Enter the city, up to 80 characters.";
+  }
+  if (!PINCODE.test(draft.pincode.trim())) {
+    return "Enter a 6-digit pincode that does not start with 0.";
+  }
+  if (!known(draft.state, REGIONS)) return "Choose a state from the list.";
   return null;
 }
 
 function licenceNumber(value: string, label: string) {
-  if (blank(value) || value.trim().length > 40) return `${label} number is required`;
+  if (blank(value) || value.trim().length > 40) {
+    return `Enter the ${label.toLowerCase()} number, up to 40 characters.`;
+  }
   return null;
 }
 
 function taxIssue(draft: SetupDraft) {
-  if (!GSTIN.test(draft.gstin.trim().toUpperCase())) return "Enter a valid GSTIN";
+  if (!GSTIN.test(draft.gstin.trim().toUpperCase())) {
+    return "Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5.";
+  }
   const gst = requiredFile(draft, "gst", "GST certificate");
   if (gst) return gst;
-  if (!PAN.test(draft.pan.trim().toUpperCase())) return "PAN number is required";
+  if (!PAN.test(draft.pan.trim().toUpperCase())) {
+    return "Enter a 10-character PAN, such as ABCDE1234F.";
+  }
   const pan = requiredFile(draft, "pan", "PAN card");
   if (pan) return pan;
   const drug = licenceNumber(draft.drugLicenceNo, "Drug licence");
@@ -115,15 +135,17 @@ function taxIssue(draft: SetupDraft) {
 
 function pharmacistIssue(draft: SetupDraft) {
   if (blank(draft.pharmacistName) || draft.pharmacistName.trim().length > 160) {
-    return "Registered pharmacist name is required";
+    return "Enter the registered pharmacist's name, up to 160 characters.";
   }
   return requiredFile(draft, "pharmacist-certificate", "Pharmacist certificate");
 }
 
 function invoiceIssue(draft: SetupDraft) {
-  if (!PREFIX.test(draft.invoicePrefix.trim())) return "Invoice prefix is required";
+  if (!PREFIX.test(draft.invoicePrefix.trim())) {
+    return "Enter an invoice prefix of 1–16 letters, numbers, or hyphens.";
+  }
   const signature = requiredFile(draft, "signature", "Signature", true);
   if (signature) return signature;
-  if (draft.terms.trim().length > 4000) return "Terms are too long";
+  if (draft.terms.trim().length > 4000) return "Shorten the terms to 4000 characters or fewer.";
   return fileIssue(draft.files.logo, "Logo", true);
 }

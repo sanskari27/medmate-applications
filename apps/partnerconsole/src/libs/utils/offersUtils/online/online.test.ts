@@ -3,9 +3,11 @@ import { blankOnlineDraft, onlineProblem, toOnlineFormData } from "./online";
 
 describe("online offers", () => {
   it("requires a code, a title, and a banner before a coupon can be created", () => {
-    expect(onlineProblem(blankOnlineDraft(), true)?.message).toBe("Coupon code is required");
+    expect(onlineProblem(blankOnlineDraft(), true)?.message).toBe(
+      "Enter a coupon code customers can type at checkout.",
+    );
     expect(onlineProblem({ ...blankOnlineDraft(), code: "AB" }, true)?.message).toBe(
-      "Use 4–20 letters, numbers, or hyphens",
+      "Use 4–20 letters, numbers, or hyphens in the coupon code.",
     );
     const titled = {
       ...blankOnlineDraft(),

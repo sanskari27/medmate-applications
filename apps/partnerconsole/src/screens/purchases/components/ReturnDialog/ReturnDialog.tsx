@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import { inr2, type PurchaseDocument, type PurchaseLine } from "@/libs/utils/purchasesUtils/model";
 
@@ -160,7 +160,7 @@ export function ReturnDialog({
                           </td>
                           <td className={cn(bodyCell, "text-right tabular-nums")}>{line.gst}%</td>
                           <td className={cn(bodyCell, "w-[96px]")}>
-                            <Input
+                            <AmountInput
                               aria-label={`Return billed ${line.name}`}
                               aria-invalid={row ? !row.ok : undefined}
                               controlSize="sm"
@@ -174,7 +174,7 @@ export function ReturnDialog({
                             />
                           </td>
                           <td className={cn(bodyCell, "w-[96px]")}>
-                            <Input
+                            <AmountInput
                               aria-label={`Return free ${line.name}`}
                               aria-invalid={row ? !row.ok : undefined}
                               controlSize="sm"

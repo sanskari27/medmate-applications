@@ -85,7 +85,7 @@ export function percentProblem(draft: OfferDraft): string | null {
   if (draft.type !== "pct") return null;
   const value = Number(draft.value);
   if (!Number.isFinite(value) || value <= 100) return null;
-  return "Percent discount cannot exceed 100";
+  return "Percent off cannot be more than 100. Enter 100 or less.";
 }
 
 export function draftIsValid(draft: OfferDraft): boolean {
@@ -97,13 +97,13 @@ export function draftIsValid(draft: OfferDraft): boolean {
 
 export function offerSaveHint(draft: OfferDraft): string | null {
   if (draftIsValid(draft)) return null;
-  if (!draft.code.trim()) return "Enter a coupon code";
-  if (!draft.title.trim()) return "Enter an offer title";
+  if (!draft.code.trim()) return "Enter a coupon code for this offer.";
+  if (!draft.title.trim()) return "Enter a title so staff can recognise this offer.";
   return (
     percentProblem(draft) ??
     (draft.scope === "product" && !draft.target.trim()
-      ? "Select a product"
-      : "Complete all required fields")
+      ? "Choose which product this offer applies to."
+      : "Fill in every required field before saving.")
   );
 }
 

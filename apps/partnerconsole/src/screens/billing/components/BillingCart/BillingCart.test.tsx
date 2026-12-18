@@ -51,6 +51,7 @@ function renderCart(
     qtyDraft: Record<string, string>;
     loading: boolean;
     notice: string | null;
+    discountFault: { source: string; tick: number } | null;
     stock: StockWarning | null;
     cost: boolean;
   }> = {},
@@ -73,6 +74,7 @@ function renderCart(
       units={overrides.lines ? overrides.lines.reduce((sum, item) => sum + item.qty, 0) : 2}
       loading={overrides.loading ?? false}
       notice={overrides.notice ?? null}
+      discountFault={overrides.discountFault}
       stock={overrides.stock ?? null}
       onSplit={onSplit}
       onChooseBatch={onChooseBatch}
@@ -140,6 +142,20 @@ describe("BillingCart", () => {
     expect(handlers.onDiscountValue).toHaveBeenCalledWith(line, 1);
     expect(handlers.onRemove).toHaveBeenCalledWith("line-1");
     cleanup();
+    renderCart({
+      discountFault: { source: "line-1", tick: 1 },
+      notice: "Staff can give up to 10% off. Enter 10 or less.",
+    });
+    expect(screen.getByLabelText("Special value for Crocin Advance").className).toContain(
+      "pd-shake-odd",
+    );
+    expect(screen.getByLabelText("Special value for Crocin Advance").className).toContain(
+      "focus:border-rose",
+    );
+    expect(screen.getByLabelText("Special discount for Crocin Advance").className).toContain(
+      "pd-shake-odd",
+    );
+    cleanup();
     const loose: InventoryProduct = {
       ...product,
       batches: [{ ...product.batches[0]!, sellLoose: true, unitsPerPack: 10, looseQty: 2 }],
@@ -201,8 +217,10 @@ describe("BillingCart", () => {
 
     renderCart({
       stock: { key: "line-1", message: "Only 5 in stock", lines: null },
+      notice: "Staff can give up to 10% off. Enter 10 or less.",
     });
     expect(screen.getByText("Only 5 in stock")).toBeTruthy();
+    expect(screen.getByText(/Staff can give up to 10%/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
   });
 });

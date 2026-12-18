@@ -11,10 +11,12 @@ describe("model", () => {
 
   it("names the first missing purchase field", () => {
     const empty = { distributorId: "", invoiceNo: "", invoiceDate: "", lines: [] };
-    expect(draftProblem(empty)).toBe("Choose a distributor");
-    expect(draftProblem({ ...empty, distributorId: "d" })).toBe("Enter invoice number");
+    expect(draftProblem(empty)).toBe("Choose the distributor for this purchase.");
+    expect(draftProblem({ ...empty, distributorId: "d" })).toBe(
+      "Enter the supplier invoice number.",
+    );
     expect(draftProblem({ ...empty, distributorId: "d", invoiceNo: "INV" })).toBe(
-      "Enter invoice date",
+      "Enter the invoice date as YYYY-MM-DD.",
     );
     expect(
       draftProblem({
@@ -23,6 +25,6 @@ describe("model", () => {
         invoiceNo: "INV",
         invoiceDate: "2026-01-15",
       }),
-    ).toBe("Add at least one complete line");
+    ).toBe("Add at least one complete line with product, batch, quantity, and prices.");
   });
 });

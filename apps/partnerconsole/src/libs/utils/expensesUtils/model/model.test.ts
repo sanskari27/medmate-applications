@@ -103,9 +103,11 @@ describe("expenseProblem", () => {
       gst: 0,
       note: "",
     };
-    expect(expenseProblem(draft)).toBe("Enter who was paid");
+    expect(expenseProblem(draft)).toBe("Enter who was paid, such as the vendor or landlord.");
     expect(canSaveExpense(draft)).toBe(false);
-    expect(expenseProblem({ ...draft, party: "Landlord" })).toBe("Enter amount");
+    expect(expenseProblem({ ...draft, party: "Landlord" })).toBe(
+      "Enter an amount greater than zero.",
+    );
     expect(canSaveExpense({ ...draft, party: "Landlord", amount: "10" })).toBe(true);
   });
 });

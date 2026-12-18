@@ -353,7 +353,9 @@ describe("InventoryPage", () => {
     fireEvent.change(screen.getByLabelText("Online MRP"), { target: { value: "90" } });
     fireEvent.change(screen.getByLabelText("Online price"), { target: { value: "99" } });
     fireEvent.blur(screen.getByLabelText("Online price"));
-    expect(screen.getByRole("alert").textContent).toBe("Online price cannot exceed online MRP");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Online price cannot be higher than online MRP. Enter MRP or less.",
+    );
     expect(
       (screen.getByRole("button", { name: "Save online price" }) as HTMLButtonElement).disabled,
     ).toBe(true);

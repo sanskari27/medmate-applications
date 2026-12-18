@@ -271,7 +271,7 @@ describe("access and leftover branches", () => {
         { 0: "  " },
         "0",
       ),
-    ).toMatch(/quantity/);
+    ).toMatch(/units to return/);
     expect(
       refundAmount(
         [

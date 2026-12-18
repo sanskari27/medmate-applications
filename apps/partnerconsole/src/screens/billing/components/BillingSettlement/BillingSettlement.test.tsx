@@ -27,12 +27,15 @@ function Harness({
   needsRx = false,
   chargeAllowed = true,
   ready = false,
-  chargeHint = "Enter patient name",
+  chargeHint = "Enter the patient's name.",
   charging = false,
   error = null as string | null,
   change = 0,
   balance = 50,
   cost = false,
+  startDiscount = "none" as DiscountKind,
+  discountFault = null as { source: string; tick: number } | null,
+  discountError = null as string | null,
 }: {
   needsRx?: boolean;
   chargeAllowed?: boolean;
@@ -43,13 +46,16 @@ function Harness({
   change?: number;
   balance?: number;
   cost?: boolean;
+  startDiscount?: DiscountKind;
+  discountFault?: { source: string; tick: number } | null;
+  discountError?: string | null;
 }) {
   const [name, setName] = useState("");
   const [hospitalId, setHospitalId] = useState("");
   const [phone, setPhone] = useState("");
   const [doctor, setDoctor] = useState("");
   const [rx, setRx] = useState("");
-  const [discountType, setDiscountType] = useState<DiscountKind>("none");
+  const [discountType, setDiscountType] = useState<DiscountKind>(startDiscount);
   const [discountValue, setDiscountValue] = useState(0);
   const [cash, setCash] = useState("");
   const [tender, setTender] = useState<Tender>("cash");
@@ -64,6 +70,8 @@ function Harness({
       needsRx={needsRx}
       discountType={discountType}
       discountValue={discountValue}
+      discountFault={discountFault}
+      discountError={discountError}
       cashReceived={cash}
       totals={totals}
       change={change}
@@ -135,7 +143,7 @@ describe("BillingSettlement", () => {
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "60a.50" } });
     expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("60.50");
-    expect(screen.getByText("Enter patient name")).toBeTruthy();
+    expect(screen.getByText("Enter the patient's name.")).toBeTruthy();
     expect(screen.getByText("-₹6.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
   });
@@ -174,5 +182,28 @@ describe("BillingSettlement", () => {
     expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");
     expect((screen.getByLabelText("Hospital") as HTMLSelectElement).className).toContain("w-full");
     expect(screen.getByLabelText("Hospital").closest("[class*='col-span-2']")).toBeTruthy();
+  });
+
+  it("marks an over-cap bill discount and shakes again on the next refuse", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <Harness startDiscount="percent" discountFault={{ source: "bill", tick: 1 }} />
+      </MemoryRouter>,
+    );
+    const percent = screen.getByLabelText("Percent");
+    expect(percent.getAttribute("aria-invalid")).toBe("true");
+    expect(percent.className).toContain("pd-shake-odd");
+    expect(screen.getByLabelText("Extra discount").className).toContain("pd-shake-odd");
+    rerender(
+      <MemoryRouter>
+        <Harness
+          startDiscount="percent"
+          discountFault={{ source: "bill", tick: 2 }}
+          discountError="Staff can give up to 10% off. Enter 10 or less."
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Percent").className).toContain("pd-shake-even");
+    expect(screen.getByText("Staff can give up to 10% off. Enter 10 or less.")).toBeTruthy();
   });
 });

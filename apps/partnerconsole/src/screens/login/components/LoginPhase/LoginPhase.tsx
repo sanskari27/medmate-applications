@@ -68,7 +68,9 @@ export function LoginPhase({
     if (!parsed.success) {
       setFault({
         field: "phone",
-        message: parsed.error.issues[0]?.message ?? "Enter a 10-digit mobile number",
+        message:
+          parsed.error.issues[0]?.message ??
+          "Enter a 10-digit mobile number, with no spaces or country code.",
       });
       return;
     }

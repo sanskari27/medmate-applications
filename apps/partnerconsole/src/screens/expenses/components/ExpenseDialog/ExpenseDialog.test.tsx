@@ -18,7 +18,7 @@ describe("ExpenseDialog", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Create expense" }));
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText("Enter who was paid")).toBeTruthy();
+    expect(screen.getByText("Enter who was paid, such as the vendor or landlord.")).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Create expense" }) as HTMLButtonElement).disabled,
     ).toBe(true);

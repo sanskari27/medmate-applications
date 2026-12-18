@@ -62,6 +62,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const [searching, setSearching] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [discountFault, setDiscountFault] = useState<{ source: string; tick: number } | null>(null);
   const [cashReceived, setCashReceived] = useState("");
   const [params] = useSearchParams();
   const [hospitalId, setHospitalId] = useState(params.get("hospital") ?? "");
@@ -144,6 +145,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     );
     if (!problem) return false;
     setNotice(problem);
+    setDiscountFault((current) => ({ source: line.key, tick: (current?.tick ?? 0) + 1 }));
     return true;
   }
 
@@ -158,6 +160,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     );
     if (!problem) return false;
     setNotice(problem);
+    setDiscountFault((current) => ({ source: "bill", tick: (current?.tick ?? 0) + 1 }));
     return true;
   }
 
@@ -186,12 +189,13 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       return;
     }
     const next = setQuantity(cart.lines, line.key, Number(digits));
-    const stored = next.find((item) => item.key === line.key)!.qty;
+    const stored = next.find((item) => item.key === line.key)!;
     setQtyDraft((current) => ({
       ...current,
-      [line.key]: String(stored),
+      [line.key]: String(stored.qty),
     }));
     dispatch(linesReplaced(next));
+    refuseLineDiscount(stored, stored.discountType, stored.discountValue);
   }
 
   function writeLoose(line: CartLine, raw: string) {
@@ -206,6 +210,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       batch?.unitsPerPack ?? 0,
     );
     dispatch(linesReplaced(next));
+    const stored = next.find((item) => item.key === line.key)!;
+    refuseLineDiscount(stored, stored.discountType, stored.discountValue);
   }
 
   function focusCell(key: string, col: string) {
@@ -271,6 +277,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       const productsFound = found.filter((item): item is InventoryProduct => item != null);
       if (productsFound.length > 0) setRestored((current) => mergeProducts(current, productsFound));
       if (productsFound.length < ids.length) {
+        setDiscountFault(null);
         setNotice("A saved item could not be restored. Search for it again, or remove the row.");
       }
       setRestoring(false);
@@ -357,6 +364,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
 
   function add(product: InventoryProduct) {
     const next = addProduct(cart.lines, product);
+    setDiscountFault(null);
     setNotice(next.error);
     if (next.lines !== cart.lines) {
       dispatch(linesReplaced(next.lines));
@@ -424,13 +432,19 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     if (event.key === "+" || event.key === "=") {
       event.preventDefault();
       clearQtyDraft(line.key);
-      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty + 1)));
+      const next = setQuantity(cart.lines, line.key, line.qty + 1);
+      dispatch(linesReplaced(next));
+      const stored = next.find((item) => item.key === line.key)!;
+      refuseLineDiscount(stored, stored.discountType, stored.discountValue);
       return;
     }
     if (event.key === "-" || event.key === "_") {
       event.preventDefault();
       clearQtyDraft(line.key);
-      dispatch(linesReplaced(setQuantity(cart.lines, line.key, line.qty - 1)));
+      const next = setQuantity(cart.lines, line.key, line.qty - 1);
+      dispatch(linesReplaced(next));
+      const stored = next.find((item) => item.key === line.key)!;
+      refuseLineDiscount(stored, stored.discountType, stored.discountValue);
       return;
     }
     if (event.key === "ArrowUp") {
@@ -481,7 +495,9 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       dispatch(billPosted(response.bill));
       setCashReceived("");
     } catch (error) {
-      dispatch(billFailed(problemMessage(error, "The bill could not be saved")));
+      const message = problemMessage(error, "The bill could not be saved");
+      dispatch(billFailed(message));
+      setNotice(message);
     }
   }
 
@@ -521,12 +537,16 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         units={totals.units}
         loading={searching || restoring}
         notice={notice}
+        discountFault={discountFault}
         stock={stock}
         onSplit={applySplit}
         onChooseBatch={(line, batchNo) => {
           const product = products.find((item) => item.productId === line.productId);
           if (!product) return;
-          dispatch(linesReplaced(chooseBatch(cart.lines, line.key, batchNo, product)));
+          const next = chooseBatch(cart.lines, line.key, batchNo, product);
+          dispatch(linesReplaced(next));
+          const stored = next.find((item) => item.key === line.key)!;
+          refuseLineDiscount(stored, stored.discountType, stored.discountValue);
         }}
         onQtyChange={writeQty}
         onQtyBlur={clearQtyDraft}
@@ -535,12 +555,14 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         onDiscountType={(line, type) => {
           if (refuseLineDiscount(line, type, line.discountValue)) return;
           setNotice(null);
+          setDiscountFault(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, type, line.discountValue)));
           if (type !== "none") focusCell(line.key, "special-value");
         }}
         onDiscountValue={(line, value) => {
           if (refuseLineDiscount(line, line.discountType, value)) return;
           setNotice(null);
+          setDiscountFault(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, line.discountType, value)));
         }}
         onRemove={removeLine}
@@ -554,6 +576,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         needsRx={needsRx}
         discountType={cart.discountType}
         discountValue={cart.discountValue}
+        discountFault={discountFault?.source === "bill" ? discountFault : null}
+        discountError={discountFault?.source === "bill" ? notice : null}
         cashReceived={cashReceived}
         totals={totals}
         change={change}
@@ -568,11 +592,13 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         onDiscountType={(type) => {
           if (refuseBillDiscount(type, cart.discountValue)) return;
           setNotice(null);
+          setDiscountFault(null);
           dispatch(discountSet(cleanDiscount(type, cart.discountValue)));
         }}
         onDiscountValue={(value) => {
           if (refuseBillDiscount(cart.discountType, value)) return;
           setNotice(null);
+          setDiscountFault(null);
           dispatch(discountSet(cleanDiscount(cart.discountType, value)));
         }}
         onCash={setCashReceived}

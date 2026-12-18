@@ -90,16 +90,20 @@ describe("sale return draft", () => {
       saleLine(),
       saleLine({ position: 1, qty: 1, unitPrice: null, returnedQty: null }),
     ];
-    expect(returnBlockReason(lines, {}, "0")).toBe("Enter a return quantity");
-    expect(returnBlockReason(lines, { 0: "9" }, "0")).toBe("Return qty is more than sold");
-    expect(returnBlockReason(lines, { 0: "2a" }, "0")).toBe("Return qty is more than sold");
+    expect(returnBlockReason(lines, {}, "0")).toBe("Enter how many units to return.");
+    expect(returnBlockReason(lines, { 0: "9" }, "0")).toBe(
+      "Return quantity cannot be more than what was sold on this bill.",
+    );
+    expect(returnBlockReason(lines, { 0: "2a" }, "0")).toBe(
+      "Return quantity cannot be more than what was sold on this bill.",
+    );
     expect(returnDraft(lines, { 0: "", 1: "0" }, "0").ready).toBe(false);
     const ready = returnDraft(lines, { 0: "1" }, "0.00");
     expect(ready.ready).toBe(true);
     expect(ready.amount).not.toBe("0.00");
     expect(returnBlockReason(lines, { 0: "1" }, "0")).toBeNull();
     expect(returnBlockReason([saleLine({ qty: 1, returnedQty: 2 })], {}, "0")).toBe(
-      "Enter a return quantity",
+      "Enter how many units to return.",
     );
   });
 

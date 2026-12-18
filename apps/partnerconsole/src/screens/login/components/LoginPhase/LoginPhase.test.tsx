@@ -98,7 +98,9 @@ describe("LoginPhase", () => {
     expect((phone as HTMLInputElement).value).toBe("98");
     fireEvent.keyDown(phone, { key: "Enter" });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(screen.queryByText("Enter a 10-digit mobile number")).toBeNull();
+    expect(
+      screen.queryByText("Enter a 10-digit mobile number, with no spaces or country code."),
+    ).toBeNull();
     fireEvent.change(phone, { target: { value: "98860123456" } });
     expect((phone as HTMLInputElement).value).toBe("9886012345");
     fireEvent.keyDown(phone, { key: "Enter" });
@@ -108,7 +110,9 @@ describe("LoginPhase", () => {
     expect(await screen.findByText("Could not send OTP")).toBeTruthy();
     authFlags.emptyIssue = true;
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(await screen.findByText("Enter a 10-digit mobile number")).toBeTruthy();
+    expect(
+      await screen.findByText("Enter a 10-digit mobile number, with no spaces or country code."),
+    ).toBeTruthy();
     authFlags.emptyIssue = false;
     fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
     expect(onRole).toHaveBeenCalledWith("staff");
