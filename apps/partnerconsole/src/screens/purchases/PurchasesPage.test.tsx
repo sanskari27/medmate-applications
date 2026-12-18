@@ -217,8 +217,8 @@ describe("PurchasesPage", () => {
     expect(screen.getByText("Total outstanding payable")).toBeTruthy();
     expect(screen.getByText("Returns this month")).toBeTruthy();
     expect(screen.getAllByText("₹21.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("1 bills")).toBeTruthy();
-    expect(screen.getByText("1 returns")).toBeTruthy();
+    expect(screen.getByText("1 bill")).toBeTruthy();
+    expect(screen.getByText("1 return")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More ways to add a purchase" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New purchase entry" }));
     expect(screen.getByRole("button", { name: "Upload CSV" })).toBeTruthy();

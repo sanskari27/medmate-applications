@@ -4,6 +4,7 @@ import { AmountInput, Box, Button, Heading, Input, Stack, Text } from "@medmate/
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
+import { displayDate } from "@/libs/utils/dateUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAuthState } from "@/store/slices/auth";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -498,7 +499,7 @@ export function ProductDialog({
                       <td className={cn(bodyCell, "font-semibold capitalize")}>{row.type}</td>
                       <td className={bodyCell}>{row.invoiceNo || "—"}</td>
                       <td className={cn(bodyCell, "whitespace-nowrap")}>
-                        {row.invoiceDate || "—"}
+                        {displayDate(row.invoiceDate)}
                       </td>
                       <td
                         className={cn(

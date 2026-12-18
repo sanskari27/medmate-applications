@@ -1,3 +1,8 @@
+import { displayDate } from "@/libs/utils/dateUtils";
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export const POSITIONS = [
   "Owner",
   "Manager",
@@ -363,10 +368,7 @@ export function employeeTenure(joinedOn: string, now: number): string {
 }
 
 export function formatDayText(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return displayDate(value);
 }
 
 export function idCardValidThrough(joinedOn: string): string {
@@ -374,10 +376,6 @@ export function idCardValidThrough(joinedOn: string): string {
   if (Number.isNaN(joined.getTime())) return "—";
   joined.setFullYear(joined.getFullYear() + 3);
   return joined.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
-}
-
-export function inr(amount: number): string {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
 }
 
 export function barPercent(count: number, max: number): number {

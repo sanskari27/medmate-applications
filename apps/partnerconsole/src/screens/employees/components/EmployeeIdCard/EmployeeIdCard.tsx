@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { Box, Button, Label, Stack, Text } from "@medmate/ui";
 import { useAppDispatch } from "@/store/hooks";
 import { loadEmployeeImage } from "@/store/slices/employees";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import {
   formatDayText,
   idCardValidThrough,
@@ -240,7 +241,10 @@ export function EmployeeIdCard({
                   </Text>
                   <Box className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-left">
                     <Fact label="ID" value={employee.id} mono />
-                    <Fact label="Phone" value={employee.phone || "—"} />
+                    <Fact
+                      label="Phone"
+                      value={employee.phone ? displayPhone(employee.phone) : "—"}
+                    />
                     <Fact label="Blood" value={employee.bloodGroup || "—"} />
                     <Fact label="Type" value={employee.employment} />
                   </Box>

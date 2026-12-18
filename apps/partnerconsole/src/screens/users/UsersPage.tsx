@@ -13,10 +13,10 @@ import {
   updateStaff,
 } from "@/store/slices/users";
 import { UserDialog } from "./components/UserDialog";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import {
   accessLabel,
   accessShortLabel,
-  nationalPhone,
   type StaffDraft,
   type StaffMember,
 } from "@/libs/utils/usersUtils/catalog";
@@ -121,7 +121,7 @@ export function UsersPage() {
                   <tr key={member.id} className="border-t border-line">
                     <td className="px-3.5 py-3 font-bold text-ink">{member.displayName}</td>
                     <td className="px-3.5 py-3">
-                      <Text className="text-ink-2">{nationalPhone(member.phone)}</Text>
+                      <Text className="text-ink-2">{displayPhone(member.phone)}</Text>
                       <Text className="text-[11px] text-muted">
                         {member.pinSet ? "PIN set" : "No PIN"}
                       </Text>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -119,7 +120,9 @@ export function OnlineOrderDetailPage() {
     );
   }
 
-  const phone = order.address?.receiverPhone ?? "Unknown";
+  const phone = order.address?.receiverPhone
+    ? displayPhone(order.address.receiverPhone)
+    : "Unknown";
   const name = order.address?.receiverName ?? null;
 
   return (
@@ -151,7 +154,7 @@ export function OnlineOrderDetailPage() {
               <Text className="text-[13.5px] font-bold text-ink">
                 {order.address.receiverName}
                 <Text as="span" className="ml-2 font-normal text-muted">
-                  {order.address.receiverPhone}
+                  {displayPhone(order.address.receiverPhone)}
                 </Text>
               </Text>
               <Text className="text-[13.5px] text-ink-2">

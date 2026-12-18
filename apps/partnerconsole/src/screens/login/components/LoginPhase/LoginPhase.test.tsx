@@ -124,6 +124,7 @@ describe("LoginPhase", () => {
       return json({});
     });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("We sent a 6-digit code to +91 98860 12345.")).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("6-digit OTP"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify & log in/ }));
     await waitFor(() => expect(store.getState().auth.session?.accessToken).toBe("access"));
@@ -138,6 +139,7 @@ describe("LoginPhase", () => {
     const view = renderPhase();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Signing in as +91 98860 12345.")).toBeTruthy();
     const pin = await screen.findByLabelText("4-digit PIN");
     fireEvent.keyDown(pin, { key: "Tab" });
     fireEvent.change(pin, { target: { value: "12ab" } });

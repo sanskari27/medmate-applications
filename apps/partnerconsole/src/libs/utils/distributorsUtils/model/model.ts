@@ -1,3 +1,8 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export const PAYMENT_TERMS = [
   "Advance",
   "On delivery",
@@ -306,26 +311,8 @@ export function outstandingTone(amount: number): string {
   return "text-dark";
 }
 
-export function inr(amount: number): string {
-  return (
-    "₹" +
-    amount.toLocaleString("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
-  );
-}
-
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return displayDateTime(value);
 }
 
 export function modeLabel(mode: string | null): string {

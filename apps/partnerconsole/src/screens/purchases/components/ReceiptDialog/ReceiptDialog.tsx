@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { displayDate } from "@/libs/utils/dateUtils";
 import {
   canReturn,
   formatWhen,
@@ -38,8 +39,8 @@ export function ReceiptDialog({
           </Button>
         </Stack>
         <Text className="mb-3 text-[12.5px] text-muted">
-          {typeLabel(document.type)} · Invoice {document.invoiceNo} · {document.invoiceDate} ·
-          Entered {formatWhen(document.recordedAt)}
+          {typeLabel(document.type)} · Invoice {document.invoiceNo} ·{" "}
+          {displayDate(document.invoiceDate)} · Entered {formatWhen(document.recordedAt)}
         </Text>
         <Box className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[13px]">

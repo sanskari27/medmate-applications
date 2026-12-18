@@ -123,7 +123,7 @@ describe("OnlineOrdersPage", () => {
       }),
     ]);
     expect(await screen.findByText("Ada")).toBeTruthy();
-    expect(screen.getByText("9999999999")).toBeTruthy();
+    expect(screen.getByText("+91 99999 99999")).toBeTruthy();
     expect(screen.getByText("Bea")).toBeTruthy();
     expect(screen.getByText("Unknown customer")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();

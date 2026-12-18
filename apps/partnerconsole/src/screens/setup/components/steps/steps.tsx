@@ -1,4 +1,5 @@
 import type { ChangeEvent } from "react";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { OpeningHoursFields, closedWeek } from "@/components/organisms/OpeningHours";
 import { PharmacyPin, addressFromPin } from "@/components/organisms/PharmacyPin";
 import { Box, Field, Heading, Input, Stack, Text } from "@medmate/ui";
@@ -142,7 +143,7 @@ export function BusinessStep({ draft, phone, onChange }: StepProps) {
           />
         </Field>
         <Field label="Phone *" className="col-span-full">
-          <Input value={phone} readOnly aria-readonly="true" className="bg-wash-2" />
+          <Input value={displayPhone(phone)} readOnly aria-readonly="true" className="bg-wash-2" />
           <Text className="text-xs text-muted">
             Login uses this number, so it cannot be changed.
           </Text>

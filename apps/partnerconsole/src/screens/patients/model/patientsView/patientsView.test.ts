@@ -42,7 +42,7 @@ describe("rupee", () => {
     expect(rupee(null)).toBe("—");
     expect(rupee(undefined)).toBe("—");
     expect(rupee("")).toBe("—");
-    expect(rupee("nope")).toBe("₹nope");
+    expect(rupee("nope")).toBe("₹0.00");
   });
 });
 

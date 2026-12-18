@@ -1,3 +1,7 @@
+import { inr as formatInr } from "@/libs/utils/moneyUtils";
+
+export const inr = formatInr;
+
 export type PaymentMode = "cash" | "upi" | "card" | "cod";
 
 export type ExpenseRow = {
@@ -114,15 +118,6 @@ export function expenseDate(iso: string) {
     year: "numeric",
     timeZone: "UTC",
   });
-}
-
-export function inr(amount: string) {
-  const negative = amount.startsWith("-");
-  const body = (Math.abs(toPaise(amount)) / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return negative ? `-₹${body}` : `₹${body}`;
 }
 
 export function expenseRange(preset: ExpensePreset, today: string, customFrom = "", customTo = "") {

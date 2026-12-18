@@ -144,6 +144,6 @@ describe("CreditDialog", () => {
     );
     expect(screen.getByText("No activity.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();
-    expect(screen.getByText("₹nope")).toBeTruthy();
+    expect(screen.getAllByText("₹0.00").length).toBeGreaterThan(0);
   });
 });

@@ -1,3 +1,6 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+import { inr } from "@/libs/utils/moneyUtils";
+
 export function canOpenOnlineOrders(
   role: string | null | undefined,
   permissions: string[] | undefined,
@@ -56,17 +59,13 @@ export function paymentLabel(value: string): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function money(value: string | null | undefined): string {
   if (!value) return "—";
-  return `₹${value}`;
+  return inr(value);
 }
 
 /** Visible order reference: the first six characters, shared with customer and rider. */

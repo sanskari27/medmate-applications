@@ -10,6 +10,8 @@ import {
   type HospitalDraft,
   type HospitalRow,
 } from "@/libs/utils/hospitalsUtils/model";
+import { inr } from "@/libs/utils/moneyUtils";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -107,10 +109,10 @@ export function HospitalsPage() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="border-t border-line px-3.5 py-2.5 font-semibold">{row.name}</td>
-                  <td className="border-t border-line px-3.5 py-2.5">{row.phone}</td>
+                  <td className="border-t border-line px-3.5 py-2.5">{displayPhone(row.phone)}</td>
                   <td className="border-t border-line px-3.5 py-2.5">{row.contactName}</td>
                   <td className="border-t border-line px-3.5 py-2.5 text-right whitespace-nowrap tabular-nums">
-                    ₹{row.outstanding}
+                    {inr(row.outstanding)}
                   </td>
                   <td className="border-t border-line px-3.5 py-2.5 text-right">
                     <Stack direction="row" gap={1} justify="end">
@@ -317,9 +319,9 @@ function Ledger({
         <Stack className="gap-1 border-b border-line px-5 py-4">
           <Heading level={3}>{hospital?.name ?? "Hospital"}</Heading>
           <Text className="text-[12.5px] text-muted">
-            {hospital ? `${hospital.phone} · ${hospital.contactName}` : "Loading"}
+            {hospital ? `${displayPhone(hospital.phone)} · ${hospital.contactName}` : "Loading"}
           </Text>
-          <Text className="font-bold">Outstanding ₹{hospital?.outstanding ?? "0.00"}</Text>
+          <Text className="font-bold">Outstanding {inr(hospital?.outstanding ?? "0.00")}</Text>
         </Stack>
         <Box className="min-h-0 flex-1 overflow-y-auto p-5">
           {detail.isLoading ? <LoadingState label="Loading ledger" /> : null}
@@ -331,7 +333,7 @@ function Ledger({
                   {txn.number}
                   {txn.note ? ` · ${txn.note}` : ""}
                 </Text>
-                <Text className="text-[13px] font-bold tabular-nums">₹{txn.amount}</Text>
+                <Text className="text-[13px] font-bold tabular-nums">{inr(txn.amount)}</Text>
               </Stack>
             ))}
           </Stack>

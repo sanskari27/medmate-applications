@@ -213,7 +213,7 @@ describe("HospitalsPage", () => {
     renderPage(["hospitals:read"]);
     fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
     expect(screen.queryByRole("button", { name: "Edit City Hospital" })).toBeNull();
-    expect(await screen.findByText(/9886012345 · Neel/)).toBeTruthy();
+    expect(await screen.findByText(/98860 12345 · Neel/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

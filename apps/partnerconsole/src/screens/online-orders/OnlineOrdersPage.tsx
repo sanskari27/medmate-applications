@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Box, Button, Stack, Text } from "@medmate/ui";
 import { IconTruck } from "@/components/atoms/Icon";
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import {
   deliveryLabel,
@@ -38,7 +39,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function customerLabel(row: OnlineOrder) {
-  return row.address?.receiverPhone ?? "Unknown customer";
+  return row.address?.receiverPhone ? displayPhone(row.address.receiverPhone) : "Unknown customer";
 }
 
 function customerName(row: OnlineOrder) {

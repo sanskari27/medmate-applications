@@ -16,6 +16,7 @@ import {
   Text,
 } from "@medmate/ui";
 
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { IconPhone, IconWhatsApp, IconX } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import type { PatientDetail } from "@/libs/utils/patientsUtils/model";
@@ -69,7 +70,7 @@ export function CreditDialog({
             </Heading>
             <Text as="span" className="mt-[3px] flex items-center gap-1.5 text-[12.5px] text-muted">
               <IconPhone size={11} />
-              {patient.phone}
+              {displayPhone(patient.phone)}
             </Text>
           </Box>
           <Button

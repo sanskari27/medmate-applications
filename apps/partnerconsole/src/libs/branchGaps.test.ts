@@ -752,7 +752,7 @@ describe("remaining model branches", () => {
       creditOutstanding: "0",
       daysSince: 1,
     };
-    expect(rupee("nope")).toBe("₹nope");
+    expect(rupee("nope")).toBe("₹0.00");
     for (const segment of [
       "high-value",
       "lapsed",
@@ -792,7 +792,7 @@ describe("remaining model branches", () => {
     expect(orderWhen("2026-06-01T04:30:00Z")).toBeTruthy();
     expect(orderMoney(null)).toBe("—");
     expect(orderMoney("")).toBe("—");
-    expect(orderMoney("10")).toBe("₹10");
+    expect(orderMoney("10")).toBe("₹10.00");
   });
 });
 

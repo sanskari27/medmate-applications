@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { Box, Button, CardLine, FitText, Heading, Input, Select, Stack, Text } from "@medmate/ui";
 
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -267,7 +268,7 @@ export function EmployeesPage() {
                       </Text>
                     ) : null}
                   </td>
-                  <td className="px-3.5 py-[11px]">{employee.phone}</td>
+                  <td className="px-3.5 py-[11px]">{displayPhone(employee.phone)}</td>
                   <td className="px-3.5 py-[11px]">
                     {formatDayText(employee.joinedOn || "")}
                     <Text variant="caption">{employeeTenure(employee.joinedOn || "", now)}</Text>

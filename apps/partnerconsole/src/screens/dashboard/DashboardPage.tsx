@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Box, Button, Heading, Text } from "@medmate/ui";
+import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { asyncView } from "@/libs/types/asyncState";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -119,7 +120,7 @@ export function DashboardPage() {
         <Stat
           label="Sales"
           value={inr(view.window.sales.inclusive)}
-          hint={`${view.window.sales.qty} units`}
+          hint={countLabel(view.window.sales.qty, "unit")}
           series={salesSeries}
         />
         <Stat
@@ -136,7 +137,7 @@ export function DashboardPage() {
         <Stat
           label="Purchases"
           value={inr(view.window.purchases.total)}
-          hint={`${view.window.purchases.qty} units`}
+          hint={countLabel(view.window.purchases.qty, "unit")}
           series={purchaseSeries}
         />
         <Stat
@@ -144,7 +145,11 @@ export function DashboardPage() {
           value={inr(view.window.sales.tax)}
           hint={inr(view.window.sales.taxable)}
         />
-        <Stat label="COGS" value={inr(view.window.sales.cogs)} hint={`${billCount} bills`} />
+        <Stat
+          label="COGS"
+          value={inr(view.window.sales.cogs)}
+          hint={countLabel(billCount, "bill")}
+        />
         <Stat label="Cash share" value={percent(cashShare)} hint={inr(cashTotal)} />
         <Stat
           label="Returns"
@@ -207,7 +212,9 @@ export function DashboardPage() {
                   pct={(moneyNumber(seller.amount) / sellerMax) * 100}
                   color="var(--color-mid)"
                 />
-                <Text className="-mt-2 mb-2 text-[12px] text-muted">{seller.qty} units</Text>
+                <Text className="-mt-2 mb-2 text-[12px] text-muted">
+                  {countLabel(seller.qty, "unit")}
+                </Text>
               </Box>
             ))
           )}
@@ -219,7 +226,7 @@ export function DashboardPage() {
           <Mini
             label="Sales"
             value={inr(view.today.sales.inclusive)}
-            hint={`${view.today.sales.qty} units`}
+            hint={countLabel(view.today.sales.qty, "unit")}
           />
           <Mini label="Purchases" value={inr(view.today.purchases.total)} />
           <Mini label="Expenses" value={inr(view.today.expenses)} />

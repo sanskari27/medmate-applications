@@ -1,4 +1,5 @@
 import { displayDate } from "@/libs/utils/dateUtils";
+import { inr } from "@/libs/utils/moneyUtils";
 
 export type SaleChannel = "counter" | "online";
 
@@ -159,13 +160,8 @@ function digits(value: string) {
   return value.replace(/\D/g, "");
 }
 
-export function inr2(amount: string) {
-  const negative = amount.startsWith("-");
-  const body = (Math.abs(toPaise(amount)) / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return negative ? `-₹${body}` : `₹${body}`;
+export function inr2(amount: string | number) {
+  return inr(amount);
 }
 
 export function saleDate(iso: string) {

@@ -1,3 +1,4 @@
+import { displayPhone } from "@/libs/utils/phoneUtils";
 import { PharmacyPin, addressFromPin } from "@/components/organisms/PharmacyPin";
 import { Field, Input, Stack } from "@medmate/ui";
 import type { ProfileDocument, ProfileForm } from "@/libs/utils/profileUtils/model";
@@ -74,7 +75,7 @@ export function BusinessCard({
         >
           <Input
             id="profile-phone"
-            value={phone}
+            value={phone.trim() ? displayPhone(phone) : ""}
             readOnly
             aria-readonly="true"
             className="bg-wash-2"

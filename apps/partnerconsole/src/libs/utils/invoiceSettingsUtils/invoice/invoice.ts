@@ -1,3 +1,6 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+import { inr } from "@/libs/utils/moneyUtils";
+
 export type InvoiceLine = {
   name: string;
   hsn: string;
@@ -141,19 +144,13 @@ export function onlineAdjustments(
 }
 
 export function formatInr(value: number) {
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  return inr(value);
 }
 
 export function formatInr2(value: number) {
-  return `₹${value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return inr(value);
 }
 
 export function formatWhen(timestamp: number) {
-  return new Date(timestamp).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return displayDateTime(timestamp);
 }

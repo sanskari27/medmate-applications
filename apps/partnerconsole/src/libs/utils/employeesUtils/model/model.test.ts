@@ -235,7 +235,7 @@ describe("employee model", () => {
       ]),
     ).toContain("Bob ");
     expect(employeesCsv([employee({ emergencyName: null })])).not.toContain("Bob");
-    expect(inr(25000)).toBe("₹25,000");
+    expect(inr(25000)).toBe("₹25,000.00");
     expect(barPercent(1, 0)).toBe(0);
     expect(barPercent(1, 4)).toBe(25);
   });
