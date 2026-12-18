@@ -313,37 +313,37 @@ public final class ReportMoney {
 
   private static Map<String, Meta> catalog() {
     Map<String, Meta> rows = new LinkedHashMap<>();
-    add(rows, "gstr1", "GSTR-1 (Sales)", "Outward supplies by HSN, slab-wise", false);
-    add(rows, "gstr2", "GSTR-2 (Purchase)", "Inward supplies, slab-wise", false);
+    add(rows, "gstr1", "GSTR-1 (sales)", "Outward supplies by HSN, slab-wise", false);
+    add(rows, "gstr2", "GSTR-2 (purchase)", "Inward supplies, slab-wise", false);
     add(rows, "gstr3b", "GSTR-3B", "Output vs input — net GST", false);
-    add(rows, "pnl", "Profit And Loss Report", "Income, COGS & gross profit", false);
-    add(rows, "sales-summary", "Sales Summary", "Sales dashboard & trends", false);
-    add(rows, "audit-trail", "Audit Trail", "Every document, time-stamped", false);
-    add(rows, "bill-wise-profit", "Bill Wise Profit", "Profit & margin per invoice", false);
-    add(rows, "cash-bank", "Cash and Bank Report (All Payments)", "Collections by mode", false);
+    add(rows, "pnl", "Profit and loss report", "Income, COGS & gross profit", false);
+    add(rows, "sales-summary", "Sales summary", "Sales dashboard & trends", false);
+    add(rows, "audit-trail", "Audit trail", "Every document, time-stamped", false);
+    add(rows, "bill-wise-profit", "Bill wise profit", "Profit & margin per invoice", false);
+    add(rows, "cash-bank", "Cash and bank report (all payments)", "Collections by mode", false);
     add(rows, "daybook", "Daybook", "Net sales vs purchases per day", false);
-    add(rows, "expense-category", "Expense Category Report", "Expenses grouped by head", false);
-    add(rows, "expense-transaction", "Expense Transaction Report", "Every expense entry", false);
-    add(rows, "purchase-summary", "Purchase Summary", "GRN-wise inward purchases", false);
-    add(rows, "item-by-party", "Item Report By Party", "Who bought each item", false);
-    add(rows, "party-by-item", "Party Report By Item", "What each party bought", false);
+    add(rows, "expense-category", "Expense category report", "Expenses grouped by head", false);
+    add(rows, "expense-transaction", "Expense transaction report", "Every expense entry", false);
+    add(rows, "purchase-summary", "Purchase summary", "GRN-wise inward purchases", false);
+    add(rows, "item-by-party", "Item report by party", "Who bought each item", false);
+    add(rows, "party-by-item", "Party report by item", "What each party bought", false);
     add(
         rows,
         "item-sales-purchase",
-        "Item Sales and Purchase Summary",
+        "Item sales and purchase summary",
         "Sold vs purchased per item",
         false);
-    add(rows, "low-stock", "Low Stock Summary", "Items at/under reorder level", true);
-    add(rows, "rate-list", "Rate List", "MRP & sale price per item", true);
-    add(rows, "stock-detail", "Stock Detail Report", "Batch-wise stock & expiry", true);
-    add(rows, "stock-summary", "Stock Summary", "Stock & value per item", true);
-    add(rows, "receivable-ageing", "Receivable Ageing Report", "Outstanding by age bucket", true);
-    add(rows, "party-ledger", "Party Statement (Ledger)", "Billed, paid & outstanding", false);
-    add(rows, "party-outstanding", "Party Wise Outstanding", "Dues per party", true);
+    add(rows, "low-stock", "Low stock summary", "Items at/under reorder level", true);
+    add(rows, "rate-list", "Rate list", "MRP & sale price per item", true);
+    add(rows, "stock-detail", "Stock detail report", "Batch-wise stock & expiry", true);
+    add(rows, "stock-summary", "Stock summary", "Stock & value per item", true);
+    add(rows, "receivable-ageing", "Receivable ageing report", "Outstanding by age bucket", true);
+    add(rows, "party-ledger", "Party statement (ledger)", "Billed, paid & outstanding", false);
+    add(rows, "party-outstanding", "Party wise outstanding", "Dues per party", true);
     add(
         rows,
         "sales-category-wise",
-        "Sales Summary - Category Wise",
+        "Sales summary - category wise",
         "Sales grouped by category",
         false);
     return Map.copyOf(rows);

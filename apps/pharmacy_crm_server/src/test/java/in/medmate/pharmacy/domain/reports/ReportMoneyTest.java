@@ -22,7 +22,7 @@ class ReportMoneyTest {
   void saleSlabsBackOutGstAndSgstKeepsTheOddPaise() {
     new ReportMoney();
     assertThat(ReportMoney.meta("balance-sheet")).isNull();
-    assertThat(ReportMoney.meta("gstr1").name()).isEqualTo("GSTR-1 (Sales)");
+    assertThat(ReportMoney.meta("gstr1").name()).isEqualTo("GSTR-1 (sales)");
     assertThat(ReportMoney.meta("gstr3b").name()).isEqualTo("GSTR-3B");
     assertThat(ReportMoney.meta("low-stock").snapshot()).isTrue();
     assertThat(ReportMoney.meta("party-ledger").snapshot()).isFalse();

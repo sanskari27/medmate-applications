@@ -14,33 +14,33 @@ function ids(filter: ReportFilter | null, query = "") {
 describe("report catalog", () => {
   it("lists the pharmacy names and keeps favourites in their own column", () => {
     expect(REPORT_CATALOG.map((report) => report.name)).toEqual([
-      "GSTR-1 (Sales)",
-      "Profit And Loss Report",
-      "Sales Summary",
-      "GSTR-2 (Purchase)",
+      "GSTR-1 (sales)",
+      "Profit and loss report",
+      "Sales summary",
+      "GSTR-2 (purchase)",
       "GSTR-3B",
-      "Audit Trail",
-      "Bill Wise Profit",
-      "Cash and Bank Report (All Payments)",
+      "Audit trail",
+      "Bill wise profit",
+      "Cash and bank report (all payments)",
       "Daybook",
-      "Expense Category Report",
-      "Expense Transaction Report",
-      "Purchase Summary",
-      "Item Report By Party",
-      "Item Sales and Purchase Summary",
-      "Low Stock Summary",
-      "Rate List",
-      "Stock Detail Report",
-      "Stock Summary",
-      "Receivable Ageing Report",
-      "Party Report By Item",
-      "Party Statement (Ledger)",
-      "Party Wise Outstanding",
-      "Sales Summary - Category Wise",
+      "Expense category report",
+      "Expense transaction report",
+      "Purchase summary",
+      "Item report by party",
+      "Item sales and purchase summary",
+      "Low stock summary",
+      "Rate list",
+      "Stock detail report",
+      "Stock summary",
+      "Receivable ageing report",
+      "Party report by item",
+      "Party statement (ledger)",
+      "Party wise outstanding",
+      "Sales summary - category wise",
     ]);
     expect(REPORT_COLUMNS).toEqual(["favourite", "gst", "transaction", "item", "party"]);
     const favourite = columnReports(REPORT_CATALOG, "favourite").map((report) => report.name);
-    expect(favourite).toEqual(["GSTR-1 (Sales)", "Profit And Loss Report", "Sales Summary"]);
+    expect(favourite).toEqual(["GSTR-1 (sales)", "Profit and loss report", "Sales summary"]);
     expect(columnReports(REPORT_CATALOG, "gst").map((report) => report.id)).not.toContain("gstr1");
   });
 

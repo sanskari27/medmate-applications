@@ -397,7 +397,7 @@ class ReportWorksheetsTest {
             true,
             "These figures are a management worksheet, not a filed return.",
             "gstr1",
-            "GSTR-1 (Sales)",
+            "GSTR-1 (sales)",
             "Outward supplies by HSN, slab-wise",
             FROM,
             TO,
