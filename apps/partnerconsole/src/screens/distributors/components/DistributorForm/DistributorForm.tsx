@@ -4,6 +4,7 @@ import {
   Button,
   Field,
   Heading,
+  AmountInput,
   Input,
   PhoneInput,
   phoneDigits,
@@ -207,9 +208,8 @@ export function DistributorForm({
                 </select>
               </Field>
               <Field label="Outstanding payable (₹)" error={errors.openingBalance}>
-                <Input
+                <AmountInput
                   aria-label="Outstanding payable"
-                  type="number"
                   min={0}
                   value={form.openingBalance}
                   disabled={locked || balanceLocked}

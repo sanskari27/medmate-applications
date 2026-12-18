@@ -236,7 +236,9 @@ NOPE,B2,2027-06,1,0,5,10,99
     fireEvent.change(screen.getByLabelText("Purchase CSV"), {
       target: { files: [new File([csv], "bill.csv", { type: "text/csv" })] },
     });
-    expect(await screen.findByText("Row 3: GST percent is not recognised")).toBeTruthy();
+    expect(
+      await screen.findByText("Row 3: Enter a recognised GST percent, such as 5, 12, or 18."),
+    ).toBeTruthy();
     expect(screen.getByDisplayValue("Crocin Advance")).toBeTruthy();
     expect(screen.queryByDisplayValue("NOPE")).toBeNull();
   });

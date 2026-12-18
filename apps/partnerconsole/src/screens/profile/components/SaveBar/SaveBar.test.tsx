@@ -23,12 +23,14 @@ describe("SaveBar", () => {
     render(
       <SaveBar
         dirty
-        problem="PAN number is required"
+        problem="Enter a 10-character PAN, such as ABCDE1234F."
         onSave={onSave}
         onDiscard={() => undefined}
       />,
     );
-    expect(screen.getByRole("alert").textContent).toBe("PAN number is required");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a 10-character PAN, such as ABCDE1234F.",
+    );
     expect(
       (screen.getByRole("button", { name: /Save changes/ }) as HTMLButtonElement).disabled,
     ).toBe(true);

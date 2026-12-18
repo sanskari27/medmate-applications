@@ -219,7 +219,9 @@ describe("SetupWizard", () => {
     expect(screen.queryByText(/rejected this application/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByText("Pharmacy type is required")).toBeTruthy();
+    expect(
+      screen.getByText("Choose whether this is a pharmacy or a hospital pharmacy."),
+    ).toBeTruthy();
 
     let release: (value: string | null) => void = () => undefined;
     const onSubmit = vi.fn(

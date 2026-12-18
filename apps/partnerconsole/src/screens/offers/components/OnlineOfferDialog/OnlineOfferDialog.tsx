@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { apiFileUrl } from "@/config/env";
-import { Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
+import { AmountInput, Button, Heading, Input, Label, Stack, Text } from "@medmate/ui";
 import { IconX } from "@/components/atoms/Icon";
 import {
   blankOnlineDraft,
@@ -174,10 +174,9 @@ export function OnlineOfferDialog({
             <Label htmlFor="online-discount">
               {draft.discountType === "pct" ? "Percent off" : "Amount off (₹)"}
             </Label>
-            <Input
+            <AmountInput
               id="online-discount"
               name="discountValue"
-              inputMode="decimal"
               autoComplete="off"
               required
               aria-invalid={invalidId === "online-discount"}
@@ -188,10 +187,9 @@ export function OnlineOfferDialog({
           {draft.discountType === "pct" ? (
             <Stack className="gap-1.5">
               <Label htmlFor="online-max">Maximum discount (₹)</Label>
-              <Input
+              <AmountInput
                 id="online-max"
                 name="maxDiscount"
-                inputMode="decimal"
                 autoComplete="off"
                 aria-invalid={invalidId === "online-max"}
                 value={draft.maxDiscount}
@@ -201,10 +199,9 @@ export function OnlineOfferDialog({
           ) : null}
           <Stack className="gap-1.5">
             <Label htmlFor="online-min">Minimum order (₹)</Label>
-            <Input
+            <AmountInput
               id="online-min"
               name="minOrder"
-              inputMode="decimal"
               autoComplete="off"
               aria-invalid={invalidId === "online-min"}
               value={draft.minOrder}
@@ -238,7 +235,7 @@ export function OnlineOfferDialog({
           <Stack direction="row" className="gap-3 max-md:flex-col">
             <Stack className="flex-1 gap-1.5">
               <Label htmlFor="online-uses">Use limit</Label>
-              <Input
+              <AmountInput
                 id="online-uses"
                 name="maxRedemptions"
                 inputMode="numeric"
@@ -250,7 +247,7 @@ export function OnlineOfferDialog({
             </Stack>
             <Stack className="flex-1 gap-1.5">
               <Label htmlFor="online-per-customer">Per customer</Label>
-              <Input
+              <AmountInput
                 id="online-per-customer"
                 name="maxPerCustomer"
                 inputMode="numeric"

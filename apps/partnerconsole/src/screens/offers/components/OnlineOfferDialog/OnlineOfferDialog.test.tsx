@@ -66,61 +66,79 @@ describe("OnlineOfferDialog", () => {
     expect(screen.getByRole("alert").textContent).toBe("Saved badly");
     expect(screen.getByRole("button", { name: "Create coupon" })).toBeTruthy();
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Coupon code is required");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a coupon code customers can type at checkout.",
+    );
     fireEvent.change(screen.getByLabelText("Coupon code"), { target: { value: "ab" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Use 4–20 letters, numbers, or hyphens");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Use 4–20 letters, numbers, or hyphens in the coupon code.",
+    );
     fireEvent.change(screen.getByLabelText("Coupon code"), { target: { value: "save10" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Title is required");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a title so customers can recognise this offer.",
+    );
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "a".repeat(81) } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Title is too long");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Shorten the title to 80 characters or fewer.",
+    );
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Welcome" } });
     fireEvent.change(screen.getByLabelText("Percent off"), { target: { value: "" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Discount must be greater than zero");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a discount greater than zero.");
     fireEvent.change(screen.getByLabelText("Percent off"), { target: { value: "101" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Percent discount cannot exceed 100");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Percent off cannot be more than 100. Enter 100 or less.",
+    );
     fireEvent.change(screen.getByLabelText("Percent off"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Maximum discount (₹)"), { target: { value: "0" } });
     submit();
     expect(screen.getByRole("alert").textContent).toBe(
-      "Maximum discount must be greater than zero",
+      "Enter a maximum rupee discount greater than zero, or leave it blank.",
     );
     fireEvent.change(screen.getByLabelText("Maximum discount (₹)"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Minimum order (₹)"), { target: { value: "-1" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Minimum order must be greater than zero");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a minimum order amount greater than zero, or leave it blank.",
+    );
     fireEvent.change(screen.getByLabelText("Minimum order (₹)"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Use limit"), { target: { value: "0" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Use limit is invalid");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a whole number for how many times this coupon can be used, or leave it blank.",
+    );
     fireEvent.change(screen.getByLabelText("Use limit"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Per customer"), { target: { value: "1.5" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Per-customer limit is invalid");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a whole number for uses per customer, or leave it blank.",
+    );
     fireEvent.change(screen.getByLabelText("Per customer"), { target: { value: "" } });
     forceValue("Starts", "not-a-date");
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Start is invalid");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a valid start date and time.");
     fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "2026-02-02T10:00" } });
     forceValue("Ends", "not-a-date");
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("End is invalid");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a valid end date and time.");
     fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "2026-01-01T10:00" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("End must be after the start");
+    expect(screen.getByRole("alert").textContent).toBe("End the offer after it starts.");
     fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "" } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Banner is required");
+    expect(screen.getByRole("alert").textContent).toBe("Add a banner image for this online offer.");
     const input = document.getElementById("online-banner") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [] } });
     fireEvent.change(input, { target: { files: [banner("text/plain")] } });
     submit();
-    expect(screen.getByRole("alert").textContent).toBe("Banner must be a JPEG, PNG, or WebP");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Use a JPEG, PNG, or WebP file for the banner.",
+    );
     fireEvent.click(screen.getByRole("radio", { name: "Flat amount" }));
     expect(screen.queryByLabelText("Maximum discount (₹)")).toBeNull();
     fireEvent.change(screen.getByLabelText("Amount off (₹)"), { target: { value: "25" } });

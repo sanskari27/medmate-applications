@@ -4,6 +4,7 @@ import {
   Button,
   Field,
   Heading,
+  AmountInput,
   Input,
   PhoneInput,
   phoneDigits,
@@ -299,15 +300,16 @@ export function EmployeeForm({
               disabled={locked}
               onChange={(value) => patch({ joinedOn: value })}
             />
-            <TextInput
-              label="Monthly salary ₹"
-              id="employee-salary"
-              value={form.salary}
-              disabled={locked}
-              inputMode="numeric"
-              placeholder="0"
-              onChange={(value) => patch({ salary: value.replace(/[^\d]/g, "") })}
-            />
+            <Field label="Monthly salary ₹" htmlFor="employee-salary">
+              <AmountInput
+                id="employee-salary"
+                value={form.salary}
+                disabled={locked}
+                inputMode="numeric"
+                placeholder="0"
+                onChange={(event) => patch({ salary: event.target.value.replace(/[^\d]/g, "") })}
+              />
+            </Field>
           </Box>
 
           <Section title="Statutory IDs" />

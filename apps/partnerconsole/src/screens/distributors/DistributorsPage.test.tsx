@@ -151,7 +151,7 @@ describe("DistributorsPage", () => {
       "Status & availability",
     ]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Add distributor" }));
-    expect(within(dialog).getByText("Name is required")).toBeTruthy();
+    expect(within(dialog).getByText("Enter the distributor's name.")).toBeTruthy();
   });
 
   it("hides Add distributor when staff can only read", async () => {

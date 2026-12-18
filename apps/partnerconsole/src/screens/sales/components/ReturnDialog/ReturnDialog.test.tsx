@@ -85,15 +85,17 @@ describe("ReturnDialog", () => {
         onReturn={onReturn}
       />,
     );
-    expect(screen.getByText("Enter a return quantity")).toBeTruthy();
+    expect(screen.getByText("Enter how many units to return.")).toBeTruthy();
     expect(screen.getByText("0 + 0")).toBeTruthy();
     expect((screen.getByLabelText("Return Finished") as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("dialog"));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Return Crocin"), { target: { value: "9" } });
-    expect(screen.getByText("Return qty is more than sold")).toBeTruthy();
+    expect(
+      screen.getByText("Return quantity cannot be more than what was sold on this bill."),
+    ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Return Crocin"), { target: { value: "1" } });
-    expect(screen.queryByText("Enter a return quantity")).toBeNull();
+    expect(screen.queryByText("Enter how many units to return.")).toBeNull();
     fireEvent.change(screen.getByLabelText("Return tablets Crocin"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
     expect(onReturn).toHaveBeenCalledWith([{ position: 0, qty: 1, looseQty: 1 }]);
@@ -113,7 +115,7 @@ describe("ReturnDialog", () => {
       />,
     );
     expect(screen.getByText("Could not save this return")).toBeTruthy();
-    expect(screen.queryByText("Enter a return quantity")).toBeNull();
+    expect(screen.queryByText("Enter how many units to return.")).toBeNull();
     expect(
       (screen.getByRole("button", { name: "Save return" }) as HTMLButtonElement).disabled,
     ).toBe(true);

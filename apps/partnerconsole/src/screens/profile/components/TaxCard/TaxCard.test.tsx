@@ -76,8 +76,8 @@ describe("TaxCard", () => {
       />,
     );
     expect(screen.getByLabelText("GSTIN *")).toBeTruthy();
-    expect(screen.getByText("Enter a valid GSTIN")).toBeTruthy();
-    expect(screen.getByText("PAN number is required")).toBeTruthy();
+    expect(screen.getByText("Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5.")).toBeTruthy();
+    expect(screen.getByText("Enter a 10-character PAN, such as ABCDE1234F.")).toBeTruthy();
 
     view.rerender(
       <TaxCard
@@ -86,7 +86,7 @@ describe("TaxCard", () => {
         onChange={onChange}
       />,
     );
-    expect(screen.queryByText("Enter a valid GSTIN")).toBeNull();
-    expect(screen.queryByText("PAN number is required")).toBeNull();
+    expect(screen.queryByText("Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5.")).toBeNull();
+    expect(screen.queryByText("Enter a 10-character PAN, such as ABCDE1234F.")).toBeNull();
   });
 });

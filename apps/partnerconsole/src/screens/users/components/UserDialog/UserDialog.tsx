@@ -38,10 +38,15 @@ export function UserDialog({
 
   function save() {
     const name = displayName.trim();
-    const nextNameError = !name || name.length > 80 ? "Display name is required" : null;
-    const nextPhoneError = /^[6-9][0-9]{9}$/.test(phone) ? null : "Enter an Indian mobile number";
+    const nextNameError =
+      !name || name.length > 80 ? "Enter a display name of 80 characters or fewer." : null;
+    const nextPhoneError = /^[6-9][0-9]{9}$/.test(phone)
+      ? null
+      : "Enter a 10-digit Indian mobile number starting with 6–9.";
     const nextPinError =
-      (member ? pin.length > 0 : true) && !/^[0-9]{4}$/.test(pin) ? "PIN must be 4 digits" : null;
+      (member ? pin.length > 0 : true) && !/^[0-9]{4}$/.test(pin)
+        ? "Enter a 4-digit PIN using numbers only."
+        : null;
     setNameError(nextNameError);
     setPhoneError(nextPhoneError);
     setPinError(nextPinError);

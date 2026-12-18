@@ -171,32 +171,46 @@ export type DistributorField = keyof DistributorDraft;
 export function draftErrors(draft: DistributorDraft): Partial<Record<DistributorField, string>> {
   const errors: Partial<Record<DistributorField, string>> = {};
   const name = draft.name.trim();
-  if (name.length > NAME_MAX) errors.name = "Name is too long";
-  if (draft.phone.trim().length > PHONE_MAX) errors.phone = "Phone is too long";
-  else if (draft.phone.trim() && !isValidPhone(draft.phone)) errors.phone = "Phone is invalid";
-  if (draft.email.trim() && !isValidEmail(draft.email)) errors.email = "Email is invalid";
-  if (draft.gstin.trim() && !isValidGstin(draft.gstin)) errors.gstin = "GSTIN is invalid";
+  if (name.length > NAME_MAX) errors.name = `Shorten the name to ${NAME_MAX} characters or fewer.`;
+  if (draft.phone.trim().length > PHONE_MAX) {
+    errors.phone = `Shorten the phone number to ${PHONE_MAX} characters or fewer.`;
+  } else if (draft.phone.trim() && !isValidPhone(draft.phone)) {
+    errors.phone = "Enter a valid phone number, including the country code if you use one.";
+  }
+  if (draft.email.trim() && !isValidEmail(draft.email)) {
+    errors.email = "Enter a valid email address, or leave it blank.";
+  }
+  if (draft.gstin.trim() && !isValidGstin(draft.gstin)) {
+    errors.gstin = "Enter a 15-character GSTIN, or leave it blank.";
+  }
   if (draft.contactPerson.trim().length > CONTACT_MAX) {
-    errors.contactPerson = "Contact person is too long";
+    errors.contactPerson = `Shorten the contact name to ${CONTACT_MAX} characters or fewer.`;
   }
   const licence = draft.drugLicenceNumber.trim();
-  if (licence.length > LICENCE_MAX) errors.drugLicenceNumber = "Drug licence is too long";
-  else if (licence && licence.length < LICENCE_MIN) {
-    errors.drugLicenceNumber = "Drug licence is not valid";
+  if (licence.length > LICENCE_MAX) {
+    errors.drugLicenceNumber = `Shorten the drug licence to ${LICENCE_MAX} characters or fewer.`;
+  } else if (licence && licence.length < LICENCE_MIN) {
+    errors.drugLicenceNumber = "Enter a drug licence of at least 5 characters, or leave it blank.";
   }
-  if (draft.address.trim().length > ADDRESS_MAX) errors.address = "Address is too long";
-  if (draft.city.trim().length > PLACE_MAX) errors.city = "City is too long";
-  if (draft.state.trim().length > PLACE_MAX) errors.state = "State is too long";
+  if (draft.address.trim().length > ADDRESS_MAX) {
+    errors.address = `Shorten the address to ${ADDRESS_MAX} characters or fewer.`;
+  }
+  if (draft.city.trim().length > PLACE_MAX) {
+    errors.city = `Shorten the city to ${PLACE_MAX} characters or fewer.`;
+  }
+  if (draft.state.trim().length > PLACE_MAX) {
+    errors.state = `Shorten the state to ${PLACE_MAX} characters or fewer.`;
+  }
   const opening = draft.openingBalance.trim();
   if (opening && (!/^\d+$/.test(opening) || Number(opening) > OPENING_MAX)) {
-    errors.openingBalance = "Outstanding must be zero or more";
+    errors.openingBalance = "Enter outstanding rupees as a whole number of 0 or more.";
   }
   return errors;
 }
 
 export function draftProblem(draft: DistributorDraft): string | null {
-  if (!draft.name.trim()) return "Name is required";
-  if (!draft.phone.trim()) return "Phone is required";
+  if (!draft.name.trim()) return "Enter the distributor's name.";
+  if (!draft.phone.trim()) return "Enter the distributor's phone number.";
   return Object.values(draftErrors(draft))[0] ?? null;
 }
 

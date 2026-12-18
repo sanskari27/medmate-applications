@@ -182,10 +182,14 @@ export function lineComplete(line: DraftLine): boolean {
 }
 
 export function draftProblem(draft: PurchaseDraft): string | null {
-  if (!draft.distributorId.trim()) return "Choose a distributor";
-  if (!draft.invoiceNo.trim()) return "Enter invoice number";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate)) return "Enter invoice date";
-  if (!draft.lines.some(lineComplete)) return "Add at least one complete line";
+  if (!draft.distributorId.trim()) return "Choose the distributor for this purchase.";
+  if (!draft.invoiceNo.trim()) return "Enter the supplier invoice number.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate)) {
+    return "Enter the invoice date as YYYY-MM-DD.";
+  }
+  if (!draft.lines.some(lineComplete)) {
+    return "Add at least one complete line with product, batch, quantity, and prices.";
+  }
   return null;
 }
 

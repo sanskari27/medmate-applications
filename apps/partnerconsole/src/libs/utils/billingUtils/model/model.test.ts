@@ -69,7 +69,9 @@ describe("chargeBlockReason", () => {
   };
 
   it("returns the first checkout blocker", () => {
-    expect(chargeBlockReason({ ...empty, lines: [] })).toBe("Add at least one product");
+    expect(chargeBlockReason({ ...empty, lines: [] })).toBe(
+      "Add at least one product to this bill.",
+    );
     expect(
       chargeBlockReason({
         ...empty,
@@ -85,7 +87,7 @@ describe("chargeBlockReason", () => {
         ],
         patientName: "",
       }),
-    ).toBe("Enter patient name");
+    ).toBe("Enter the patient's name.");
     expect(
       chargeBlockReason({
         ...empty,
@@ -102,7 +104,7 @@ describe("chargeBlockReason", () => {
         ],
         patientName: "",
       }),
-    ).toBe("Choose a hospital");
+    ).toBe("Choose a hospital for this bill.");
     const free = product();
     free.batches = [{ ...free.batches[0]!, rate: "0.00" }];
     expect(
@@ -121,7 +123,7 @@ describe("chargeBlockReason", () => {
           },
         ],
       }),
-    ).toBe("Purchase rate is not set");
+    ).toBe("This batch has no purchase rate. Choose another batch or set the rate first.");
     expect(chargeReady({ ...empty, lines: [] })).toBe(false);
     expect(
       chargeReady({
@@ -247,22 +249,44 @@ describe("billing counter math", () => {
   });
 
   it("rejects a discount above the role cap or below the batch cost", () => {
-    expect(lineDiscountProblem("staff", "percent", 150, 30, 10)).toBe("Discount cannot exceed 10%");
-    expect(lineDiscountProblem("staff", "percent", 100, 30, 10)).toBe("Discount cannot exceed 10%");
-    expect(lineDiscountProblem("staff", "flat", 5, 30, 10)).toBe("Discount cannot exceed 10%");
+    expect(lineDiscountProblem("staff", "percent", 150, 30, 10)).toBe(
+      "Staff can give up to 10% off. Enter 10 or less.",
+    );
+    expect(lineDiscountProblem("staff", "percent", 100, 30, 10)).toBe(
+      "Staff can give up to 10% off. Enter 10 or less.",
+    );
+    expect(lineDiscountProblem("staff", "flat", 5, 30, 10)).toBe(
+      "Staff can give up to ₹3.00 off this amount (10%). Enter ₹3.00 or less.",
+    );
     expect(lineDiscountProblem("staff", "percent", 10, 30, 10)).toBeNull();
-    expect(lineDiscountProblem("owner", "percent", 100, 30, 10)).toBe("Discount is below cost");
-    expect(lineDiscountProblem("owner", "percent", 50, 30, 20)).toBe("Discount is below cost");
+    expect(lineDiscountProblem("owner", "percent", 100, 30, 10)).toBe(
+      "This discount would bring the selling price below cost. Enter a smaller amount.",
+    );
+    expect(lineDiscountProblem("owner", "percent", 50, 30, 20)).toBe(
+      "This discount would bring the selling price below cost. Enter a smaller amount.",
+    );
     expect(lineDiscountProblem("owner", "percent", 20, 30, 10)).toBeNull();
     expect(lineDiscountProblem("owner", "percent", 10, 10, 10, true)).toBeNull();
     expect(lineDiscountProblem("owner", "percent", 100, 10, 10, true)).toBe(
-      "Discount is below cost",
+      "This discount would bring the selling price below cost. Enter a smaller amount.",
     );
-    expect(billDiscountProblem("owner", "percent", 50, 20, 20)).toBe("Discount is below cost");
+    expect(billDiscountProblem("owner", "percent", 50, 20, 20)).toBe(
+      "This discount would bring the selling price below cost. Enter a smaller amount.",
+    );
     expect(billDiscountProblem("owner", "percent", 50, 20, 20, true)).toBeNull();
-    expect(billDiscountProblem("staff", "percent", 100, 27, 10)).toBe("Discount cannot exceed 10%");
-    expect(billDiscountProblem("owner", "percent", 100, 27, 10)).toBe("Discount is below cost");
+    expect(billDiscountProblem("staff", "percent", 100, 27, 10)).toBe(
+      "Staff can give up to 10% off. Enter 10 or less.",
+    );
+    expect(billDiscountProblem("owner", "percent", 100, 27, 10)).toBe(
+      "This discount would bring the selling price below cost. Enter a smaller amount.",
+    );
     expect(billDiscountProblem("owner", "percent", 10, 27, 10)).toBeNull();
+    expect(lineDiscountProblem("owner", "percent", 101, 30, 10)).toBe(
+      "Discount cannot be more than 100%.",
+    );
+    expect(billDiscountProblem("owner", "flat", 30, 20, 0)).toBe(
+      "Discount cannot be more than ₹20.00 (100% of this amount). Enter ₹20.00 or less.",
+    );
   });
 
   it("keeps a quantity past the batch and offers the rest from the next batch", () => {
@@ -368,10 +392,10 @@ describe("loose cart", () => {
       today,
     };
     expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 0, looseQty: 0 }] })).toBe(
-      "Enter a valid quantity",
+      "Enter a quantity of at least 1 that is still in stock.",
     );
     expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 1, looseQty: 10 }] })).toBe(
-      "Enter a valid quantity",
+      "Enter a loose quantity below one strip, or sell full strips instead.",
     );
     expect(
       chargeBlockReason({
@@ -379,9 +403,9 @@ describe("loose cart", () => {
         products: [product()],
         lines: [{ ...line, looseQty: 2 }],
       }),
-    ).toBe("Enter a valid quantity");
+    ).toBe("Enter a loose quantity below one strip, or sell full strips instead.");
     expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 1, looseQty: 5 }] })).toBe(
-      "Quantity is more than stock",
+      "Quantity is more than stock for this batch. Enter a lower quantity or split across batches.",
     );
     expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 0, looseQty: 3 }] })).toBeNull();
     expect(
@@ -445,7 +469,7 @@ describe("loose cart", () => {
         products: [unpacked],
         lines: [{ ...line, qty: -1, looseQty: 1 }],
       }),
-    ).toBe("Enter a valid quantity");
+    ).toBe("Enter a loose quantity below one strip, or sell full strips instead.");
     const tabletsOnly = product({
       batches: [
         {

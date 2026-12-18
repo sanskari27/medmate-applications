@@ -62,13 +62,26 @@ export function parsePurchaseCsv(text: string): { lines: CsvLine[]; issues: CsvI
   const rows = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const headerIndex = rows.findIndex((row) => row.trim().length > 0);
   if (headerIndex < 0)
-    return { lines: [], issues: [{ line: 1, message: "The sample columns are required" }] };
+    return {
+      lines: [],
+      issues: [
+        {
+          line: 1,
+          message: "Use the sample CSV headers so each column can be read.",
+        },
+      ],
+    };
   const columns = columnIndex(split(rows[headerIndex]).map(normalize));
   const missing = COLUMNS.filter((column) => columns[column] < 0);
   if (missing.length > 0) {
     return {
       lines: [],
-      issues: [{ line: headerIndex + 1, message: "The sample columns are required" }],
+      issues: [
+        {
+          line: headerIndex + 1,
+          message: "Use the sample CSV headers so each column can be read.",
+        },
+      ],
     };
   }
   const lines: CsvLine[] = [];
@@ -131,19 +144,27 @@ function problemFor(
   value: (name: Column) => string,
   columns: Record<Column, number>,
 ): string | null {
-  if (!value("product_id")) return "Product is required";
-  if (!value("batch_no") || value("batch_no").length > 40) return "Batch number is required";
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value("expiry"))) return "Expiry is not valid";
-  if (!whole(value("qty")) || !whole(value("free"))) return "Quantity must be a whole number";
-  if (Number(value("qty")) + Number(value("free")) <= 0) return "Add at least one unit";
-  if (!money(value("rate"))) return "Rate is not valid";
-  if (!money(value("mrp"))) return "MRP is not valid";
-  if (!GST.has(value("gst"))) return "GST percent is not recognised";
+  if (!value("product_id")) return "Enter a product ID for this row.";
+  if (!value("batch_no") || value("batch_no").length > 40) {
+    return "Enter a batch number of 40 characters or fewer.";
+  }
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value("expiry"))) {
+    return "Enter expiry as YYYY-MM, such as 2027-06.";
+  }
+  if (!whole(value("qty")) || !whole(value("free"))) {
+    return "Enter qty and free as whole numbers.";
+  }
+  if (Number(value("qty")) + Number(value("free")) <= 0) {
+    return "Enter at least one billed or free unit.";
+  }
+  if (!money(value("rate"))) return "Enter a valid purchase rate in rupees.";
+  if (!money(value("mrp"))) return "Enter a valid MRP in rupees.";
+  if (!GST.has(value("gst"))) return "Enter a recognised GST percent, such as 5, 12, or 18.";
   const loose = columns.loose >= 0 && looseOn(value("loose"));
   if (!loose) return null;
   const pack = Number(value("units_per_pack"));
   if (!Number.isInteger(pack) || pack < 2 || pack > 999) {
-    return "Tablets per strip must be from 2 to 999";
+    return "For loose stock, enter tablets per strip as a whole number from 2 to 999.";
   }
   return null;
 }

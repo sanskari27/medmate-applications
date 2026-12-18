@@ -1,6 +1,17 @@
 import type { ChangeEvent } from "react";
 import { useState } from "react";
-import { Box, Button, Heading, Input, Label, Modal, Select, Stack, Text } from "@medmate/ui";
+import {
+  AmountInput,
+  Box,
+  Button,
+  Heading,
+  Input,
+  Label,
+  Modal,
+  Select,
+  Stack,
+  Text,
+} from "@medmate/ui";
 
 import { IconX } from "@/components/atoms/Icon";
 
@@ -129,9 +140,8 @@ export function ExpenseDialog({
         <Box className="grid grid-cols-[1.5fr_1fr] gap-4 max-[767px]:grid-cols-1">
           <Stack className="gap-1.5">
             <Label htmlFor="expense-amount">Amount ₹ (incl. GST)</Label>
-            <Input
+            <AmountInput
               id="expense-amount"
-              inputMode="decimal"
               value={draft.amount}
               placeholder="0"
               onChange={(event: ChangeEvent<HTMLInputElement>) =>

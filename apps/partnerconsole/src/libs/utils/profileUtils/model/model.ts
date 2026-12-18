@@ -125,11 +125,11 @@ function text(value: string | null | undefined) {
 }
 
 export function gstinProblem(value: string): string | null {
-  return GSTIN.test(code(value)) ? null : "Enter a valid GSTIN";
+  return GSTIN.test(code(value)) ? null : "Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5.";
 }
 
 export function panProblem(value: string): string | null {
-  return PAN.test(code(value)) ? null : "PAN number is required";
+  return PAN.test(code(value)) ? null : "Enter a 10-character PAN, such as ABCDE1234F.";
 }
 
 export function profileProblem(draft: ProfileForm): string | null {

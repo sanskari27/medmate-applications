@@ -234,8 +234,8 @@ export function lineDiscountProblem(
   if (cap) return cap;
   const extra = discountAmount({ type, value }, afterOffer);
   const unit = round2(afterOffer - extra);
-  if (extra > 0 && unit <= 0) return "Discount is below cost";
-  if (!allowBelowCost && extra > 0 && rate > 0 && unit < rate) return "Discount is below cost";
+  if (extra > 0 && unit <= 0) return BELOW_COST;
+  if (!allowBelowCost && extra > 0 && rate > 0 && unit < rate) return BELOW_COST;
   return null;
 }
 
@@ -251,9 +251,9 @@ export function billDiscountProblem(
   if (cap) return cap;
   const off = discountAmount({ type, value }, net);
   const payable = round2(net - off);
-  if (off > 0 && payable <= 0) return "Discount is below cost";
+  if (off > 0 && payable <= 0) return BELOW_COST;
   if (!allowBelowCost && off > 0 && costFloor > 0 && payable < costFloor) {
-    return "Discount is below cost";
+    return BELOW_COST;
   }
   return null;
 }
@@ -268,9 +268,25 @@ function discountOverCap(
   const cap = discountCap(role);
   const limit = round2((base * cap) / 100);
   const asked = type === "percent" ? round2((base * value) / 100) : round2(value);
-  if (type === "percent" && value > cap) return `Discount cannot exceed ${cap}%`;
-  if (asked > limit) return `Discount cannot exceed ${cap}%`;
+  if (type === "percent" && value > cap) return percentCapMessage(role, cap);
+  if (asked > limit) return flatCapMessage(role, cap, limit);
   return null;
+}
+
+const BELOW_COST =
+  "This discount would bring the selling price below cost. Enter a smaller amount.";
+
+function percentCapMessage(role: string | null | undefined, cap: number): string {
+  if (role === "owner") return "Discount cannot be more than 100%.";
+  return `Staff can give up to ${cap}% off. Enter ${cap} or less.`;
+}
+
+function flatCapMessage(role: string | null | undefined, cap: number, limit: number): string {
+  const rupees = `₹${limit.toFixed(2)}`;
+  if (role === "owner") {
+    return `Discount cannot be more than ${rupees} (100% of this amount). Enter ${rupees} or less.`;
+  }
+  return `Staff can give up to ${rupees} off this amount (${cap}%). Enter ${rupees} or less.`;
 }
 
 export function setPart(
@@ -407,33 +423,43 @@ export function chargeBlockReason(input: {
   today?: Date;
   basis?: "mrp" | "cost";
 }): string | null {
-  if (input.lines.length === 0) return "Add at least one product";
+  if (input.lines.length === 0) return "Add at least one product to this bill.";
   if (!input.patientName.trim()) {
-    return input.basis === "cost" ? "Choose a hospital" : "Enter patient name";
+    return input.basis === "cost"
+      ? "Choose a hospital for this bill."
+      : "Enter the patient's name.";
   }
-  if (!phoneReady(input.patientPhone)) return "Enter 10-digit phone";
+  if (!phoneReady(input.patientPhone)) return "Enter a 10-digit phone number.";
   let prescription = false;
   for (const line of input.lines) {
     const product = input.products.find((item) => item.productId === line.productId);
-    if (!product || !line.batchNo) return "Choose a batch for every line";
+    if (!product || !line.batchNo) return "Choose a batch for every item.";
     const batch = sellableBatches(product, input.today).find(
       (item) => item.batchNo === line.batchNo,
     );
-    if (!batch) return "Enter a valid quantity";
-    if (input.basis === "cost" && !(Number(batch.rate) > 0)) return "Purchase rate is not set";
+    if (!batch) return "Enter a quantity of at least 1 that is still in stock.";
+    if (input.basis === "cost" && !(Number(batch.rate) > 0)) {
+      return "This batch has no purchase rate. Choose another batch or set the rate first.";
+    }
     const tablets = line.looseQty ?? 0;
-    if (line.qty < 1 && tablets < 1) return "Enter a valid quantity";
+    if (line.qty < 1 && tablets < 1) {
+      return "Enter a quantity of at least 1 that is still in stock.";
+    }
     if (!fits(batch, line.qty, tablets)) {
       if (tablets > 0 && (!batch.sellLoose || tablets >= (batch.unitsPerPack ?? 0))) {
-        return "Enter a valid quantity";
+        return "Enter a loose quantity below one strip, or sell full strips instead.";
       }
-      return "Quantity is more than stock";
+      return "Quantity is more than stock for this batch. Enter a lower quantity or split across batches.";
     }
     if (product.prescriptionRequired) prescription = true;
   }
   if (!prescription) return null;
-  if (!input.prescribedBy.trim()) return "Enter prescribing doctor";
-  if (!input.prescriptionNumber.trim()) return "Enter prescription number";
+  if (!input.prescribedBy.trim()) {
+    return "This bill includes a prescription medicine. Enter the prescribing doctor.";
+  }
+  if (!input.prescriptionNumber.trim()) {
+    return "This bill includes a prescription medicine. Enter the prescription number.";
+  }
   return null;
 }
 

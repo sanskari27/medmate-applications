@@ -290,8 +290,8 @@ export function savedCategory(draft: ExpenseDraft) {
 }
 
 export function expenseProblem(draft: ExpenseDraft): string | null {
-  if (!draft.party.trim()) return "Enter who was paid";
-  if (!(toPaise(draft.amount) > 0)) return "Enter amount";
+  if (!draft.party.trim()) return "Enter who was paid, such as the vendor or landlord.";
+  if (!(toPaise(draft.amount) > 0)) return "Enter an amount greater than zero.";
   return null;
 }
 

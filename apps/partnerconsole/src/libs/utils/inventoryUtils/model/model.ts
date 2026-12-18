@@ -192,16 +192,18 @@ export function inr(amount: number): string {
 export function hsnProblem(value: string): string | null {
   const code = value.trim();
   if (!code) return null;
-  if (!/^\d{4}$|^\d{6}$|^\d{8}$/.test(code)) return "HSN must be 4, 6, or 8 digits";
+  if (!/^\d{4}$|^\d{6}$|^\d{8}$/.test(code)) {
+    return "Enter an HSN of 4, 6, or 8 digits, or leave it blank.";
+  }
   return null;
 }
 
 export function onlinePriceProblem(onlineMrp: string, onlinePrice: string): string | null {
   const mrp = moneyAmount(onlineMrp);
   const price = moneyAmount(onlinePrice);
-  if (mrp == null) return "Online MRP is not valid";
-  if (price == null) return "Online price is not valid";
-  if (price > mrp) return "Online price cannot exceed online MRP";
+  if (mrp == null) return "Enter a valid online MRP in rupees.";
+  if (price == null) return "Enter a valid online selling price in rupees.";
+  if (price > mrp) return "Online price cannot be higher than online MRP. Enter MRP or less.";
   return null;
 }
 

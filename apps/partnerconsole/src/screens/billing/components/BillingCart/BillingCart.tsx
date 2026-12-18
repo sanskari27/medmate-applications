@@ -1,4 +1,4 @@
-import { Box, Button, Stack, Text } from "@medmate/ui";
+import { AmountInput, amountShakeClass, Box, Button, cn, Stack, Text } from "@medmate/ui";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
 import type { KeyboardEvent } from "react";
@@ -29,6 +29,7 @@ export function BillingCart({
   units,
   loading,
   notice,
+  discountFault,
   stock,
   onSplit,
   onChooseBatch,
@@ -48,6 +49,7 @@ export function BillingCart({
   units: number;
   loading: boolean;
   notice: string | null;
+  discountFault?: { source: string; tick: number } | null;
   stock: StockWarning | null;
   onSplit: () => void;
   onChooseBatch: (line: CartLine, batchNo: string) => void;
@@ -134,26 +136,34 @@ export function BillingCart({
                     </select>
                   </td>
                   <td className={bodyCell}>
-                    <input
+                    <AmountInput
                       aria-label={`Quantity for ${name}`}
                       data-line-key={line.key}
                       data-col="qty"
                       inputMode="numeric"
+                      variant="plain"
                       value={qtyDraft[line.key] ?? String(line.qty)}
                       onChange={(event) => onQtyChange(line, event.target.value)}
                       onBlur={() => onQtyBlur(line.key)}
                       onKeyDown={(event) => onQtyKey(event, line)}
-                      className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
+                      className={cn(
+                        smallCell,
+                        "!w-14 text-center font-mono font-bold tabular-nums",
+                      )}
                     />
                   </td>
                   <td className={bodyCell}>
                     {batch?.sellLoose ? (
-                      <input
+                      <AmountInput
                         aria-label={`Loose for ${name}`}
                         inputMode="numeric"
+                        variant="plain"
                         value={String(line.looseQty ?? 0)}
                         onChange={(event) => onLooseChange?.(line, event.target.value)}
-                        className={`${smallCell} !w-14 text-center font-mono font-bold tabular-nums`}
+                        className={cn(
+                          smallCell,
+                          "!w-14 text-center font-mono font-bold tabular-nums",
+                        )}
                       />
                     ) : (
                       <span className="text-muted">—</span>
@@ -186,20 +196,30 @@ export function BillingCart({
                         onChange={(event) =>
                           onDiscountType(line, event.target.value as DiscountKind)
                         }
-                        className={`${smallCell} !w-16`}
+                        aria-invalid={discountFault?.source === line.key || undefined}
+                        className={cn(
+                          smallCell,
+                          "!w-16",
+                          amountShakeClass(
+                            discountFault?.source === line.key ? discountFault.tick : false,
+                          ),
+                        )}
                       >
                         <option value="none">None</option>
                         <option value="percent">%</option>
                         <option value="flat">₹</option>
                       </select>
-                      <input
+                      <AmountInput
                         aria-label={`Special value for ${name}`}
                         data-line-key={line.key}
                         data-col="special-value"
-                        inputMode="decimal"
+                        variant="plain"
                         value={line.discountValue}
                         onChange={(event) => onDiscountValue(line, Number(event.target.value))}
-                        className={`${smallCell} !w-14 font-mono tabular-nums`}
+                        shakeOnError={
+                          discountFault?.source === line.key ? discountFault.tick : false
+                        }
+                        className={cn(smallCell, "!w-14 font-mono tabular-nums")}
                         disabled={line.discountType === "none"}
                       />
                     </Stack>
@@ -276,6 +296,7 @@ export function BillingCart({
                   Split
                 </Button>
               ) : null}
+              {notice ? <span>· {notice}</span> : null}
             </>
           ) : (
             (notice ?? "F3 search · Tab next cell · +/− quantity")

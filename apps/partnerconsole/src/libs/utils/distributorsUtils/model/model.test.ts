@@ -3,12 +3,16 @@ import { blankDraft, draftIsValid, draftProblem, isValidPhone, payload } from ".
 
 describe("distributor draft", () => {
   it("requires a name and a dialable phone, and checks email, GSTIN, and opening balance", () => {
-    expect(draftProblem(blankDraft())).toBe("Name is required");
+    expect(draftProblem(blankDraft())).toBe("Enter the distributor's name.");
     const named = { ...blankDraft(), name: "Apollo Wholesale" };
-    expect(draftProblem(named)).toBe("Phone is required");
+    expect(draftProblem(named)).toBe("Enter the distributor's phone number.");
     expect(draftIsValid({ ...named, phone: "98860 11111" })).toBe(true);
-    expect(draftProblem({ ...named, phone: "12345" })).toBe("Phone is invalid");
-    expect(draftProblem({ ...named, phone: "0000000000" })).toBe("Phone is invalid");
+    expect(draftProblem({ ...named, phone: "12345" })).toBe(
+      "Enter a valid phone number, including the country code if you use one.",
+    );
+    expect(draftProblem({ ...named, phone: "0000000000" })).toBe(
+      "Enter a valid phone number, including the country code if you use one.",
+    );
     expect(draftIsValid({ ...named, phone: "+919886011111" })).toBe(true);
     expect(draftIsValid({ ...named, phone: "919886011111" })).toBe(true);
     expect(draftIsValid({ ...named, phone: "9198860111" })).toBe(true);
@@ -21,25 +25,25 @@ describe("distributor draft", () => {
       null,
     );
     expect(draftProblem({ ...named, phone: "9886011111", email: "not-an-email" })).toBe(
-      "Email is invalid",
+      "Enter a valid email address, or leave it blank.",
     );
     expect(draftProblem({ ...named, phone: "9886011111", gstin: "29ABC" })).toBe(
-      "GSTIN is invalid",
+      "Enter a 15-character GSTIN, or leave it blank.",
     );
     expect(draftProblem({ ...named, phone: "9886011111", gstin: "00ABCDE1234F1Z5" })).toBe(
-      "GSTIN is invalid",
+      "Enter a 15-character GSTIN, or leave it blank.",
     );
     expect(draftProblem({ ...named, phone: "9886011111", gstin: "99ABCDE1234F1Z5" })).toBe(
-      "GSTIN is invalid",
+      "Enter a 15-character GSTIN, or leave it blank.",
     );
     expect(draftProblem({ ...named, phone: "9886011111", gstin: "29ABCDE1234F1Z5" })).toBe(null);
     expect(draftProblem({ ...named, phone: "9886011111", gstin: "97ABCDE1234F1Z5" })).toBe(null);
     expect(draftProblem({ ...named, phone: "9886011111", drugLicenceNumber: "AB" })).toBe(
-      "Drug licence is not valid",
+      "Enter a drug licence of at least 5 characters, or leave it blank.",
     );
     expect(draftProblem({ ...named, phone: "9886011111", drugLicenceNumber: "ABCDE" })).toBe(null);
     expect(draftProblem({ ...named, phone: "9886011111", openingBalance: "-1" })).toBe(
-      "Outstanding must be zero or more",
+      "Enter outstanding rupees as a whole number of 0 or more.",
     );
   });
 });

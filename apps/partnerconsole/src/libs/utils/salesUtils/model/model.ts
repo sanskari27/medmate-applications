@@ -253,9 +253,9 @@ export function returnBlockReason(
         ((qty[row.position] ?? "").trim() !== "" || (tablets[row.position] ?? "").trim() !== ""),
     )
   ) {
-    return "Return qty is more than sold";
+    return "Return quantity cannot be more than what was sold on this bill.";
   }
-  return "Enter a return quantity";
+  return "Enter how many units to return.";
 }
 
 function lineNetPaise(line: Pick<SaleLine, "qty" | "unitPrice" | "looseQty" | "looseUnitPrice">) {

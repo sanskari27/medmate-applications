@@ -184,11 +184,13 @@ describe("ProductDialog", () => {
     fireEvent.change(screen.getByPlaceholderText("120.00"), { target: { value: "bad" } });
     fireEvent.blur(screen.getByPlaceholderText("120.00"));
     fireEvent.submit(screen.getByRole("form", { name: "Set online price" }));
-    expect(screen.getByText("Online MRP is not valid")).toBeTruthy();
+    expect(screen.getByText("Enter a valid online MRP in rupees.")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("120.00"), { target: { value: "90.00" } });
     fireEvent.change(screen.getByPlaceholderText("99.00"), { target: { value: "100.00" } });
     fireEvent.submit(screen.getByRole("form", { name: "Set online price" }));
-    expect(screen.getByText("Online price cannot exceed online MRP")).toBeTruthy();
+    expect(
+      screen.getByText("Online price cannot be higher than online MRP. Enter MRP or less."),
+    ).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("99.00"), { target: { value: "80.00" } });
     fireEvent.blur(screen.getByPlaceholderText("99.00"));
     fireEvent.click(screen.getByRole("button", { name: "Save online price" }));

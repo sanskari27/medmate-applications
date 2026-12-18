@@ -422,7 +422,9 @@ describe("remaining model branches", () => {
     expect(onlineProblem({ ...online, code: "" }, false)?.id).toBe("online-code");
     expect(onlineProblem({ ...online, code: "!!" }, false)?.message).toMatch(/letters/);
     expect(onlineProblem({ ...online, title: "  " }, false)?.id).toBe("online-title");
-    expect(onlineProblem({ ...online, title: "x".repeat(81) }, false)?.message).toMatch(/long/);
+    expect(onlineProblem({ ...online, title: "x".repeat(81) }, false)?.message).toMatch(
+      /80 characters/,
+    );
     expect(onlineProblem({ ...online, discountValue: "" }, false)?.message).toMatch(/zero/);
     expect(onlineProblem({ ...online, discountValue: "150" }, false)?.message).toMatch(/100/);
     expect(onlineProblem({ ...online, maxDiscount: "0" }, false)?.id).toBe("online-max");
@@ -570,7 +572,7 @@ describe("remaining model branches", () => {
     expect(onlineAmounts(`${"9".repeat(11)}`, "1").onlineMrp).toContain("9");
     expect(onlinePriceProblem("nope", "1")).toMatch(/MRP/);
     expect(onlinePriceProblem("10", "nope")).toMatch(/price/);
-    expect(onlinePriceProblem("10", "12")).toMatch(/exceed/);
+    expect(onlinePriceProblem("10", "12")).toMatch(/higher than online MRP/);
     expect(onlinePriceProblem("10", "8")).toBeNull();
     expect(
       inventoryCsv([
@@ -619,8 +621,8 @@ describe("remaining model branches", () => {
     expect(returnDraft([sale()], { 0: "1" }, "1.00").ready).toBe(true);
     expect(returnDraft([sale()], { 0: "x" }, "0").rows[0]?.ok).toBe(false);
     expect(returnBlockReason([sale()], { 0: "1" }, "0")).toBeNull();
-    expect(returnBlockReason([sale()], { 0: "9" }, "0")).toMatch(/more than sold/);
-    expect(returnBlockReason([sale()], {}, "0")).toMatch(/quantity/);
+    expect(returnBlockReason([sale()], { 0: "9" }, "0")).toMatch(/more than what was sold/);
+    expect(returnBlockReason([sale()], {}, "0")).toMatch(/units to return/);
   });
 
   it("covers distributors, purchases, reports, and patients", () => {
@@ -637,7 +639,7 @@ describe("remaining model branches", () => {
       city: long,
       state: long,
     };
-    expect(draftErrors(distributorDraft).name).toMatch(/long/);
+    expect(draftErrors(distributorDraft).name).toMatch(/120 characters/);
     expect(
       distributorPayload({
         ...blankDistributor(),
@@ -828,23 +830,23 @@ describe("setup, racks, purchases csv, and profile", () => {
     });
     for (const step of [1, 2, 3, 4, 5, 6, 7]) expect(stepIssue(valid(), step)).toBeNull();
     const base = valid();
-    expect(stepIssue({ ...base, pharmacyType: "" }, 1)).toMatch(/type/);
+    expect(stepIssue({ ...base, pharmacyType: "" }, 1)).toMatch(/hospital pharmacy/);
     expect(stepIssue({ ...base, name: "" }, 1)).toMatch(/name/);
     expect(stepIssue({ ...base, name: "x".repeat(161) }, 1)).toMatch(/name/);
-    expect(stepIssue({ ...base, tagline: "x".repeat(161) }, 1)).toMatch(/Tagline/);
-    expect(stepIssue({ ...base, businessTypes: ["Nope"] }, 1)).toMatch(/Business/);
-    expect(stepIssue({ ...base, registrationType: "" }, 1)).toMatch(/Registration/);
-    expect(stepIssue({ ...base, industry: "" }, 1)).toMatch(/Industry/);
-    expect(stepIssue({ ...base, email: "" }, 1)).toMatch(/Email/);
+    expect(stepIssue({ ...base, tagline: "x".repeat(161) }, 1)).toMatch(/tagline/);
+    expect(stepIssue({ ...base, businessTypes: ["Nope"] }, 1)).toMatch(/business type/);
+    expect(stepIssue({ ...base, registrationType: "" }, 1)).toMatch(/registration/);
+    expect(stepIssue({ ...base, industry: "" }, 1)).toMatch(/industry/);
+    expect(stepIssue({ ...base, email: "" }, 1)).toMatch(/email/);
     expect(stepIssue({ ...base, latitude: null, longitude: null }, 2)).toMatch(/Pin/);
     expect(stepIssue({ ...base, latitude: 99, longitude: 77 }, 2)).toMatch(/Latitude/);
     expect(stepIssue({ ...base, latitude: 12, longitude: 200 }, 2)).toMatch(/Longitude/);
     expect(stepIssue({ ...base, address: "" }, 3)).toMatch(/address/);
     expect(stepIssue({ ...base, address: "x".repeat(301) }, 3)).toMatch(/address/);
-    expect(stepIssue({ ...base, city: "" }, 3)).toMatch(/City/);
-    expect(stepIssue({ ...base, city: "x".repeat(81) }, 3)).toMatch(/City/);
-    expect(stepIssue({ ...base, pincode: "000" }, 3)).toMatch(/Pincode/);
-    expect(stepIssue({ ...base, state: "Nope" }, 3)).toMatch(/State/);
+    expect(stepIssue({ ...base, city: "" }, 3)).toMatch(/city/);
+    expect(stepIssue({ ...base, city: "x".repeat(81) }, 3)).toMatch(/city/);
+    expect(stepIssue({ ...base, pincode: "000" }, 3)).toMatch(/pincode/);
+    expect(stepIssue({ ...base, state: "Nope" }, 3)).toMatch(/state/);
     const without = (slot: string) => base.stored.filter((document) => document.slot !== slot);
     const gif = new File(["g"], "a.gif", { type: "image/gif" });
     const jpg = new File(["j"], "a.jpg", { type: "image/jpg" });
@@ -857,16 +859,16 @@ describe("setup, racks, purchases csv, and profile", () => {
     expect(stepIssue({ ...base, gstin: "BAD" }, 4)).toMatch(/GSTIN/);
     expect(stepIssue({ ...base, stored: without("gst") }, 4)).toMatch(/GST/);
     expect(stepIssue({ ...base, files: { gst: gif } }, 4)).toMatch(/PDF/);
-    expect(stepIssue({ ...base, files: { gst: bigPdf } }, 4)).toMatch(/large/);
+    expect(stepIssue({ ...base, files: { gst: bigPdf } }, 4)).toMatch(/5 MB/);
     expect(stepIssue({ ...base, pan: "BAD" }, 4)).toMatch(/PAN/);
     expect(stepIssue({ ...base, stored: without("pan") }, 4)).toMatch(/PAN/);
-    expect(stepIssue({ ...base, drugLicenceNo: "" }, 4)).toMatch(/Drug/);
-    expect(stepIssue({ ...base, drugLicenceNo: "x".repeat(41) }, 4)).toMatch(/Drug/);
-    expect(stepIssue({ ...base, stored: without("drug-licence") }, 4)).toMatch(/Drug/);
-    expect(stepIssue({ ...base, fssaiNo: "" }, 4)).toMatch(/FSSAI/);
+    expect(stepIssue({ ...base, drugLicenceNo: "" }, 4)).toMatch(/drug/i);
+    expect(stepIssue({ ...base, drugLicenceNo: "x".repeat(41) }, 4)).toMatch(/drug/i);
+    expect(stepIssue({ ...base, stored: without("drug-licence") }, 4)).toMatch(/drug/i);
+    expect(stepIssue({ ...base, fssaiNo: "" }, 4)).toMatch(/fssai/i);
     expect(stepIssue({ ...base, stored: without("fssai") }, 4)).toMatch(/FSSAI/);
-    expect(stepIssue({ ...base, tradeLicenceNo: "" }, 4)).toMatch(/Trade/);
-    expect(stepIssue({ ...base, stored: without("trade-licence") }, 4)).toMatch(/Trade/);
+    expect(stepIssue({ ...base, tradeLicenceNo: "" }, 4)).toMatch(/trade/i);
+    expect(stepIssue({ ...base, stored: without("trade-licence") }, 4)).toMatch(/trade/i);
     expect(stepIssue({ ...base, pharmacistName: "" }, 5)).toMatch(/pharmacist/);
     expect(stepIssue({ ...base, pharmacistName: "x".repeat(161) }, 5)).toMatch(/pharmacist/);
     expect(stepIssue({ ...base, stored: without("pharmacist-certificate") }, 5)).toMatch(
@@ -875,12 +877,12 @@ describe("setup, racks, purchases csv, and profile", () => {
     expect(stepIssue({ ...base, invoicePrefix: "!!!" }, 6)).toMatch(/prefix/);
     expect(stepIssue({ ...base, stored: without("signature") }, 6)).toMatch(/Signature/);
     expect(stepIssue({ ...base, files: { signature: gif } }, 6)).toMatch(/image/);
-    expect(stepIssue({ ...base, files: { signature: bigImage } }, 6)).toMatch(/large/);
+    expect(stepIssue({ ...base, files: { signature: bigImage } }, 6)).toMatch(/2 MB/);
     expect(stepIssue({ ...base, files: { signature: jpg }, terms: "x".repeat(4001) }, 6)).toMatch(
-      /Terms/,
+      /terms/,
     );
     expect(stepIssue({ ...base, files: { logo: gif } }, 6)).toMatch(/Logo/);
-    expect(stepIssue({ ...base, files: { logo: bigImage } }, 6)).toMatch(/large/);
+    expect(stepIssue({ ...base, files: { logo: bigImage } }, 6)).toMatch(/2 MB/);
 
     const logo = new File(["a"], "a.png", { type: "image/png" });
     const patched = applyPatch(emptyDraft(), { name: "Care", files: { logo } });
@@ -968,8 +970,8 @@ describe("setup, racks, purchases csv, and profile", () => {
   });
 
   it("parses purchase csv and audits racks", () => {
-    expect(parsePurchaseCsv("").issues[0]?.message).toMatch(/columns/);
-    expect(parsePurchaseCsv("nope").issues[0]?.message).toMatch(/columns/);
+    expect(parsePurchaseCsv("").issues[0]?.message).toMatch(/headers/);
+    expect(parsePurchaseCsv("nope").issues[0]?.message).toMatch(/headers/);
     expect(parsePurchaseCsv("product_id,batch_no,expiry,qty,free,rate,mrp,gst\n").lines).toEqual(
       [],
     );

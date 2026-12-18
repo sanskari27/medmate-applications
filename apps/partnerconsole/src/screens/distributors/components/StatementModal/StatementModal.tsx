@@ -7,6 +7,7 @@ import {
   DateFields,
   FitText,
   Heading,
+  AmountInput,
   Input,
   Stack,
   Text,
@@ -187,9 +188,8 @@ export function StatementModal({
                 Record payment
               </Heading>
               <Box className="grid gap-3 md:grid-cols-3">
-                <Input
+                <AmountInput
                   aria-label="Amount"
-                  type="number"
                   min={1}
                   placeholder="Amount (₹)"
                   value={amount}

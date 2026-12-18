@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import {
   inr2,
@@ -102,7 +102,7 @@ export function ReturnDialog({
                         : (line.returnedQty ?? 0)}
                     </td>
                     <td className={cn(bodyCell, "w-[96px]")}>
-                      <Input
+                      <AmountInput
                         aria-label={`Return ${line.name}`}
                         aria-invalid={!row.ok}
                         controlSize="sm"
@@ -118,7 +118,7 @@ export function ReturnDialog({
                     {looseBill ? (
                       <td className={cn(bodyCell, "w-[96px]")}>
                         {(line.looseQty ?? 0) > 0 ? (
-                          <Input
+                          <AmountInput
                             aria-label={`Return tablets ${line.name}`}
                             controlSize="sm"
                             inputMode="numeric"

@@ -1,3 +1,5 @@
+export { AmountInput, amountShakeClass } from "./AmountInput";
+export type { AmountInputProps } from "./AmountInput";
 export { Box, boxVariants } from "./Box";
 export type { BoxProps } from "./Box";
 export { Button, buttonVariants } from "./Button";
