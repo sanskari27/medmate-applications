@@ -110,13 +110,16 @@ export function BillingSearch({
                   onPick(product);
                 }}
               >
-                <Text as="span" className="truncate text-[13.5px] font-bold">
+                <Text as="span" className="text-[13.5px] font-bold break-words whitespace-normal">
                   {product.name}
                 </Text>
                 <Text as="span" className="font-display text-[13px] whitespace-nowrap tabular-nums">
                   {hint ? rupee(Number(hint.mrp)) : "—"}
                 </Text>
-                <Text as="span" className="col-span-2 truncate text-[12.5px] text-muted">
+                <Text
+                  as="span"
+                  className="col-span-2 text-[12.5px] break-words whitespace-normal text-muted"
+                >
                   {composition} · {product.productId} · {units} in stock
                 </Text>
               </button>

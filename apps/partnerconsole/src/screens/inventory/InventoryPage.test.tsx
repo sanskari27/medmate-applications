@@ -246,7 +246,9 @@ describe("InventoryPage", () => {
     fireEvent.change(screen.getByLabelText("Search inventory"), {
       target: { value: "extra" },
     });
-    expect(await screen.findByRole("button", { name: "Crocin Advance" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Crocin Advance" })).className).toContain(
+      "whitespace-normal",
+    );
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Bulk Drops" })).toBeNull();
     });

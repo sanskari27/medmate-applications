@@ -79,6 +79,7 @@ describe("RackMap", () => {
     await waitFor(() => expect((code as HTMLInputElement).value).toBe(""));
 
     fireEvent.click(screen.getByRole("button", { name: /Empty — click to add/ }));
+    expect(screen.getByText("Crocin").className).toContain("whitespace-normal");
     fireEvent.click(screen.getByRole("button", { name: /Crocin/ }));
     fireEvent.click(screen.getByRole("button", { name: /Gone/ }));
     expect(screen.getByText("1 item · Manage")).toBeTruthy();

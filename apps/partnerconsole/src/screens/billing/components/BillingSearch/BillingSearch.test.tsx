@@ -88,6 +88,7 @@ describe("BillingSearch", () => {
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.getByText(/No composition/)).toBeTruthy();
     const option = screen.getByRole("option", { name: /Plain Salt/ });
+    expect(option.querySelector("span")?.className).toContain("whitespace-normal");
     fireEvent.mouseDown(option);
     expect(listed.onPick).toHaveBeenCalledWith(bare);
   });

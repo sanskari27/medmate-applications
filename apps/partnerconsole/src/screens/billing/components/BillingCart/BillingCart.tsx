@@ -67,7 +67,7 @@ export function BillingCart({
       <Box className="min-h-0 flex-1 overflow-auto">
         <table
           aria-label="Cart"
-          className="w-full min-w-[1080px] border-collapse text-left text-[13px]"
+          className="w-full min-w-[1160px] border-collapse text-left text-[13px]"
         >
           <thead className="sticky top-0 z-10 bg-canvas text-[11px] font-bold tracking-wide text-muted uppercase">
             <tr>
@@ -75,7 +75,7 @@ export function BillingCart({
               <th className={`${headCell} ${stickyCell} left-9 min-w-[180px] ${leftEdge}`}>
                 Product
               </th>
-              <th className={`${headCell} min-w-[200px]`}>Batch</th>
+              <th className={`${headCell} min-w-[280px]`}>Batch</th>
               <th className={headCell}>Qty</th>
               <th className={headCell}>Loose</th>
               <th className={`${headCell} text-right`}>{cost ? "Rate" : "MRP"}</th>
@@ -110,7 +110,10 @@ export function BillingCart({
                     {index + 1}
                   </td>
                   <td className={`${bodyCell} ${stickyCell} left-9 min-w-[180px] ${leftEdge}`}>
-                    <Text as="span" className="block truncate text-[13px] leading-4 font-bold">
+                    <Text
+                      as="span"
+                      className="block text-[13px] leading-4 font-bold break-words whitespace-normal"
+                    >
                       {name}{" "}
                       <Text as="span" className="font-medium text-muted">
                         {line.productId}
@@ -129,7 +132,11 @@ export function BillingCart({
                     >
                       {line.batchNo ? null : <option value="">Choose batch</option>}
                       {batches.map((item) => (
-                        <option key={item.batchNo} value={item.batchNo}>
+                        <option
+                          key={item.batchNo}
+                          value={item.batchNo}
+                          title={batchLabel(item, cost)}
+                        >
                           {batchLabel(item, cost)}
                         </option>
                       ))}
