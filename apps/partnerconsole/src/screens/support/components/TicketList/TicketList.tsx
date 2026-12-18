@@ -15,7 +15,7 @@ export function TicketList({
   return (
     <section className="rounded-md border border-line bg-paper shadow-sm">
       <Box className="flex items-center justify-between gap-2.5 border-b border-line px-[18px] py-[15px]">
-        <Heading level={3} className="text-[15px]">
+        <Heading level={3} className="text-base">
           Support tickets
         </Heading>
         <Button size="sm" onClick={onRaise}>
@@ -52,14 +52,14 @@ function TicketRow({ item, onOpen }: { item: SupportCase; onOpen: () => void }) 
         <IconTicket size={16} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-bold text-ink">{item.subject}</span>
+        <span className="block truncate text-sm font-bold text-ink">{item.subject}</span>
         <span className="text-xs text-muted">
           {item.ticketNumber} · {item.category} · {timeAgo(item.createdAt)}
         </span>
       </span>
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+          "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
           resolved ? "bg-wash text-mid" : "bg-amber-bg text-gold-d",
         )}
       >

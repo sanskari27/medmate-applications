@@ -34,10 +34,10 @@ export function PageBar({
 
   return (
     <Box className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
-      <Text className="text-[13px] text-muted">{`${start}–${end} of ${total}`}</Text>
+      <Text className="text-13 text-muted">{`${start}–${end} of ${total}`}</Text>
       <Box className="flex items-center gap-2">
         <form onSubmit={jump} className="flex items-center gap-2">
-          <Text as="span" className="text-[13px] text-muted">
+          <Text as="span" className="text-13 text-muted">
             Page
           </Text>
           <Input
@@ -49,7 +49,7 @@ export function PageBar({
             className="w-16 text-center"
             controlSize="sm"
           />
-          <Text as="span" className="text-[13px] text-muted">{`of ${pages}`}</Text>
+          <Text as="span" className="text-13 text-muted">{`of ${pages}`}</Text>
         </form>
         <Button
           type="button"

@@ -6,10 +6,10 @@ import { cn } from "../cn";
 const textVariants = cva("m-0", {
   variants: {
     variant: {
-      body: "text-[14px] leading-normal text-ink",
-      caption: "text-[11.5px] leading-snug text-muted",
-      label: "text-[11.5px] font-bold tracking-wide text-ink-2",
-      muted: "text-[13px] text-muted",
+      body: "text-sm leading-normal text-ink",
+      caption: "text-xs leading-snug text-muted",
+      label: "text-xs font-bold tracking-wide text-ink-2",
+      muted: "text-13 text-muted",
     },
     as: {
       p: "",

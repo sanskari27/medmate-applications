@@ -106,20 +106,20 @@ export function EmployeesPage() {
   }
 
   if (list.status === "loading") {
-    return <Text className="text-[13.5px] text-muted">Loading employees</Text>;
+    return <Text className="text-sm text-muted">Loading employees</Text>;
   }
 
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.status === "failed" ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load employees")}
         </Text>
       ) : null}
       <Stack direction="row" align="center" wrap className="mb-4 gap-2">
         <Select
           aria-label="Position"
-          className="w-[170px] text-[13px]"
+          className="w-[170px] text-13"
           value={position}
           onChange={(event: ChangeEvent<HTMLSelectElement>) => setPosition(event.target.value)}
         >
@@ -132,7 +132,7 @@ export function EmployeesPage() {
         </Select>
         <Select
           aria-label="Status"
-          className="w-[130px] text-[13px]"
+          className="w-[130px] text-13"
           value={status}
           onChange={(event: ChangeEvent<HTMLSelectElement>) => setStatus(event.target.value)}
         >
@@ -199,17 +199,17 @@ export function EmployeesPage() {
           justify="between"
           className="border-b border-line px-[18px] py-[15px]"
         >
-          <Heading level={3} className="text-[15px]">
+          <Heading level={3} className="text-base">
             Team composition
           </Heading>
-          <Text className="text-[12.5px] text-muted">by role</Text>
+          <Text className="text-13 text-muted">by role</Text>
         </Stack>
         <Box className="p-[18px]">
           {byPosition.map(([role, count]) => (
             <Stack key={role} className="mb-[9px] gap-1">
               <Stack direction="row" justify="between">
-                <Text className="text-[12.5px]">{role}</Text>
-                <Text className="text-[12.5px] font-bold">{count}</Text>
+                <Text className="text-13">{role}</Text>
+                <Text className="text-13 font-bold">{count}</Text>
               </Stack>
               <Box className="h-[7px] overflow-hidden rounded-[5px] bg-wash">
                 <Box
@@ -224,7 +224,7 @@ export function EmployeesPage() {
 
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {[
@@ -240,7 +240,7 @@ export function EmployeesPage() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
                   >
                     {heading}
                   </th>
@@ -257,7 +257,7 @@ export function EmployeesPage() {
                     setEditing(employee);
                   }}
                 >
-                  <td className="px-3.5 py-[11px] font-mono font-bold">{employee.id}</td>
+                  <td className="px-3.5 py-[11px] font-bold">{employee.id}</td>
                   <td className="px-3.5 py-[11px] font-bold">{employee.name}</td>
                   <td className="px-3.5 py-[11px]">
                     {employee.position}
@@ -344,8 +344,8 @@ function Stat({ label, value, hint }: { label: string; value: string; hint: stri
       <Text variant="label" className="mt-3 break-words uppercase">
         {label}
       </Text>
-      <FitText className="font-display text-[26px] font-extrabold text-dark">{value}</FitText>
-      <CardLine className="mt-auto border-t border-line pt-[9px] text-[11.5px] text-muted">
+      <FitText className="text-2xl font-extrabold text-dark">{value}</FitText>
+      <CardLine className="mt-auto border-t border-line pt-[9px] text-xs text-muted">
         {hint}
       </CardLine>
     </Stack>

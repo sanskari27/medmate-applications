@@ -29,10 +29,10 @@ export function EmptyState({
           {icon}
         </Box>
       ) : null}
-      <Heading level={3} className={compact ? "text-[15px]" : "text-[17px]"}>
+      <Heading level={3} className={compact ? "text-base" : "text-base"}>
         {title}
       </Heading>
-      {body ? <Text className="mt-1.5 max-w-[420px] text-[13.5px] text-muted">{body}</Text> : null}
+      {body ? <Text className="mt-1.5 max-w-[420px] text-sm text-muted">{body}</Text> : null}
     </Stack>
   );
 }

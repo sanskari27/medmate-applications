@@ -4,8 +4,8 @@
 @theme {
   --color-ink: #16241c;
   --color-ink-2: #3a5346;
-  --color-muted: #5d7a6b;
-  --color-faint: #8aae9a;
+  --color-muted: #4a6358;
+  --color-faint: #547266;
   --color-line: #e1ece5;
   --color-line-2: #cfe0d6;
   --color-paper: #ffffff;
@@ -49,10 +49,13 @@
   --shadow-focus: 0 0 0 3px rgba(47, 125, 82, 0.16);
 
   --font-sans: Inter, system-ui, -apple-system, sans-serif;
-  --font-display: Manrope, Inter, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  /* ₹ + figures: Manrope matches bold rupee glyph better than Inter */
-  --font-money: Manrope, Inter, system-ui, sans-serif;
+  /* One face. These aliases keep existing font-display / font-mono classes on Inter. */
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
+
+  /* Between text-xs (12px) and text-sm (14px). Line-height matches #root. */
+  --text-13: 13px;
+  --text-13--line-height: 1.5;
 }
 
 @keyframes pd-ob-in {

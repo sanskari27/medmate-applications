@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "../cn";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-[7px] border font-bold [line-height:normal] whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-[140ms] focus-visible:outline-none focus-visible:shadow-focus active:translate-y-px disabled:pointer-events-none disabled:border-transparent disabled:bg-[#e9efeb] disabled:text-faint disabled:opacity-100 disabled:shadow-none aria-disabled:pointer-events-none aria-disabled:border-transparent aria-disabled:bg-[#e9efeb] aria-disabled:text-faint aria-disabled:opacity-40 aria-disabled:shadow-none",
+  "inline-flex cursor-pointer items-center justify-center gap-[7px] border font-bold leading-[normal] whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-[140ms] focus-visible:outline-none focus-visible:shadow-focus active:translate-y-px disabled:pointer-events-none disabled:border-transparent disabled:bg-[#e9efeb] disabled:text-faint disabled:opacity-100 disabled:shadow-none aria-disabled:pointer-events-none aria-disabled:border-transparent aria-disabled:bg-[#e9efeb] aria-disabled:text-faint aria-disabled:opacity-40 aria-disabled:shadow-none",
   {
     variants: {
       variant: {
@@ -19,8 +19,8 @@ const buttonVariants = cva(
       },
       size: {
         sm: "rounded-xs px-[11px] py-1.5 text-xs",
-        md: "rounded-sm px-[15px] py-[9px] text-[13px]",
-        lg: "rounded-sm px-[22px] py-[13px] text-[14.5px]",
+        md: "rounded-sm px-[15px] py-[9px] text-13",
+        lg: "rounded-sm px-[22px] py-[13px] text-sm",
       },
       block: {
         true: "w-full",

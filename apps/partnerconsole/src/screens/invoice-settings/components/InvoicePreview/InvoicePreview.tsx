@@ -44,7 +44,7 @@ export function InvoicePreview({
   return (
     <Box className="sticky top-4 flex min-w-0 flex-col rounded-md border border-line bg-paper shadow-sm">
       <Box className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-[18px] py-[15px]">
-        <Heading level={3} className="text-[15px]">
+        <Heading level={3} className="text-base">
           Live preview
         </Heading>
         <Button type="button" size="sm" onClick={() => window.print()}>

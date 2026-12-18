@@ -45,16 +45,16 @@ export function DashboardPage() {
   }, [dispatch, range]);
   const now = new Date();
 
-  if (query.isLoading) return <Text className="text-[13.5px] text-muted">Loading dashboard</Text>;
+  if (query.isLoading) return <Text className="text-sm text-muted">Loading dashboard</Text>;
   if (query.isError) {
     return (
-      <Text className="text-[13.5px] font-bold text-rose" role="alert">
+      <Text className="text-sm font-bold text-rose" role="alert">
         {problemMessage(query.error, "Could not load dashboard")}
       </Text>
     );
   }
   if (!query.data)
-    return <Text className="text-[13.5px] text-muted">The dashboard could not be loaded.</Text>;
+    return <Text className="text-sm text-muted">The dashboard could not be loaded.</Text>;
 
   const view = query.data;
   const recent = view.recent ?? [];
@@ -90,14 +90,14 @@ export function DashboardPage() {
     <Box className="mx-auto flex max-w-[1680px] flex-col gap-2">
       <Box className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-line bg-paper px-5 py-[18px] shadow-sm">
         <Box>
-          <Heading level={2} className="text-[23px]">
+          <Heading level={2} className="text-2xl">
             {greeting(now, session?.account.displayName ?? "")}
           </Heading>
-          <Text className="mt-[5px] text-[13px] text-muted">
+          <Text className="mt-[5px] text-13 text-muted">
             {kolkataDate(now)} · {view.from} to {view.to}
           </Text>
           {view.disclaimer ? (
-            <Text className="mt-2 text-[12.5px] text-muted">{view.disclaimer}</Text>
+            <Text className="mt-2 text-13 text-muted">{view.disclaimer}</Text>
           ) : null}
         </Box>
         <Box className="flex flex-wrap gap-2" role="group" aria-label="Date range">
@@ -187,7 +187,7 @@ export function DashboardPage() {
         </Panel>
         <Panel title="Expenses" hint="Largest categories in this range">
           {expenseLines.length === 0 ? (
-            <Text className="text-[13px] text-muted">No expenses in this range</Text>
+            <Text className="text-13 text-muted">No expenses in this range</Text>
           ) : (
             expenseLines.map((line, index) => (
               <HBar
@@ -202,7 +202,7 @@ export function DashboardPage() {
         </Panel>
         <Panel title="Top sellers" hint="Products by sale value">
           {topSellers.length === 0 ? (
-            <Text className="text-[13px] text-muted">No sellers in this range</Text>
+            <Text className="text-13 text-muted">No sellers in this range</Text>
           ) : (
             topSellers.map((seller) => (
               <Box key={seller.name}>
@@ -212,7 +212,7 @@ export function DashboardPage() {
                   pct={(moneyNumber(seller.amount) / sellerMax) * 100}
                   color="var(--color-mid)"
                 />
-                <Text className="-mt-2 mb-2 text-[12px] text-muted">
+                <Text className="-mt-2 mb-2 text-xs text-muted">
                   {countLabel(seller.qty, "unit")}
                 </Text>
               </Box>
@@ -289,7 +289,7 @@ export function DashboardPage() {
 
       <Panel title="Recent bills" hint="Newest six invoices">
         {recent.length === 0 ? (
-          <Text className="text-[13px] text-muted">No bills yet</Text>
+          <Text className="text-13 text-muted">No bills yet</Text>
         ) : (
           recent.map((bill) => (
             <Box
@@ -297,12 +297,12 @@ export function DashboardPage() {
               className="grid grid-cols-[1fr_auto] gap-2 border-b border-line py-3 last:border-b-0"
             >
               <Box>
-                <Text className="text-[13.5px] font-semibold text-dark">{bill.number}</Text>
-                <Text className="text-[12.5px] text-muted">
+                <Text className="text-sm font-semibold text-dark">{bill.number}</Text>
+                <Text className="text-13 text-muted">
                   {bill.patient} · {bill.tender}
                 </Text>
               </Box>
-              <Text className="font-display text-[16px] font-extrabold text-dark tabular-nums">
+              <Text className="text-base font-extrabold text-dark tabular-nums">
                 {inr(bill.payable)}
               </Text>
             </Box>
@@ -349,10 +349,10 @@ function collectionSlices(view: DashboardSnapshot) {
 function Panel({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <Box className="rounded-lg border border-line bg-paper px-3 py-2.5 shadow-sm">
-      <Heading level={3} className="text-[15px]">
+      <Heading level={3} className="text-base">
         {title}
       </Heading>
-      <Text className="mt-0.5 mb-3 text-[12px] text-muted">{hint}</Text>
+      <Text className="mt-0.5 mb-3 text-xs text-muted">{hint}</Text>
       {children}
     </Box>
   );
@@ -373,10 +373,8 @@ function Stat({
   return (
     <Box className="rounded-lg border border-line bg-paper px-4 py-3 shadow-sm">
       <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-      <Text className="mt-0.5 font-display text-[18px] font-extrabold text-dark tabular-nums">
-        {value}
-      </Text>
-      <Text className="text-[12px] text-muted">{hint}</Text>
+      <Text className="mt-0.5 text-base font-extrabold text-dark tabular-nums">{value}</Text>
+      <Text className="text-xs text-muted">{hint}</Text>
       {points.length > 1 ? (
         <Box className="mt-2">
           <Spark data={points} />
@@ -390,10 +388,8 @@ function Mini({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <Box>
       <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-      <Text className="mt-[3px] font-display text-[18px] font-extrabold text-dark tabular-nums">
-        {value}
-      </Text>
-      {hint ? <Text className="text-[12px] text-muted">{hint}</Text> : null}
+      <Text className="mt-[3px] text-base font-extrabold text-dark tabular-nums">{value}</Text>
+      {hint ? <Text className="text-xs text-muted">{hint}</Text> : null}
     </Box>
   );
 }
@@ -413,9 +409,7 @@ function Meter({
     <Box>
       <Box className="mb-1 flex items-baseline justify-between gap-2">
         <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-        <Text className="font-display text-[18px] font-extrabold text-dark tabular-nums">
-          {value}
-        </Text>
+        <Text className="text-base font-extrabold text-dark tabular-nums">{value}</Text>
       </Box>
       <Box className="h-2 overflow-hidden rounded-full bg-wash">
         <Box

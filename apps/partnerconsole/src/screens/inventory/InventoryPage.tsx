@@ -47,7 +47,7 @@ import {
 
 const headCell =
   "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-[13px] text-ink-2";
+const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
 const pillTone: Record<ExpiryTone, string> = {
   rose: "bg-rose-bg text-rose",
   gold: "bg-amber-bg text-gold-d",
@@ -138,13 +138,13 @@ export function InventoryPage() {
   }
 
   if (list.isLoading && !list.data && productCache.current.length === 0) {
-    return <Text className="text-[13.5px] text-muted">Loading inventory</Text>;
+    return <Text className="text-sm text-muted">Loading inventory</Text>;
   }
 
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load inventory")}
         </Text>
       ) : null}
@@ -209,7 +209,7 @@ export function InventoryPage() {
       </Stack>
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px] [&_tbody_tr:last-child_td]:border-b-0">
+          <table className="w-full border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
             <thead>
               <tr>
                 {[
@@ -257,23 +257,19 @@ export function InventoryPage() {
                       <Button
                         type="button"
                         variant="link"
-                        className="h-auto min-w-0 w-full max-w-full justify-start text-left text-[13px] font-bold break-words whitespace-normal text-ink"
+                        className="h-auto min-w-0 w-full max-w-full justify-start text-left text-13 font-bold break-words whitespace-normal text-ink"
                         onClick={() => setSelected(product.productId)}
                       >
                         {product.name}
                       </Button>
-                      <Text className="text-[12px] leading-normal text-ink-2">
-                        {subtitle || "—"}
-                      </Text>
+                      <Text className="text-xs leading-normal text-ink-2">{subtitle || "—"}</Text>
                     </td>
-                    <td className={cn(bodyCell, "font-mono whitespace-nowrap")}>
-                      {locationLabel(product)}
-                    </td>
+                    <td className={cn(bodyCell, "whitespace-nowrap")}>{locationLabel(product)}</td>
                     <td className={cn(bodyCell, "whitespace-nowrap xl:hidden")}>
                       {product.type ? (
                         <Text
                           as="span"
-                          className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+                          className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
                         >
                           {product.type}
                         </Text>
@@ -323,7 +319,7 @@ export function InventoryPage() {
               {products.length === 0 ? (
                 <tr>
                   <td colSpan={9} className={bodyCell}>
-                    <Text className="px-3.5 py-8 text-center text-[13px] text-muted">
+                    <Text className="px-3.5 py-8 text-center text-13 text-muted">
                       No products match this filter.
                     </Text>
                   </td>
@@ -358,7 +354,7 @@ function ExpiryPill({ expiry }: { expiry: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+        "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
         pillTone[expiryTone(expiry)],
       )}
     >
@@ -393,9 +389,9 @@ function Stat({
       className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4"
       onClick={onClick}
     >
-      <CardLine className="text-[11px] font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="text-[22px] font-bold text-dark">{value}</FitText>
-      {hint ? <CardLine className="text-[12px] text-muted">{hint}</CardLine> : null}
+      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
+      <FitText className="text-2xl font-bold text-dark">{value}</FitText>
+      {hint ? <CardLine className="text-xs text-muted">{hint}</CardLine> : null}
     </Box>
   );
 }

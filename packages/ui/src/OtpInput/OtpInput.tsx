@@ -54,7 +54,7 @@ export function OtpInput({
           type="text"
           autoFocus={autoFocus && index === 0}
           className={cn(
-            "h-12 w-full min-w-0 rounded-sm border border-line-2 bg-paper px-0 text-center font-mono text-[22px] leading-[46px] font-extrabold text-ink tabular-nums outline-none transition-[border-color,box-shadow] duration-[140ms]",
+            "h-12 w-full min-w-0 rounded-sm border border-line-2 bg-paper px-0 text-center text-2xl leading-[46px] font-extrabold text-ink tabular-nums outline-none transition-[border-color,box-shadow] duration-[140ms]",
             "hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus",
             masked && "[-webkit-text-security:disc]",
             invalid && "border-rose shadow-[0_0_0_3px_rgba(220,38,38,0.15)]",

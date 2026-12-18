@@ -8,23 +8,6 @@ body {
   color: var(--color-ink);
 }
 
-#root {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Money cells and FitText amounts use Manrope so ₹ and digits share one face */
-.tabular-nums {
-  font-family: var(--font-money);
-}
-
-.font-mono.tabular-nums {
-  font-family: var(--font-money);
-}
-
 ::-webkit-scrollbar {
   width: 9px;
   height: 9px;

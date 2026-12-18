@@ -31,7 +31,7 @@ export function LabelSheet({ groups, onClose }: { groups: RackGroup[]; onClose: 
         onClick={(event) => event.stopPropagation()}
       >
         <Box className="flex items-center justify-between border-b border-line px-5 py-4 print:hidden">
-          <Heading level={3} className="text-[17px]">
+          <Heading level={3} className="text-base">
             Rack labels · {groups.length} locations
           </Heading>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
@@ -39,7 +39,7 @@ export function LabelSheet({ groups, onClose }: { groups: RackGroup[]; onClose: 
           </Button>
         </Box>
         <Box className="overflow-y-auto p-5">
-          <Text className="mb-3 text-[12.5px] text-muted print:hidden">
+          <Text className="mb-3 text-13 text-muted print:hidden">
             Print, cut along the boxes, and stick each label on its matching bin. The code must read
             identically on the shelf and on screen.
           </Text>
@@ -49,13 +49,13 @@ export function LabelSheet({ groups, onClose }: { groups: RackGroup[]; onClose: 
                 key={group.code}
                 className="rounded-sm border-[1.5px] border-dashed border-[#999] px-2.5 py-3.5 text-center"
               >
-                <Text className="text-[10px] font-bold tracking-[0.12em] text-[#666]">
+                <Text className="text-xs font-bold tracking-[0.12em] text-[#666]">
                   RACK {group.zone}
                 </Text>
-                <Text className="my-1 font-mono text-[30px] font-extrabold tracking-[0.04em] text-[#111]">
+                <Text className="my-1 text-2xl font-extrabold tracking-[0.04em] text-[#111]">
                   {group.code}
                 </Text>
-                <Text className="font-display text-[11px] font-extrabold">
+                <Text className="text-xs font-extrabold">
                   <span className="text-gold">Namma</span>{" "}
                   <span className="text-dark">MedMate</span>
                 </Text>

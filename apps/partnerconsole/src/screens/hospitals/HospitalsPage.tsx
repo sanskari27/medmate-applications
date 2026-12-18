@@ -79,7 +79,7 @@ export function HospitalsPage() {
         ) : null}
       </Stack>
       {list.isError ? (
-        <Text className="text-[12.5px] font-bold text-rose" role="alert">
+        <Text className="text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load hospitals")}
         </Text>
       ) : null}
@@ -92,7 +92,7 @@ export function HospitalsPage() {
         />
       ) : (
         <Box className="overflow-x-auto rounded-md border border-line bg-paper">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {["Hospital", "Phone", "Contact", "Outstanding", "Actions"].map((heading) => (
@@ -247,7 +247,7 @@ function HospitalForm({
             onChange={(contactName) => setDraft({ ...draft, contactName })}
           />
           {save.isError ? (
-            <Text className="text-[12.5px] font-bold text-rose" role="alert">
+            <Text className="text-13 font-bold text-rose" role="alert">
               {problemMessage(save.error, "Could not save this hospital")}
             </Text>
           ) : null}
@@ -318,7 +318,7 @@ function Ledger({
       >
         <Stack className="gap-1 border-b border-line px-5 py-4">
           <Heading level={3}>{hospital?.name ?? "Hospital"}</Heading>
-          <Text className="text-[12.5px] text-muted">
+          <Text className="text-13 text-muted">
             {hospital ? `${displayPhone(hospital.phone)} · ${hospital.contactName}` : "Loading"}
           </Text>
           <Text className="font-bold">Outstanding {inr(hospital?.outstanding ?? "0.00")}</Text>
@@ -328,18 +328,18 @@ function Ledger({
           <Stack gap={2}>
             {(detail.data?.transactions ?? []).map((txn) => (
               <Stack key={`${txn.kind}-${txn.number}`} direction="row" justify="between">
-                <Text className="text-[13px]">
+                <Text className="text-13">
                   {txn.kind === "sale" ? "Sale" : txn.kind === "return" ? "Return" : "Payment"}{" "}
                   {txn.number}
                   {txn.note ? ` · ${txn.note}` : ""}
                 </Text>
-                <Text className="text-[13px] font-bold tabular-nums">{inr(txn.amount)}</Text>
+                <Text className="text-13 font-bold tabular-nums">{inr(txn.amount)}</Text>
               </Stack>
             ))}
           </Stack>
           {canUpdate && hospital ? (
             <Stack gap={2} className="mt-4 border-t border-line pt-4">
-              <Heading level={3} className="text-[14px]">
+              <Heading level={3} className="text-sm">
                 Settle payment
               </Heading>
               <Field label="Amount" value={amount} onChange={setAmount} />
@@ -357,7 +357,7 @@ function Ledger({
               </Label>
               <Field label="Note" value={note} onChange={setNote} />
               {save.isError ? (
-                <Text className="text-[12.5px] font-bold text-rose" role="alert">
+                <Text className="text-13 font-bold text-rose" role="alert">
                   {problemMessage(save.error, "Could not record this payment")}
                 </Text>
               ) : null}

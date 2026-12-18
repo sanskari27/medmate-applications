@@ -50,15 +50,11 @@ export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) 
       <Stack className="min-w-0">
         <Heading
           level={1}
-          className="truncate text-[22px] font-bold tracking-[-0.01em] max-[767px]:text-[18px]"
+          className="truncate text-2xl font-bold tracking-[-0.01em] max-[767px]:text-base"
         >
           {title}
         </Heading>
-        <Text
-          as="span"
-          variant="caption"
-          className="truncate text-[12.5px] leading-[1.5] font-medium"
-        >
+        <Text as="span" variant="caption" className="truncate text-13 leading-[1.5] font-medium">
           {sub}
         </Text>
       </Stack>

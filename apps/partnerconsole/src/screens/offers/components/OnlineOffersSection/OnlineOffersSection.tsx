@@ -80,10 +80,10 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
     <Box className="mt-10">
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
         <Stack className="gap-1">
-          <Heading level={2} className="text-[16px]">
+          <Heading level={2} className="text-base">
             Online offers
           </Heading>
-          <Text className="text-[12.5px] text-muted">
+          <Text className="text-13 text-muted">
             Coupons customers can apply on online orders from this pharmacy.
           </Text>
         </Stack>
@@ -118,16 +118,14 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
           </Button>
         ) : null}
       </Stack>
-      {list.isLoading ? (
-        <Text className="text-[13.5px] text-muted">Loading online offers</Text>
-      ) : null}
+      {list.isLoading ? <Text className="text-sm text-muted">Loading online offers</Text> : null}
       {list.isError ? (
-        <Text role="alert" className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text role="alert" className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load online offers")}
         </Text>
       ) : null}
       {toggleFault && dialog == null ? (
-        <Text role="alert" className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text role="alert" className="mb-3 text-13 font-bold text-rose">
           {toggleFault}
         </Text>
       ) : null}
@@ -137,7 +135,7 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
             <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
               <IconTag size={30} />
             </Box>
-            <Heading level={3} className="mb-[5px] text-[15px]">
+            <Heading level={3} className="mb-[5px] text-base">
               No online offers yet
             </Heading>
             <Text>Create a coupon customers can use at checkout.</Text>
@@ -145,7 +143,7 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
         </Box>
       ) : null}
       {!list.isLoading && offers.length > 0 && shown.length === 0 ? (
-        <Text className="text-[13.5px] text-muted">No online offers match this filter.</Text>
+        <Text className="text-sm text-muted">No online offers match this filter.</Text>
       ) : null}
       {shown.length > 0 ? (
         <Box className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
@@ -200,7 +198,7 @@ function OnlineOfferCard({
       />
       <Box className="flex-1 p-[18px]">
         <Stack direction="row" align="center" justify="between" className="mb-2.5">
-          <Heading level={3} className="text-[15px]">
+          <Heading level={3} className="text-base">
             {offer.title}
           </Heading>
           {canUpdate ? (
@@ -214,18 +212,18 @@ function OnlineOfferCard({
         <Stack direction="row" align="center" className="flex-wrap gap-1.5">
           <Text
             as="span"
-            className="inline-flex items-center rounded-full bg-wash px-[9px] py-[3px] text-[11px] font-bold text-mid"
+            className="inline-flex items-center rounded-full bg-wash px-[9px] py-[3px] text-xs font-bold text-mid"
           >
             {onlineDiscountLabel(offer)}
           </Text>
           <Text
             as="span"
-            className="inline-flex items-center rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
+            className="inline-flex items-center rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 text-xs font-bold text-ink-2"
           >
             {offer.code}
           </Text>
         </Stack>
-        <Text className="mt-2.5 text-[12.5px] text-muted">
+        <Text className="mt-2.5 text-13 text-muted">
           {onlineWindowLabel(offer.startsAt, offer.endsAt)}
           {" · "}
           {offer.maxRedemptions == null
@@ -242,7 +240,7 @@ function OnlineOfferCard({
         <Text
           as="span"
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold",
+            "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold",
             offer.active ? "bg-wash text-mid" : "bg-gray-pill text-muted",
           )}
         >

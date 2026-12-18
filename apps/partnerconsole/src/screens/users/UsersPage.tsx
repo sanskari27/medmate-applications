@@ -89,7 +89,7 @@ export function UsersPage() {
         </Button>
       </Stack>
       {staff.status === "failed" ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(staff.error, "Could not load staff")}
         </Text>
       ) : null}
@@ -103,13 +103,13 @@ export function UsersPage() {
       {rows.length > 0 ? (
         <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
           <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13px]">
+            <table className="w-full border-separate border-spacing-0 text-13">
               <thead>
                 <tr>
                   {["Member", "Login", "Access", "Status", "Actions"].map((label) => (
                     <th
                       key={label}
-                      className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase ${label === "Actions" ? "text-right" : "text-left"}`}
+                      className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] text-muted uppercase ${label === "Actions" ? "text-right" : "text-left"}`}
                     >
                       {label}
                     </th>
@@ -122,7 +122,7 @@ export function UsersPage() {
                     <td className="px-3.5 py-3 font-bold text-ink">{member.displayName}</td>
                     <td className="px-3.5 py-3">
                       <Text className="text-ink-2">{displayPhone(member.phone)}</Text>
-                      <Text className="text-[11px] text-muted">
+                      <Text className="text-xs text-muted">
                         {member.pinSet ? "PIN set" : "No PIN"}
                       </Text>
                     </td>
@@ -179,11 +179,11 @@ export function UsersPage() {
 function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">
+      <CardLine className="text-xs font-bold tracking-[0.08em] text-muted uppercase">
         {label}
       </CardLine>
-      <FitText className="mt-1 font-display text-[26px] font-extrabold text-ink">{value}</FitText>
-      <CardLine className="text-[12px] text-muted">{hint}</CardLine>
+      <FitText className="mt-1 text-2xl font-extrabold text-ink">{value}</FitText>
+      <CardLine className="text-xs text-muted">{hint}</CardLine>
     </Box>
   );
 }

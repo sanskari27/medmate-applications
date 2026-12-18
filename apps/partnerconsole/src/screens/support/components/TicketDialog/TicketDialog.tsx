@@ -3,7 +3,7 @@ import { Box, Button, Field, Input } from "@medmate/ui";
 import { TICKET_CATEGORIES } from "@/libs/utils/supportUtils/model";
 import { SupportDialog } from "../SupportDialog";
 
-const fieldLabel = "text-[11.5px] font-bold tracking-wide text-ink-2";
+const fieldLabel = "text-xs font-bold tracking-wide text-ink-2";
 
 export function TicketDialog({
   onClose,
@@ -29,7 +29,7 @@ export function TicketDialog({
           aria-label="Category"
           value={category}
           onChange={(event) => setCategory(event.target.value)}
-          className="w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink"
+          className="w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink"
         >
           {TICKET_CATEGORIES.map((item) => (
             <option key={item} value={item}>
@@ -44,7 +44,7 @@ export function TicketDialog({
           value={details}
           onChange={(event) => setDetails(event.target.value)}
           placeholder="Tell us what happened…"
-          className="min-h-16 w-full resize-y rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink"
+          className="min-h-16 w-full resize-y rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink"
         />
       </Field>
       <Box className="mt-4 flex justify-end gap-2.5">

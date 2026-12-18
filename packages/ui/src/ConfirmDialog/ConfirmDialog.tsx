@@ -75,7 +75,7 @@ export function ConfirmDialog({
           <Text>{body}</Text>
         </Stack>
         {error ? (
-          <Text className="px-6 pt-3 text-center text-[13px] font-bold text-rose">{error}</Text>
+          <Text className="px-6 pt-3 text-center text-13 font-bold text-rose">{error}</Text>
         ) : null}
         {children ? (
           <Stack

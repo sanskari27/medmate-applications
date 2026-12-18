@@ -19,7 +19,7 @@ import {
 } from "@/libs/utils/offersUtils/model";
 
 const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus";
+  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus";
 
 export function OfferDialog({
   offer,
@@ -91,7 +91,7 @@ export function OfferDialog({
           justify="between"
           className="border-b border-line px-5 py-4"
         >
-          <Heading level={3} className="text-[17px]">
+          <Heading level={3} className="text-base">
             {title}
           </Heading>
           <Button
@@ -119,7 +119,6 @@ export function OfferDialog({
               <Input
                 value={draft.code}
                 placeholder="NAMMA25"
-                className="font-mono"
                 onChange={(event) => patch({ code: event.target.value.toUpperCase() })}
               />
             </Box>
@@ -186,10 +185,8 @@ export function OfferDialog({
               </Box>
             ) : null}
           </Box>
-          {percent ? (
-            <Text className="mt-3 text-[12.5px] font-bold text-rose">{percent}</Text>
-          ) : null}
-          {error ? <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text> : null}
+          {percent ? <Text className="mt-3 text-13 font-bold text-rose">{percent}</Text> : null}
+          {error ? <Text className="mt-3 text-13 font-bold text-rose">{error}</Text> : null}
         </Box>
         <Stack
           direction="row"

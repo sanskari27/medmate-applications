@@ -31,7 +31,7 @@ export function BillingSearch({
       <Box className="flex items-center gap-2.5 rounded-md border border-line-2 bg-paper px-3 py-2 shadow-sm focus-within:border-mid focus-within:shadow-focus">
         <Text
           as="span"
-          className="shrink-0 text-[11px] font-bold tracking-[0.06em] text-muted uppercase"
+          className="shrink-0 text-xs font-bold tracking-[0.06em] text-muted uppercase"
         >
           Search
         </Text>
@@ -45,7 +45,7 @@ export function BillingSearch({
           spellCheck={false}
           onChange={(event) => onQuery(event.target.value)}
           onKeyDown={onKeyDown}
-          className="h-8 min-w-0 flex-1 border-0 bg-transparent py-0 text-[13.5px] font-medium text-ink outline-none placeholder:text-faint"
+          className="h-8 min-w-0 flex-1 border-0 bg-transparent py-0 text-sm font-medium text-ink outline-none placeholder:text-faint"
         />
         {query ? (
           <Button type="button" variant="ghost" size="sm" tabIndex={-1} onMouseDown={onClearMouse}>
@@ -54,7 +54,7 @@ export function BillingSearch({
         ) : null}
         <Text
           as="span"
-          className="hidden shrink-0 items-center gap-2 border-l border-line pl-3 text-[12px] text-muted xl:flex"
+          className="hidden shrink-0 items-center gap-2 border-l border-line pl-3 text-xs text-muted xl:flex"
         >
           <Hint keys="Tab" label="Next" />
           <Hint keys="F3" label="Search" />
@@ -66,7 +66,7 @@ export function BillingSearch({
       {query.trim().length > 0 && results.length === 0 ? (
         <Box
           role="status"
-          className="absolute top-full right-0 left-0 z-20 mt-1.5 rounded-md border border-line bg-paper px-3.5 py-3 text-[13px] text-muted shadow-pop"
+          className="absolute top-full right-0 left-0 z-20 mt-1.5 rounded-md border border-line bg-paper px-3.5 py-3 text-13 text-muted shadow-pop"
         >
           No medicine matches “{query.trim()}”. Check spelling or add the product in Inventory.
         </Box>
@@ -77,7 +77,7 @@ export function BillingSearch({
           aria-label="Matches"
           className="absolute top-full right-0 left-0 z-20 mt-1.5 max-h-72 overflow-auto rounded-md border border-line bg-paper shadow-pop"
         >
-          <Box className="sticky top-0 flex items-center justify-between border-b border-line bg-canvas px-3.5 py-2 text-[11px] font-bold tracking-wide text-muted uppercase">
+          <Box className="sticky top-0 flex items-center justify-between border-b border-line bg-canvas px-3.5 py-2 text-xs font-bold tracking-wide text-muted uppercase">
             <span>
               {results.length} of {total}
             </span>
@@ -110,15 +110,15 @@ export function BillingSearch({
                   onPick(product);
                 }}
               >
-                <Text as="span" className="text-[13.5px] font-bold break-words whitespace-normal">
+                <Text as="span" className="text-sm font-bold break-words whitespace-normal">
                   {product.name}
                 </Text>
-                <Text as="span" className="font-display text-[13px] whitespace-nowrap tabular-nums">
+                <Text as="span" className="text-13 whitespace-nowrap tabular-nums">
                   {hint ? rupee(Number(hint.mrp)) : "—"}
                 </Text>
                 <Text
                   as="span"
-                  className="col-span-2 text-[12.5px] break-words whitespace-normal text-muted"
+                  className="col-span-2 text-13 break-words whitespace-normal text-muted"
                 >
                   {composition} · {product.productId} · {units} in stock
                 </Text>
@@ -139,7 +139,7 @@ export function BillingSearch({
 function Hint({ keys, label }: { keys: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <kbd className="rounded-sm border border-line-2 bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-2">
+      <kbd className="rounded-sm border border-line-2 bg-canvas px-1.5 py-0.5 text-xs font-semibold text-ink-2">
         {keys}
       </kbd>
       {label}

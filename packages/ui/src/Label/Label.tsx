@@ -5,8 +5,8 @@ import { cn } from "../cn";
 const labelVariants = cva("font-bold tracking-[0.01em] text-ink-2", {
   variants: {
     size: {
-      sm: "text-[11px]",
-      md: "text-[11.5px]",
+      sm: "text-xs",
+      md: "text-xs",
     },
   },
   defaultVariants: {

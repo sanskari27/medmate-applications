@@ -33,7 +33,7 @@ describe("FitText", () => {
       });
     });
 
-    render(<FitText className="text-[22px] font-bold">₹12,34,56,789.00</FitText>);
+    render(<FitText className="text-2xl font-bold">₹12,34,56,789.00</FitText>);
 
     expect(screen.getByText("₹12,34,56,789.00").style.fontSize).toBe("14px");
   });

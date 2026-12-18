@@ -91,7 +91,7 @@ export function BillingSettlement({
     <Box className="shrink-0 rounded-md border border-line bg-paper p-3 shadow-sm">
       <Box className="grid items-start gap-4 lg:grid-cols-12">
         <Box className="grid min-w-0 gap-2 border-line sm:grid-cols-2 lg:col-span-4 lg:border-r lg:pr-4">
-          <Heading level={3} className="sm:col-span-2 text-[13.5px] font-extrabold text-mid">
+          <Heading level={3} className="sm:col-span-2 text-sm font-extrabold text-mid">
             {cost ? "Hospital" : "Customer"}
           </Heading>
           {cost ? (
@@ -101,7 +101,7 @@ export function BillingSettlement({
                 aria-label="Hospital"
                 value={hospitalId}
                 onChange={(event) => onHospital(event.target.value)}
-                className="h-8 w-full min-w-0 py-0 text-[13px]"
+                className="h-8 w-full min-w-0 py-0 text-13"
               >
                 <option value="">Choose a hospital</option>
                 {hospitals.map((hospital) => (
@@ -133,7 +133,7 @@ export function BillingSettlement({
             </>
           )}
           {cost ? null : (
-            <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
+            <Text as="span" className="text-13 text-muted sm:col-span-2">
               {patientPhone.length}/10 digits
               {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
               {patientPhone.length === 10 ? (
@@ -169,18 +169,18 @@ export function BillingSettlement({
               </Field>
             </>
           ) : (
-            <Text as="span" className="text-[12.5px] text-muted sm:col-span-2">
+            <Text as="span" className="text-13 text-muted sm:col-span-2">
               No prescription on this bill
             </Text>
           )}
         </Box>
 
         <Box className="grid min-w-0 content-start gap-2 border-line lg:col-span-4 lg:border-r lg:pr-4">
-          <Heading level={3} className="text-[13.5px] font-extrabold text-mid">
+          <Heading level={3} className="text-sm font-extrabold text-mid">
             Settlement
           </Heading>
           {cost ? (
-            <Text as="span" className="text-[12.5px] text-muted">
+            <Text as="span" className="text-13 text-muted">
               Added to this hospital&apos;s outstanding. Settle it from Hospitals.
             </Text>
           ) : (
@@ -205,7 +205,7 @@ export function BillingSettlement({
           )}
           {cost ? null : (
             <>
-              <Text as="span" className="text-[12.5px] text-muted">
+              <Text as="span" className="text-13 text-muted">
                 {tender === "udhaar"
                   ? "On the customer's khata. Settled later."
                   : tender === "cash"
@@ -239,7 +239,7 @@ export function BillingSettlement({
                 onChange={(event) => onDiscountType(event.target.value as DiscountKind)}
                 aria-invalid={discountFault ? true : undefined}
                 shakeOnError={discountFault ? discountFault.tick : false}
-                className="h-8 py-0 text-[13px]"
+                className="h-8 py-0 text-13"
               >
                 <option value="none">None</option>
                 <option value="percent">Percent off the bill</option>
@@ -284,10 +284,10 @@ export function BillingSettlement({
 
         <Box className="min-w-0 rounded-sm bg-canvas px-3 py-2.5 lg:col-span-4">
           <Box className="mb-2 flex items-center justify-between gap-2">
-            <Heading level={3} className="text-[13.5px] font-extrabold text-mid">
+            <Heading level={3} className="text-sm font-extrabold text-mid">
               Bill summary
             </Heading>
-            <Text as="span" className="font-display text-[12px] text-muted tabular-nums">
+            <Text as="span" className="text-xs text-muted tabular-nums">
               {totals.lines} items · {totals.units} units
             </Text>
           </Box>
@@ -307,11 +307,11 @@ export function BillingSettlement({
             <Box className="min-w-0 flex-1">
               <Text
                 as="span"
-                className="mb-1 block text-[11px] font-bold tracking-[0.06em] text-muted uppercase"
+                className="mb-1 block text-xs font-bold tracking-[0.06em] text-muted uppercase"
               >
                 Amount payable
               </Text>
-              <FitText className="text-[22px] leading-none font-extrabold">
+              <FitText className="text-2xl leading-none font-extrabold">
                 {rupee(totals.payable)}
               </FitText>
             </Box>
@@ -323,18 +323,16 @@ export function BillingSettlement({
                   size="lg"
                   aria-label="Charge"
                   disabled={!ready || charging}
-                  className="h-auto min-w-[104px] flex-col px-3 py-2.5 text-[13.5px]"
+                  className="h-auto min-w-[104px] flex-col px-3 py-2.5 text-sm"
                   onClick={onCharge}
                 >
                   Charge
-                  <Text as="span" aria-hidden className="text-[11px] font-medium text-mint">
+                  <Text as="span" aria-hidden className="text-xs font-medium text-mint">
                     Ctrl+Enter
                   </Text>
                 </Button>
                 {!ready && chargeHint ? (
-                  <Text className="max-w-[160px] text-right text-[12px] text-rose">
-                    {chargeHint}
-                  </Text>
+                  <Text className="max-w-[160px] text-right text-xs text-rose">{chargeHint}</Text>
                 ) : null}
               </Stack>
             ) : null}
@@ -367,13 +365,11 @@ function Money({
       <Text
         as="span"
         title={label}
-        className={`whitespace-normal text-[12.5px] ${muted ? "text-ink-2" : "text-muted"}`}
+        className={`whitespace-normal text-13 ${muted ? "text-ink-2" : "text-muted"}`}
       >
         {label}
       </Text>
-      <FitText
-        className={`text-right text-[12.5px] ${signed && value > 0 ? "text-dark" : "text-ink"}`}
-      >
+      <FitText className={`text-right text-13 ${signed && value > 0 ? "text-dark" : "text-ink"}`}>
         {text}
       </FitText>
     </Box>
@@ -386,9 +382,7 @@ function Readout({ label, value, strong }: { label: string; value: string; stron
       <Label size="sm" className="tracking-[0.06em] text-muted uppercase">
         {label}
       </Label>
-      <FitText
-        className={`h-8 text-[13px] leading-8 ${strong ? "font-bold text-dark" : "text-ink"}`}
-      >
+      <FitText className={`h-8 text-13 leading-8 ${strong ? "font-bold text-dark" : "text-ink"}`}>
         {value}
       </FitText>
     </Box>
@@ -441,7 +435,7 @@ function PayOption({
 }) {
   return (
     <label
-      className={`flex-1 cursor-pointer rounded-sm px-2 py-1.5 text-center text-[13px] font-semibold ${selected ? "bg-dark text-white" : "text-muted"}`}
+      className={`flex-1 cursor-pointer rounded-sm px-2 py-1.5 text-center text-13 font-semibold ${selected ? "bg-dark text-white" : "text-muted"}`}
     >
       <input
         type="radio"

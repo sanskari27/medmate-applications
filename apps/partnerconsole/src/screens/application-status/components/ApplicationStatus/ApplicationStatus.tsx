@@ -42,9 +42,7 @@ export function ApplicationStatus({ status }: { status: VerificationStatus | nul
     <Stack className="gap-4">
       <Stack className="gap-1">
         <Heading level={2}>Your application is under review</Heading>
-        <Text className="text-[13px] text-muted">
-          {admin ? ADMIN_SENTENCE : COMPLIANCE_SENTENCE}
-        </Text>
+        <Text className="text-13 text-muted">{admin ? ADMIN_SENTENCE : COMPLIANCE_SENTENCE}</Text>
       </Stack>
       <Box
         role="progressbar"
@@ -68,7 +66,7 @@ export function ApplicationStatus({ status }: { status: VerificationStatus | nul
             <Box className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${markerClass(stage.state)}`} />
             <Stack className="min-w-0 flex-1 gap-0.5">
               <Stack direction="row" align="center" justify="between" gap={3}>
-                <Text as="span" className="text-[13.5px] font-bold text-ink">
+                <Text as="span" className="text-sm font-bold text-ink">
                   {stage.title}
                 </Text>
                 <Text as="span" variant="caption" className="shrink-0 font-bold">

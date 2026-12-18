@@ -4,8 +4,7 @@ import type { InvoiceDraft, InvoiceFile } from "@/libs/utils/invoiceSettingsUtil
 import { ToggleRow } from "../ToggleRow";
 
 const cardClass = "flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm";
-const headingClass =
-  "mb-2.5 border-b border-line pb-[7px] font-display text-[13.5px] font-extrabold text-mid";
+const headingClass = "mb-2.5 border-b border-line pb-[7px] text-sm font-extrabold text-mid";
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
 
 export function BrandingCard({
@@ -86,7 +85,7 @@ function ImageSlot({
   const src = preview ?? stored?.url;
   return (
     <Box className="flex flex-col gap-2">
-      <Text className="text-[12px] font-bold text-ink-2">{label}</Text>
+      <Text className="text-xs font-bold text-ink-2">{label}</Text>
       <Box className="grid h-[78px] place-items-center overflow-hidden rounded-[10px] border border-dashed border-line-2 bg-wash-2">
         {src ? (
           <img src={src} alt="" className="max-h-[70px] max-w-full object-contain" />

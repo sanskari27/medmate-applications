@@ -4,10 +4,9 @@ import { cn } from "@/libs/utils/className";
 import { inr2, type PurchaseDocument, type PurchaseLine } from "@/libs/utils/purchasesUtils/model";
 
 const headCell =
-  "sticky top-0 z-20 border-b border-line bg-wash-2 px-2 py-2 text-left text-[10.5px] font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-[12.5px] text-ink-2";
-const footCell =
-  "border-t-2 border-line-2 bg-wash-2 px-2 py-2 text-[12.5px] font-extrabold text-ink-2";
+  "sticky top-0 z-20 border-b border-line bg-wash-2 px-2 py-2 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
+const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-13 text-ink-2";
+const footCell = "border-t-2 border-line-2 bg-wash-2 px-2 py-2 text-13 font-extrabold text-ink-2";
 
 const columns: { label: string; align: "left" | "right" }[] = [
   { label: "Medicine", align: "left" },
@@ -108,7 +107,7 @@ export function ReturnDialog({
             gap={2}
             className="shrink-0 px-5 pt-3 pb-2"
           >
-            <Heading level={4} className="text-[14px]">
+            <Heading level={4} className="text-sm">
               Items on this bill
             </Heading>
             <Text variant="caption">
@@ -118,7 +117,7 @@ export function ReturnDialog({
           <Box className="min-h-0 flex-1 overflow-auto px-5 pb-3">
             <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
               <Box className="overflow-x-auto">
-                <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-[12.5px] [&_tbody_tr:last-child_td]:border-b-0">
+                <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
                   <thead>
                     <tr>
                       {columns.map((column) => (
@@ -140,9 +139,7 @@ export function ReturnDialog({
                           <td className={cn(bodyCell, "font-bold whitespace-nowrap text-ink")}>
                             {line.name}
                           </td>
-                          <td className={cn(bodyCell, "font-mono whitespace-nowrap")}>
-                            {line.batchNo}
-                          </td>
+                          <td className={cn(bodyCell, "whitespace-nowrap")}>{line.batchNo}</td>
                           <td className={cn(bodyCell, "whitespace-nowrap")}>{line.expiry}</td>
                           <td className={cn(bodyCell, "text-right tabular-nums")}>{line.qty}</td>
                           <td className={cn(bodyCell, "text-right tabular-nums")}>
@@ -216,11 +213,9 @@ export function ReturnDialog({
             </Box>
           </Box>
         </Box>
-        {error ? (
-          <Text className="shrink-0 px-5 text-[12.5px] font-bold text-rose">{error}</Text>
-        ) : null}
+        {error ? <Text className="shrink-0 px-5 text-13 font-bold text-rose">{error}</Text> : null}
         {!draft.valid && draft.touched ? (
-          <Text className="shrink-0 px-5 text-[12.5px] font-bold text-rose">
+          <Text className="shrink-0 px-5 text-13 font-bold text-rose">
             Return is more than the quantity received or the stock on hand.
           </Text>
         ) : null}
@@ -232,10 +227,10 @@ export function ReturnDialog({
           wrap
           className="shrink-0 border-t border-line px-5 py-3"
         >
-          <Text as="span" className="text-[13px] text-muted">
+          <Text as="span" className="text-13 text-muted">
             {draft.billed + draft.free} units
           </Text>
-          <Text as="span" className="text-[18px] font-bold text-dark">
+          <Text as="span" className="text-base font-bold text-dark">
             Return {inr2(draft.amount)}
           </Text>
           <Button type="button" variant="ghost" onClick={onClose}>

@@ -41,7 +41,7 @@ export function Field({
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (
-        <Text role="alert" className="text-[12px] font-bold text-rose">
+        <Text role="alert" className="text-xs font-bold text-rose">
           {error}
         </Text>
       ) : null}

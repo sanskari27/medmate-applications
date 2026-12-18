@@ -28,7 +28,7 @@ export function SaveConfirm({
           Save changes?
         </Heading>
         <Text>{review ? REVIEW_BODY : SAFE_BODY}</Text>
-        {error ? <Text className="text-[13px] font-bold text-rose">{error}</Text> : null}
+        {error ? <Text className="text-13 font-bold text-rose">{error}</Text> : null}
         <Stack direction="row" justify="end" gap={2}>
           <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>
             Cancel

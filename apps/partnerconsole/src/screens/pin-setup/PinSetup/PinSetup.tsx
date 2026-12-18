@@ -35,15 +35,15 @@ export function PinSetupPage() {
       className="grid h-screen w-full place-items-center overflow-auto bg-canvas p-8 max-[767px]:h-auto max-[767px]:min-h-dvh max-[767px]:px-4 max-[767px]:py-5"
     >
       <Stack className="w-full max-w-[440px]">
-        <Heading level={2} className="text-[24px]">
+        <Heading level={2} className="text-2xl">
           Create your login PIN
         </Heading>
-        <Text className="mt-1.5 mb-[22px] text-[13.5px] text-muted">
+        <Text className="mt-1.5 mb-[22px] text-sm text-muted">
           Use this 4-digit PIN next time. A code is only sent for signup or if you forget the PIN.
         </Text>
         <Field label="4-digit PIN" error={pinError} data-field="pin">
           <Input
-            className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
+            className="text-center text-2xl font-extrabold tracking-[0.28em]"
             inputMode="numeric"
             maxLength={4}
             type="password"
@@ -56,7 +56,7 @@ export function PinSetupPage() {
         </Field>
         <Field className="mt-3" label="Confirm PIN" error={againError}>
           <Input
-            className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
+            className="text-center text-2xl font-extrabold tracking-[0.28em]"
             inputMode="numeric"
             maxLength={4}
             type="password"
@@ -79,7 +79,7 @@ export function PinSetupPage() {
         </Button>
         <Button
           variant="link"
-          className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+          className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
           onClick={() => void auth.signOut()}
         >
           Log out

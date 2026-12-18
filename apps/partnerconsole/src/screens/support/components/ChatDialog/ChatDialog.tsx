@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Box, Button, Field, Input } from "@medmate/ui";
 import { SupportDialog } from "../SupportDialog";
 
-const fieldLabel = "text-[11.5px] font-bold tracking-wide text-ink-2";
+const fieldLabel = "text-xs font-bold tracking-wide text-ink-2";
 
 export function ChatDialog({
   onClose,

@@ -96,8 +96,8 @@ export function AssignLocations({
               />
             </Field>
             <Box className="pb-0.5">
-              <Text className="text-[11px] text-muted">Location code</Text>
-              <Text className="font-mono text-[22px] leading-none font-extrabold tracking-[0.04em] text-green">
+              <Text className="text-xs text-muted">Location code</Text>
+              <Text className="text-2xl leading-none font-extrabold tracking-[0.04em] text-green">
                 {code || "—"}
               </Text>
             </Box>
@@ -109,7 +109,7 @@ export function AssignLocations({
               <IconCheck size={16} /> Assign to {selected.size || ""} selected
             </Button>
           </Box>
-          <Text className="mt-2.5 text-[11.5px] text-muted">
+          <Text className="mt-2.5 text-xs text-muted">
             Read like an address: Rack (cupboard A, B, C…) → Shelf (top = 1) → Bin (slot left to
             right). Keep the on-screen code identical to the printed shelf label. Tip: keep
             fast-movers in racks nearest the counter.
@@ -117,7 +117,7 @@ export function AssignLocations({
         </Box>
       ) : null}
       <Box className="mb-2 flex items-center justify-between gap-2.5">
-        <Label className="flex items-center gap-1.5 text-[13px] font-normal tracking-normal">
+        <Label className="flex items-center gap-1.5 text-13 font-normal tracking-normal">
           <input
             type="checkbox"
             className="h-4 w-4 accent-mid"
@@ -126,15 +126,15 @@ export function AssignLocations({
           />
           Show only medicines with no location
         </Label>
-        <Text className="text-[12.5px] text-muted">
+        <Text className="text-13 text-muted">
           {list.length} shown · {selected.size} selected
         </Text>
       </Box>
-      {fault ? <Text className="mb-2 text-[12.5px] text-rose">{fault}</Text> : null}
-      {notice ? <Text className="mb-2 text-[12.5px] text-muted">{notice}</Text> : null}
+      {fault ? <Text className="mb-2 text-13 text-rose">{fault}</Text> : null}
+      {notice ? <Text className="mb-2 text-13 text-muted">{notice}</Text> : null}
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px] [&_tbody_tr:last-child_td]:border-b-0">
+          <table className="w-full border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
             <thead>
               <tr>
                 <th className={head}>
@@ -156,7 +156,7 @@ export function AssignLocations({
             <tbody>
               {list.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-9 text-center text-[13px] text-muted">
+                  <td colSpan={5} className="px-5 py-9 text-center text-13 text-muted">
                     {onlyUnset
                       ? "Every medicine has a location. Nice and tidy!"
                       : "No medicines match."}
@@ -187,8 +187,8 @@ export function AssignLocations({
 }
 
 const head =
-  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const cell = "border-b border-line px-3.5 py-[11px] align-middle text-[13px] text-ink-2";
+  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
+const cell = "border-b border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -231,21 +231,21 @@ function AssignRow({
         />
       </td>
       <td className={cell}>
-        <Text className="text-[13px] font-bold text-ink">{product.name}</Text>
-        <Text className="text-[11.5px] text-muted">{product.composition || "—"}</Text>
+        <Text className="text-13 font-bold text-ink">{product.name}</Text>
+        <Text className="text-xs text-muted">{product.composition || "—"}</Text>
       </td>
       <td className={cell}>
         <Text
           className={
             units(product) === 0
-              ? "rounded-full bg-rose-bg px-[9px] py-[3px] text-[11px] font-bold text-rose"
-              : "rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+              ? "rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose"
+              : "rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
           }
         >
           {units(product)}
         </Text>
       </td>
-      <td className={`${cell} font-mono`}>
+      <td className={cell}>
         {locationCodes(product).length ? locationCodes(product).join(" · ") : "—"}
       </td>
       <td className={cell}>
@@ -256,7 +256,7 @@ function AssignRow({
               value={value}
               placeholder={fillCode || "A3-12"}
               onChange={(event) => setValue(event.target.value.toUpperCase())}
-              className="w-[96px] font-mono"
+              className="w-[96px]"
             />
             {fillCode && value.trim().toUpperCase() !== fillCode ? (
               <Button

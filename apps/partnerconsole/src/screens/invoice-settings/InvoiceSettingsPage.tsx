@@ -78,9 +78,7 @@ export function InvoiceSettingsPage() {
   }
 
   if (settings.isError) {
-    return (
-      <Text className="text-[12.5px] font-bold text-rose">Could not load invoice settings</Text>
-    );
+    return <Text className="text-13 font-bold text-rose">Could not load invoice settings</Text>;
   }
   if (!draft || !baseline || !settings.data) {
     return <LoadingState label="Loading invoice settings" />;

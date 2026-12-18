@@ -27,7 +27,7 @@ import {
 } from "@/libs/utils/employeesUtils/model";
 
 const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus disabled:bg-[#e9efeb] disabled:text-faint";
+  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus disabled:bg-[#e9efeb] disabled:text-faint";
 
 export function EmployeeForm({
   employee,
@@ -115,12 +115,8 @@ export function EmployeeForm({
           </Button>
         </Box>
         <Box className="grid max-h-[60vh] gap-3.5 overflow-y-auto p-5">
-          {employee ? (
-            <Text variant="caption" className="font-mono">
-              {employee.id}
-            </Text>
-          ) : null}
-          {error ? <Text className="text-[12.5px] font-bold text-rose">{error}</Text> : null}
+          {employee ? <Text variant="caption">{employee.id}</Text> : null}
+          {error ? <Text className="text-13 font-bold text-rose">{error}</Text> : null}
           <Section title="Personal" />
           <Stack direction="row" align="center" className="gap-3">
             <input
@@ -396,12 +392,12 @@ export function EmployeeForm({
                   align="center"
                   className="justify-between border-b border-line px-3 py-2 last:border-0"
                 >
-                  <Text className="text-[13px] font-bold">{documentFile.label}</Text>
+                  <Text className="text-13 font-bold">{documentFile.label}</Text>
                   <a
                     href={documentFile.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[13px] font-bold text-mid"
+                    className="text-13 font-bold text-mid"
                   >
                     View
                   </a>
@@ -410,7 +406,7 @@ export function EmployeeForm({
               {pending.map((documentFile) => (
                 <Text
                   key={`${documentFile.label}-${documentFile.file.name}`}
-                  className="border-b border-line px-3 py-2 text-[13px] last:border-0"
+                  className="border-b border-line px-3 py-2 text-13 last:border-0"
                 >
                   {documentFile.label} · {documentFile.file.name}
                 </Text>
@@ -524,7 +520,7 @@ function Section({ title }: { title: string }) {
   return (
     <Heading
       level={4}
-      className="border-b border-line pb-1.5 text-[13px] font-extrabold tracking-[0.04em] text-muted uppercase"
+      className="border-b border-line pb-1.5 text-13 font-extrabold tracking-[0.04em] text-muted uppercase"
     >
       {title}
     </Heading>

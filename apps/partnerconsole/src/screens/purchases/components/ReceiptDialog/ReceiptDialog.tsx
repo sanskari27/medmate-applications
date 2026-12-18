@@ -38,19 +38,19 @@ export function ReceiptDialog({
             Close
           </Button>
         </Stack>
-        <Text className="mb-3 text-[12.5px] text-muted">
+        <Text className="mb-3 text-13 text-muted">
           {typeLabel(document.type)} · Invoice {document.invoiceNo} ·{" "}
           {displayDate(document.invoiceDate)} · Entered {formatWhen(document.recordedAt)}
         </Text>
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {["Item", "Batch", "Exp", "Qty", "Free", "Rate", "MRP", "GST", "Amount"].map(
                   (heading) => (
                     <th
                       key={heading}
-                      className="bg-wash-2 px-2 py-2 text-left text-[10.5px] font-bold text-muted uppercase"
+                      className="bg-wash-2 px-2 py-2 text-left text-xs font-bold text-muted uppercase"
                     >
                       {heading}
                     </th>

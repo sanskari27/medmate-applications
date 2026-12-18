@@ -85,7 +85,7 @@ export function TaxCard({
             key={licence.slot}
             className="grid grid-cols-1 items-center gap-2 border-b border-line px-3 py-2.5 last:border-b-0 md:grid-cols-[210px_minmax(0,1fr)_135px]"
           >
-            <Text as="span" className="text-[13px] font-bold">
+            <Text as="span" className="text-13 font-bold">
               {licence.numberLabel}
             </Text>
             <Stack className="gap-1">
@@ -93,7 +93,6 @@ export function TaxCard({
                 aria-label={licence.numberLabel}
                 value={draft[licence.number]}
                 maxLength={licence.maxLength}
-                className="font-mono"
                 onChange={onValue((value) =>
                   onChange({
                     [licence.number]:
@@ -105,7 +104,7 @@ export function TaxCard({
               />
               {licence.number === "gstin" || licence.number === "pan"
                 ? numberError[licence.number] && (
-                    <Text role="alert" className="text-[12px] font-bold text-rose">
+                    <Text role="alert" className="text-xs font-bold text-rose">
                       {numberError[licence.number]}
                     </Text>
                   )
@@ -153,7 +152,7 @@ export function TaxCard({
           />
         </Field>
         <Stack className="gap-1.5">
-          <Text as="span" className="text-[11.5px] font-bold tracking-wide text-ink-2">
+          <Text as="span" className="text-xs font-bold tracking-wide text-ink-2">
             Pharmacist certificate
           </Text>
           <DocumentField

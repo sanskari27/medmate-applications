@@ -2,7 +2,7 @@ import { Text } from "../Text";
 
 export function LoadingState({ label = "Loading…" }: { label?: string }) {
   return (
-    <Text role="status" className="text-[13.5px] text-muted">
+    <Text role="status" className="text-sm text-muted">
       {label}
     </Text>
   );
