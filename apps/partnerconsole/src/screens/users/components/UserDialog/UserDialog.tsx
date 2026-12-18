@@ -84,8 +84,8 @@ export function UserDialog({
         </Box>
         {revealedPin ? (
           <Stack className="gap-3 p-5">
-            <Text className="text-[13.5px] text-muted">This PIN is shown once.</Text>
-            <Text className="font-mono text-[28px] font-extrabold tracking-[0.28em] text-ink">
+            <Text className="text-sm text-muted">This PIN is shown once.</Text>
+            <Text className="text-2xl font-extrabold tracking-[0.28em] text-ink">
               {revealedPin}
             </Text>
             <Button
@@ -140,7 +140,7 @@ export function UserDialog({
               </Box>
               <Stack className="gap-3">
                 <Stack direction="row" align="center" className="gap-2">
-                  <Heading level={3} className="text-[15px]">
+                  <Heading level={3} className="text-base">
                     Permissions
                   </Heading>
                   <Box className="flex-1" />
@@ -160,28 +160,26 @@ export function UserDialog({
                   >
                     Clear
                   </Button>
-                  <Text className="text-[12.5px] font-bold text-mid">
+                  <Text className="text-13 font-bold text-mid">
                     {enabled} of {PERMISSION_KEYS.length} enabled
                   </Text>
                 </Stack>
                 {PERMISSION_AREAS.map((area) => (
                   <Stack key={area.area} className="gap-3">
-                    <Text className="text-[11px] font-extrabold tracking-[0.12em] text-muted uppercase">
+                    <Text className="text-xs font-extrabold tracking-[0.12em] text-muted uppercase">
                       {area.area}
                     </Text>
                     <Box className="grid gap-3 sm:grid-cols-2">
                       {area.modules.map((module) => (
                         <Box key={module.module} className="rounded-md border border-line p-3">
-                          <Text className="mb-2 text-[13px] font-bold text-ink">
-                            {module.module}
-                          </Text>
+                          <Text className="mb-2 text-13 font-bold text-ink">{module.module}</Text>
                           <Stack className="gap-1.5">
                             {module.actions.map((action) => {
                               const checked = permissions.includes(action.key);
                               return (
                                 <label
                                   key={action.key}
-                                  className="flex items-center gap-2 text-[13px] text-ink-2"
+                                  className="flex items-center gap-2 text-13 text-ink-2"
                                 >
                                   <input
                                     type="checkbox"
@@ -206,7 +204,7 @@ export function UserDialog({
               </Stack>
               {localError || error ? (
                 <Box ref={alertRef}>
-                  <Text className="text-[12.5px] font-bold text-rose">{localError || error}</Text>
+                  <Text className="text-13 font-bold text-rose">{localError || error}</Text>
                 </Box>
               ) : null}
             </Box>

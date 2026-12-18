@@ -28,7 +28,7 @@ function StatusPill({ status }: { status: string }) {
     <Text
       as="span"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
         statusTone(status),
       )}
     >
@@ -57,13 +57,13 @@ export function OnlineOrdersPage() {
   const orders = useAppSelector(selectOnlineOrderRows);
 
   if (list.isLoading && !list.data) {
-    return <Text className="text-[13.5px] text-muted">Loading online orders</Text>;
+    return <Text className="text-sm text-muted">Loading online orders</Text>;
   }
 
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load online orders")}
         </Text>
       ) : null}
@@ -74,14 +74,14 @@ export function OnlineOrdersPage() {
             <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
               <IconTruck size={22} />
             </Box>
-            <Text className="text-[15px] font-bold text-dark">No online orders waiting</Text>
-            <Text className="mt-1.5 text-[13px] text-muted">
+            <Text className="text-base font-bold text-dark">No online orders waiting</Text>
+            <Text className="mt-1.5 text-13 text-muted">
               Customer orders ready for accept or reject appear here.
             </Text>
           </Box>
         ) : (
           <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+            <table className="w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
                   {[
@@ -97,7 +97,7 @@ export function OnlineOrdersPage() {
                     <th
                       key={heading}
                       className={cn(
-                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
+                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
                         ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
                       )}
                     >
@@ -111,7 +111,7 @@ export function OnlineOrdersPage() {
                   const name = customerName(row);
                   return (
                     <tr key={row.id} className="hover:bg-wash-2/70">
-                      <td className="border-t border-line px-3.5 py-[11px] font-mono font-bold whitespace-nowrap text-ink">
+                      <td className="border-t border-line px-3.5 py-[11px] font-bold whitespace-nowrap text-ink">
                         <Button variant="link" asChild>
                           <Link to={`/online-orders/${row.id}`} title={row.id}>
                             {shortOrderId(row.id)}
@@ -123,7 +123,7 @@ export function OnlineOrdersPage() {
                           <Link to={`/online-orders/${row.id}`}>{customerLabel(row)}</Link>
                         </Button>
                         {name ? (
-                          <Text as="span" className="mt-0.5 block text-[11.5px] text-muted">
+                          <Text as="span" className="mt-0.5 block text-xs text-muted">
                             {name}
                           </Text>
                         ) : null}
@@ -157,7 +157,7 @@ export function OnlineOrdersPage() {
 
       {orders.length > 0 ? (
         <Stack direction="row" align="center" className="mt-3 gap-2">
-          <Text className="text-[12.5px] text-muted">
+          <Text className="text-13 text-muted">
             {orders.length} order{orders.length === 1 ? "" : "s"} in queue
           </Text>
         </Stack>

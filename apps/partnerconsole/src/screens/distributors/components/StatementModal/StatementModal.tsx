@@ -26,7 +26,7 @@ import {
 } from "@/libs/utils/distributorsUtils/model";
 
 const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus";
+  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus";
 
 export function StatementModal({
   distributor,
@@ -101,7 +101,7 @@ export function StatementModal({
         >
           <Box>
             <Heading level={3}>{distributor.name}</Heading>
-            <Text className="mt-1 text-[12.5px] text-muted">{displayPhone(distributor.phone)}</Text>
+            <Text className="mt-1 text-13 text-muted">{displayPhone(distributor.phone)}</Text>
           </Box>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
             Close
@@ -135,14 +135,14 @@ export function StatementModal({
           </Box>
           <Box className="overflow-hidden rounded-md border border-line">
             <Box className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-[13px]">
+              <table className="w-full border-separate border-spacing-0 text-13">
                 <thead>
                   <tr>
                     {["Date", "Type", "Reference", "Details", "Amount", "Balance"].map(
                       (heading) => (
                         <th
                           key={heading}
-                          className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                          className="bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
                         >
                           {heading}
                         </th>
@@ -155,7 +155,7 @@ export function StatementModal({
                     <tr key={row.id} className="border-t border-line">
                       <td className="border-t border-line px-3.5 py-3 text-muted">{row.when}</td>
                       <td className="border-t border-line px-3.5 py-3 font-semibold">{row.type}</td>
-                      <td className="border-t border-line px-3.5 py-3 font-mono text-[12px]">
+                      <td className="border-t border-line px-3.5 py-3 text-xs">
                         {row.href ? (
                           <Button variant="link" asChild>
                             <Link to={row.href}>{row.reference}</Link>
@@ -185,7 +185,7 @@ export function StatementModal({
           </Box>
           {canPay ? (
             <Box className="mt-4 border-t border-line pt-4">
-              <Heading level={4} className="mb-3 text-[13px]">
+              <Heading level={4} className="mb-3 text-13">
                 Record payment
               </Heading>
               <Box className="grid gap-3 md:grid-cols-3">
@@ -217,9 +217,7 @@ export function StatementModal({
                   onChange={(event) => setNote(event.target.value)}
                 />
               </Box>
-              {error ? (
-                <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text>
-              ) : null}
+              {error ? <Text className="mt-3 text-13 font-bold text-rose">{error}</Text> : null}
               <Stack direction="row" justify="end" className="mt-3">
                 <Button
                   type="button"
@@ -254,8 +252,8 @@ function Figure({
 }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-[10px] border border-line bg-paper px-3.5 py-2">
-      <CardLine className="text-[12.5px] text-muted">{label}</CardLine>
-      <FitText className={`mt-px font-display text-[15px] font-bold ${tone}`}>{value}</FitText>
+      <CardLine className="text-13 text-muted">{label}</CardLine>
+      <FitText className={`mt-px text-base font-bold ${tone}`}>{value}</FitText>
     </Box>
   );
 }

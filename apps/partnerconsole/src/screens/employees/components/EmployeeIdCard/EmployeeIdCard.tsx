@@ -81,7 +81,7 @@ export function EmployeeIdCard({
           align="center"
           className="sticky top-0 z-[3] gap-2 border-b border-line bg-canvas px-4 py-3.5"
         >
-          <Text className="font-display text-sm font-extrabold text-dark">
+          <Text className="text-sm font-extrabold text-dark">
             Digital Employee ID — {employee.name}
           </Text>
           <Box className="flex-1" />
@@ -99,7 +99,7 @@ export function EmployeeIdCard({
           className="gap-4 border-b border-line bg-wash px-4 py-[11px]"
         >
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
+            <Label className="!text-xs !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Orientation
             </Label>
             <Stack
@@ -123,7 +123,7 @@ export function EmployeeIdCard({
             </Stack>
           </Stack>
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
+            <Label className="!text-xs !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Theme
             </Label>
             <Stack direction="row" className="gap-1.5">
@@ -144,7 +144,7 @@ export function EmployeeIdCard({
             </Stack>
           </Stack>
           <Stack className="gap-1">
-            <Label className="!text-[9.5px] !font-extrabold !tracking-[0.06em] !text-muted uppercase">
+            <Label className="!text-xs !font-extrabold !tracking-[0.06em] !text-muted uppercase">
               Logo
             </Label>
             <input
@@ -186,21 +186,18 @@ export function EmployeeIdCard({
               >
                 <LogoMark logo={logoSrc} />
                 <Box className="min-w-0">
-                  <Text
-                    as="span"
-                    className="block font-display text-sm leading-tight font-extrabold text-white"
-                  >
+                  <Text as="span" className="block text-sm leading-tight font-extrabold text-white">
                     {workplace.name}
                   </Text>
                   <Text
                     as="span"
-                    className={`block text-white/85 ${portrait ? "text-[8px]" : "text-[9.5px]"}`}
+                    className={`block text-white/85 ${portrait ? "text-xs" : "text-xs"}`}
                   >
                     {workplace.tagline || "Staff Identity Card"}
                   </Text>
                 </Box>
               </Stack>
-              <Text className="truncate bg-gold px-1 py-[3px] text-center text-[9px] font-extrabold tracking-[0.14em] text-deep">
+              <Text className="truncate bg-gold px-1 py-[3px] text-center text-xs font-extrabold tracking-[0.14em] text-deep">
                 EMPLOYEE IDENTITY CARD
               </Text>
               <Stack
@@ -213,7 +210,7 @@ export function EmployeeIdCard({
                 }
               >
                 <Box
-                  className={`relative grid shrink-0 place-items-center overflow-hidden rounded-sm border border-line-2 bg-wash font-display text-[26px] font-extrabold text-mid ${portrait ? "h-[88px] w-[74px]" : "h-[76px] w-[64px]"}`}
+                  className={`relative grid shrink-0 place-items-center overflow-hidden rounded-sm border border-line-2 bg-wash text-2xl font-extrabold text-mid ${portrait ? "h-[88px] w-[74px]" : "h-[76px] w-[64px]"}`}
                 >
                   {photoSrc ? (
                     <img
@@ -228,13 +225,13 @@ export function EmployeeIdCard({
                 <Box className={portrait ? "w-full min-w-0 flex-1" : "min-w-0 flex-1"}>
                   <Text
                     as="span"
-                    className={`!block font-display !text-sm !leading-none !font-extrabold !text-dark ${portrait ? "text-center" : ""}`}
+                    className={`!block !text-sm !leading-none !font-extrabold !text-dark ${portrait ? "text-center" : ""}`}
                   >
                     {employee.name}
                   </Text>
                   <Text
                     as="span"
-                    className={`!mt-0.5 !mb-1 !block !text-[10px] !leading-none !text-muted ${portrait ? "text-center" : ""}`}
+                    className={`!mt-0.5 !mb-1 !block !text-xs !leading-none !text-muted ${portrait ? "text-center" : ""}`}
                   >
                     {employee.position}
                     {employee.department ? ` · ${employee.department}` : ""}
@@ -256,10 +253,10 @@ export function EmployeeIdCard({
                 justify="between"
                 className="mt-auto border-t border-line bg-wash-2 px-3.5 py-[7px]"
               >
-                <Text as="span" className="!text-[9px] !leading-none !text-muted">
+                <Text as="span" className="!text-xs !leading-none !text-muted">
                   Joined {formatDayText(employee.joinedOn || "")}
                 </Text>
-                <Text as="span" className="!text-[9px] !leading-none !text-muted">
+                <Text as="span" className="!text-xs !leading-none !text-muted">
                   Valid thru {idCardValidThrough(employee.joinedOn || "")}
                 </Text>
               </Stack>
@@ -271,10 +268,7 @@ export function EmployeeIdCard({
                 className={`${accent.className} gap-1.5 px-3 py-1.5 text-white`}
               >
                 <LogoMark logo={logoSrc} small />
-                <Text
-                  as="span"
-                  className="block font-display text-sm leading-tight font-extrabold text-white"
-                >
+                <Text as="span" className="block text-sm leading-tight font-extrabold text-white">
                   {workplace.name}
                 </Text>
               </Stack>
@@ -304,11 +298,11 @@ export function EmployeeIdCard({
                 <BackRow compact={portrait} label="Contact" value={workplace.phone || "—"} />
               </Box>
               <Box className="shrink-0 border-t border-line bg-paper px-3 py-1">
-                <Box className="mb-0.5 flex flex-col items-end !text-[8px] !leading-none !text-muted">
+                <Box className="mb-0.5 flex flex-col items-end !text-xs !leading-none !text-muted">
                   <Box className="mb-0.5 block w-[110px] border-t border-faint" />
                   Authorised signatory
                 </Box>
-                <Text as="span" className="!block !text-[7.5px] !leading-snug !text-faint">
+                <Text as="span" className="!block !text-xs !leading-snug !text-faint">
                   If found, please return to the issuer above. This card remains the property of{" "}
                   {workplace.name} and must be surrendered on cessation of employment.
                 </Text>
@@ -357,8 +351,8 @@ function useAuthorizedImage(source: string | undefined) {
 
 function segmentClass(selected: boolean) {
   return selected
-    ? "!rounded-none !border-0 !bg-mid !px-[11px] !py-1.5 !text-[12.5px] !font-bold !text-white !shadow-none"
-    : "!rounded-none !border-0 !bg-transparent !px-[11px] !py-1.5 !text-[12.5px] !font-bold !text-muted !shadow-none";
+    ? "!rounded-none !border-0 !bg-mid !px-[11px] !py-1.5 !text-13 !font-bold !text-white !shadow-none"
+    : "!rounded-none !border-0 !bg-transparent !px-[11px] !py-1.5 !text-13 !font-bold !text-muted !shadow-none";
 }
 
 function Barcode({ code }: { code: string }) {
@@ -408,13 +402,13 @@ function Fact({ label, value, mono = false }: { label: string; value: string; mo
     <Box>
       <Text
         as="span"
-        className="!block !text-[7.5px] !leading-none !font-bold !tracking-[0.06em] !text-faint uppercase"
+        className="!block !text-xs !leading-none !font-bold !tracking-[0.06em] !text-faint uppercase"
       >
         {label}
       </Text>
       <Text
         as="span"
-        className={`!block !text-[11px] !leading-tight !font-bold !text-ink ${mono ? "!font-mono" : ""}`}
+        className={`!block !text-xs !leading-tight !font-bold !text-ink ${mono ? "!" : ""}`}
       >
         {value}
       </Text>
@@ -424,16 +418,16 @@ function Fact({ label, value, mono = false }: { label: string; value: string; mo
 
 function BackRow({ label, value, compact }: { label: string; value: string; compact: boolean }) {
   return (
-    <Box className={`flex gap-2 ${compact ? "text-[9.5px] leading-[1.25]" : "text-[10.5px]"}`}>
+    <Box className={`flex gap-2 ${compact ? "text-xs leading-[1.25]" : "text-xs"}`}>
       <Text
         as="span"
-        className={`!shrink-0 !leading-none !font-bold !whitespace-nowrap !text-faint ${compact ? "!w-[62px] !text-[8.5px]" : "!w-[92px] !text-[9.5px]"}`}
+        className={`!shrink-0 !leading-none !font-bold !whitespace-nowrap !text-faint ${compact ? "!w-[62px] !text-xs" : "!w-[92px] !text-xs"}`}
       >
         {label}
       </Text>
       <Text
         as="span"
-        className={`!min-w-0 !truncate !leading-none !font-bold !text-ink ${compact ? "!text-[9px]" : "!text-[10.5px]"}`}
+        className={`!min-w-0 !truncate !leading-none !font-bold !text-ink ${compact ? "!text-xs" : "!text-xs"}`}
       >
         {value}
       </Text>

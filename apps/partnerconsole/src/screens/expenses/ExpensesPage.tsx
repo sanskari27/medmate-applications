@@ -102,7 +102,7 @@ export function ExpensesPage() {
   }
 
   if (list.isLoading && !list.data) {
-    return <Text className="text-[13.5px] text-muted">Loading expenses</Text>;
+    return <Text className="text-sm text-muted">Loading expenses</Text>;
   }
 
   return (
@@ -185,20 +185,20 @@ export function ExpensesPage() {
         <Card label="GST (ITC eligible)" value={inr(summary?.gst ?? "0.00")} />
       </Box>
       {list.isError ? (
-        <Text className="mb-3 text-[13px] text-rose">
+        <Text className="mb-3 text-13 text-rose">
           {problemMessage(list.error, "Could not load expenses")}
         </Text>
       ) : null}
       <Box className="overflow-hidden rounded-md border border-line bg-paper">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {["Date", "Expense No.", "Party Name", "Category", "Payment", "Amount"].map(
                   (heading) => (
                     <th
                       key={heading}
-                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
                     >
                       {heading}
                     </th>
@@ -243,9 +243,7 @@ export function ExpensesPage() {
       </Box>
       {(summary?.count ?? 0) > 0 ? (
         <Stack direction="row" align="center" className="mt-3.5 gap-2">
-          <Text className="flex-1 text-[12.5px] text-muted">
-            Download the filtered expense register
-          </Text>
+          <Text className="flex-1 text-13 text-muted">Download the filtered expense register</Text>
           <Button type="button" variant="ghost" onClick={() => void download("csv")}>
             Excel
           </Button>
@@ -254,7 +252,7 @@ export function ExpensesPage() {
           </Button>
         </Stack>
       ) : null}
-      {error ? <Text className="mt-2 text-[13px] text-rose">{error}</Text> : null}
+      {error ? <Text className="mt-2 text-13 text-rose">{error}</Text> : null}
       {creating ? (
         <ExpenseDialog
           today={today}
@@ -280,9 +278,9 @@ export function ExpensesPage() {
 
 function Card({ label, value }: { label: string; value: string }) {
   return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-[10px] border border-line bg-paper px-3.5 py-2 text-[12.5px] text-muted">
-      <CardLine className="text-[12.5px] text-muted">{label}</CardLine>
-      <FitText className="mt-px font-display text-[15px] font-bold text-dark">{value}</FitText>
+    <Box className="min-w-0 max-w-full overflow-hidden rounded-[10px] border border-line bg-paper px-3.5 py-2 text-13 text-muted">
+      <CardLine className="text-13 text-muted">{label}</CardLine>
+      <FitText className="mt-px text-base font-bold text-dark">{value}</FitText>
     </Box>
   );
 }
@@ -293,12 +291,12 @@ function ExpenseLine({ row }: { row: ExpenseRow }) {
       <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap">
         {expenseDate(row.spentOn)}
       </td>
-      <td className="border-t border-line px-3.5 py-[11px] font-mono font-bold">{row.number}</td>
+      <td className="border-t border-line px-3.5 py-[11px] font-bold">{row.number}</td>
       <td className="border-t border-line px-3.5 py-[11px]">{displayPartyName(row.party)}</td>
       <td className="border-t border-line px-3.5 py-[11px]">
         <Text
           as="span"
-          className="inline-flex rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+          className="inline-flex rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
         >
           {row.category}
         </Text>

@@ -159,12 +159,12 @@ export function PurchasesPage() {
   }
 
   if (!shown && list.isLoading)
-    return <Text className="text-[13.5px] text-muted">Loading purchases</Text>;
+    return <Text className="text-sm text-muted">Loading purchases</Text>;
 
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load purchases")}
         </Text>
       ) : null}
@@ -218,7 +218,7 @@ export function PurchasesPage() {
         </Box>
       ) : null}
       <Box className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
               {[
@@ -342,9 +342,9 @@ function Stat({
 }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4">
-      <CardLine className="text-[11px] font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className={`text-[22px] font-bold ${valueClass}`}>{value}</FitText>
-      {hint ? <CardLine className="text-[12px] text-muted">{hint}</CardLine> : null}
+      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
+      <FitText className={`text-2xl font-bold ${valueClass}`}>{value}</FitText>
+      {hint ? <CardLine className="text-xs text-muted">{hint}</CardLine> : null}
     </Box>
   );
 }

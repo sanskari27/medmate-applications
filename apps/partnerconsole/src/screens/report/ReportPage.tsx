@@ -53,7 +53,7 @@ export function ReportPage() {
   usePageChrome(meta?.name, meta ? "Report" : undefined);
 
   if (!meta) {
-    return <Text className="text-[14px] text-muted">This report is not available.</Text>;
+    return <Text className="text-sm text-muted">This report is not available.</Text>;
   }
 
   const body = report.data;
@@ -81,7 +81,7 @@ export function ReportPage() {
                 variant="ghost"
                 aria-pressed={preset === item.key}
                 className={cn(
-                  "h-auto rounded-xs px-2.5 py-1.5 text-[12.5px]",
+                  "h-auto rounded-xs px-2.5 py-1.5 text-13",
                   preset === item.key &&
                     "border-dark bg-dark text-white hover:bg-dark hover:text-white",
                 )}
@@ -123,10 +123,10 @@ export function ReportPage() {
         </Stack>
       ) : null}
       <Box className="mb-1.5 flex items-baseline gap-2.5">
-        <Text className="font-display text-[20px] font-extrabold">{meta.name}</Text>
+        <Text className="text-xl font-extrabold">{meta.name}</Text>
         {body ? (
           <Text
-            className="inline-flex items-center gap-1 rounded-full bg-wash px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap text-mid"
+            className="inline-flex items-center gap-1 rounded-full bg-wash px-[9px] py-[3px] text-xs font-bold whitespace-nowrap text-mid"
             as="span"
           >
             <Box className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
@@ -134,7 +134,7 @@ export function ReportPage() {
           </Text>
         ) : null}
       </Box>
-      <Text className="mb-3.5 text-[13px] text-muted">
+      <Text className="mb-3.5 text-13 text-muted">
         {meta.desc}
         {body ? ` · ${matched.length} rows` : ""}
       </Text>
@@ -151,23 +151,23 @@ export function ReportPage() {
           />
         </FilterField>
       ) : null}
-      {report.isLoading ? <Text className="text-[13px] text-muted">Loading report…</Text> : null}
+      {report.isLoading ? <Text className="text-13 text-muted">Loading report…</Text> : null}
       {report.isError ? (
-        <Text className="text-[13px] text-rose">
+        <Text className="text-13 text-rose">
           {problemMessage(report.error, "Report could not be loaded.")}
         </Text>
       ) : null}
       {body ? (
         <Box className="flex flex-col rounded-md border border-line bg-paper shadow-sm">
           <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13px]">
+            <table className="w-full border-separate border-spacing-0 text-13">
               <thead>
                 <tr>
                   {columns.map((column) => (
                     <th
                       key={column.key}
                       className={cn(
-                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
+                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
                         (column.money || column.num) && "text-right",
                       )}
                     >
@@ -238,7 +238,7 @@ export function ReportPage() {
         </Box>
       ) : null}
       {body?.note && rows.length > 0 ? (
-        <Text className="mt-2.5 text-[12px] text-muted">ⓘ {body.note}</Text>
+        <Text className="mt-2.5 text-xs text-muted">ⓘ {body.note}</Text>
       ) : null}
     </Box>
   );

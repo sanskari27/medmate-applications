@@ -31,7 +31,7 @@ export function RoleTabs({
             aria-checked={selected}
             onClick={() => onChange(option.value)}
             className={cn(
-              "rounded-md px-3 py-2 text-[13px] font-semibold",
+              "rounded-md px-3 py-2 text-13 font-semibold",
               selected ? "bg-paper text-dark shadow-sm" : "text-muted hover:text-dark",
             )}
           >

@@ -145,10 +145,10 @@ export function LoginPhase({
 
   return (
     <Stack className="animate-[pd-ob-in_0.25s_ease] motion-reduce:animate-none">
-      <Heading level={2} className="font-display text-[1.5rem]">
+      <Heading level={2} className="text-2xl">
         {heading}
       </Heading>
-      <Text className="mt-1.5 mb-[22px] text-[13.5px] text-muted">{subtitle}</Text>
+      <Text className="mt-1.5 mb-[22px] text-sm text-muted">{subtitle}</Text>
       {!otpSent && !pinMode && mode === "login" ? (
         <RoleTabs value={role} onChange={selectRole} className="mb-5" />
       ) : null}
@@ -186,7 +186,7 @@ export function LoginPhase({
           {mode === "login" && fault?.field === "phone" && fault.message === SIGN_UP ? (
             <Button
               variant="link"
-              className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+              className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
               onClick={onSignUp}
             >
               Sign up
@@ -204,7 +204,7 @@ export function LoginPhase({
           >
             <Input
               id="login-pin"
-              className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
+              className="text-center text-2xl font-extrabold tracking-[0.28em]"
               inputMode="numeric"
               maxLength={4}
               type="password"
@@ -229,14 +229,14 @@ export function LoginPhase({
           </Button>
           <Button
             variant="link"
-            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
             onClick={() => void sendCode("pin_reset")}
           >
             Forgot PIN
           </Button>
           <Button
             variant="link"
-            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
             onClick={onChangeNumber}
           >
             ← Change number
@@ -254,7 +254,7 @@ export function LoginPhase({
             <Input
               id="login-otp"
               ref={otpRef}
-              className="text-center font-mono text-[22px] font-extrabold tracking-[0.28em]"
+              className="text-center text-2xl font-extrabold tracking-[0.28em]"
               inputMode="numeric"
               maxLength={6}
               value={otp}
@@ -277,7 +277,7 @@ export function LoginPhase({
           </Button>
           <Button
             variant="link"
-            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+            className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
             onClick={onChangeNumber}
           >
             ← Change number
@@ -287,13 +287,13 @@ export function LoginPhase({
       <Stack direction="row" justify="center" className="mt-[18px]">
         <Button
           variant="link"
-          className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+          className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
           onClick={onBack}
         >
           ← Back
         </Button>
       </Stack>
-      <Text className="mt-4 text-center text-[11px] text-faint">
+      <Text className="mt-4 text-center text-xs text-faint">
         By continuing you agree to the{" "}
         <a
           href="https://nammamedmate.com/terms"

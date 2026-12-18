@@ -24,7 +24,7 @@ export function ExtraDetailsCard({
     <Stack className={cardClass}>
       <Stack className="gap-1">
         <CardTitle>Additional details</CardTitle>
-        <Text variant="muted" className="text-[12.5px]">
+        <Text variant="muted" className="text-13">
           Additional info such as MSME number, Website, etc.
         </Text>
       </Stack>
@@ -60,7 +60,7 @@ export function ExtraDetailsCard({
               justify="between"
               className="gap-2 rounded-sm border border-line bg-wash-2 px-3 py-2"
             >
-              <Text as="span" className="min-w-0 text-[13px] font-bold">
+              <Text as="span" className="min-w-0 text-13 font-bold">
                 {detail.label} = {detail.value}
               </Text>
               <Button

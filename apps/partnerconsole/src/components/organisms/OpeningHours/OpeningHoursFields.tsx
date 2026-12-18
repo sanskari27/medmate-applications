@@ -17,8 +17,8 @@ export function OpeningHoursFields({
 
   return (
     <fieldset className={cn("flex flex-col gap-3 border-0 p-0", className)}>
-      <legend className="text-[15px] font-bold tracking-tight text-ink">Open timings</legend>
-      <Text variant="muted" className="text-[12.5px]">
+      <legend className="text-base font-bold tracking-tight text-ink">Open timings</legend>
+      <Text variant="muted" className="text-13">
         Each day is closed, or has one open time and one close time. Customers see this on nearby
         pharmacies.
       </Text>
@@ -37,7 +37,7 @@ export function OpeningHoursFields({
             key={day}
             className="grid grid-cols-1 items-end gap-2 border-t border-line pt-3 sm:grid-cols-[8rem_auto_minmax(0,1fr)_minmax(0,1fr)]"
           >
-            <Text as="span" className="pb-2 text-[13.5px] font-bold text-ink">
+            <Text as="span" className="pb-2 text-sm font-bold text-ink">
               {label}
             </Text>
             <span className="inline-flex items-center gap-2 pb-2">
@@ -53,7 +53,7 @@ export function OpeningHoursFields({
                   })
                 }
               />
-              <label htmlFor={closedId} className="text-[13px] text-ink-2">
+              <label htmlFor={closedId} className="text-13 text-ink-2">
                 <span className="sr-only">{label} </span>
                 Closed
               </label>

@@ -41,7 +41,7 @@ export function DashboardLayout({
       <Stack className="relative h-dvh overflow-hidden bg-canvas">
         <a
           href="#main-content"
-          className="absolute top-[-100px] left-3 z-[60] rounded-sm bg-paper px-3 py-2 text-[13px] font-bold text-dark shadow-pop focus:top-3"
+          className="absolute top-[-100px] left-3 z-[60] rounded-sm bg-paper px-3 py-2 text-13 font-bold text-dark shadow-pop focus:top-3"
         >
           Skip to main content
         </a>

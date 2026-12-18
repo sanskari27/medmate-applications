@@ -45,7 +45,7 @@ export function ReportsPage() {
       <Box className="mb-4 flex flex-wrap items-center gap-2.5">
         <Box className="flex flex-wrap items-center gap-1.5">
           <Text
-            className="mr-0.5 text-[10.5px] font-bold tracking-[0.07em] text-muted uppercase"
+            className="mr-0.5 text-xs font-bold tracking-[0.07em] text-muted uppercase"
             as="span"
           >
             Filter by
@@ -76,7 +76,7 @@ export function ReportsPage() {
         </Box>
       </Box>
       {searching && shown.length === 0 ? (
-        <Text className="px-0.5 py-2 text-[12.5px] text-muted">No matches</Text>
+        <Text className="px-0.5 py-2 text-13 text-muted">No matches</Text>
       ) : (
         <Box className="grid grid-cols-3 gap-x-[38px] max-[1099px]:grid-cols-2 max-[767px]:grid-cols-1">
           {REPORT_COLUMNS.map((cat) => {
@@ -84,14 +84,14 @@ export function ReportsPage() {
             if (searching && items.length === 0) return null;
             return (
               <Box key={cat} className="border-t border-line pt-1.5">
-                <Box className="flex items-center gap-[7px] px-0.5 pt-3 pb-2 font-display text-[13.5px] font-extrabold text-muted">
+                <Box className="flex items-center gap-[7px] px-0.5 pt-3 pb-2 text-sm font-extrabold text-muted">
                   {COLUMN_ICON[cat]} {COLUMN_LABEL[cat]}
                 </Box>
                 {items.map((report) => (
                   <ReportCard key={report.id} report={report} />
                 ))}
                 {items.length === 0 ? (
-                  <Text className="px-0.5 py-2 text-[12.5px] text-muted">No matches</Text>
+                  <Text className="px-0.5 py-2 text-13 text-muted">No matches</Text>
                 ) : null}
               </Box>
             );
@@ -106,11 +106,11 @@ function ReportCard({ report }: { report: ReportMeta }) {
   return (
     <Link
       to={`/reports/${report.id}`}
-      className="flex h-auto w-full items-center justify-between rounded-[7px] px-0.5 py-[9px] text-left text-[14px] font-normal text-ink hover:bg-wash-2 hover:px-2 hover:text-green"
+      className="flex h-auto w-full items-center justify-between rounded-[7px] px-0.5 py-[9px] text-left text-sm font-normal text-ink hover:bg-wash-2 hover:px-2 hover:text-green"
     >
       <span>{report.name}</span>
       {report.fav ? (
-        <span className="text-[15px] text-gold">
+        <span className="text-base text-gold">
           <IconStar size={13} />
         </span>
       ) : null}

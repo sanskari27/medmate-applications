@@ -30,7 +30,7 @@ function StatusPill({ status }: { status: string }) {
     <Text
       as="span"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
         statusTone(status),
       )}
     >
@@ -44,7 +44,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
       <Box className="border-b border-line px-[18px] py-[15px]">
-        <Heading level={3} className="text-[15px]">
+        <Heading level={3} className="text-base">
           {title}
         </Heading>
       </Box>
@@ -105,7 +105,7 @@ export function OnlineOrderDetailPage() {
   if (detail.isError) {
     return (
       <Box className="mx-auto max-w-[1100px]">
-        <Text className="text-[12.5px] font-bold text-rose">
+        <Text className="text-13 font-bold text-rose">
           {problemMessage(detail.error, "Could not load this online order")}
         </Text>
       </Box>
@@ -115,7 +115,7 @@ export function OnlineOrderDetailPage() {
   if (detail.isLoading || !order) {
     return (
       <Box className="mx-auto max-w-[1100px]">
-        <Text className="text-[13.5px] text-muted">Loading online order</Text>
+        <Text className="text-sm text-muted">Loading online order</Text>
       </Box>
     );
   }
@@ -134,11 +134,11 @@ export function OnlineOrderDetailPage() {
       </Box>
 
       <Box className="mb-1.5 flex flex-wrap items-baseline gap-2.5">
-        <Text className="font-display text-[20px] font-extrabold text-dark">{phone}</Text>
+        <Text className="text-xl font-extrabold text-dark">{phone}</Text>
         <StatusPill status={order.status} />
       </Box>
-      <Text className="mb-5 text-[13px] text-muted">
-        <Text as="span" className="font-mono font-bold text-ink" title={order.id}>
+      <Text className="mb-5 text-13 text-muted">
+        <Text as="span" className="font-bold text-ink" title={order.id}>
           {shortOrderId(order.id)}
         </Text>
         {" · "}
@@ -151,17 +151,17 @@ export function OnlineOrderDetailPage() {
         {order.address ? (
           <Section title="Delivery">
             <Stack className="gap-1.5">
-              <Text className="text-[13.5px] font-bold text-ink">
+              <Text className="text-sm font-bold text-ink">
                 {order.address.receiverName}
                 <Text as="span" className="ml-2 font-normal text-muted">
                   {displayPhone(order.address.receiverPhone)}
                 </Text>
               </Text>
-              <Text className="text-[13.5px] text-ink-2">
+              <Text className="text-sm text-ink-2">
                 {order.address.line1}
                 {order.address.line2 ? `, ${order.address.line2}` : ""}
               </Text>
-              <Text className="text-[13px] text-muted">
+              <Text className="text-13 text-muted">
                 {[order.address.landmark, order.address.city, order.address.pincode]
                   .filter(Boolean)
                   .join(" · ")}
@@ -169,7 +169,7 @@ export function OnlineOrderDetailPage() {
               {order.address.label ? (
                 <Text
                   as="span"
-                  className="mt-1 inline-flex w-fit items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+                  className="mt-1 inline-flex w-fit items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
                 >
                   {order.address.label}
                 </Text>
@@ -180,14 +180,14 @@ export function OnlineOrderDetailPage() {
 
         <Section title="Items">
           <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+            <table className="w-full border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
                   {["Product", "Qty", "Unit", "Total"].map((heading) => (
                     <th
                       key={heading}
                       className={cn(
-                        "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
+                        "bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
                         heading === "Product" ? "text-left" : "text-right",
                       )}
                     >
@@ -204,7 +204,7 @@ export function OnlineOrderDetailPage() {
                       {line.requiresPrescription ? (
                         <Text
                           as="span"
-                          className="mt-1 inline-flex items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-[11px] font-bold text-gold-d"
+                          className="mt-1 inline-flex items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-xs font-bold text-gold-d"
                         >
                           Rx required
                         </Text>
@@ -225,20 +225,20 @@ export function OnlineOrderDetailPage() {
             </table>
           </Box>
           <Box className="mt-4 space-y-1.5 border-t border-line pt-3.5">
-            <Stack direction="row" justify="between" className="text-[13px] text-muted">
+            <Stack direction="row" justify="between" className="text-13 text-muted">
               <Text as="span">Merchandise</Text>
               <Text as="span" className="tabular-nums">
                 {money(order.merchandise)}
               </Text>
             </Stack>
-            <Stack direction="row" justify="between" className="text-[13px] text-muted">
+            <Stack direction="row" justify="between" className="text-13 text-muted">
               <Text as="span">Delivery</Text>
               <Text as="span" className="tabular-nums">
                 {money(order.deliveryFee)}
               </Text>
             </Stack>
             {order.discount && order.discount !== "0" && order.discount !== "0.00" ? (
-              <Stack direction="row" justify="between" className="text-[13px] text-muted">
+              <Stack direction="row" justify="between" className="text-13 text-muted">
                 <Text as="span">Discount</Text>
                 <Text as="span" className="tabular-nums">
                   −{money(order.discount)}
@@ -248,7 +248,7 @@ export function OnlineOrderDetailPage() {
             <Stack
               direction="row"
               justify="between"
-              className="pt-1 text-[14.5px] font-extrabold text-dark"
+              className="pt-1 text-sm font-extrabold text-dark"
             >
               <Text as="span">Payable</Text>
               <Text as="span" className="tabular-nums">
@@ -260,20 +260,20 @@ export function OnlineOrderDetailPage() {
 
         {order.statusNote ? (
           <Box className="rounded-md border border-line bg-rose-bg/40 px-[18px] py-3.5 shadow-sm">
-            <Text className="text-[12px] font-bold tracking-[0.06em] text-rose uppercase">
+            <Text className="text-xs font-bold tracking-[0.06em] text-rose uppercase">
               Status note
             </Text>
-            <Text className="mt-1 text-[13.5px] text-ink">{order.statusNote}</Text>
+            <Text className="mt-1 text-sm text-ink">{order.statusNote}</Text>
           </Box>
         ) : null}
 
         {pending && canDecide ? (
           <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
             <Box className="border-b border-line px-[18px] py-[15px]">
-              <Heading level={3} className="text-[15px]">
+              <Heading level={3} className="text-base">
                 Decision
               </Heading>
-              <Text className="mt-1 text-[12.5px] text-muted">
+              <Text className="mt-1 text-13 text-muted">
                 Accept to start fulfillment, or reject with a short reason for the customer.
               </Text>
             </Box>
@@ -286,9 +286,7 @@ export function OnlineOrderDetailPage() {
                   placeholder="Required only when rejecting"
                 />
               </Field>
-              {error ? (
-                <Text className="mt-3 text-[12.5px] font-bold text-rose">{error}</Text>
-              ) : null}
+              {error ? <Text className="mt-3 text-13 font-bold text-rose">{error}</Text> : null}
             </Box>
             <Stack
               direction="row"

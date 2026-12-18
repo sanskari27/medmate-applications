@@ -49,8 +49,8 @@ export function RackDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <Box className="flex items-center justify-between border-b border-line px-5 py-4">
-          <Heading level={3} className="text-[17px]">
-            Rack <span className="font-mono">{code}</span>
+          <Heading level={3} className="text-base">
+            Rack <span>{code}</span>
           </Heading>
           <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
             <IconX size={18} />
@@ -71,7 +71,7 @@ export function RackDialog({
               {text ? (
                 <Box className="mt-2 rounded-md border border-line-2 bg-wash-2 p-2">
                   {results.length === 0 ? (
-                    <Text className="px-3 py-2.5 text-[12.5px] text-muted">
+                    <Text className="px-3 py-2.5 text-13 text-muted">
                       No other medicine matches “{query}”.
                     </Text>
                   ) : (
@@ -83,8 +83,8 @@ export function RackDialog({
                         className="h-auto w-full justify-start rounded-sm border-0 bg-transparent px-[11px] py-2 text-left font-normal shadow-none"
                         onClick={() => onAdd(product.productId)}
                       >
-                        <Text className="text-[13px] font-bold text-dark">{product.name}</Text>
-                        <Text className="text-[13px] font-normal text-muted">
+                        <Text className="text-13 font-bold text-dark">{product.name}</Text>
+                        <Text className="text-13 font-normal text-muted">
                           {" "}
                           · {product.composition || product.marketer || "—"} · {units(product)} in
                           stock
@@ -100,14 +100,14 @@ export function RackDialog({
             </Box>
           ) : null}
           <Box className="mb-1.5 flex items-center justify-between">
-            <Text className="text-[13px] font-bold text-ink">In this rack</Text>
-            <Text className="text-[12px] text-muted">
+            <Text className="text-13 font-bold text-ink">In this rack</Text>
+            <Text className="text-xs text-muted">
               {items.length} item{items.length === 1 ? "" : "s"}
             </Text>
           </Box>
-          {fault ? <Text className="mb-2 text-[12.5px] text-rose">{fault}</Text> : null}
+          {fault ? <Text className="mb-2 text-13 text-rose">{fault}</Text> : null}
           {items.length === 0 ? (
-            <Text className="px-2.5 py-5 text-center text-[13px] text-muted">
+            <Text className="px-2.5 py-5 text-center text-13 text-muted">
               No medicines here yet. Search above to add some.
             </Text>
           ) : (
@@ -120,14 +120,14 @@ export function RackDialog({
                   className="h-auto w-full justify-between rounded-none border-0 border-b border-line bg-transparent px-3.5 py-2 text-left font-normal shadow-none last:border-b-0"
                   onClick={() => onProduct(product.productId)}
                 >
-                  <Text className="min-w-0 flex-1 text-[12.5px] font-bold break-words whitespace-normal text-ink">
+                  <Text className="min-w-0 flex-1 text-13 font-bold break-words whitespace-normal text-ink">
                     {product.name}
-                    <Text className="text-[11px] font-normal text-muted">
+                    <Text className="text-xs font-normal text-muted">
                       {" "}
                       · {product.composition || "—"}
                     </Text>
                   </Text>
-                  <Text className="rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted">
+                  <Text className="rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted">
                     {units(product)}
                   </Text>
                 </Button>

@@ -14,7 +14,7 @@ export function FaqList({
   return (
     <section className="rounded-md border border-line bg-paper shadow-sm">
       <Box className="border-b border-line px-[18px] py-[15px]">
-        <Heading level={3} className="text-[15px]">
+        <Heading level={3} className="text-base">
           Frequently asked
         </Heading>
       </Box>
@@ -44,19 +44,17 @@ function FaqRow({ faq, open, onToggle }: { faq: Faq; open: boolean; onToggle: ()
         onClick={onToggle}
         className="h-auto w-full justify-between gap-2.5 rounded-none border-0 bg-transparent px-0 py-3 text-left font-normal text-ink shadow-none hover:bg-transparent active:translate-y-0"
       >
-        <Text as="span" className="text-[13.5px] font-bold">
+        <Text as="span" className="text-sm font-bold">
           {faq.question}
         </Text>
         <Text
           as="span"
-          className={cn("text-[16px] text-muted transition", open ? "rotate-45" : "rotate-0")}
+          className={cn("text-base text-muted transition", open ? "rotate-45" : "rotate-0")}
         >
           +
         </Text>
       </Button>
-      {open ? (
-        <Text className="pb-3 text-[13px] leading-[1.55] text-ink-2">{faq.answer}</Text>
-      ) : null}
+      {open ? <Text className="pb-3 text-13 leading-[1.55] text-ink-2">{faq.answer}</Text> : null}
     </Box>
   );
 }

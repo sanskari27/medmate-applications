@@ -68,13 +68,13 @@ function BrandLockup() {
         </svg>
       </Box>
       <Stack gap={0}>
-        <Text as="span" className="block font-display text-[17px] font-extrabold text-white">
+        <Text as="span" className="block text-base font-extrabold text-white">
           <Text as="span" className="text-gold not-italic">
             Namma
           </Text>{" "}
           MedMate
         </Text>
-        <Text as="span" className="text-[9px] font-bold tracking-[0.16em] text-mint uppercase">
+        <Text as="span" className="text-xs font-bold tracking-[0.16em] text-mint uppercase">
           Partner Console
         </Text>
       </Stack>
@@ -84,15 +84,11 @@ function BrandLockup() {
 
 function TrustRow({ icon: Icon, label }: { icon: Glyph; label: string }) {
   return (
-    <Stack
-      direction="row"
-      align="center"
-      className="gap-2.5 text-[13.5px] font-semibold text-white/92"
-    >
+    <Stack direction="row" align="center" className="gap-2.5 text-sm font-semibold text-white/92">
       <Box className="grid h-7 w-7 place-items-center rounded-sm bg-white/12 text-mint">
         <Icon size={16} />
       </Box>
-      <Text as="span" className="text-[13.5px] font-semibold text-white/92">
+      <Text as="span" className="text-sm font-semibold text-white/92">
         {label}
       </Text>
     </Stack>
@@ -108,15 +104,12 @@ function Aside() {
       />
       <BrandLockup />
       <Stack className="relative z-[1] mt-auto">
-        <Heading
-          level={1}
-          className="font-display text-[2rem] [line-height:1.15]! tracking-[-0.02em] text-white"
-        >
+        <Heading level={1} className="text-2xl leading-[1.15]! tracking-[-0.02em] text-white">
           Run your pharmacy
           <br />
           from one screen.
         </Heading>
-        <Text className="mt-3.5 max-w-[420px] text-[15px] leading-normal text-white/80">
+        <Text className="mt-3.5 max-w-[420px] text-base leading-normal text-white/80">
           Billing, inventory, online orders, GST & customer credit — everything in one console.
         </Text>
       </Stack>
@@ -124,7 +117,7 @@ function Aside() {
         <TrustRow icon={IconRx} label="Rx-aware billing" />
         <TrustRow icon={IconReports} label="GST returns & CA-ready" />
       </Stack>
-      <Text className="relative z-[1] mt-7 text-[11px] leading-normal text-white/45">
+      <Text className="relative z-[1] mt-7 text-xs leading-normal text-white/45">
         © 2026 Medmate India Technology Private Limited · All rights reserved.
       </Text>
     </Stack>
@@ -185,10 +178,10 @@ function IntroPhase({
         <Box className="inline-grid place-items-center">
           <GlyphView glyph={current.icon} size={40} />
         </Box>
-        <Heading level={2} className="mt-[18px] max-w-[360px] font-display text-[1.375rem]">
+        <Heading level={2} className="mt-[18px] max-w-[360px] text-2xl">
           {current.title}
         </Heading>
-        <Text variant="muted" className="mt-3 max-w-[380px] text-[14px] leading-normal">
+        <Text variant="muted" className="mt-3 max-w-[380px] text-sm leading-normal">
           {current.body}
         </Text>
       </Stack>
@@ -200,7 +193,7 @@ function IntroPhase({
       </Button>
       <Button
         variant="link"
-        className="mt-3.5 block w-full px-1.5 py-1.5 text-[13px]"
+        className="mt-3.5 block w-full px-1.5 py-1.5 text-13"
         onClick={onLogin}
       >
         I already have an account · Log in

@@ -125,13 +125,13 @@ export function DistributorsPage() {
   }
 
   if (list.isLoading) {
-    return <Text className="text-[13.5px] text-muted">Loading distributors</Text>;
+    return <Text className="text-sm text-muted">Loading distributors</Text>;
   }
 
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load distributors")}
         </Text>
       ) : null}
@@ -154,7 +154,7 @@ export function DistributorsPage() {
         />
       </Box>
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <Heading level={2} className="text-[16px]">
+        <Heading level={2} className="text-base">
           Distributor directory
         </Heading>
         <Box className="flex-1" />
@@ -182,7 +182,7 @@ export function DistributorsPage() {
       </Stack>
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {[
@@ -215,8 +215,8 @@ export function DistributorsPage() {
                         <IconTruck size={18} />
                       </Text>
                       <Box>
-                        <Text className="text-[13px] font-bold text-ink">{distributor.name}</Text>
-                        <Text className="text-[11.5px] text-muted">
+                        <Text className="text-13 font-bold text-ink">{distributor.name}</Text>
+                        <Text className="text-xs text-muted">
                           {[distributor.city, distributor.state].filter(Boolean).join(", ") || "—"}
                         </Text>
                       </Box>
@@ -225,17 +225,17 @@ export function DistributorsPage() {
                   <td className="border-t border-line px-3.5 py-3">
                     <Text className="font-semibold">{distributor.contactPerson || "—"}</Text>
                     {distributor.phone ? (
-                      <Text className="flex items-center gap-1 text-[11.5px] text-muted">
+                      <Text className="flex items-center gap-1 text-xs text-muted">
                         <IconPhone size={12} /> {displayPhone(distributor.phone)}
                       </Text>
                     ) : null}
                     {distributor.email ? (
-                      <Text className="flex items-center gap-1 text-[11.5px] text-muted">
+                      <Text className="flex items-center gap-1 text-xs text-muted">
                         <IconMail size={12} /> {distributor.email}
                       </Text>
                     ) : null}
                   </td>
-                  <td className="border-t border-line px-3.5 py-3 font-mono text-[12px]">
+                  <td className="border-t border-line px-3.5 py-3 text-xs">
                     {distributor.gstin || "—"}
                     <Text className="text-muted">{distributor.drugLicenceNumber || "—"}</Text>
                   </td>
@@ -250,7 +250,7 @@ export function DistributorsPage() {
                   <td className="border-t border-line px-3.5 py-3">
                     <Text
                       as="span"
-                      className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-[11px] font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
                     >
                       <Box className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
                       {distributor.active ? "Active" : "Inactive"}
@@ -295,7 +295,7 @@ export function DistributorsPage() {
                     <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
                       <IconTruck size={30} />
                     </Box>
-                    <Text className="text-[13px] text-muted">
+                    <Text className="text-13 text-muted">
                       {register.q
                         ? "No distributors match your search."
                         : "No distributors added yet."}
@@ -358,13 +358,11 @@ function Stat({
 }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-[12px] font-bold tracking-[0.04em] text-muted uppercase">
+      <CardLine className="text-xs font-bold tracking-[0.04em] text-muted uppercase">
         {label}
       </CardLine>
-      <FitText className={`mt-1 font-display text-[22px] font-extrabold ${valueClass}`}>
-        {value}
-      </FitText>
-      <CardLine className="mt-1 text-[12px] text-muted">{hint}</CardLine>
+      <FitText className={`mt-1 text-2xl font-extrabold ${valueClass}`}>{value}</FitText>
+      <CardLine className="mt-1 text-xs text-muted">{hint}</CardLine>
     </Box>
   );
 }

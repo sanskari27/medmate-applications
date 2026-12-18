@@ -53,7 +53,7 @@ export function HBar({
 }) {
   return (
     <Box className="mb-[11px]">
-      <Box className="mb-1 flex items-center justify-between gap-2.5 text-[12.5px]">
+      <Box className="mb-1 flex items-center justify-between gap-2.5 text-13">
         <Text as="span" className="font-semibold text-ink">
           {label}
         </Text>
@@ -87,7 +87,7 @@ export function SalesChart({
   const total = slices.reduce((sum, slice) => sum + slice.amount, 0);
   if (total <= 0) {
     return (
-      <Text className="px-5 py-8 text-center text-[13px] text-muted">No sales in this period.</Text>
+      <Text className="px-5 py-8 text-center text-13 text-muted">No sales in this period.</Text>
     );
   }
   if (kind === "donut") return <Donut slices={slices} total={total} format={format} />;
@@ -160,7 +160,7 @@ function Donut({
         {arcs.map((arc) => (
           <Text
             key={arc.key}
-            className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-ink"
+            className="mb-2 flex items-center gap-2 text-13 font-semibold text-ink"
           >
             <span
               className="inline-block h-[11px] w-[11px] rounded-[3px]"
@@ -186,11 +186,11 @@ function GroupedBars({
   return (
     <Box>
       <Box className="mb-1.5 flex flex-wrap justify-center gap-3">
-        <Text className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+        <Text className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-gold" />
           Cash
         </Text>
-        <Text className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+        <Text className="flex items-center gap-1.5 text-xs font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
           Credit
         </Text>
@@ -200,7 +200,7 @@ function GroupedBars({
           {yTicks.map((tick) => (
             <Text
               key={tick}
-              className="absolute right-0 -translate-y-1/2 text-right text-[10px] font-bold text-muted tabular-nums"
+              className="absolute right-0 -translate-y-1/2 text-right text-xs font-bold text-muted tabular-nums"
               style={{ bottom: `${(tick / max) * 100}%` }}
             >
               {format(tick)}
@@ -222,7 +222,7 @@ function GroupedBars({
                   title={`Credit: ${format(bucket.credit)}`}
                 />
               </Box>
-              <Text className="text-[11px] font-bold text-muted">{bucket.label}</Text>
+              <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
             </Box>
           ))}
         </Box>
@@ -278,20 +278,18 @@ export function PurchaseChart({
   const active = buckets.some((bucket) => bucket.sales !== 0 || bucket.purchases !== 0);
   if (!active) {
     return (
-      <Text className="px-5 py-8 text-center text-[13px] text-muted">
-        No activity in this period.
-      </Text>
+      <Text className="px-5 py-8 text-center text-13 text-muted">No activity in this period.</Text>
     );
   }
   const max = Math.max(...buckets.flatMap((bucket) => [bucket.sales, bucket.purchases]), 1);
   return (
     <Box>
       <Box className="mb-2 flex flex-wrap justify-center gap-4">
-        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+        <Text className="flex items-center gap-2 text-xs font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
           Sales
         </Text>
-        <Text className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+        <Text className="flex items-center gap-2 text-xs font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-gold" />
           Purchases
         </Text>

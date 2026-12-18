@@ -10,8 +10,7 @@ import {
 } from "@/libs/utils/invoiceSettingsUtils/model";
 
 const cardClass = "flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm";
-const headingClass =
-  "mb-2.5 border-b border-line pb-[7px] font-display text-[13.5px] font-extrabold text-mid";
+const headingClass = "mb-2.5 border-b border-line pb-[7px] text-sm font-extrabold text-mid";
 
 export function TemplateCard({
   draft,
@@ -44,12 +43,12 @@ export function TemplateCard({
               <TemplateThumb kind={template.key} accent={draft.accent} />
               <Text
                 as="span"
-                className="flex w-full items-center justify-between gap-[5px] text-[13px] font-extrabold text-ink"
+                className="flex w-full items-center justify-between gap-[5px] text-13 font-extrabold text-ink"
               >
                 {template.name}
                 {selected ? <IconCheck size={13} /> : null}
               </Text>
-              <Text as="span" className="text-[11px] text-muted">
+              <Text as="span" className="text-xs text-muted">
                 {template.desc}
               </Text>
             </Button>

@@ -10,8 +10,8 @@ import {
 } from "@/libs/utils/salesUtils/model";
 
 const headCell =
-  "border-b border-line bg-wash-2 px-2 py-2 text-left text-[10.5px] font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-[12.5px] text-ink-2";
+  "border-b border-line bg-wash-2 px-2 py-2 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
+const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-13 text-ink-2";
 
 export function ReturnDialog({
   sale,
@@ -61,7 +61,7 @@ export function ReturnDialog({
           </Button>
         </Stack>
         <Box className="min-h-0 flex-1 overflow-auto px-5 py-3">
-          <table className="w-full border-separate border-spacing-0 text-[12.5px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {[
@@ -92,7 +92,7 @@ export function ReturnDialog({
                 return (
                   <tr key={line.position}>
                     <td className={cn(bodyCell, "font-bold text-ink")}>{line.name}</td>
-                    <td className={cn(bodyCell, "font-mono")}>{line.batchNo}</td>
+                    <td className={bodyCell}>{line.batchNo}</td>
                     <td className={cn(bodyCell, "text-right tabular-nums")}>
                       {(line.looseQty ?? 0) > 0 ? `${line.qty} + ${line.looseQty}` : line.qty}
                     </td>
@@ -142,9 +142,7 @@ export function ReturnDialog({
               })}
             </tbody>
           </table>
-          {error ? (
-            <Text className="mt-3 text-[13px] font-bold text-[#b4232a]">{error}</Text>
-          ) : null}
+          {error ? <Text className="mt-3 text-13 font-bold text-[#b4232a]">{error}</Text> : null}
         </Box>
         <Stack
           direction="row"
@@ -153,7 +151,7 @@ export function ReturnDialog({
           className="border-t border-line px-5 py-3"
         >
           <Stack className="min-w-0 gap-0.5">
-            <Text className="text-[13px] font-bold">Refund {inr2(draft.amount)}</Text>
+            <Text className="text-13 font-bold">Refund {inr2(draft.amount)}</Text>
             {!draft.ready && saveHint && !saving ? (
               <Text className="text-xs text-muted">{saveHint}</Text>
             ) : null}

@@ -17,14 +17,13 @@ import {
 } from "@/libs/utils/invoiceSettingsUtils/invoice";
 import type { InvoicePharmacy, InvoiceTemplate } from "@/libs/utils/invoiceSettingsUtils/model";
 
-const pageSheet =
-  "flex w-[210mm] min-h-[297mm] flex-col overflow-hidden bg-paper text-[12.5px] text-ink";
+const pageSheet = "flex w-[210mm] min-h-[297mm] flex-col overflow-hidden bg-paper text-13 text-ink";
 
 const paperClass: Record<InvoiceTemplate, string> = {
   classic: cn(pageSheet, "rounded-md border border-line"),
   modern: cn(pageSheet, "rounded-md border border-line"),
   minimal: cn(pageSheet, "rounded-md border border-[#e4e4e4]"),
-  thermal: "mx-auto w-[80mm] bg-paper px-3 py-4 text-center font-mono text-[11px] text-ink",
+  thermal: "mx-auto w-[80mm] bg-paper px-3 py-4 text-center text-xs text-ink",
 };
 
 export type InvoicePaperProps = {
@@ -146,7 +145,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         <Stack direction="row" gap={3}>
           {logo ? <SafeImg src={logo} alt="logo" className="h-14 w-14 object-contain" /> : null}
           <Stack gap={1}>
-            <Heading level={3} className={cn("text-[19px]", modern ? "text-white" : "text-dark")}>
+            <Heading level={3} className={cn("text-xl", modern ? "text-white" : "text-dark")}>
               {props.pharmacy.name}
             </Heading>
             <Text variant="caption" className={modern ? "text-white/80" : undefined}>
@@ -170,7 +169,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         <Stack align="end" gap={1}>
           <Heading
             level={4}
-            className={cn("text-[15px] tracking-[0.05em]", modern && "text-white")}
+            className={cn("text-base tracking-[0.05em]", modern && "text-white")}
             style={{ color: modern ? "#ffffff" : minimal ? undefined : props.accent }}
           >
             {props.title}
@@ -205,7 +204,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
             </Text>
           ) : null}
         </Box>
-        <table className="w-full border-collapse text-[11.5px]">
+        <table className="w-full border-collapse text-xs">
           <thead>
             <tr>
               {["#", "Item", "HSN", "Batch", "Exp", "Qty", "MRP", "Rate", "GST%", "Amount"].map(
@@ -213,7 +212,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
                   <th
                     key={label}
                     className={cn(
-                      "border-b border-[#e4e4e4] px-[9px] py-[7px] text-left text-[10px] font-bold tracking-[0.03em] uppercase",
+                      "border-b border-[#e4e4e4] px-[9px] py-[7px] text-left text-xs font-bold tracking-[0.03em] uppercase",
                       minimal ? "bg-transparent" : "bg-wash",
                       ["Qty", "MRP", "Rate", "GST%", "Amount"].includes(label) && "text-right",
                     )}
@@ -232,7 +231,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
         </table>
         <Box className="mt-auto border-t border-[#e4e4e4] pt-3">
           <Stack align="end">
-            <table className="w-72 border-collapse text-[12px]">
+            <table className="w-72 border-collapse text-xs">
               <tbody>
                 <MoneyRow label="Gross (incl. GST)" value={formatInr2(totals.gross)} />
                 {totals.discount > 0 ? (

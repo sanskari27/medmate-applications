@@ -95,23 +95,21 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
         )}
       >
         <header className="flex items-start gap-3 border-b border-line px-4 py-3.5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mid text-[15px] font-bold text-white">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-mid text-base font-bold text-white">
             {(item?.subject ?? "C").slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
-            <Text className="truncate text-[15px] font-bold text-ink">
-              {item?.subject ?? "Chat"}
-            </Text>
+            <Text className="truncate text-base font-bold text-ink">{item?.subject ?? "Chat"}</Text>
             {item ? (
-              <Text className="truncate text-[12px] text-muted">
+              <Text className="truncate text-xs text-muted">
                 {item.ticketNumber} · {item.category} · {statusLabel(item.status)}
               </Text>
             ) : null}
             {item?.status === "waiting" ? (
-              <Text className="text-[12px] text-muted">Waiting for support</Text>
+              <Text className="text-xs text-muted">Waiting for support</Text>
             ) : null}
             {item?.assigneeName ? (
-              <Text className="text-[12px] text-muted">Picked up by {item.assigneeName}</Text>
+              <Text className="text-xs text-muted">Picked up by {item.assigneeName}</Text>
             ) : null}
           </span>
           <Button variant="ghost" aria-label="Close" onClick={onClose}>
@@ -122,11 +120,9 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
           ref={scroller}
           className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto bg-canvas px-4 py-4"
         >
-          {detail.isLoading ? (
-            <Text className="text-[13.5px] text-muted">Loading support</Text>
-          ) : null}
+          {detail.isLoading ? <Text className="text-sm text-muted">Loading support</Text> : null}
           {!detail.isLoading && !item ? (
-            <Text className="text-[13.5px] font-bold text-rose">
+            <Text className="text-sm font-bold text-rose">
               {problemMessage(failure, "Could not load this chat")}
             </Text>
           ) : null}
@@ -139,7 +135,7 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
               >
                 <Text
                   className={cn(
-                    "mb-1 text-[11px] font-bold",
+                    "mb-1 text-xs font-bold",
                     mine ? "text-right text-mid" : "text-ink-2",
                   )}
                 >
@@ -147,7 +143,7 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
                 </Text>
                 <div
                   className={cn(
-                    "px-3 py-2 text-[13.5px] leading-snug",
+                    "px-3 py-2 text-sm leading-snug",
                     mine
                       ? "rounded-[18px] rounded-br-[4px] bg-mid text-white"
                       : "rounded-[18px] rounded-bl-[4px] bg-paper text-ink shadow-sm",
@@ -160,7 +156,7 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
             );
           })}
           {failure && item ? (
-            <Text className="text-[13px] font-bold text-rose">
+            <Text className="text-13 font-bold text-rose">
               {problemMessage(failure, "Could not update this chat")}
             </Text>
           ) : null}
@@ -180,13 +176,13 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
                     void send();
                   }
                 }}
-                className="max-h-28 min-h-10 flex-1 resize-none rounded-full border border-line-2 bg-canvas px-4 py-2.5 text-[13.5px] text-ink"
+                className="max-h-28 min-h-10 flex-1 resize-none rounded-full border border-line-2 bg-canvas px-4 py-2.5 text-sm text-ink"
               />
               <Button className="rounded-full" disabled={!text.trim()} onClick={() => void send()}>
                 Send
               </Button>
             </div>
-            <div className="mt-2 flex ">
+            <div className="mt-2 flex">
               <Button
                 variant="ghost"
                 size="md"

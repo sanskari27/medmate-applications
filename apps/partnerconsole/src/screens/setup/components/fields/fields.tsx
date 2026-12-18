@@ -22,7 +22,7 @@ export function SelectField({
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full appearance-none rounded-sm border border-line-2 bg-paper px-3 py-[9px] pr-9 text-[13.5px] text-ink outline-none"
+          className="w-full appearance-none rounded-sm border border-line-2 bg-paper px-3 py-[9px] pr-9 text-sm text-ink outline-none"
         >
           {options.map((option) => (
             <option key={option.value || "empty"} value={option.value} disabled={option.disabled}>
@@ -94,7 +94,7 @@ export function LogoPicker({
         ) : (
           <Stack align="center" gap={1} className="text-muted">
             <IconUpload size={18} />
-            <Text as="span" className="text-[11px]">
+            <Text as="span" className="text-xs">
               {stored ? "Attached" : "Logo"}
             </Text>
           </Stack>
@@ -133,7 +133,7 @@ export function FileField({
       <input ref={inputRef} type="file" accept={accept} className="sr-only" onChange={onPick} />
       {attached ? (
         <Stack direction="row" align="center" gap={2}>
-          <Text as="span" className="text-[12.5px] font-bold">
+          <Text as="span" className="text-13 font-bold">
             {chosen ? chosen.name : "Attached"}
           </Text>
           <Button variant="ghost" size="sm" type="button" onClick={open} className="h-9.25">
@@ -177,7 +177,7 @@ export function FeatureRow({
         {icon}
       </Box>
       <Stack gap={0} className="min-w-0 flex-1">
-        <Text as="span" className="text-[13.5px] font-bold text-ink">
+        <Text as="span" className="text-sm font-bold text-ink">
           {title}
         </Text>
         <Text as="span" className="text-xs text-muted">
@@ -185,7 +185,7 @@ export function FeatureRow({
         </Text>
       </Stack>
       {locked ? (
-        <Text as="span" className="rounded-full bg-wash px-2 py-0.5 text-[11px] font-bold text-mid">
+        <Text as="span" className="rounded-full bg-wash px-2 py-0.5 text-xs font-bold text-mid">
           On
         </Text>
       ) : (

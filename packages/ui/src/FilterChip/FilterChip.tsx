@@ -17,7 +17,7 @@ export function FilterChip({
       variant="ghost"
       aria-pressed={pressed}
       className={cn(
-        "h-8 rounded-full border px-3 text-[12.5px] font-semibold shadow-none",
+        "h-8 rounded-full border px-3 text-13 font-semibold shadow-none",
         pressed
           ? "border-dark bg-dark text-white hover:border-dark hover:bg-dark hover:text-white"
           : "border-line-2 bg-paper text-ink-2 hover:border-line-2 hover:bg-wash",

@@ -16,7 +16,7 @@ export function SaveBar({
     <Box className="sticky bottom-0 z-20 border-t border-line bg-paper/95 pt-4 backdrop-blur">
       <Stack direction="row" align="center" justify="center" wrap className="gap-2.5">
         {problem ? (
-          <Text as="span" className="text-[12.5px] font-bold text-rose" role="alert">
+          <Text as="span" className="text-13 font-bold text-rose" role="alert">
             {problem}
           </Text>
         ) : dirty ? (

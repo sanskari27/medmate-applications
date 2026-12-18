@@ -63,13 +63,13 @@ export function SupportPage() {
   }
 
   if (faqs.isLoading || cases.isLoading) {
-    return <Text className="text-[13.5px] text-muted">Loading support</Text>;
+    return <Text className="text-sm text-muted">Loading support</Text>;
   }
 
   return (
     <Stack className="mx-auto w-full gap-4">
       {failure ? (
-        <Text className="text-[13.5px] font-bold text-rose">
+        <Text className="text-sm font-bold text-rose">
           {problemMessage(failure, "Could not load support")}
         </Text>
       ) : null}

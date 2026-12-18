@@ -53,7 +53,7 @@ export function WelcomeStep() {
           <Box className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-wash text-mid">
             {point.icon}
           </Box>
-          <Text as="span" className="text-[13.5px] font-bold text-ink">
+          <Text as="span" className="text-sm font-bold text-ink">
             {point.title}
           </Text>
         </Stack>
@@ -106,8 +106,8 @@ export function BusinessStep({ draft, phone, onChange }: StepProps) {
                 onClick={() => toggleType(type)}
                 className={
                   selected
-                    ? "rounded-full border border-mid bg-wash px-3 py-1 text-[12.5px] font-bold text-mid"
-                    : "rounded-full border border-line px-3 py-1 text-[12.5px] font-bold text-ink-2"
+                    ? "rounded-full border border-mid bg-wash px-3 py-1 text-13 font-bold text-mid"
+                    : "rounded-full border border-line px-3 py-1 text-13 font-bold text-ink-2"
                 }
               >
                 {type}
@@ -182,7 +182,7 @@ export function LocationStep({ draft, onChange }: StepProps) {
         <textarea
           value={draft.address}
           onChange={(event) => onChange({ address: event.target.value })}
-          className="min-h-20 w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus"
+          className="min-h-20 w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus"
         />
       </Field>
       <Field label="City *">
@@ -219,11 +219,7 @@ export function TaxStep({ draft, onChange }: StepProps) {
     <Stack className="gap-0">
       <Box className="grid grid-cols-2 gap-[14px] max-[540px]:grid-cols-1 pb-4">
         <Field label="GSTIN *">
-          <Input
-            value={draft.gstin}
-            onChange={(event) => onChange({ gstin: upper(event) })}
-            className="font-mono"
-          />
+          <Input value={draft.gstin} onChange={(event) => onChange({ gstin: upper(event) })} />
         </Field>
         <FileField
           label="GST certificate *"
@@ -233,11 +229,7 @@ export function TaxStep({ draft, onChange }: StepProps) {
           onFile={file}
         />
         <Field label="PAN number *">
-          <Input
-            value={draft.pan}
-            onChange={(event) => onChange({ pan: upper(event) })}
-            className="font-mono"
-          />
+          <Input value={draft.pan} onChange={(event) => onChange({ pan: upper(event) })} />
         </Field>
         <FileField
           label="PAN card *"
@@ -250,7 +242,6 @@ export function TaxStep({ draft, onChange }: StepProps) {
           <Input
             value={draft.drugLicenceNo}
             onChange={(event) => onChange({ drugLicenceNo: event.target.value })}
-            className="font-mono"
           />
         </Field>
         <FileField
@@ -264,7 +255,6 @@ export function TaxStep({ draft, onChange }: StepProps) {
           <Input
             value={draft.fssaiNo}
             onChange={(event) => onChange({ fssaiNo: event.target.value })}
-            className="font-mono"
           />
         </Field>
         <FileField
@@ -278,7 +268,6 @@ export function TaxStep({ draft, onChange }: StepProps) {
           <Input
             value={draft.tradeLicenceNo}
             onChange={(event) => onChange({ tradeLicenceNo: event.target.value })}
-            className="font-mono"
           />
         </Field>
         <FileField
@@ -324,7 +313,7 @@ export function PharmacistStep({ draft, onChange }: StepProps) {
         accept={documentAccept()}
         onFile={(slot, file) => onFile(onChange, slot, file)}
       />
-      <Text className="text-[12.5px] text-muted">
+      <Text className="text-13 text-muted">
         <IconBulb size={14} /> You can add cashiers, managers & more pharmacists later under{" "}
         <Text as="span" className="font-bold">
           Manage Users
@@ -342,7 +331,6 @@ export function InvoiceStep({ draft, onChange }: StepProps) {
         <Input
           value={draft.invoicePrefix}
           onChange={(event) => onChange({ invoicePrefix: event.target.value })}
-          className="font-mono"
         />
       </Field>
       <FileField
@@ -356,7 +344,7 @@ export function InvoiceStep({ draft, onChange }: StepProps) {
         <textarea
           value={draft.terms}
           onChange={(event) => onChange({ terms: event.target.value })}
-          className="min-h-20 w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus"
+          className="min-h-20 w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus"
         />
       </Field>
     </Box>
@@ -406,15 +394,11 @@ export function FeaturesStep({ draft, onChange }: StepProps) {
 
 function ReviewLine({ label, value }: { label: string; value: string }) {
   return (
-    <Stack
-      direction="row"
-      justify="between"
-      className="border-b border-line py-[7px] text-[12.5px]"
-    >
-      <Text as="span" className="text-[12.5px] text-muted">
+    <Stack direction="row" justify="between" className="border-b border-line py-[7px] text-13">
+      <Text as="span" className="text-13 text-muted">
         {label}
       </Text>
-      <Text as="span" className="text-right text-[12.5px] font-bold text-ink">
+      <Text as="span" className="text-right text-13 font-bold text-ink">
         {value}
       </Text>
     </Stack>
@@ -434,10 +418,10 @@ export function ReviewStep({ draft }: StepProps) {
           <IconStore size={24} />
         </Box>
         <Stack gap={0}>
-          <Heading level={3} className="text-[18px]">
+          <Heading level={3} className="text-base">
             {draft.name || "Your pharmacy"}
           </Heading>
-          <Text as="span" className="text-[12.5px] text-muted">
+          <Text as="span" className="text-13 text-muted">
             {type}
             {draft.businessTypes.length > 0 ? ` · ${draft.businessTypes.join(", ")}` : ""} ·{" "}
             {draft.city}, {draft.state}
@@ -477,7 +461,7 @@ export function ReviewStep({ draft }: StepProps) {
         <ReviewLine label="Loose selling" value={draft.looseSelling ? "On" : "Off"} />
       </Box>
       <Box className="rounded-md border border-line bg-wash-2 p-2 text-center shadow-sm">
-        <Text as="span" className="text-[13px] text-ink">
+        <Text as="span" className="text-13 text-ink">
           <IconSparkle size={13} /> You’re all set. Finish setup sends this application for review.
         </Text>
       </Box>

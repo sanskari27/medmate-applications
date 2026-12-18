@@ -40,10 +40,10 @@ import {
 
 const headCell =
   "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-[13px] text-ink-2";
+const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
 const footCell =
-  "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-[13px] font-extrabold text-ink-2";
-const sectionLabel = "mb-2 text-[11px] font-extrabold tracking-[0.08em] text-faint uppercase";
+  "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-13 font-extrabold text-ink-2";
+const sectionLabel = "mb-2 text-xs font-extrabold tracking-[0.08em] text-faint uppercase";
 const pillTone: Record<ExpiryTone, string> = {
   rose: "bg-rose-bg text-rose",
   gold: "bg-amber-bg text-gold-d",
@@ -144,11 +144,11 @@ export function ProductDialog({
           className="border-b border-line px-5 py-4"
         >
           <Box className="min-w-0">
-            <Heading level={3} className="text-[17px]">
+            <Heading level={3} className="text-base">
               {product.name}
             </Heading>
             {isOut(product) || isLow(product) ? (
-              <Text className="mt-1  flex w-fit rounded-full bg-rose-bg px-[9px] py-[3px] text-[11px] font-bold text-rose">
+              <Text className="mt-1  flex w-fit rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose">
                 {isOut(product) ? "Out of stock — reorder now" : "Low stock — at or under reorder"}
               </Text>
             ) : null}
@@ -200,7 +200,7 @@ export function ProductDialog({
                           onChange={(event) => setHsnCode(event.target.value)}
                           onBlur={() => setHsnTouched(true)}
                           placeholder="30049011"
-                          className="w-[132px] font-mono"
+                          className="w-[132px]"
                         />
                         <Button
                           type="button"
@@ -217,12 +217,12 @@ export function ProductDialog({
                           Save HSN
                         </Button>
                         {hsnError ? (
-                          <Text role="alert" className="text-[12.5px] text-rose">
+                          <Text role="alert" className="text-13 text-rose">
                             {hsnError}
                           </Text>
                         ) : null}
                         {hsnState.isError ? (
-                          <Text className="text-[12.5px] text-rose">
+                          <Text className="text-13 text-rose">
                             {problemMessage(hsnState.error, "Could not save the HSN")}
                           </Text>
                         ) : null}
@@ -244,14 +244,14 @@ export function ProductDialog({
                           value={rack}
                           onChange={(event) => setRack(event.target.value.toUpperCase())}
                           placeholder="A3-12"
-                          className="w-[110px] font-mono"
+                          className="w-[110px]"
                         />
                         <Input
                           aria-label="2nd slot"
                           value={alt}
                           onChange={(event) => setAlt(event.target.value.toUpperCase())}
                           placeholder="2nd slot"
-                          className="w-[110px] font-mono"
+                          className="w-[110px]"
                         />
                         <Button
                           type="button"
@@ -273,7 +273,7 @@ export function ProductDialog({
                           Save location
                         </Button>
                         {locationState.isError ? (
-                          <Text className="text-[12.5px] text-rose">
+                          <Text className="text-13 text-rose">
                             {problemMessage(locationState.error, "Could not set the location")}
                           </Text>
                         ) : null}
@@ -306,7 +306,7 @@ export function ProductDialog({
                           ).catch(() => undefined);
                         }}
                       >
-                        <label className="flex flex-col gap-1 text-[12px] font-semibold text-muted">
+                        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
                           Online MRP
                           <AmountInput
                             name="onlineMrp"
@@ -320,10 +320,10 @@ export function ProductDialog({
                             onChange={(event) => setOnlineMrp(event.target.value)}
                             onBlur={() => setPriceTouched(true)}
                             placeholder="120.00"
-                            className="w-[110px] font-mono"
+                            className="w-[110px]"
                           />
                         </label>
-                        <label className="flex flex-col gap-1 text-[12px] font-semibold text-muted">
+                        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
                           Online price
                           <AmountInput
                             name="onlinePrice"
@@ -337,7 +337,7 @@ export function ProductDialog({
                             onChange={(event) => setOnlinePrice(event.target.value)}
                             onBlur={() => setPriceTouched(true)}
                             placeholder="99.00"
-                            className="w-[110px] font-mono"
+                            className="w-[110px]"
                           />
                         </label>
                         <Button
@@ -361,16 +361,12 @@ export function ProductDialog({
                           </Button>
                         ) : null}
                         {priceError ? (
-                          <Text
-                            id="online-price-error"
-                            role="alert"
-                            className="text-[12.5px] text-rose"
-                          >
+                          <Text id="online-price-error" role="alert" className="text-13 text-rose">
                             {priceError}
                           </Text>
                         ) : null}
                         {onlineState.isError || clearState.isError ? (
-                          <Text className="text-[12.5px] text-rose">
+                          <Text className="text-13 text-rose">
                             {problemMessage(
                               onlineState.isError ? onlineState.error : clearState.error,
                               "Could not save the online price",
@@ -414,7 +410,7 @@ export function ProductDialog({
                 {batches.length === 0 ? (
                   <tr>
                     <td colSpan={6} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-[13px] text-muted">
+                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
                         No stock.
                       </Text>
                     </td>
@@ -425,9 +421,7 @@ export function ProductDialog({
                       key={batch.batchNo}
                       className="transition-colors duration-100 hover:bg-wash-2"
                     >
-                      <td className={cn(bodyCell, "font-mono font-bold text-ink")}>
-                        {batch.batchNo || "—"}
-                      </td>
+                      <td className={cn(bodyCell, "font-bold text-ink")}>{batch.batchNo || "—"}</td>
                       <td className={bodyCell}>
                         <ExpiryPill expiry={batch.expiry} />
                       </td>
@@ -470,7 +464,7 @@ export function ProductDialog({
                 {history.isLoading ? (
                   <tr>
                     <td colSpan={5} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-[13px] text-muted">
+                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
                         Loading purchases
                       </Text>
                     </td>
@@ -478,7 +472,7 @@ export function ProductDialog({
                 ) : purchases.length === 0 ? (
                   <tr>
                     <td colSpan={5} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-[13px] text-muted">
+                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
                         No purchases recorded.
                       </Text>
                     </td>
@@ -490,7 +484,7 @@ export function ProductDialog({
                         <Button
                           type="button"
                           variant="link"
-                          className="font-mono text-[12.5px] font-bold"
+                          className="text-13 font-bold"
                           onClick={() => navigate(`/purchases/${row.id}`)}
                         >
                           {row.id}
@@ -568,7 +562,7 @@ function ExpiryPill({ expiry }: { expiry: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+        "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
         pillTone[expiryTone(expiry)],
       )}
     >

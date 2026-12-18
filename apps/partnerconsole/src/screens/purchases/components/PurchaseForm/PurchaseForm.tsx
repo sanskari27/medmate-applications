@@ -18,7 +18,7 @@ import {
 const searchDelayMs = 300;
 
 const headerSelectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus";
+  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus";
 
 const lineSelectClass =
   "w-full rounded-sm border border-line-2 bg-paper px-3 py-1.5 text-xs text-ink outline-none hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus";
@@ -247,7 +247,7 @@ export function PurchaseForm({
         {issues.length > 0 ? (
           <Box className="shrink-0 border-b border-line px-5 py-2">
             {issues.map((issue) => (
-              <Text key={issue} className="text-[12.5px] font-bold text-rose">
+              <Text key={issue} className="text-13 font-bold text-rose">
                 {issue}
               </Text>
             ))}
@@ -261,7 +261,7 @@ export function PurchaseForm({
             gap={2}
             className="shrink-0 px-5 pt-3 pb-2"
           >
-            <Heading level={4} className="text-[14px]">
+            <Heading level={4} className="text-sm">
               Billed items
             </Heading>
             <Text variant="caption">
@@ -276,14 +276,14 @@ export function PurchaseForm({
               setMenuBox(placeMenu(medicineFields.current[openKey]));
             }}
           >
-            <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-[12.5px]">
+            <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-13">
               <thead>
                 <tr>
                   {columns.map((heading) => (
                     <th
                       key={heading.label || "actions"}
                       className={cn(
-                        "sticky top-0 z-20 bg-wash-2 px-2 py-2 text-left text-[10.5px] font-bold text-muted uppercase",
+                        "sticky top-0 z-20 bg-wash-2 px-2 py-2 text-left text-xs font-bold text-muted uppercase",
                         heading.className,
                         heading.sticky && "left-0 z-30",
                       )}
@@ -308,7 +308,7 @@ export function PurchaseForm({
                         >
                           <Text
                             as="span"
-                            className="w-5 shrink-0 text-right text-[11px] text-muted tabular-nums"
+                            className="w-5 shrink-0 text-right text-xs text-muted tabular-nums"
                           >
                             {index + 1}
                           </Text>
@@ -442,7 +442,7 @@ export function PurchaseForm({
                         />
                       </td>
                       <td
-                        className={`${cell} text-right text-[12.5px] font-bold whitespace-nowrap text-dark tabular-nums`}
+                        className={`${cell} text-right text-13 font-bold whitespace-nowrap text-dark tabular-nums`}
                       >
                         {amount == null ? "—" : inr2(amount)}
                       </td>
@@ -466,7 +466,7 @@ export function PurchaseForm({
           </Box>
         </Box>
         {error ? (
-          <Text className="shrink-0 px-5 pt-3 text-[12.5px] font-bold text-rose">{error}</Text>
+          <Text className="shrink-0 px-5 pt-3 text-13 font-bold text-rose">{error}</Text>
         ) : null}
         <Stack
           direction="row"
@@ -480,16 +480,16 @@ export function PurchaseForm({
             Add line
           </Button>
           <Stack direction="row" align="center" justify="end" gap={4} wrap>
-            <Text as="span" className="text-[13px] text-muted">
+            <Text as="span" className="text-13 text-muted">
               {summary.units} units
             </Text>
-            <Text as="span" className="text-[13px] whitespace-nowrap text-muted">
+            <Text as="span" className="text-13 whitespace-nowrap text-muted">
               Taxable{" "}
               <Text as="span" className="font-bold whitespace-nowrap text-ink tabular-nums">
                 {inr2(summary.taxable)}
               </Text>
             </Text>
-            <Text as="span" className="text-[13px] whitespace-nowrap text-muted">
+            <Text as="span" className="text-13 whitespace-nowrap text-muted">
               GST{" "}
               <Text as="span" className="font-bold whitespace-nowrap text-ink tabular-nums">
                 {inr2(summary.gst)}
@@ -497,7 +497,7 @@ export function PurchaseForm({
             </Text>
             <Text
               as="span"
-              className="text-[18px] font-bold whitespace-nowrap text-dark tabular-nums"
+              className="text-base font-bold whitespace-nowrap text-dark tabular-nums"
             >
               Bill {inr2(summary.taxable + summary.gst)}
             </Text>

@@ -99,10 +99,7 @@ export function Sidebar({
       >
         <BrandMark />
         <span className={cn("block min-w-0 flex-1 leading-[1.5]", rail && "min-[1100px]:hidden")}>
-          <Text
-            as="span"
-            className="block font-display text-[15px] font-extrabold tracking-[-0.01em] text-white"
-          >
+          <Text as="span" className="block text-base font-extrabold tracking-[-0.01em] text-white">
             <span className="text-gold">Namma</span> MedMate
           </Text>
           <Text as="span" className="text-xs font-bold tracking-[0.12em] text-mint uppercase">
@@ -138,7 +135,7 @@ export function Sidebar({
                     as="span"
                     data-slot="nav-section-label"
                     className={cn(
-                      "text-[10px] font-extrabold tracking-[0.16em] text-mint/60 uppercase",
+                      "text-xs font-extrabold tracking-[0.16em] text-mint uppercase",
                       hasActive && "text-mint",
                     )}
                   >
@@ -176,7 +173,7 @@ export function Sidebar({
                         variant="ghost"
                         title={rail ? item.label : undefined}
                         className={cn(
-                          "relative h-auto w-full justify-start gap-[11px] rounded-[10px] border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
+                          "relative h-auto w-full justify-start gap-[11px] rounded-[10px] border-0 bg-transparent px-3 py-2 text-left text-13 font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
                           active &&
                             "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
                         )}
@@ -213,12 +210,12 @@ export function Sidebar({
         >
           <Box
             title={displayName}
-            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-mint font-display text-[14px] font-extrabold text-deep"
+            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-mint text-sm font-extrabold text-deep"
           >
             {initial}
           </Box>
           <Stack className={cn("min-w-0 flex-1", rail && "min-[1100px]:hidden")}>
-            <Text as="span" className="truncate text-[12.5px] leading-[1.3] font-bold text-white">
+            <Text as="span" className="truncate text-13 leading-[1.3] font-bold text-white">
               {displayName}
             </Text>
             <Text as="span" className="block text-xs leading-[1.3] font-medium text-[#ffffff73]">
@@ -241,7 +238,7 @@ export function Sidebar({
         <Text
           as="span"
           className={cn(
-            "block w-full px-1 pt-2.5 pb-3 text-center text-[11px] leading-[1.4] whitespace-nowrap text-white/45",
+            "block w-full px-1 pt-2.5 pb-3 text-center text-xs leading-[1.4] whitespace-nowrap text-white/45",
             rail && "min-[1100px]:hidden",
           )}
         >

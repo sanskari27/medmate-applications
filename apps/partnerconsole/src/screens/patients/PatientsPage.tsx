@@ -170,7 +170,7 @@ export function PatientsPage() {
         ) : null}
       </Stack>
       {list.isError ? (
-        <Text className="text-[12.5px] font-bold text-rose" role="alert">
+        <Text className="text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load patients")}
         </Text>
       ) : null}
@@ -192,7 +192,7 @@ export function PatientsPage() {
         </Stack>
       ) : (
         <Box className="overflow-x-auto rounded-md border border-line bg-paper">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
+          <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
                 {[
@@ -207,7 +207,7 @@ export function PatientsPage() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-2 text-[11px] font-bold uppercase text-muted ${["Lifetime", "Credit due", "Actions"].includes(heading) ? "text-right" : "text-left"}`}
+                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-2 text-xs font-bold uppercase text-muted ${["Lifetime", "Credit due", "Actions"].includes(heading) ? "text-right" : "text-left"}`}
                   >
                     {heading}
                   </th>
@@ -288,11 +288,11 @@ export function PatientsPage() {
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-[11px] font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="text-[20px] leading-tight font-bold text-dark" title={value}>
+      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
+      <FitText className="text-xl leading-tight font-bold text-dark" title={value}>
         {value}
       </FitText>
-      <CardLine className="text-[12px] text-muted">{hint}</CardLine>
+      <CardLine className="text-xs text-muted">{hint}</CardLine>
     </Box>
   );
 }

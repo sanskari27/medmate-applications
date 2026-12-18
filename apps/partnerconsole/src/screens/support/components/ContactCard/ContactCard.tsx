@@ -20,8 +20,8 @@ export function ContactCard({
     <Box className="flex flex-col gap-3 rounded-md border border-line bg-paper p-[18px] shadow-sm">
       <Box className="grid h-10 w-10 place-items-center rounded-xl bg-wash text-mid">{icon}</Box>
       <Box>
-        <Text className="text-[15px] font-bold text-ink">{title}</Text>
-        <Text className="text-[12.5px] text-muted">{detail}</Text>
+        <Text className="text-base font-bold text-ink">{title}</Text>
+        <Text className="text-13 text-muted">{detail}</Text>
       </Box>
       {href ? (
         <Button variant="secondary" asChild>

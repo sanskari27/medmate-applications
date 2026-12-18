@@ -177,11 +177,11 @@ export function ExpenseDialog({
           />
         </Stack>
         {showTax ? (
-          <Text className="text-[12px] text-muted">
+          <Text className="text-xs text-muted">
             Taxable {inr(tax.taxable)} · GST {inr(tax.tax)} (input credit)
           </Text>
         ) : null}
-        {error ? <Text className="text-[13px] text-rose">{error}</Text> : null}
+        {error ? <Text className="text-13 text-rose">{error}</Text> : null}
       </Box>
       <Stack direction="row" justify="end" className="gap-2.5 border-t border-line px-5 py-3.5">
         {problem && !saving ? <Text className="mr-auto text-xs text-muted">{problem}</Text> : null}

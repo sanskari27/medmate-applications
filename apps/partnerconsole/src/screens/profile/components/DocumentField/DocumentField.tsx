@@ -50,7 +50,7 @@ export function DocumentField({
               <Text
                 as="span"
                 title={file?.name ?? (stored ? "File attached" : undefined)}
-                className="truncate text-[12.5px] font-bold text-mid"
+                className="truncate text-13 font-bold text-mid"
               >
                 {pdf || stored ? "File attached" : file?.name}
               </Text>
@@ -83,7 +83,7 @@ export function DocumentField({
           {preview ? (
             <img src={preview} alt="" className="h-full w-full object-contain" />
           ) : (
-            <Text as="span" className="text-[11px] text-muted">
+            <Text as="span" className="text-xs text-muted">
               {stored ? "Attached" : "Logo"}
             </Text>
           )}
@@ -113,7 +113,7 @@ export function DocumentField({
             <Text
               as="span"
               title={file?.name ?? (stored ? "File attached" : undefined)}
-              className="max-w-[220px] truncate text-[12.5px] font-bold text-mid"
+              className="max-w-[220px] truncate text-13 font-bold text-mid"
             >
               {pdf || stored ? "File attached" : file?.name}
             </Text>

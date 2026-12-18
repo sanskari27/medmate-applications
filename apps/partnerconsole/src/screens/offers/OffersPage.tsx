@@ -80,7 +80,7 @@ export function OffersPage() {
     }
   }
 
-  if (list.isLoading) return <Text className="text-[13.5px] text-muted">Loading offers</Text>;
+  if (list.isLoading) return <Text className="text-sm text-muted">Loading offers</Text>;
 
   return (
     <Box className="mx-auto max-w-[1680px]">
@@ -113,7 +113,7 @@ export function OffersPage() {
         ) : null}
       </Stack>
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
+        <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load offers")}
         </Text>
       ) : null}
@@ -123,7 +123,7 @@ export function OffersPage() {
             <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
               <IconTag size={30} />
             </Box>
-            <Heading level={3} className="mb-[5px] text-[15px]">
+            <Heading level={3} className="mb-[5px] text-base">
               No offers yet
             </Heading>
             <Text>Create a discount for products sold in this pharmacy.</Text>
@@ -131,7 +131,7 @@ export function OffersPage() {
         </Box>
       ) : null}
       {offers.length > 0 && shown.length === 0 ? (
-        <Text className="text-[13.5px] text-muted">No offers match this filter.</Text>
+        <Text className="text-sm text-muted">No offers match this filter.</Text>
       ) : null}
       {shown.length > 0 ? (
         <Box className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
@@ -172,12 +172,12 @@ export function OffersPage() {
             className="w-full max-w-[420px] rounded-lg bg-paper p-5 shadow-pop"
             onClick={(event) => event.stopPropagation()}
           >
-            <Heading level={3} className="text-[17px]">
+            <Heading level={3} className="text-base">
               Delete this offer?
             </Heading>
-            <Text className="mt-2 text-[13.5px] text-ink-2">{removing.title}</Text>
+            <Text className="mt-2 text-sm text-ink-2">{removing.title}</Text>
             {removeState.isError ? (
-              <Text className="mt-3 text-[12.5px] font-bold text-rose">
+              <Text className="mt-3 text-13 font-bold text-rose">
                 {problemMessage(removeState.error, "Could not delete the offer")}
               </Text>
             ) : null}
@@ -236,24 +236,24 @@ function OfferCard({
             />
           ) : null}
         </Stack>
-        <Heading level={3} className="text-[15px]">
+        <Heading level={3} className="text-base">
           {offer.title}
         </Heading>
         <Stack direction="row" align="center" className="mt-2 flex-wrap gap-1.5">
           <Text
             as="span"
-            className="inline-flex items-center rounded-full bg-wash px-[9px] py-[3px] text-[11px] font-bold text-mid"
+            className="inline-flex items-center rounded-full bg-wash px-[9px] py-[3px] text-xs font-bold text-mid"
           >
             {discountLabel(offer.type, offer.value)}
           </Text>
           <Text
             as="span"
-            className="inline-flex items-center rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
+            className="inline-flex items-center rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 text-xs font-bold text-ink-2"
           >
             {offer.code}
           </Text>
         </Stack>
-        <Text className="mt-2.5 text-[12.5px] text-muted">
+        <Text className="mt-2.5 text-13 text-muted">
           Applies to{" "}
           <Text as="span" className="font-bold">
             {appliesLabel(offer.scope)}
@@ -270,7 +270,7 @@ function OfferCard({
         <Text
           as="span"
           className={cn(
-            "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold",
+            "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold",
             offer.active ? "bg-wash text-mid" : "bg-gray-pill text-muted",
           )}
         >

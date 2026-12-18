@@ -67,7 +67,7 @@ export function InvoiceDialog({
           justify="between"
           className="shrink-0 border-b border-line bg-dark px-3 py-2 text-white print:hidden"
         >
-          <Text as="span" className="text-[13px] font-bold text-white">
+          <Text as="span" className="text-13 font-bold text-white">
             Invoice {sale.number}
           </Text>
           <Stack direction="row" gap={2}>

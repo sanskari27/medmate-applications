@@ -42,9 +42,9 @@ describe("public exports", () => {
     expect(placeDigits("1", 4, 1, "2").value).toBe("12");
     expect(boxVariants({ display: "flex" })).toContain("flex");
     expect(buttonVariants({ variant: "ghost" })).toContain("bg-paper");
-    expect(headingVariants({ level: 4 })).toContain("text-[1em]");
+    expect(headingVariants({ level: 4 })).toContain("text-sm");
     expect(inputVariants({ variant: "plain" })).toContain("border-0");
-    expect(labelVariants({ size: "sm" })).toContain("text-[11px]");
+    expect(labelVariants({ size: "sm" })).toContain("text-xs");
     expect(stackVariants({ direction: "row" })).toContain("flex-row");
     expect(textVariants({ variant: "muted", as: "span" })).toContain("text-muted");
     render(<LoadingState />);

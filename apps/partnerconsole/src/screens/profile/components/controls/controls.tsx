@@ -4,7 +4,7 @@ import { cn } from "@/libs/utils/className";
 
 export function CardTitle({ children }: { children: string }) {
   return (
-    <Heading level={4} className="text-[15px] font-bold tracking-tight text-ink">
+    <Heading level={4} className="text-base font-bold tracking-tight text-ink">
       {children}
     </Heading>
   );
@@ -31,7 +31,7 @@ export function ProfileSelect({
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "w-full appearance-none rounded-sm border border-line-2 px-3 py-[9px] pr-9 text-[13.5px] outline-none",
+          "w-full appearance-none rounded-sm border border-line-2 px-3 py-[9px] pr-9 text-sm outline-none",
           disabled ? "cursor-not-allowed bg-wash-2 text-muted" : "bg-paper text-ink",
         )}
       >
@@ -69,7 +69,7 @@ export function ToggleRow({
 }) {
   return (
     <Stack direction="row" align="center" className="gap-3">
-      <Text as="span" className="min-w-0 flex-1 text-[13.5px] font-bold text-ink">
+      <Text as="span" className="min-w-0 flex-1 text-sm font-bold text-ink">
         {label}
         {badge ? (
           <Text

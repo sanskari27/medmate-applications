@@ -82,15 +82,15 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
         <Stack className="border-b border-line px-[26px] pt-[18px] pb-[14px]">
           <Stack direction="row" align="center" justify="between">
             <Stack direction="row" align="center" gap={2}>
-              <Box className="grid h-[30px] w-[30px] place-items-center rounded-sm bg-dark text-[15px] text-white">
+              <Box className="grid h-[30px] w-[30px] place-items-center rounded-sm bg-dark text-base text-white">
                 +
               </Box>
-              <Text as="span" className="font-display text-[15px] font-bold text-dark">
+              <Text as="span" className="text-base font-bold text-dark">
                 Namma MedMate · Store setup
               </Text>
             </Stack>
             <Stack direction="row" align="center" gap={3}>
-              <Text as="span" className="text-[11.5px] font-bold text-muted">
+              <Text as="span" className="text-xs font-bold text-muted">
                 Step {step + 1} of {STEPS.length}
               </Text>
               <Button type="button" variant="link" onClick={onSignOut}>
@@ -98,10 +98,10 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
               </Button>
             </Stack>
           </Stack>
-          <Heading level={2} className="mt-2 text-[19px]">
+          <Heading level={2} className="mt-2 text-xl">
             {STEPS[step].title}
           </Heading>
-          <Text className="mt-0.5 text-[12.5px] text-muted">{STEPS[step].subtitle}</Text>
+          <Text className="mt-0.5 text-13 text-muted">{STEPS[step].subtitle}</Text>
           <Stack direction="row" className="mt-[13px] gap-[5px]">
             {STEPS.map((item, index) => (
               <Box
@@ -120,10 +120,10 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
         <Box className="min-h-0 flex-1 overflow-y-auto px-[26px] py-[22px]">
           {rejection ? (
             <Box className="mb-4 rounded-md border border-[#dc26262e] bg-rose-bg px-3.5 py-3">
-              <Text className="text-[13px] font-bold text-rose">
+              <Text className="text-13 font-bold text-rose">
                 {stageLabel(rejection.stage)} rejected this application
               </Text>
-              <Text className="text-[13px] text-ink">{rejection.comment}</Text>
+              <Text className="text-13 text-ink">{rejection.comment}</Text>
             </Box>
           ) : null}
           {step === 0 ? <WelcomeStep /> : null}
@@ -183,9 +183,9 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
               onChange={(patch) => setDraft((current) => applyPatch(current, patch))}
             />
           ) : null}
-          {issue ? <Text className="mt-3 text-[13px] font-bold text-rose">{issue}</Text> : null}
+          {issue ? <Text className="mt-3 text-13 font-bold text-rose">{issue}</Text> : null}
           {submitError ? (
-            <Text className="mt-3 text-[13px] font-bold text-rose">{submitError}</Text>
+            <Text className="mt-3 text-13 font-bold text-rose">{submitError}</Text>
           ) : null}
         </Box>
         <Stack
@@ -208,7 +208,7 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
           )}
         </Stack>
       </Stack>
-      <Text className="mt-3.5 block px-3 pt-2 pb-3 text-center text-[10px] leading-[15px] tracking-[0.01em] text-faint">
+      <Text className="mt-3.5 block px-3 pt-2 pb-3 text-center text-xs leading-[15px] tracking-[0.01em] text-faint">
         © 2026 Medmate India Technology Private Limited
       </Text>
       {confirming ? (

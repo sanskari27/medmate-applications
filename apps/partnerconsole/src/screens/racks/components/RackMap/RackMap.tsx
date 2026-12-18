@@ -48,7 +48,7 @@ export function RackMap({
     <Box>
       {canCreate ? (
         <Box className="mb-3.5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-paper p-[18px] shadow-sm">
-          <Text className="text-[13px] font-bold text-ink">Create a rack</Text>
+          <Text className="text-13 font-bold text-ink">Create a rack</Text>
           <Input
             aria-label="Rack code"
             value={nextRack}
@@ -57,26 +57,26 @@ export function RackMap({
               if (event.key === "Enter") void submit();
             }}
             placeholder="e.g. A3-12"
-            className="w-[130px] shrink-0 font-mono"
+            className="w-[130px] shrink-0"
           />
           <Button type="button" size="sm" disabled={!nextRack.trim()} onClick={() => void submit()}>
             <IconPlus size={14} /> Add rack
           </Button>
-          <Text className="w-full text-[11.5px] leading-normal text-muted">
+          <Text className="w-full text-xs leading-normal text-muted">
             Make the on-screen code identical to the printed shelf label. Click any rack below to
             add medicines inside it.
           </Text>
-          {fault ? <Text className="w-full text-[12.5px] text-rose">{fault}</Text> : null}
+          {fault ? <Text className="w-full text-13 text-rose">{fault}</Text> : null}
         </Box>
       ) : null}
       {unassigned > 0 && !text ? (
         <Box className="mb-3.5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-amber-bg p-[18px] shadow-sm">
           <IconHelp size={22} />
           <Box className="min-w-0 flex-1">
-            <Text className="text-[13.5px] font-bold text-ink">
+            <Text className="text-sm font-bold text-ink">
               {unassigned} medicine{unassigned === 1 ? "" : "s"} have no rack location yet
             </Text>
-            <Text className="text-[12px] text-muted">
+            <Text className="text-xs text-muted">
               Assign them so staff can find stock on the shelves quickly.
             </Text>
           </Box>
@@ -88,7 +88,7 @@ export function RackMap({
       {shown.length === 0 ? (
         <Box className="rounded-md border border-line bg-paper px-5 py-9 text-center shadow-sm">
           <IconStore size={28} />
-          <Text className="mx-auto mt-3 max-w-[340px] text-[13px] text-muted">
+          <Text className="mx-auto mt-3 max-w-[340px] text-13 text-muted">
             {query ? `No locations match “${query}”.` : "No racks yet — create one above."}
           </Text>
         </Box>
@@ -105,10 +105,10 @@ export function RackMap({
                 className="h-auto w-full justify-between rounded-none border-0 border-b border-line bg-wash-2 px-3.5 py-[11px] text-left font-normal shadow-none"
                 onClick={() => onOpen(group.code)}
               >
-                <Text className="font-mono text-base font-extrabold tracking-[0.04em] text-dark">
+                <Text className="text-base font-extrabold tracking-[0.04em] text-dark">
                   {group.code}
                 </Text>
-                <Text className="text-[11.5px] font-normal text-muted">
+                <Text className="text-xs font-normal text-muted">
                   {group.items.length} item{group.items.length === 1 ? "" : "s"} · Manage
                 </Text>
               </Button>
@@ -117,7 +117,7 @@ export function RackMap({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-auto w-full rounded-none border-0 bg-transparent px-3.5 py-2 text-[12px] font-normal text-muted shadow-none"
+                    className="h-auto w-full rounded-none border-0 bg-transparent px-3.5 py-2 text-xs font-normal text-muted shadow-none"
                     onClick={() => onOpen(group.code)}
                   >
                     Empty — click to add medicines
@@ -150,14 +150,14 @@ function ProductLine({
       className="h-auto w-full justify-start gap-[9px] rounded-none border-0 border-b border-line bg-transparent px-3.5 py-2 text-left font-normal shadow-none last:border-b-0"
       onClick={() => onProduct(product.productId)}
     >
-      <Text className="min-w-0 flex-1 text-[12.5px] font-bold break-words whitespace-normal text-ink">
+      <Text className="min-w-0 flex-1 text-13 font-bold break-words whitespace-normal text-ink">
         {product.name}
       </Text>
       <Text
         className={
           units(product) === 0
-            ? "rounded-full bg-rose-bg px-[9px] py-[3px] text-[11px] font-bold text-rose"
-            : "rounded-full bg-gray-pill px-[9px] py-[3px] text-[11px] font-bold text-muted"
+            ? "rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose"
+            : "rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
         }
       >
         {units(product)}

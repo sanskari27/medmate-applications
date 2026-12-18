@@ -69,10 +69,10 @@ export function RacksPage() {
     }
   }
 
-  if (list.isLoading) return <Text className="text-[13.5px] text-muted">Loading racks</Text>;
+  if (list.isLoading) return <Text className="text-sm text-muted">Loading racks</Text>;
   if (list.isError) {
     return (
-      <Text className="text-[13.5px] text-rose">
+      <Text className="text-sm text-rose">
         {problemMessage(list.error, "Could not load racks")}
       </Text>
     );
@@ -215,13 +215,13 @@ export function RacksPage() {
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper px-[18px] py-4 shadow-sm">
-      <CardLine className="text-[11px] font-bold tracking-[0.05em] text-muted uppercase">
+      <CardLine className="text-xs font-bold tracking-[0.05em] text-muted uppercase">
         {label}
       </CardLine>
-      <FitText className="mt-[3px] font-display text-[26px] font-extrabold tracking-[-0.03em] text-dark">
+      <FitText className="mt-[3px] text-2xl font-extrabold tracking-[-0.03em] text-dark">
         {value}
       </FitText>
-      <CardLine className="mt-auto border-t border-line pt-[9px] text-[12px] text-muted">
+      <CardLine className="mt-auto border-t border-line pt-[9px] text-xs text-muted">
         {hint}
       </CardLine>
     </Box>

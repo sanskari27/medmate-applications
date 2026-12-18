@@ -4,8 +4,7 @@ import { INVOICE_TITLES, type InvoiceDraft } from "@/libs/utils/invoiceSettingsU
 import { ToggleRow } from "../ToggleRow";
 
 const cardClass = "flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm";
-const headingClass =
-  "mb-2.5 border-b border-line pb-[7px] font-display text-[13.5px] font-extrabold text-mid";
+const headingClass = "mb-2.5 border-b border-line pb-[7px] text-sm font-extrabold text-mid";
 
 export function ContentCard({
   draft,
@@ -37,7 +36,6 @@ export function ContentCard({
         <Field label="Invoice number prefix" htmlFor="invoice-prefix">
           <Input
             id="invoice-prefix"
-            className="font-mono"
             disabled={disabled}
             value={draft.prefix}
             onChange={(event) => onChange({ prefix: event.target.value })}
@@ -70,7 +68,7 @@ export function ContentCard({
             maxLength={4000}
             disabled={disabled}
             onChange={(event) => onChange({ terms: event.target.value })}
-            className="min-h-16 w-full resize-y rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus"
+            className="min-h-16 w-full resize-y rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus"
           />
         </Field>
       </Box>

@@ -93,7 +93,7 @@ export function OnlineOfferDialog({
         justify="between"
         className="border-b border-line px-5 py-4"
       >
-        <Heading id={titleId} level={3} className="text-[17px]">
+        <Heading id={titleId} level={3} className="text-base">
           {creating ? "Create coupon" : "Edit coupon"}
         </Heading>
         <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
@@ -102,14 +102,14 @@ export function OnlineOfferDialog({
       </Stack>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {message ? (
-          <Text role="alert" className="mb-3 text-[12.5px] font-bold text-rose">
+          <Text role="alert" className="mb-3 text-13 font-bold text-rose">
             {message}
           </Text>
         ) : null}
         <form id={formId} className="grid gap-4" onSubmit={submit}>
           <Stack className="gap-1.5">
             <Label htmlFor="online-code">Coupon code</Label>
-            <Text id="online-code-hint" className="text-[12px] text-muted">
+            <Text id="online-code-hint" className="text-xs text-muted">
               4–20 letters, numbers, or hyphens
             </Text>
             <Input
@@ -144,7 +144,7 @@ export function OnlineOfferDialog({
             />
           </Stack>
           <fieldset className="grid gap-2 border-0 p-0">
-            <legend className="mb-1 text-[11.5px] font-bold text-ink-2">Discount</legend>
+            <legend className="mb-1 text-xs font-bold text-ink-2">Discount</legend>
             <Stack direction="row" className="gap-4">
               <Label className="inline-flex items-center gap-2 font-semibold">
                 <input

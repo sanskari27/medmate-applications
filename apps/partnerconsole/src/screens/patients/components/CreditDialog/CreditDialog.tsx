@@ -23,7 +23,7 @@ import type { PatientDetail } from "@/libs/utils/patientsUtils/model";
 import { collectHref, rupee, visitDate } from "@/screens/patients/model/patientsView";
 
 const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none focus:border-mid focus:shadow-focus";
+  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-sm text-ink outline-none focus:border-mid focus:shadow-focus";
 
 const presets = [500, 1000, 2000];
 
@@ -65,10 +65,10 @@ export function CreditDialog({
           className="shrink-0 border-b border-line px-5 py-4"
         >
           <Box>
-            <Heading level={3} className="text-[17px]">
+            <Heading level={3} className="text-base">
               {patient.name} · Khata
             </Heading>
-            <Text as="span" className="mt-[3px] flex items-center gap-1.5 text-[12.5px] text-muted">
+            <Text as="span" className="mt-[3px] flex items-center gap-1.5 text-13 text-muted">
               <IconPhone size={11} />
               {displayPhone(patient.phone)}
             </Text>
@@ -217,23 +217,20 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
             </Box>
           </Box>
           {over ? (
-            <Text role="alert" className="mt-3 text-[12.5px] font-bold text-rose">
+            <Text role="alert" className="mt-3 text-13 font-bold text-rose">
               Repayment is more than the balance
             </Text>
           ) : error ? (
-            <Text role="alert" className="mt-3 text-[12.5px] font-bold text-rose">
+            <Text role="alert" className="mt-3 text-13 font-bold text-rose">
               {problemMessage(error, "The repayment could not be saved")}
             </Text>
           ) : null}
         </Box>
       ) : null}
       <Box>
-        <Text className="mb-1.5 text-[11px] font-extrabold tracking-[0.08em] text-faint uppercase">
+        <Text className="mb-1.5 text-xs font-extrabold tracking-[0.08em] text-faint uppercase">
           Account ledger{" "}
-          <Text
-            as="span"
-            className="text-[12px] font-medium tracking-normal text-muted normal-case"
-          >
+          <Text as="span" className="text-xs font-medium tracking-normal text-muted normal-case">
             · {patient.ledger.length}
           </Text>
         </Text>
@@ -260,10 +257,10 @@ function Summary({
 }) {
   return (
     <Box className="min-w-[140px] max-w-full flex-1 overflow-hidden rounded-[10px] border border-line bg-paper px-3.5 py-2">
-      <CardLine className="text-[12.5px] text-muted">{label}</CardLine>
+      <CardLine className="text-13 text-muted">{label}</CardLine>
       <FitText
         className={cn(
-          "mt-px text-[15px] font-bold text-dark",
+          "mt-px text-base font-bold text-dark",
           tone === "rose" && "text-rose",
           tone === "green" && "text-green",
         )}
@@ -288,7 +285,7 @@ function AmountChip({
       type="button"
       size="sm"
       variant={active ? "primary" : "ghost"}
-      className="h-auto rounded-full px-3.5 py-[7px] text-[12.5px] shadow-none"
+      className="h-auto rounded-full px-3.5 py-[7px] text-13 shadow-none"
       onClick={onClick}
     >
       {children}
@@ -303,21 +300,21 @@ function LedgerRow({ line }: { line: PatientDetail["ledger"][number] }) {
       <Text
         as="span"
         className={cn(
-          "grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-wash text-[16px] font-bold",
+          "grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-wash text-base font-bold",
           debit ? "text-rose" : "text-green",
         )}
       >
         {debit ? "−" : "+"}
       </Text>
       <Box className="min-w-0 flex-1">
-        <Text className="text-[13.5px] font-bold text-ink">{line.label}</Text>
-        <Text className="font-mono text-xs text-muted">
+        <Text className="text-sm font-bold text-ink">{line.label}</Text>
+        <Text className="text-xs text-muted">
           {line.ref} · {visitDate(line.at)}
         </Text>
       </Box>
       <Text
         className={cn(
-          "shrink-0 text-[13px] font-bold whitespace-nowrap tabular-nums",
+          "shrink-0 text-13 font-bold whitespace-nowrap tabular-nums",
           debit ? "text-rose" : "text-green",
         )}
       >

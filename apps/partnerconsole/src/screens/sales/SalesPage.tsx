@@ -93,7 +93,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   }
 
   if (list.isLoading && !shown) {
-    return <Text className="text-[13.5px] text-muted">Loading sales</Text>;
+    return <Text className="text-sm text-muted">Loading sales</Text>;
   }
 
   const filtered =
@@ -116,7 +116,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   return (
     <Box className="mx-auto max-w-[1680px]">
       {list.isError ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose" role="alert">
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load sales")}
         </Text>
       ) : null}
@@ -162,19 +162,19 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
       month.returnsThisMonth != null &&
       month.netThisMonth != null ? (
         <Stack direction="row" wrap className="mb-4 gap-6">
-          <Text className="text-[13px] text-muted">
+          <Text className="text-13 text-muted">
             Sales this month{" "}
             <Text as="span" className="font-bold text-ink tabular-nums">
               {inr2(month.salesThisMonth)}
             </Text>
           </Text>
-          <Text className="text-[13px] text-muted">
+          <Text className="text-13 text-muted">
             Returns this month{" "}
             <Text as="span" className="font-bold text-ink tabular-nums">
               {inr2(month.returnsThisMonth)}
             </Text>
           </Text>
-          <Text className="text-[13px] text-muted">
+          <Text className="text-13 text-muted">
             Net this month{" "}
             <Text as="span" className="font-bold text-ink tabular-nums">
               {inr2(month.netThisMonth)}
@@ -184,7 +184,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
       ) : null}
       <Box className="overflow-hidden rounded-md border border-line bg-paper">
         <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+          <table className="w-full border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 {headings.map((heading) => (
@@ -204,7 +204,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
                     colSpan={headings.length}
                     className="border-t border-line px-3 py-6 text-center text-muted"
                   >
-                    <Text className="text-[13px] text-muted">
+                    <Text className="text-13 text-muted">
                       {filtered ? "No sales match your search." : "No sales yet."}
                     </Text>
                   </td>
@@ -216,7 +216,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
                     <Text
                       as="span"
                       className={cn(
-                        "inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
+                        "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
                         channelTone(row.channel),
                       )}
                     >
