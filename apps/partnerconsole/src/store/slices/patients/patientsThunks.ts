@@ -23,7 +23,7 @@ import type { PatientsState } from "./patientsSlice";
 export const loadPatients = createAsyncThunk<PatientList, PatientQuery, { rejectValue: string }>(
   "patients/load",
   (query, thunkApi) =>
-    attempt(() => listPatients(query), "Could not load patients", thunkApi.rejectWithValue),
+    attempt(() => listPatients(query), "Could not load customers", thunkApi.rejectWithValue),
 );
 
 export const readPatientDetail = createAsyncThunk<
@@ -31,7 +31,7 @@ export const readPatientDetail = createAsyncThunk<
   string,
   { rejectValue: string }
 >("patients/read", (phone, thunkApi) =>
-  attempt(() => readPatient(phone), "Could not load patients", thunkApi.rejectWithValue),
+  attempt(() => readPatient(phone), "Could not load customers", thunkApi.rejectWithValue),
 );
 
 export const repayPatientRequest = createAsyncThunk<
@@ -59,7 +59,7 @@ export const exportPatientsRequest = createAsyncThunk<
   Omit<PatientQuery, "page">,
   { rejectValue: string }
 >("patients/export", (query, thunkApi) =>
-  attempt(() => exportPatients(query), "Could not download patients", thunkApi.rejectWithValue),
+  attempt(() => exportPatients(query), "Could not download customers", thunkApi.rejectWithValue),
 );
 
 export function bindPatients(builder: ActionReducerMapBuilder<PatientsState>) {
@@ -70,7 +70,7 @@ export function bindPatients(builder: ActionReducerMapBuilder<PatientsState>) {
     })
     .addCase(loadPatients.fulfilled, (state, action) => succeed(state.list, action.payload))
     .addCase(loadPatients.rejected, (state, action) => {
-      fail(state.list, rejectedText(action.payload, "Could not load patients"));
+      fail(state.list, rejectedText(action.payload, "Could not load customers"));
     })
     .addCase(readPatientDetail.pending, (state, action) => {
       if (state.phone !== action.meta.arg) state.detail = idle();
@@ -79,7 +79,7 @@ export function bindPatients(builder: ActionReducerMapBuilder<PatientsState>) {
     })
     .addCase(readPatientDetail.fulfilled, (state, action) => succeed(state.detail, action.payload))
     .addCase(readPatientDetail.rejected, (state, action) => {
-      fail(state.detail, rejectedText(action.payload, "Could not load patients"));
+      fail(state.detail, rejectedText(action.payload, "Could not load customers"));
     })
     .addCase(repayPatientRequest.pending, (state) => beginTask(state.save))
     .addCase(repayPatientRequest.fulfilled, (state) => succeedTask(state.save))
@@ -89,6 +89,6 @@ export function bindPatients(builder: ActionReducerMapBuilder<PatientsState>) {
     .addCase(exportPatientsRequest.pending, (state) => beginTask(state.exporting))
     .addCase(exportPatientsRequest.fulfilled, (state) => succeedTask(state.exporting))
     .addCase(exportPatientsRequest.rejected, (state, action) => {
-      fail(state.exporting, rejectedText(action.payload, "Could not download patients"));
+      fail(state.exporting, rejectedText(action.payload, "Could not download customers"));
     });
 }

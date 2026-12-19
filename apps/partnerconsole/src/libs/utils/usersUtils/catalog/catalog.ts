@@ -39,7 +39,7 @@ export const PERMISSION_AREAS: PermissionArea[] = [
         ],
       },
       {
-        module: "CRM · Patients",
+        module: "CRM · Customers",
         actions: [
           { key: "patients:read", label: "Read" },
           { key: "patients:update", label: "Update" },

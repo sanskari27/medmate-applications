@@ -299,7 +299,7 @@ describe("BillingPage", () => {
     expect(qty.value).toBe("100");
     expect(screen.getByRole("status").textContent).toContain("Only 40 in stock");
     expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.change(qty, { target: { value: "25" } });
     expect(qty.value).toBe("25");
@@ -366,7 +366,7 @@ describe("BillingPage", () => {
     ).toBe(true);
     fireEvent.change(qty, { target: { value: "1" } });
     expect(screen.getAllByText("₹30.00").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       false,
@@ -498,7 +498,7 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
     expect(screen.getAllByText("₹25.00").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("radio", { name: "Card" }));
     expect(screen.queryByLabelText("Reference number")).toBeNull();
@@ -530,7 +530,7 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B1" },
     });
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).checked).toBe(true);
@@ -707,7 +707,7 @@ describe("BillingPage", () => {
     expect(
       screen.getByLabelText("Special value for Crocin Advance").getAttribute("aria-invalid"),
     ).toBe("true");
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "..." } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "1000" } });
@@ -757,7 +757,7 @@ describe("BillingPage", () => {
     fireEvent.keyDown(scan, { key: "Enter" });
     typeQty("Crocin Advance");
     expect(await screen.findByLabelText("Prescribed by")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect(screen.getByRole("link", { name: "Find this phone in sales" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Prescribed by"), { target: { value: "Rao" } });
@@ -936,7 +936,7 @@ describe("BillingPage", () => {
     expect(screen.queryByText("Staff can give up to 10% off. Enter 10 or less.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Remove Dolo" }));
     fireEvent.change(first, { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
     expect(screen.getAllByText(/Staff can give up to ₹/).length).toBeGreaterThan(0);

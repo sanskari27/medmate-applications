@@ -9,6 +9,15 @@ export type PurchaseAccess = {
   returnBill: boolean;
 };
 
+export const RETURN_LINE_REASONS = [
+  "Expired",
+  "Damaged",
+  "Near expiry",
+  "Excess stock",
+  "Wrong item",
+  "Other",
+] as const;
+
 export type PurchaseLine = {
   position: number;
   productId: string;
@@ -24,6 +33,7 @@ export type PurchaseLine = {
   returnedQty: number;
   returnedFree: number;
   onHand: number;
+  reason?: string | null;
 };
 
 export type PurchaseDocument = {
@@ -41,6 +51,7 @@ export type PurchaseDocument = {
   ledgerAmount: number;
   units: number;
   lines: PurchaseLine[];
+  reason?: string | null;
 };
 
 export type PurchaseStats = {
@@ -202,6 +213,12 @@ export function purchasePayload(draft: PurchaseDraft) {
       ...(line.sellLoose === true ? { unitsPerPack: Number(line.unitsPerPack) } : {}),
     })),
   };
+}
+
+export function lineReturnReason(header: string, line: string | undefined): string | undefined {
+  const picked = line?.trim();
+  if (picked) return picked;
+  return undefined;
 }
 
 export function canReturn(document: PurchaseDocument): boolean {

@@ -365,7 +365,9 @@ public class StockService {
         purchases
             .findByPharmacyIdAndCode(pharmacyId, id)
             .orElseThrow(() -> ApiException.notFound(StockRules.PURCHASE_MISSING));
-    List<Asked> asked = check(() -> StockRules.requested(fields(body)));
+    Map<String, Object> payload = fields(body);
+    String reason = check(() -> StockRules.headerReason(payload));
+    List<Asked> asked = check(() -> StockRules.requested(payload));
     List<PurchaseLine> lines = purchaseLines.findByPurchaseIdOrderByPositionAsc(purchase.getId());
     Map<Integer, int[]> prior = returned(purchase.getId());
     Map<Integer, List<Integer>> paidTakes = priorPaid(purchase.getId());
@@ -401,10 +403,21 @@ public class StockService {
     int number = check(() -> StockRules.nextNumber(returns.codeNumbers(pharmacyId)));
     PurchaseReturn row =
         PurchaseReturn.create(
-            pharmacyId, number, purchase, plan.bill(), actor.accountId(), clock.instant());
+            pharmacyId,
+            number,
+            purchase,
+            plan.bill(),
+            actor.accountId(),
+            clock.instant(),
+            reason);
     returns.saveAndFlush(row);
     for (Asked item : plan.lines()) {
-      returnLines.save(PurchaseReturnLine.create(pharmacyId, row.getId(), item));
+      String lineReason = item.reason().isBlank() ? reason : item.reason();
+      returnLines.save(
+          PurchaseReturnLine.create(
+              pharmacyId,
+              row.getId(),
+              new Asked(item.position(), item.qty(), item.freeQty(), lineReason)));
       PurchaseLine source = byPosition.get(item.position());
       InventoryBatch batch =
           stock.get(StockRules.batchKey(source.getProductId(), source.getBatchNo()));
@@ -643,7 +656,8 @@ public class StockService {
       int returnedFree,
       int onHand,
       boolean sellLoose,
-      Integer unitsPerPack) {}
+      Integer unitsPerPack,
+      String reason) {}
 
   public record DocumentView(
       String id,
@@ -659,7 +673,8 @@ public class StockService {
       String total,
       int ledgerAmount,
       long units,
-      List<LineView> lines) {}
+      List<LineView> lines,
+      String reason) {}
 
   public record StatsView(
       String purchasesThisMonth,
@@ -916,7 +931,8 @@ public class StockService {
                 line.getFreeQty(),
                 onHand(stock, source.getProductId(), source.getBatchNo()),
                 source.isSellLoose(),
-                source.getUnitsPerPack()));
+                source.getUnitsPerPack(),
+                line.getReason()));
       }
       views.add(
           new DocumentView(
@@ -933,7 +949,8 @@ public class StockService {
               StockRules.money(row.getTotal()),
               row.getLedgerAmount(),
               units,
-              viewLines));
+              viewLines,
+              row.getReason()));
     }
     return views;
   }
@@ -960,7 +977,8 @@ public class StockService {
         StockRules.money(purchase.getTotal()),
         purchase.getLedgerAmount(),
         units,
-        lines);
+        lines,
+        null);
   }
 
   private LineView lineView(
@@ -985,7 +1003,8 @@ public class StockService {
         returnedFree,
         onHand(stock, line.getProductId(), line.getBatchNo()),
         line.isSellLoose(),
-        line.getUnitsPerPack());
+        line.getUnitsPerPack(),
+        null);
   }
 
   private ProductView one(UUID pharmacyId, String productId) {

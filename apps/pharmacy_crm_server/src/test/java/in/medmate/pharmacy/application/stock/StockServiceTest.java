@@ -453,7 +453,8 @@ class StockServiceTest {
                 purchaseRows.get(0).getTotal(),
                 purchaseRows.get(0).getLedgerAmount()),
             accountId,
-            Instant.parse("2020-01-02T00:00:00Z")));
+            Instant.parse("2020-01-02T00:00:00Z"),
+            "Damaged"));
     var page = service.listPurchases(null, null, null, null, null, null, null);
     assertThat(page.total()).isEqualTo(4);
     assertThat(page.stats().returnCount()).isZero();
@@ -528,21 +529,28 @@ class StockServiceTest {
             () ->
                 service.returnPurchase(
                     "PUR-001",
-                    JSON.readTree("{\"lines\":[{\"position\":1,\"qty\":9,\"freeQty\":0}]}")))
+                    JSON.readTree(
+                        "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":9,\"freeQty\":0}]}")))
         .isInstanceOf(ApiException.class)
         .hasMessage("Return is more than the quantity received");
     assertThat(batchRows.get(0).getQty()).isEqualTo(3);
     DocumentView sent =
         service
             .returnPurchase(
-                "PUR-001", JSON.readTree("{\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}"))
+                "PUR-001",
+                JSON.readTree(
+                    "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}"))
             .purchase();
     returnLineRows.add(
         PurchaseReturnLine.create(
             pharmacyId, returnRows.get(0).getId(), new StockRules.Asked(1, 0, 0)));
     service.returnPurchase(
-        "PUR-001", JSON.readTree("{\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}"));
+        "PUR-001",
+        JSON.readTree(
+            "{\"reason\":\"Expired\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0,\"reason\":\"Near expiry\"}]}"));
     assertThat(sent.type()).isEqualTo("return");
+    assertThat(sent.reason()).isEqualTo("Damaged");
+    assertThat(sent.lines().get(0).reason()).isEqualTo("Damaged");
     assertThat(sent.id()).isEqualTo("RET-001");
     assertThat(sent.purchaseId()).isEqualTo("PUR-001");
     assertThat(sent.ledgerAmount()).isEqualTo(11);
@@ -610,7 +618,8 @@ class StockServiceTest {
             () ->
                 service.returnPurchase(
                     headerOnly.getCode(),
-                    JSON.readTree("{\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}")))
+                    JSON.readTree(
+                        "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}")))
         .hasMessage("Return line was not found");
     service.createPurchase(purchase("INV-FREE", "10.50", 0, 1, 0));
     verify(ledger, org.mockito.Mockito.times(3)).post(any());
@@ -828,7 +837,8 @@ class StockServiceTest {
                     purchaseRows.get(0).getTotal(),
                     purchaseRows.get(0).getLedgerAmount()),
             accountId,
-            NOW);
+            NOW,
+            "Damaged");
     returnRows.add(orphan);
     purchaseRows.clear();
     assertThatThrownBy(() -> service.getPurchase(orphan.getCode()))

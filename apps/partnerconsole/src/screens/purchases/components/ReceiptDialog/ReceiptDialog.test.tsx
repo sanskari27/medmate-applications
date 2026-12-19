@@ -119,4 +119,25 @@ describe("ReceiptDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("shows a saved return reason on the invoice", () => {
+    render(
+      <MemoryRouter>
+        <ReceiptDialog
+          document={document({
+            type: "return",
+            id: "RET-1",
+            reason: "Damaged",
+            lines: [{ ...document().lines[0], reason: "Near expiry" }],
+          })}
+          canCreateReturn
+          onClose={vi.fn()}
+          onCreateReturn={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Reason · Damaged")).toBeTruthy();
+    expect(screen.getByText("Near expiry")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create return" })).toBeNull();
+  });
 });

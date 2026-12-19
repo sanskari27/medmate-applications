@@ -58,6 +58,9 @@ public class PurchaseReturn {
   @Column(name = "recorded_at", nullable = false)
   private Instant recordedAt;
 
+  @Column(columnDefinition = "text")
+  private String reason;
+
   protected PurchaseReturn() {}
 
   public static PurchaseReturn create(
@@ -66,7 +69,8 @@ public class PurchaseReturn {
       Purchase purchase,
       Bill bill,
       UUID actorAccountId,
-      Instant recordedAt) {
+      Instant recordedAt,
+      String reason) {
     PurchaseReturn row = new PurchaseReturn();
     row.id = UUID.randomUUID();
     row.pharmacyId = pharmacyId;
@@ -83,6 +87,7 @@ public class PurchaseReturn {
     row.ledgerAmount = bill.ledgerRupees();
     row.actorAccountId = actorAccountId;
     row.recordedAt = recordedAt;
+    row.reason = reason;
     return row;
   }
 
@@ -136,5 +141,9 @@ public class PurchaseReturn {
 
   public Instant getRecordedAt() {
     return recordedAt;
+  }
+
+  public String getReason() {
+    return reason;
   }
 }

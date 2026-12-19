@@ -53,7 +53,7 @@ class StockModelTest {
     Purchase purchase = Purchase.create(pharmacyId, 1, draft, actorId, now);
     PurchaseLine line = PurchaseLine.create(pharmacyId, purchase.getId(), 1, draft.lines().get(0));
     PurchaseReturn sent =
-        PurchaseReturn.create(pharmacyId, 1, purchase, draft.bill(), actorId, now);
+        PurchaseReturn.create(pharmacyId, 1, purchase, draft.bill(), actorId, now, "Damaged");
     PurchaseReturnLine sentLine =
         PurchaseReturnLine.create(pharmacyId, sent.getId(), new Asked(1, 1, 0));
     InventoryProduct product =

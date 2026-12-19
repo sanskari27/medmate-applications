@@ -148,7 +148,7 @@ describe("DashboardPage", () => {
     expect(screen.getAllByText("₹60.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹80.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹20.00").length).toBeGreaterThan(0);
-    expect(screen.getByText("Patient dues")).toBeTruthy();
+    expect(screen.getByText("Customer dues")).toBeTruthy();
     expect(screen.getByText("Distributor dues")).toBeTruthy();
     expect(screen.getByText("Low stock")).toBeTruthy();
     expect(screen.getByText("Out of stock")).toBeTruthy();
@@ -175,7 +175,7 @@ describe("DashboardPage", () => {
     renderPage(snapshot(false));
     expect(await screen.findByText(/there/)).toBeTruthy();
     session.account.displayName = "Ada";
-    expect(screen.getByText("Patient dues")).toBeTruthy();
+    expect(screen.getByText("Customer dues")).toBeTruthy();
     expect(screen.getAllByText("₹0.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
     expect(screen.getByText("No bills yet")).toBeTruthy();
