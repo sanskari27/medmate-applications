@@ -3,7 +3,8 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { billingReducer } from "./billingSlice";
+import { billingReducer, initialBillingState } from "./billingSlice";
+import { saleHasData } from "./billingSelectors";
 import { postBill } from "./billingThunks";
 const session: Session = {
   accessToken: "access",
@@ -104,5 +105,48 @@ describe("billing slice", () => {
     );
     expect(next.getState().billing.posting.status).toBe("succeeded");
     expect(calls.some((url) => url.includes("/pharmacy/hospitals/h1/bills"))).toBe(true);
+  });
+  it("detects any draft left on the sale", () => {
+    expect(saleHasData(initialBillingState)).toBe(false);
+    expect(saleHasData({ ...initialBillingState, patientName: "  " })).toBe(false);
+    expect(
+      saleHasData({
+        ...initialBillingState,
+        lines: [
+          {
+            key: "med-a",
+            productId: "med-a",
+            batchNo: "B1",
+            qty: 1,
+            discountType: "none",
+            discountValue: 0,
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(saleHasData({ ...initialBillingState, patientName: "Ada" })).toBe(true);
+    expect(saleHasData({ ...initialBillingState, patientPhone: "9886012345" })).toBe(true);
+    expect(saleHasData({ ...initialBillingState, prescribedBy: "Rao" })).toBe(true);
+    expect(saleHasData({ ...initialBillingState, prescriptionNumber: "RX-1" })).toBe(true);
+    expect(saleHasData({ ...initialBillingState, discountType: "flat" })).toBe(true);
+    expect(saleHasData({ ...initialBillingState, discountValue: 5 })).toBe(true);
+    expect(
+      saleHasData({
+        ...initialBillingState,
+        posted: {
+          number: "INV-1",
+          patientName: "Ada",
+          patientPhone: "9886012345",
+          prescribedBy: null,
+          prescriptionNumber: null,
+          tender: "cash",
+          soldAt: "2026-12-19T10:00:00Z",
+          subtotal: "30.00",
+          discount: "0.00",
+          payable: "30.00",
+          lines: [],
+        },
+      }),
+    ).toBe(true);
   });
 });

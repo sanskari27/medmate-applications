@@ -10,5 +10,5 @@ export {
   saleCleared,
 } from "./billingSlice";
 export { postBill } from "./billingThunks";
-export { selectBilling, selectPosting } from "./billingSelectors";
+export { saleHasData, selectBilling, selectPosting } from "./billingSelectors";
 export type { BillingState, PostedBill, PostedLine } from "./billingTypes";

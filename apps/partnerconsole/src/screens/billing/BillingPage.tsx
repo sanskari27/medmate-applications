@@ -32,13 +32,14 @@ import {
   postBill,
   prescriptionSet,
   saleCleared,
+  saleHasData,
   selectBilling,
   selectPosting,
 } from "@/store/slices/billing";
+import { loadHospitals, selectHospitalRows } from "@/store/slices/hospitals";
 import { findInventory, loadInventory } from "@/store/slices/inventory";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import { loadOffers, selectOffers } from "@/store/slices/offers";
-import { loadHospitals, selectHospitalRows } from "@/store/slices/hospitals";
 import { Box } from "@medmate/ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -291,6 +292,18 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     focusTarget.current = null;
     scanRef.current?.focus();
   }, [cart.posted]);
+
+  const saleEmpty = !saleHasData(cart);
+  useEffect(() => {
+    if (!saleEmpty) return;
+    setQuery("");
+    setHighlight(0);
+    setNotice(null);
+    setDiscountFault(null);
+    setCashReceived("");
+    setTender("cash");
+    setQtyDraft({});
+  }, [saleEmpty]);
 
   useEffect(() => {
     const target = focusTarget.current;
