@@ -2,8 +2,8 @@ import { useMemo, useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchOrders, selectOrders } from "@/store/slices/orders";
-import { Link } from "react-router-dom";
-import { Box, Button, Field, Input, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Field, Input, Text } from "@medmate/ui";
 import { IconReceipt } from "@/components/atoms/Icon";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
@@ -62,67 +62,12 @@ function placeLabel(row: OrderSummary) {
   return [row.city, row.pincode].filter(Boolean).join(" · ");
 }
 
-const headCell =
-  "bg-wash-2 px-4 py-3 text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "overflow-hidden border-t border-line px-4 py-3.5 align-top";
-
-function OrderRow({ row }: { row: OrderSummary }) {
-  const place = placeLabel(row);
-  const pharmacy = row.pharmacyNames.length > 0 ? row.pharmacyNames.join(", ") : "—";
-
-  return (
-    <tr className="hover:bg-wash-2/80">
-      <td className={bodyCell}>
-        <Text className="truncate text-[15px] font-bold text-dark">
-          {row.customerName?.trim() || customerLabel(row)}
-        </Text>
-        <Text className="mt-0.5 truncate text-[12.5px] text-muted">
-          {row.customerName ? <span>{customerLabel(row)}</span> : null}
-          {row.customerName && place ? " · " : null}
-          {place ? <span>{place}</span> : null}
-          {!row.customerName && !place ? "—" : null}
-        </Text>
-      </td>
-      <td className={bodyCell}>
-        <Text className="truncate text-[13.5px] font-bold text-ink">{pharmacy}</Text>
-        <Text className="mt-0.5 truncate text-[12.5px] text-muted">
-          <Link
-            to={`/orders/${row.id}`}
-            title={row.id}
-            className="font-mono font-bold text-mid underline-offset-2 hover:underline"
-          >
-            {shortId(row.id)}
-          </Link>
-          {" · "}
-          <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-        </Text>
-        <Text className="mt-0.5 truncate text-[12.5px] text-muted">
-          {deliveryLabel(row.deliveryType)} · {row.lineCount}{" "}
-          {row.lineCount === 1 ? "item" : "items"}
-          {row.requiresPrescription ? " · Rx" : ""}
-          {row.riderAssigned ? " · Rider" : ""}
-        </Text>
-      </td>
-      <td className={bodyCell}>
-        <Text className="truncate font-bold text-ink">{paymentLabel(row.paymentMethod)}</Text>
-        <Text className="mt-0.5 truncate text-[12.5px] text-muted">
-          {statusLabel(row.paymentStatus)}
-          {row.couponCode ? ` · ${row.couponCode}` : ""}
-        </Text>
-      </td>
-      <td className={cn(bodyCell, "text-right")}>
-        <Text className="font-bold whitespace-nowrap tabular-nums text-ink">
-          {money(row.payable)}
-        </Text>
-      </td>
-      <td className={bodyCell}>
-        <StatusPill status={row.status} />
-      </td>
-    </tr>
-  );
+function orderPharmacy(row: OrderSummary) {
+  return row.pharmacyNames.length > 0 ? row.pharmacyNames.join(", ") : "—";
 }
 
 export function OrdersPage() {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -433,31 +378,98 @@ export function OrdersPage() {
           </Text>
         </Box>
       ) : (
-        <div className="overflow-x-auto border-t border-line">
-          <table className="w-full table-fixed border-separate border-spacing-0 text-[13.5px]">
-            <colgroup>
-              <col className="w-[24%]" />
-              <col className="w-[28%]" />
-              <col className="w-[16%]" />
-              <col className="w-[12%]" />
-              <col className="w-[20%]" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th className={headCell}>Customer</th>
-                <th className={headCell}>Order</th>
-                <th className={headCell}>Payment</th>
-                <th className={cn(headCell, "text-right")}>Payable</th>
-                <th className={headCell}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((row) => (
-                <OrderRow key={row.id} row={row} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          className="rounded-none border-x-0 border-b-0 shadow-none"
+          tableClassName="table-fixed"
+          rows={orders}
+          rowKey={(row) => row.id}
+          onRowActivate={(row) => navigate(`/orders/${row.id}`)}
+          columns={[
+            {
+              key: "customer",
+              header: "Customer",
+              cellClassName: "overflow-hidden align-top",
+              render: (row) => {
+                const place = placeLabel(row);
+                return (
+                  <>
+                    <Text className="truncate text-[15px] font-bold text-dark">
+                      {row.customerName?.trim() || customerLabel(row)}
+                    </Text>
+                    <Text className="mt-0.5 truncate text-[12.5px] text-muted">
+                      {row.customerName ? <span>{customerLabel(row)}</span> : null}
+                      {row.customerName && place ? " · " : null}
+                      {place ? <span>{place}</span> : null}
+                      {!row.customerName && !place ? "—" : null}
+                    </Text>
+                  </>
+                );
+              },
+            },
+            {
+              key: "order",
+              header: "Order",
+              cellClassName: "overflow-hidden align-top",
+              render: (row) => (
+                <>
+                  <Text className="truncate text-[13.5px] font-bold text-ink">
+                    {orderPharmacy(row)}
+                  </Text>
+                  <Text className="mt-0.5 truncate text-[12.5px] text-muted">
+                    <Link
+                      to={`/orders/${row.id}`}
+                      title={row.id}
+                      className="font-mono font-bold text-mid underline-offset-2 hover:underline"
+                    >
+                      {shortId(row.id)}
+                    </Link>
+                    {" · "}
+                    <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                  </Text>
+                  <Text className="mt-0.5 truncate text-[12.5px] text-muted">
+                    {deliveryLabel(row.deliveryType)} · {row.lineCount}{" "}
+                    {row.lineCount === 1 ? "item" : "items"}
+                    {row.requiresPrescription ? " · Rx" : ""}
+                    {row.riderAssigned ? " · Rider" : ""}
+                  </Text>
+                </>
+              ),
+            },
+            {
+              key: "payment",
+              header: "Payment",
+              cellClassName: "overflow-hidden align-top",
+              render: (row) => (
+                <>
+                  <Text className="truncate font-bold text-ink">
+                    {paymentLabel(row.paymentMethod)}
+                  </Text>
+                  <Text className="mt-0.5 truncate text-[12.5px] text-muted">
+                    {statusLabel(row.paymentStatus)}
+                    {row.couponCode ? ` · ${row.couponCode}` : ""}
+                  </Text>
+                </>
+              ),
+            },
+            {
+              key: "payable",
+              header: "Payable",
+              align: "right",
+              cellClassName: "overflow-hidden align-top",
+              render: (row) => (
+                <Text className="font-bold whitespace-nowrap tabular-nums text-ink">
+                  {money(row.payable)}
+                </Text>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              cellClassName: "overflow-hidden align-top",
+              render: (row) => <StatusPill status={row.status} />,
+            },
+          ]}
+        />
       )}
 
       {total > 0 ? <PageBar page={page} size={PAGE_SIZE} total={total} onPage={setPage} /> : null}

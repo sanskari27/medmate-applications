@@ -5,8 +5,8 @@ import {
   fetchOrderPrescriptions,
   selectOrderPrescriptions,
 } from "@/store/slices/orderPrescriptions";
-import { Link } from "react-router-dom";
-import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
 import { IconReceipt } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import {
@@ -47,6 +47,7 @@ function customerName(row: StaffOrder) {
 }
 
 export function OrderPrescriptionsPage() {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<OrderPrescriptionFilter>("pending");
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectOrderPrescriptions);
@@ -110,86 +111,87 @@ export function OrderPrescriptionsPage() {
               </Text>
             </Box>
           ) : (
-            <Box className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-[13.5px]">
-                <thead>
-                  <tr>
-                    {[
-                      "Customer",
-                      "Prescription",
-                      "Delivery",
-                      "Payment",
-                      "Items",
-                      "Payable",
-                      "Status",
-                      "Placed",
-                    ].map((heading) => (
-                      <th
-                        key={heading}
-                        className={cn(
-                          "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
-                          ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
-                        )}
+            <DataTable
+              className="rounded-none border-0 shadow-none"
+              rows={orders}
+              rowKey={(row) => row.id}
+              onRowActivate={(row) => navigate(`/order-prescriptions/${row.id}`)}
+              columns={[
+                {
+                  key: "customer",
+                  header: "Customer",
+                  render: (row) => (
+                    <>
+                      <Button variant="link" asChild>
+                        <Link to={`/order-prescriptions/${row.id}`}>{customerLabel(row)}</Link>
+                      </Button>
+                      {customerName(row) ? (
+                        <Text as="span" className="mt-0.5 block text-[11.5px] text-muted">
+                          {customerName(row)}
+                        </Text>
+                      ) : null}
+                    </>
+                  ),
+                },
+                {
+                  key: "prescription",
+                  header: "Prescription",
+                  render: (row) =>
+                    row.prescriptionFileName ? (
+                      <Text
+                        as="span"
+                        className="inline-flex max-w-[220px] items-center truncate rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
+                        title={row.prescriptionFileName}
                       >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map((row) => {
-                    const name = customerName(row);
-                    return (
-                      <tr key={row.id} className="hover:bg-wash-2/70">
-                        <td className="border-t border-line px-3.5 py-[11px]">
-                          <Button variant="link" asChild>
-                            <Link to={`/order-prescriptions/${row.id}`}>{customerLabel(row)}</Link>
-                          </Button>
-                          {name ? (
-                            <Text as="span" className="mt-0.5 block text-[11.5px] text-muted">
-                              {name}
-                            </Text>
-                          ) : null}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px]">
-                          {row.prescriptionFileName ? (
-                            <Text
-                              as="span"
-                              className="inline-flex max-w-[220px] items-center truncate rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
-                              title={row.prescriptionFileName}
-                            >
-                              {row.prescriptionFileName}
-                            </Text>
-                          ) : (
-                            <Text as="span" className="text-muted">
-                              No file
-                            </Text>
-                          )}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                          {deliveryLabel(row.deliveryType)}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                          {paymentLabel(row.paymentMethod)}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums text-ink-2">
-                          {row.lines.length}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px] text-right font-bold whitespace-nowrap tabular-nums text-ink">
-                          {money(row.payable)}
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px]">
-                          <StatusPill status={row.status} />
-                        </td>
-                        <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
-                          <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </Box>
+                        {row.prescriptionFileName}
+                      </Text>
+                    ) : (
+                      <Text as="span" className="text-muted">
+                        No file
+                      </Text>
+                    ),
+                },
+                {
+                  key: "delivery",
+                  header: "Delivery",
+                  cellClassName: "text-ink-2",
+                  render: (row) => deliveryLabel(row.deliveryType),
+                },
+                {
+                  key: "payment",
+                  header: "Payment",
+                  cellClassName: "text-ink-2",
+                  render: (row) => paymentLabel(row.paymentMethod),
+                },
+                {
+                  key: "items",
+                  header: "Items",
+                  align: "right",
+                  cellClassName: "tabular-nums text-ink-2",
+                  render: (row) => row.lines.length,
+                },
+                {
+                  key: "payable",
+                  header: "Payable",
+                  align: "right",
+                  cellClassName: "font-bold whitespace-nowrap tabular-nums text-ink",
+                  render: (row) => money(row.payable),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => <StatusPill status={row.status} />,
+                },
+                {
+                  key: "placed",
+                  header: "Placed",
+                  cellClassName: "whitespace-nowrap text-muted",
+                  render: (row) => (
+                    <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                  ),
+                },
+              ]}
+            />
           )}
         </Box>
       )}

@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   CardLine,
+  DataTable,
   DateFields,
   FilterField,
   FitText,
@@ -217,67 +218,77 @@ export function PurchasesPage() {
           />
         </Box>
       ) : null}
-      <Box className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-sm">
-          <thead>
-            <tr>
-              {[
-                "Type",
-                "Reference",
-                "Distributor",
-                "Invoice no.",
-                "Date",
-                "Items",
-                "Taxable",
-                "GST",
-                "Total",
-              ].map((heading) => (
-                <th
-                  key={heading}
-                  className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${["Items", "Taxable", "GST", "Total"].includes(heading) ? "text-right" : "text-left"}`}
-                >
-                  {heading}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {documents.map((row) => (
-              <tr key={row.id}>
-                <td className="border-t border-line px-3.5 py-[11px]">{typeLabel(row.type)}</td>
-                <td className="border-t border-line px-3.5 py-[11px]">
-                  <Button type="button" variant="link" onClick={() => openPurchase(row.id)}>
-                    {row.id}
-                  </Button>
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px]">
-                  <Button variant="link" asChild>
-                    <Link to={`/distributors?q=${encodeURIComponent(row.distributorName)}`}>
-                      {row.distributorName}
-                    </Link>
-                  </Button>
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px]">{row.invoiceNo}</td>
-                <td className="border-t border-line px-3.5 py-[11px]">
-                  {displayDate(row.invoiceDate)}
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums">
-                  {row.lines.length}
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px] text-right whitespace-nowrap tabular-nums">
-                  {inr2(row.taxable)}
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px] text-right whitespace-nowrap tabular-nums">
-                  {inr2(row.gst)}
-                </td>
-                <td className="border-t border-line px-3.5 py-[11px] text-right font-bold whitespace-nowrap tabular-nums">
-                  {inr(row.ledgerAmount)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Box>
+      <DataTable
+        rows={documents}
+        rowKey={(row) => row.id}
+        empty="No purchases yet."
+        onRowActivate={(row) => openPurchase(row.id)}
+        columns={[
+          {
+            key: "type",
+            header: "Type",
+            render: (row) => typeLabel(row.type),
+          },
+          {
+            key: "id",
+            header: "Reference",
+            render: (row) => (
+              <Button type="button" variant="link" onClick={() => openPurchase(row.id)}>
+                {row.id}
+              </Button>
+            ),
+          },
+          {
+            key: "distributor",
+            header: "Distributor",
+            render: (row) => (
+              <Button variant="link" asChild>
+                <Link to={`/distributors?q=${encodeURIComponent(row.distributorName)}`}>
+                  {row.distributorName}
+                </Link>
+              </Button>
+            ),
+          },
+          {
+            key: "invoice",
+            header: "Invoice no.",
+            render: (row) => row.invoiceNo,
+          },
+          {
+            key: "date",
+            header: "Date",
+            render: (row) => displayDate(row.invoiceDate),
+          },
+          {
+            key: "items",
+            header: "Items",
+            align: "right",
+            cellClassName: "tabular-nums",
+            render: (row) => row.lines.length,
+          },
+          {
+            key: "taxable",
+            header: "Taxable",
+            align: "right",
+            cellClassName: "whitespace-nowrap tabular-nums",
+            render: (row) => inr2(row.taxable),
+          },
+          {
+            key: "gst",
+            header: "GST",
+            align: "right",
+            cellClassName: "whitespace-nowrap tabular-nums",
+            render: (row) => inr2(row.gst),
+          },
+          {
+            key: "total",
+            header: "Total",
+            align: "right",
+            cellClassName: "font-bold whitespace-nowrap tabular-nums",
+            render: (row) => inr(row.ledgerAmount),
+          },
+        ]}
+      />
       <PageBar
         page={shown?.page ?? register.page}
         size={shown?.size ?? 25}

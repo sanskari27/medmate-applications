@@ -1,5 +1,16 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { Box, Button, CardLine, FitText, Heading, Input, Select, Stack, Text } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  CardLine,
+  DataTable,
+  FitText,
+  Heading,
+  Input,
+  Select,
+  Stack,
+  Text,
+} from "@medmate/ui";
 
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
@@ -222,90 +233,85 @@ export function EmployeesPage() {
         </Box>
       </Box>
 
-      <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-13">
-            <thead>
-              <tr>
-                {[
-                  "Code",
-                  "Employee",
-                  "Position",
-                  "Phone",
-                  "Joined",
-                  "Salary / mo",
-                  "Docs",
-                  "Status",
-                  "ID card",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((employee) => (
-                <tr
-                  key={employee.id}
-                  className="cursor-pointer hover:bg-wash-2"
-                  onClick={() => {
-                    setError(null);
-                    setEditing(employee);
-                  }}
-                >
-                  <td className="px-3.5 py-[11px] font-bold">{employee.id}</td>
-                  <td className="px-3.5 py-[11px] font-bold">{employee.name}</td>
-                  <td className="px-3.5 py-[11px]">
-                    {employee.position}
-                    {employee.department ? (
-                      <Text as="span" variant="muted">
-                        {" "}
-                        · {employee.department}
-                      </Text>
-                    ) : null}
-                  </td>
-                  <td className="px-3.5 py-[11px]">{displayPhone(employee.phone)}</td>
-                  <td className="px-3.5 py-[11px]">
-                    {formatDayText(employee.joinedOn || "")}
-                    <Text variant="caption">{employeeTenure(employee.joinedOn || "", now)}</Text>
-                  </td>
-                  <td className="px-3.5 py-[11px] text-right font-extrabold whitespace-nowrap tabular-nums">
-                    {inr(employee.salary)}
-                  </td>
-                  <td className="px-3.5 py-[11px]">{employee.documents.length || "—"}</td>
-                  <td className="px-3.5 py-[11px]">
-                    {employee.status === "active" ? "Active" : "Inactive"}
-                  </td>
-                  <td className="px-3.5 py-[11px]">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setIdCardOf(employee);
-                      }}
-                    >
-                      ID card
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-5 py-9 text-center text-muted">
-                    No employees match this filter. Add your first team member.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </Box>
-      </Box>
+      <DataTable
+        rows={rows}
+        rowKey={(employee) => employee.id}
+        empty="No employees match this filter. Add your first team member."
+        onRowActivate={(employee) => {
+          setError(null);
+          setEditing(employee);
+        }}
+        columns={[
+          {
+            key: "id",
+            header: "Code",
+            cellClassName: "font-bold",
+            render: (employee) => employee.id,
+          },
+          {
+            key: "name",
+            header: "Employee",
+            cellClassName: "font-bold",
+            render: (employee) => employee.name,
+          },
+          {
+            key: "position",
+            header: "Position",
+            render: (employee) => (
+              <>
+                {employee.position}
+                {employee.department ? (
+                  <Text as="span" variant="muted">
+                    {" "}
+                    · {employee.department}
+                  </Text>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            key: "phone",
+            header: "Phone",
+            render: (employee) => displayPhone(employee.phone),
+          },
+          {
+            key: "joined",
+            header: "Joined",
+            render: (employee) => (
+              <>
+                {formatDayText(employee.joinedOn || "")}
+                <Text variant="caption">{employeeTenure(employee.joinedOn || "", now)}</Text>
+              </>
+            ),
+          },
+          {
+            key: "salary",
+            header: "Salary / mo",
+            align: "right",
+            cellClassName: "font-extrabold whitespace-nowrap tabular-nums",
+            render: (employee) => inr(employee.salary),
+          },
+          {
+            key: "docs",
+            header: "Docs",
+            render: (employee) => employee.documents.length || "—",
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (employee) => (employee.status === "active" ? "Active" : "Inactive"),
+          },
+          {
+            key: "idCard",
+            header: "ID card",
+            render: (employee) => (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setIdCardOf(employee)}>
+                ID card
+              </Button>
+            ),
+          },
+        ]}
+      />
 
       {editing ? (
         <EmployeeForm

@@ -90,5 +90,9 @@ describe("OrderPrescriptionsPage", () => {
     expect(await screen.findByText("1 order in this view")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(await screen.findByText("down")).toBeTruthy();
+    cleanup();
+    renderPage();
+    expect(await screen.findByText("Ria")).toBeTruthy();
+    fireEvent.click(screen.getByText("Ria"));
   });
 });

@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/molecules/EmptyState";
 
-import { Box, Button, CardLine, FitText, LoadingState, Stack, Text, Toggle } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  CardLine,
+  DataTable,
+  FitText,
+  LoadingState,
+  Stack,
+  Text,
+  Toggle,
+} from "@medmate/ui";
 
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -101,66 +111,76 @@ export function UsersPage() {
         />
       ) : null}
       {rows.length > 0 ? (
-        <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-          <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-13">
-              <thead>
-                <tr>
-                  {["Member", "Login", "Access", "Status", "Actions"].map((label) => (
-                    <th
-                      key={label}
-                      className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] text-muted uppercase ${label === "Actions" ? "text-right" : "text-left"}`}
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((member) => (
-                  <tr key={member.id} className="border-t border-line">
-                    <td className="px-3.5 py-3 font-bold text-ink">{member.displayName}</td>
-                    <td className="px-3.5 py-3">
-                      <Text className="text-ink-2">{displayPhone(member.phone)}</Text>
-                      <Text className="text-xs text-muted">
-                        {member.pinSet ? "PIN set" : "No PIN"}
-                      </Text>
-                    </td>
-                    <td className="px-3.5 py-3 text-ink-2">
-                      <span title={`${accessLabel(member.permissions)} permissions enabled`}>
-                        {accessShortLabel(member.permissions)}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <Toggle
-                        checked={!member.disabled}
-                        aria-label={`Status for ${member.displayName}`}
-                        onChange={(active) => void setDisabled(member, !active)}
-                      />
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <Stack direction="row" className="justify-end gap-1">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${member.displayName}`}
-                          onClick={() => {
-                            setError(null);
-                            setRevealedPin(null);
-                            setEditing(member);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                      </Stack>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Box>
-        </Box>
+        <DataTable
+          rows={rows}
+          rowKey={(member) => member.id}
+          onRowActivate={(member) => {
+            setError(null);
+            setRevealedPin(null);
+            setEditing(member);
+          }}
+          columns={[
+            {
+              key: "member",
+              header: "Member",
+              cellClassName: "font-bold text-ink",
+              render: (member) => member.displayName,
+            },
+            {
+              key: "login",
+              header: "Login",
+              render: (member) => (
+                <>
+                  <Text className="text-ink-2">{displayPhone(member.phone)}</Text>
+                  <Text className="text-xs text-muted">{member.pinSet ? "PIN set" : "No PIN"}</Text>
+                </>
+              ),
+            },
+            {
+              key: "access",
+              header: "Access",
+              cellClassName: "text-ink-2",
+              render: (member) => (
+                <span title={`${accessLabel(member.permissions)} permissions enabled`}>
+                  {accessShortLabel(member.permissions)}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (member) => (
+                <Toggle
+                  checked={!member.disabled}
+                  aria-label={`Status for ${member.displayName}`}
+                  onChange={(active) => void setDisabled(member, !active)}
+                />
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              render: (member) => (
+                <Stack direction="row" className="justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Edit ${member.displayName}`}
+                    onClick={() => {
+                      setError(null);
+                      setRevealedPin(null);
+                      setEditing(member);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                </Stack>
+              ),
+            },
+          ]}
+        />
       ) : null}
       {editing ? (
         <UserDialog

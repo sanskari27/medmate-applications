@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
@@ -127,6 +127,7 @@ describe("OnlineOrdersPage", () => {
     expect(screen.getByText("Bea")).toBeTruthy();
     expect(screen.getByText("Unknown customer")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
+    fireEvent.click(screen.getAllByText("Home Delivery")[0]!);
   });
 
   it("shows the empty queue and a load error", async () => {

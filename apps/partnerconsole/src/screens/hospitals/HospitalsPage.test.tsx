@@ -176,7 +176,7 @@ describe("HospitalsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: "Credit for City Hospital" }));
+    fireEvent.click(screen.getByText("City Hospital"));
     expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
     expect(screen.getByText(/Return SRT-1 · short/)).toBeTruthy();
     expect(screen.getByText(/Payment HR-001/)).toBeTruthy();

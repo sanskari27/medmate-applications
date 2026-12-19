@@ -265,7 +265,7 @@ describe("SalesPage", () => {
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
-    fireEvent.click(invoices[0]!);
+    fireEvent.click(invoices[0]!.closest("tr")!);
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Return" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();

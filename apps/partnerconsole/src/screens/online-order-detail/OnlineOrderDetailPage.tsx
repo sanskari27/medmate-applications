@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Box, Button, DataTable, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import { useAuthState } from "@/store/slices/auth";
@@ -179,51 +179,50 @@ export function OnlineOrderDetailPage() {
         ) : null}
 
         <Section title="Items">
-          <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr>
-                  {["Product", "Qty", "Unit", "Total"].map((heading) => (
-                    <th
-                      key={heading}
-                      className={cn(
-                        "bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
-                        heading === "Product" ? "text-left" : "text-right",
-                      )}
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {order.lines.map((line) => (
-                  <tr key={`${line.productId}-${line.pharmacyId}`}>
-                    <td className="border-t border-line px-3.5 py-[11px]">
-                      <Text className="font-bold text-ink">{line.name}</Text>
-                      {line.requiresPrescription ? (
-                        <Text
-                          as="span"
-                          className="mt-1 inline-flex items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-xs font-bold text-gold-d"
-                        >
-                          Rx required
-                        </Text>
-                      ) : null}
-                    </td>
-                    <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums text-ink-2">
-                      {line.qty}
-                    </td>
-                    <td className="border-t border-line px-3.5 py-[11px] text-right whitespace-nowrap tabular-nums text-ink-2">
-                      {money(line.unitPrice)}
-                    </td>
-                    <td className="border-t border-line px-3.5 py-[11px] text-right font-bold whitespace-nowrap tabular-nums text-ink">
-                      {money(line.lineTotal)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Box>
+          <DataTable
+            rows={order.lines}
+            rowKey={(line) => `${line.productId}-${line.pharmacyId}`}
+            columns={[
+              {
+                key: "product",
+                header: "Product",
+                render: (line) => (
+                  <>
+                    <Text className="font-bold text-ink">{line.name}</Text>
+                    {line.requiresPrescription ? (
+                      <Text
+                        as="span"
+                        className="mt-1 inline-flex items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-xs font-bold text-gold-d"
+                      >
+                        Rx required
+                      </Text>
+                    ) : null}
+                  </>
+                ),
+              },
+              {
+                key: "qty",
+                header: "Qty",
+                align: "right",
+                cellClassName: "tabular-nums text-ink-2",
+                render: (line) => line.qty,
+              },
+              {
+                key: "unit",
+                header: "Unit",
+                align: "right",
+                cellClassName: "whitespace-nowrap tabular-nums text-ink-2",
+                render: (line) => money(line.unitPrice),
+              },
+              {
+                key: "total",
+                header: "Total",
+                align: "right",
+                cellClassName: "font-bold whitespace-nowrap tabular-nums text-ink",
+                render: (line) => money(line.lineTotal),
+              },
+            ]}
+          />
           <Box className="mt-4 space-y-1.5 border-t border-line pt-3.5">
             <Stack direction="row" justify="between" className="text-13 text-muted">
               <Text as="span">Merchandise</Text>

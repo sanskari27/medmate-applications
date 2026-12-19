@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchPrescriptions, selectPrescriptions } from "@/store/slices/prescriptions";
-import { Link } from "react-router-dom";
-import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
 import { IconRx } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import { formatWhen, statusLabel, statusTone } from "@/libs/utils/prescriptions/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { PrescriptionStatus, PrescriptionSummary } from "@/libs/types/prescriptions";
+import type { PrescriptionStatus } from "@/libs/types/prescriptions";
 
 const FILTERS: { value: PrescriptionStatus | "all"; label: string }[] = [
   { value: "pending", label: "Pending" },
@@ -33,6 +33,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export function PrescriptionsPage() {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<PrescriptionStatus | "all">("pending");
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectPrescriptions);
@@ -93,48 +94,49 @@ export function PrescriptionsPage() {
               </Text>
             </Box>
           ) : (
-            <Box className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-[13.5px]">
-                <thead>
-                  <tr>
-                    {["Customer", "File", "Status", "Uploaded"].map((heading) => (
-                      <th
-                        key={heading}
-                        className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase"
-                      >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {uploads.map((row: PrescriptionSummary) => (
-                    <tr key={row.id} className="hover:bg-wash-2/70">
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <Button variant="link" asChild>
-                          <Link to={`/prescriptions/${row.id}`}>{row.customerPhone}</Link>
-                        </Button>
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <Text
-                          as="span"
-                          className="inline-flex max-w-[280px] items-center truncate rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
-                          title={row.fileName}
-                        >
-                          {row.fileName}
-                        </Text>
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <StatusPill status={row.status} />
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
-                        <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Box>
+            <DataTable
+              className="rounded-none border-0 shadow-none"
+              rows={uploads}
+              rowKey={(row) => row.id}
+              onRowActivate={(row) => navigate(`/prescriptions/${row.id}`)}
+              columns={[
+                {
+                  key: "customer",
+                  header: "Customer",
+                  render: (row) => (
+                    <Button variant="link" asChild>
+                      <Link to={`/prescriptions/${row.id}`}>{row.customerPhone}</Link>
+                    </Button>
+                  ),
+                },
+                {
+                  key: "file",
+                  header: "File",
+                  render: (row) => (
+                    <Text
+                      as="span"
+                      className="inline-flex max-w-[280px] items-center truncate rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
+                      title={row.fileName}
+                    >
+                      {row.fileName}
+                    </Text>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => <StatusPill status={row.status} />,
+                },
+                {
+                  key: "uploaded",
+                  header: "Uploaded",
+                  cellClassName: "whitespace-nowrap text-muted",
+                  render: (row) => (
+                    <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                  ),
+                },
+              ]}
+            />
           )}
         </Box>
       )}

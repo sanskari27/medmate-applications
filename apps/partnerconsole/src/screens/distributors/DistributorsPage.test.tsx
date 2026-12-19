@@ -181,7 +181,7 @@ describe("DistributorsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Apollo Wholesale" }));
     expect(screen.getByLabelText("Outstanding payable")).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Transactions Apollo Wholesale" }));
+    fireEvent.click(screen.getByText("Apollo Wholesale"));
     const dialog = screen.getByRole("dialog", { name: "Apollo Wholesale transactions" });
     expect(dialog.className).toContain("max-w-[960px]");
     expect(within(dialog).getByText("Purchase bill")).toBeTruthy();

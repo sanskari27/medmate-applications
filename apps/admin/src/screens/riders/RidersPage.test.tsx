@@ -92,7 +92,7 @@ describe("RidersPage", () => {
     expect(screen.getByRole("columnheader", { name: "Orders" })).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     expect(screen.getByText("Delivery partner")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Asha" }));
+    fireEvent.click(screen.getByRole("link", { name: "Asha" }).closest("tr")!);
     expect(await screen.findByText("Opened rider-1")).toBeTruthy();
   });
 

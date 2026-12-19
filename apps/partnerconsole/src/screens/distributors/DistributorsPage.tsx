@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   CardLine,
+  DataTable,
   FilterField,
   FitText,
   Heading,
@@ -111,6 +112,12 @@ export function DistributorsPage() {
     setEditing(null);
   }
 
+  function openStatement(distributor: Distributor) {
+    setError(null);
+    setPaymentPage(1);
+    setStatementId(distributor.id);
+  }
+
   async function pay(payment: PaymentPayload) {
     setError(null);
     try {
@@ -180,133 +187,130 @@ export function DistributorsPage() {
           </Button>
         ) : null}
       </Stack>
-      <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-13">
-            <thead>
-              <tr>
-                {[
-                  "Distributor",
-                  "Contact",
-                  "GSTIN / DL No.",
-                  "Payment terms",
-                  "Outstanding",
-                  "Status",
-                  "",
-                ].map((heading) => (
-                  <th
-                    key={heading || "actions"}
-                    className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
+      <DataTable
+        rows={rows}
+        rowKey={(distributor) => distributor.id}
+        onRowActivate={openStatement}
+        empty={
+          <Box className="px-7 py-7">
+            <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
+              <IconTruck size={30} />
+            </Box>
+            <Text className="text-13 text-muted">
+              {register.q ? "No distributors match your search." : "No distributors added yet."}
+            </Text>
+          </Box>
+        }
+        columns={[
+          {
+            key: "distributor",
+            header: "Distributor",
+            render: (distributor) => (
+              <Stack direction="row" align="center" className="gap-2.5">
+                <Text
+                  as="span"
+                  className="inline-grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-wash text-mid"
+                >
+                  <IconTruck size={18} />
+                </Text>
+                <Box>
+                  <Text className="text-13 font-bold text-ink">{distributor.name}</Text>
+                  <Text className="text-xs text-muted">
+                    {[distributor.city, distributor.state].filter(Boolean).join(", ") || "—"}
+                  </Text>
+                </Box>
+              </Stack>
+            ),
+          },
+          {
+            key: "contact",
+            header: "Contact",
+            render: (distributor) => (
+              <>
+                <Text className="font-semibold">{distributor.contactPerson || "—"}</Text>
+                {distributor.phone ? (
+                  <Text className="flex items-center gap-1 text-xs text-muted">
+                    <IconPhone size={12} /> {displayPhone(distributor.phone)}
+                  </Text>
+                ) : null}
+                {distributor.email ? (
+                  <Text className="flex items-center gap-1 text-xs text-muted">
+                    <IconMail size={12} /> {distributor.email}
+                  </Text>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            key: "gstin",
+            header: "GSTIN / DL No.",
+            cellClassName: "text-xs",
+            render: (distributor) => (
+              <>
+                {distributor.gstin || "—"}
+                <Text className="text-muted">{distributor.drugLicenceNumber || "—"}</Text>
+              </>
+            ),
+          },
+          {
+            key: "terms",
+            header: "Payment terms",
+            render: (distributor) => distributor.paymentTerms || "—",
+          },
+          {
+            key: "outstanding",
+            header: "Outstanding",
+            align: "right",
+            cellClassName: (distributor) =>
+              `font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`,
+            render: (distributor) => inr(distributor.outstandingRupees),
+          },
+          {
+            key: "status",
+            header: "Status",
+            render: (distributor) => (
+              <Text
+                as="span"
+                className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
+              >
+                <Box className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
+                {distributor.active ? "Active" : "Inactive"}
+              </Text>
+            ),
+          },
+          {
+            key: "actions",
+            header: "",
+            render: (distributor) => (
+              <Stack direction="row" justify="end" className="gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Transactions ${distributor.name}`}
+                  onClick={() => openStatement(distributor)}
+                >
+                  Transactions
+                </Button>
+                {access.update || access.inactivate ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Edit ${distributor.name}`}
+                    onClick={() => {
+                      setError(null);
+                      setEditing(distributor);
+                    }}
                   >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((distributor) => (
-                <tr key={distributor.id}>
-                  <td className="border-t border-line px-3.5 py-3">
-                    <Stack direction="row" align="center" className="gap-2.5">
-                      <Text
-                        as="span"
-                        className="inline-grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-wash text-mid"
-                      >
-                        <IconTruck size={18} />
-                      </Text>
-                      <Box>
-                        <Text className="text-13 font-bold text-ink">{distributor.name}</Text>
-                        <Text className="text-xs text-muted">
-                          {[distributor.city, distributor.state].filter(Boolean).join(", ") || "—"}
-                        </Text>
-                      </Box>
-                    </Stack>
-                  </td>
-                  <td className="border-t border-line px-3.5 py-3">
-                    <Text className="font-semibold">{distributor.contactPerson || "—"}</Text>
-                    {distributor.phone ? (
-                      <Text className="flex items-center gap-1 text-xs text-muted">
-                        <IconPhone size={12} /> {displayPhone(distributor.phone)}
-                      </Text>
-                    ) : null}
-                    {distributor.email ? (
-                      <Text className="flex items-center gap-1 text-xs text-muted">
-                        <IconMail size={12} /> {distributor.email}
-                      </Text>
-                    ) : null}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-3 text-xs">
-                    {distributor.gstin || "—"}
-                    <Text className="text-muted">{distributor.drugLicenceNumber || "—"}</Text>
-                  </td>
-                  <td className="border-t border-line px-3.5 py-3">
-                    {distributor.paymentTerms || "—"}
-                  </td>
-                  <td
-                    className={`border-t border-line px-3.5 py-3 font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`}
-                  >
-                    {inr(distributor.outstandingRupees)}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-3">
-                    <Text
-                      as="span"
-                      className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
-                    >
-                      <Box className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
-                      {distributor.active ? "Active" : "Inactive"}
-                    </Text>
-                  </td>
-                  <td className="border-t border-line px-3.5 py-3">
-                    <Stack direction="row" justify="end" className="gap-1.5">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Transactions ${distributor.name}`}
-                        onClick={() => {
-                          setError(null);
-                          setPaymentPage(1);
-                          setStatementId(distributor.id);
-                        }}
-                      >
-                        Transactions
-                      </Button>
-                      {access.update || access.inactivate ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Edit ${distributor.name}`}
-                          onClick={() => {
-                            setError(null);
-                            setEditing(distributor);
-                          }}
-                        >
-                          <IconEdit size={15} />
-                        </Button>
-                      ) : null}
-                    </Stack>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-7 py-7 text-center text-muted">
-                    <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
-                      <IconTruck size={30} />
-                    </Box>
-                    <Text className="text-13 text-muted">
-                      {register.q
-                        ? "No distributors match your search."
-                        : "No distributors added yet."}
-                    </Text>
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </Box>
-      </Box>
+                    <IconEdit size={15} />
+                  </Button>
+                ) : null}
+              </Stack>
+            ),
+          },
+        ]}
+      />
       {editing ? (
         <DistributorForm
           distributor={editing === "new" ? null : editing}

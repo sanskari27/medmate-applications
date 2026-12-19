@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchRiders, selectRiders } from "@/store/slices/riders";
-import { Link } from "react-router-dom";
-import { Box, Button, Heading, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Heading, Text } from "@medmate/ui";
 import { IconUsers } from "@/components/atoms/Icon";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
@@ -46,6 +46,7 @@ function riderName(row: RiderSummary) {
 }
 
 export function RidersPage() {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<RiderStatus | "all">("all");
   const dispatch = useAppDispatch();
@@ -120,54 +121,57 @@ export function RidersPage() {
               </Text>
             </Box>
           ) : (
-            <Box className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-[13.5px]">
-                <thead>
-                  <tr>
-                    {["Rider", "Phone", "Partner", "Status", "Orders", "Submitted"].map(
-                      (heading) => (
-                        <th
-                          key={heading}
-                          className="bg-wash-2 px-3.5 py-[11px] text-left text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase"
-                        >
-                          {heading}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.accountId} className="hover:bg-wash-2/70">
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <Button variant="link" asChild>
-                          <Link to={`/riders/${row.accountId}`}>{riderName(row)}</Link>
-                        </Button>
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-ink-2">
-                        {row.phone}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {partnerLabel(row.partnerType)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <StatusPill status={row.verificationStatus} />
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap tabular-nums text-ink-2">
-                        {row.completedOrders}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
-                        {row.submittedAt ? (
-                          <time dateTime={row.submittedAt}>{formatWhen(row.submittedAt)}</time>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Box>
+            <DataTable
+              className="rounded-none border-0 shadow-none"
+              rows={rows}
+              rowKey={(row) => row.accountId}
+              onRowActivate={(row) => navigate(`/riders/${row.accountId}`)}
+              columns={[
+                {
+                  key: "rider",
+                  header: "Rider",
+                  render: (row) => (
+                    <Button variant="link" asChild>
+                      <Link to={`/riders/${row.accountId}`}>{riderName(row)}</Link>
+                    </Button>
+                  ),
+                },
+                {
+                  key: "phone",
+                  header: "Phone",
+                  cellClassName: "whitespace-nowrap text-ink-2",
+                  render: (row) => row.phone,
+                },
+                {
+                  key: "partner",
+                  header: "Partner",
+                  cellClassName: "text-ink-2",
+                  render: (row) => partnerLabel(row.partnerType),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => <StatusPill status={row.verificationStatus} />,
+                },
+                {
+                  key: "orders",
+                  header: "Orders",
+                  cellClassName: "whitespace-nowrap tabular-nums text-ink-2",
+                  render: (row) => row.completedOrders,
+                },
+                {
+                  key: "submitted",
+                  header: "Submitted",
+                  cellClassName: "whitespace-nowrap text-muted",
+                  render: (row) =>
+                    row.submittedAt ? (
+                      <time dateTime={row.submittedAt}>{formatWhen(row.submittedAt)}</time>
+                    ) : (
+                      "—"
+                    ),
+                },
+              ]}
+            />
           )}
           {total > 0 ? (
             <PageBar

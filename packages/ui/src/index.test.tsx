@@ -5,6 +5,7 @@ import {
   Button,
   CardLine,
   ConfirmDialog,
+  DataTable,
   DateFields,
   Field,
   FilterChip,
@@ -53,6 +54,7 @@ describe("public exports", () => {
     expect(Button).toBeTypeOf("function");
     expect(CardLine).toBeTypeOf("function");
     expect(ConfirmDialog).toBeTypeOf("function");
+    expect(DataTable).toBeTypeOf("function");
     expect(DateFields).toBeTypeOf("function");
     expect(Field).toBeTypeOf("function");
     expect(FilterChip).toBeTypeOf("function");

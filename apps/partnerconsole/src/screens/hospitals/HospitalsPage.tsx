@@ -28,6 +28,7 @@ import {
 import {
   Box,
   Button,
+  DataTable,
   FilterField,
   Heading,
   Input,
@@ -91,80 +92,85 @@ export function HospitalsPage() {
           title={needle ? "No hospitals match your search." : "No hospitals yet."}
         />
       ) : (
-        <Box className="overflow-x-auto rounded-md border border-line bg-paper">
-          <table className="w-full border-separate border-spacing-0 text-13">
-            <thead>
-              <tr>
-                {["Hospital", "Phone", "Contact", "Outstanding", "Actions"].map((heading) => (
-                  <th
-                    key={heading}
-                    className={`border-b border-line px-3.5 py-2.5 text-xs font-bold tracking-[0.07em] text-muted uppercase ${heading === "Outstanding" || heading === "Actions" ? "text-right" : "text-left"}`}
+        <DataTable
+          rows={rows}
+          rowKey={(row) => row.id}
+          onRowActivate={(row) => setLedgerId(row.id)}
+          columns={[
+            {
+              key: "hospital",
+              header: "Hospital",
+              cellClassName: "font-semibold",
+              render: (row) => row.name,
+            },
+            {
+              key: "phone",
+              header: "Phone",
+              render: (row) => displayPhone(row.phone),
+            },
+            {
+              key: "contact",
+              header: "Contact",
+              render: (row) => row.contactName,
+            },
+            {
+              key: "outstanding",
+              header: "Outstanding",
+              align: "right",
+              cellClassName: "whitespace-nowrap tabular-nums",
+              render: (row) => inr(row.outstanding),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              render: (row) => (
+                <Stack direction="row" gap={1} justify="end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`History for ${row.name}`}
+                    onClick={() => navigate(`/hospital-sales?q=${encodeURIComponent(row.phone)}`)}
                   >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="border-t border-line px-3.5 py-2.5 font-semibold">{row.name}</td>
-                  <td className="border-t border-line px-3.5 py-2.5">{displayPhone(row.phone)}</td>
-                  <td className="border-t border-line px-3.5 py-2.5">{row.contactName}</td>
-                  <td className="border-t border-line px-3.5 py-2.5 text-right whitespace-nowrap tabular-nums">
-                    {inr(row.outstanding)}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-2.5 text-right">
-                    <Stack direction="row" gap={1} justify="end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`History for ${row.name}`}
-                        onClick={() =>
-                          navigate(`/hospital-sales?q=${encodeURIComponent(row.phone)}`)
-                        }
-                      >
-                        <IconHistory size={16} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Credit for ${row.name}`}
-                        onClick={() => setLedgerId(row.id)}
-                      >
-                        <IconCredit size={16} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Bill for ${row.name}`}
-                        onClick={() =>
-                          navigate(`/hospital-billing?hospital=${encodeURIComponent(row.id)}`)
-                        }
-                      >
-                        <IconReceipt size={16} />
-                      </Button>
-                      {canUpdate ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Edit ${row.name}`}
-                          onClick={() => setEditing(row)}
-                        >
-                          <IconEdit size={16} />
-                        </Button>
-                      ) : null}
-                    </Stack>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Box>
+                    <IconHistory size={16} />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Credit for ${row.name}`}
+                    onClick={() => setLedgerId(row.id)}
+                  >
+                    <IconCredit size={16} />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Bill for ${row.name}`}
+                    onClick={() =>
+                      navigate(`/hospital-billing?hospital=${encodeURIComponent(row.id)}`)
+                    }
+                  >
+                    <IconReceipt size={16} />
+                  </Button>
+                  {canUpdate ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Edit ${row.name}`}
+                      onClick={() => setEditing(row)}
+                    >
+                      <IconEdit size={16} />
+                    </Button>
+                  ) : null}
+                </Stack>
+              ),
+            },
+          ]}
+        />
       )}
       {editing ? (
         <HospitalForm
