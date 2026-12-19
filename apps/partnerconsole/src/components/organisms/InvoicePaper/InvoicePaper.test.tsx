@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import type { InvoiceLine } from "@/libs/utils/invoiceSettingsUtils/invoice";
 import type { InvoicePharmacy, InvoiceTemplate } from "@/libs/utils/invoiceSettingsUtils/model";
 import { InvoicePaper, type InvoiceSale } from "./InvoicePaper";
@@ -62,6 +62,7 @@ function paper(template: InvoiceTemplate, extra: Partial<Parameters<typeof Invoi
 }
 
 describe("InvoicePaper", () => {
+  afterEach(() => cleanup());
   it("renders every template, payment, and optional block", () => {
     const view = render(paper("classic"));
     expect(screen.getByText("14 Residency Road, Bengaluru")).toBeTruthy();
@@ -129,5 +130,49 @@ describe("InvoicePaper", () => {
     expect(screen.getByText("Cash on delivery")).toBeTruthy();
     view.rerender(paper("classic", { bill: bill({ tender: null }) }));
     expect(screen.getAllByText("Cash").length).toBeGreaterThan(0);
+  });
+
+  it("hides a zero MRP saving and prints the biller once", () => {
+    const view = render(
+      paper("classic", {
+        bill: bill({
+          billedBy: "Neha Shah",
+          billDiscount: 0,
+          charges: 0,
+          payable: 40,
+          lines: [line({ mrp: 20, price: 20 })],
+        }),
+      }),
+    );
+    expect(screen.queryByText(/You saved/)).toBeNull();
+    expect(screen.getByText("Neha Shah")).toBeTruthy();
+    expect(screen.queryByText("Owner")).toBeNull();
+    expect(screen.queryByText("Asha")).toBeNull();
+
+    view.rerender(
+      paper("thermal", {
+        bill: bill({
+          billedBy: "Neha Shah",
+          billDiscount: 0,
+          charges: 0,
+          payable: 40,
+          lines: [line({ mrp: 20, price: 20 })],
+        }),
+      }),
+    );
+    expect(screen.queryByText(/You saved/)).toBeNull();
+    expect(screen.getAllByText("Neha Shah")).toHaveLength(1);
+
+    view.rerender(paper("classic", { bill: bill({ billedBy: "  " }) }));
+    expect(screen.getByText("Asha")).toBeTruthy();
+    expect(screen.getAllByText(/You saved/).length).toBeGreaterThan(0);
+
+    view.rerender(
+      paper("classic", {
+        pharmacy: { ...pharmacy, pharmacistName: "" },
+        bill: bill({ billedBy: null }),
+      }),
+    );
+    expect(screen.getByText("Owner")).toBeTruthy();
   });
 });

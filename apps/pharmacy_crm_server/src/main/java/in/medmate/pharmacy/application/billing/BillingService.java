@@ -20,6 +20,7 @@ import in.medmate.pharmacy.domain.billing.BillRules.Take;
 import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.billing.SaleReturnLine;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.offers.OfferWinner;
@@ -28,6 +29,7 @@ import in.medmate.pharmacy.persistence.billing.BillLineRepository;
 import in.medmate.pharmacy.persistence.billing.BillRepository;
 import in.medmate.pharmacy.persistence.billing.SaleReturnLineRepository;
 import in.medmate.pharmacy.persistence.billing.SaleReturnRepository;
+import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -63,6 +65,7 @@ public class BillingService {
   private final SaleReturnRepository returns;
   private final SaleReturnLineRepository returnLines;
   private final PharmacyRepository pharmacies;
+  private final AccountRepository accounts;
   private final OfferRepository offers;
   private final ShelfMoves moves;
   private final PatientService patients;
@@ -76,6 +79,7 @@ public class BillingService {
       SaleReturnRepository returns,
       SaleReturnLineRepository returnLines,
       PharmacyRepository pharmacies,
+      AccountRepository accounts,
       OfferRepository offers,
       ShelfMoves moves,
       PatientService patients,
@@ -87,6 +91,7 @@ public class BillingService {
     this.returns = returns;
     this.returnLines = returnLines;
     this.pharmacies = pharmacies;
+    this.accounts = accounts;
     this.offers = offers;
     this.moves = moves;
     this.patients = patients;
@@ -551,6 +556,7 @@ public class BillingService {
       String extraType,
       String extraValue,
       String extraAmount,
+      String billedBy,
       List<LineView> lines) {}
 
   public record BillSummary(
@@ -809,7 +815,17 @@ public class BillingService {
         bill.getExtraType(),
         BillRules.money(bill.getExtraValue()),
         BillRules.money(extra),
+        billedBy(bill.getActorAccountId()),
         rendered);
+  }
+
+  private String billedBy(UUID actorAccountId) {
+    return accounts
+        .findById(actorAccountId)
+        .map(Account::getDisplayName)
+        .filter(name -> !name.isBlank())
+        .map(String::trim)
+        .orElse("");
   }
 
   private static BillSummary summary(Bill bill, int items) {

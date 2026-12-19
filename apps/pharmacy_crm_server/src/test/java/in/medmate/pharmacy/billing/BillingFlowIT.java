@@ -91,6 +91,7 @@ class BillingFlowIT {
                 .content(bill(productId, 2)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.data.bill.number").value("INV-0001"))
+        .andExpect(jsonPath("$.data.bill.billedBy").exists())
         .andExpect(jsonPath("$.data.bill.tender").value("cash"))
         .andExpect(jsonPath("$.data.bill.payable").value("60.00"))
         .andExpect(jsonPath("$.data.bill.subtotal").value("60.00"))

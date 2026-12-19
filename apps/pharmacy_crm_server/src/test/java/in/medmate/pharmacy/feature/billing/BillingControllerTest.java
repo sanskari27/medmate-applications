@@ -53,6 +53,7 @@ class BillingControllerTest {
             "none",
             "0.00",
             "0.00",
+            "Ada",
             List.of(line));
     BillSummary summary =
         new BillSummary(

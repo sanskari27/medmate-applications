@@ -33,6 +33,7 @@ import in.medmate.pharmacy.domain.billing.BillRules.Priced;
 import in.medmate.pharmacy.domain.billing.BillRules.PricedLine;
 import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.billing.SaleReturnLine;
+import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.offers.OfferRules.Draft;
@@ -41,6 +42,7 @@ import in.medmate.pharmacy.persistence.billing.BillLineRepository;
 import in.medmate.pharmacy.persistence.billing.BillRepository;
 import in.medmate.pharmacy.persistence.billing.SaleReturnLineRepository;
 import in.medmate.pharmacy.persistence.billing.SaleReturnRepository;
+import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -76,6 +78,7 @@ class BillingServiceTest {
   private final SaleReturnRepository returns = mock(SaleReturnRepository.class);
   private final SaleReturnLineRepository returnLines = mock(SaleReturnLineRepository.class);
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+  private final AccountRepository accounts = mock(AccountRepository.class);
   private final OfferRepository offers = mock(OfferRepository.class);
   private final ShelfMoves moves = mock(ShelfMoves.class);
   private final PatientService patients = mock(PatientService.class);
@@ -89,6 +92,7 @@ class BillingServiceTest {
           returns,
           returnLines,
           pharmacies,
+          accounts,
           offers,
           moves,
           patients,
@@ -154,6 +158,8 @@ class BillingServiceTest {
             });
     when(pharmacies.lockById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+    when(accounts.findById(accountId))
+        .thenReturn(Optional.of(new Account(accountId, "+919800000001", "pharmacy", "Ada", NOW)));
   }
 
   @AfterEach
@@ -186,6 +192,7 @@ class BillingServiceTest {
     assertThat(first.bill().fee()).isEqualTo("0.00");
     assertThat(first.bill().extraAmount()).isEqualTo("0.00");
     assertThat(first.bill().channel()).isEqualTo("counter");
+    assertThat(first.bill().billedBy()).isEqualTo("Ada");
     assertThat(first.bill().lines().get(0).rate()).isEqualTo("10.00");
     assertThat(first.bill().lines().get(0).unitPrice()).isEqualTo("30.00");
     assertThat(first.bill().soldAt()).isEqualTo(NOW);
@@ -253,6 +260,14 @@ class BillingServiceTest {
         .isEqualTo("0.00");
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     assertThat(service.get("INV-0001").bill().lines().get(0).returnedQty()).isZero();
+    when(accounts.findById(accountId))
+        .thenReturn(Optional.of(new Account(accountId, "+919800000001", "pharmacy", "  ", NOW)));
+    assertThat(service.get("INV-0001").bill().billedBy()).isEmpty();
+    when(accounts.findById(accountId))
+        .thenReturn(Optional.of(new Account(accountId, "+919800000001", "pharmacy", null, NOW)));
+    assertThat(service.get("INV-0001").bill().billedBy()).isEmpty();
+    when(accounts.findById(accountId)).thenReturn(Optional.empty());
+    assertThat(service.get("INV-0001").bill().billedBy()).isEmpty();
     assertThat(service.get("INV-0001").saleReturn()).isNull();
   }
 

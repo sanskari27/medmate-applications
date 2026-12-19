@@ -44,6 +44,7 @@ export type SaleDocument = {
   prescriptionNumber: string | null;
   tender: string | null;
   tenderReference?: string | null;
+  billedBy?: string | null;
   soldAt: string;
   subtotal: string;
   discount: string;
