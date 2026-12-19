@@ -217,13 +217,12 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   function writeLoose(line: CartLine, raw: string) {
     const digits = raw.replace(/\D/g, "");
     const product = products.find((item) => item.productId === line.productId);
-    const batch = product?.batches.find((item) => item.batchNo === line.batchNo);
     const next = setPart(
       cart.lines,
       line.key,
       line.qty,
       digits === "" ? 0 : Number(digits),
-      batch?.unitsPerPack ?? 0,
+      product?.unitsPerPack ?? 0,
     );
     dispatch(linesReplaced(next));
     const stored = next.find((item) => item.key === line.key)!;

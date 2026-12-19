@@ -261,13 +261,7 @@ public class StockService {
       check(
           () -> {
             StockRules.requireTerms(
-                batch.getExpiry(),
-                batch.getRate(),
-                batch.getMrp(),
-                batch.getGst(),
-                batch.isSellLoose(),
-                batch.getUnitsPerPack(),
-                line);
+                batch.getExpiry(), batch.getRate(), batch.getMrp(), batch.getGst(), line);
             return Boolean.TRUE;
           });
       check(
@@ -295,7 +289,8 @@ public class StockService {
       position++;
       Snapshot snapshot = snapshots.get(line.productId());
       InventoryProduct product = shelf.get(line.productId());
-      if (product == null) {
+      boolean firstImport = product == null;
+      if (firstImport) {
         product =
             InventoryProduct.create(
                 pharmacyId,
@@ -319,6 +314,20 @@ public class StockService {
             snapshot.type(),
             snapshot.prescriptionRequired());
       }
+      boolean openLoose = false;
+      for (InventoryBatch held : stock.values()) {
+        if (held.getProductId().equals(line.productId()) && held.getLooseQty() > 0) {
+          openLoose = true;
+          break;
+        }
+      }
+      product.catalog(
+          snapshot.packagingType(),
+          snapshot.qtyAmount(),
+          snapshot.qtyUnit(),
+          snapshot.looselySellable(),
+          firstImport,
+          openLoose);
       products.saveAndFlush(product);
       String key = StockRules.batchKey(line.productId(), line.batchNo());
       InventoryBatch batch = stock.get(key);
@@ -523,6 +532,21 @@ public class StockService {
   }
 
   @Transactional
+  public InventoryBody sellLoose(String productId, JsonNode body) {
+    UUID pharmacyId = open(StockRules.INVENTORY_UPDATE, StockRules.INVENTORY_LOCKED).pharmacyId();
+    pharmacy(pharmacyId, true);
+    InventoryProduct product = findProduct(pharmacyId, productId);
+    boolean on = check(() -> StockRules.sellLoose(fields(body)));
+    check(
+        () -> {
+          product.sellLoose(on);
+          return Boolean.TRUE;
+        });
+    products.saveAndFlush(product);
+    return new InventoryBody(one(pharmacyId, productId));
+  }
+
+  @Transactional
   public InventoryBody hsn(String productId, JsonNode body) {
     UUID pharmacyId = open(StockRules.INVENTORY_UPDATE, StockRules.INVENTORY_LOCKED).pharmacyId();
     pharmacy(pharmacyId, true);
@@ -649,8 +673,6 @@ public class StockService {
       int returnedQty,
       int returnedFree,
       int onHand,
-      boolean sellLoose,
-      Integer unitsPerPack,
       String reason) {}
 
   public record DocumentView(
@@ -683,15 +705,7 @@ public class StockService {
   public record PurchaseBody(DocumentView purchase) {}
 
   public record BatchView(
-      String batchNo,
-      String expiry,
-      int qty,
-      String rate,
-      String mrp,
-      int gst,
-      boolean sellLoose,
-      Integer unitsPerPack,
-      int looseQty) {}
+      String batchNo, String expiry, int qty, String rate, String mrp, int gst, int looseQty) {}
 
   public record ProductView(
       String productId,
@@ -708,6 +722,12 @@ public class StockService {
       String hsn,
       String onlineMrp,
       String onlinePrice,
+      String packagingType,
+      String qtyAmount,
+      String qtyUnit,
+      boolean looselySellable,
+      boolean sellLoose,
+      Integer unitsPerPack,
       List<BatchView> batches) {}
 
   public record InventorySummary(
@@ -924,8 +944,6 @@ public class StockService {
                 line.getQty(),
                 line.getFreeQty(),
                 onHand(stock, source.getProductId(), source.getBatchNo()),
-                source.isSellLoose(),
-                source.getUnitsPerPack(),
                 line.getReason()));
       }
       views.add(
@@ -996,8 +1014,6 @@ public class StockService {
         returnedQty,
         returnedFree,
         onHand(stock, line.getProductId(), line.getBatchNo()),
-        line.isSellLoose(),
-        line.getUnitsPerPack(),
         null);
   }
 
@@ -1022,8 +1038,6 @@ public class StockService {
               fact.mrp(),
               fact.gst(),
               costs,
-              fact.sellLoose(),
-              fact.unitsPerPack(),
               fact.looseQty()));
     }
     return productView(product, views);
@@ -1042,8 +1056,6 @@ public class StockService {
               batch.getMrp(),
               batch.getGst(),
               costs,
-              batch.isSellLoose(),
-              batch.getUnitsPerPack(),
               batch.getLooseQty()));
     }
     return productView(product, views);
@@ -1065,6 +1077,14 @@ public class StockService {
         product.getHsn(),
         StockRules.money(product.getOnlineMrp()),
         StockRules.money(product.getOnlinePrice()),
+        product.getPackagingType(),
+        product.getQtyAmount() == null
+            ? null
+            : product.getQtyAmount().stripTrailingZeros().toPlainString(),
+        product.getQtyUnit(),
+        product.isLooselySellable(),
+        product.isSellLoose(),
+        product.getUnitsPerPack(),
         views);
   }
 
@@ -1076,8 +1096,6 @@ public class StockService {
       BigDecimal mrp,
       int gst,
       boolean costs,
-      boolean sellLoose,
-      Integer unitsPerPack,
       int looseQty) {
     return new BatchView(
         batchNo,
@@ -1086,8 +1104,6 @@ public class StockService {
         costs ? StockRules.money(rate) : null,
         StockRules.money(mrp),
         gst,
-        sellLoose,
-        unitsPerPack,
         looseQty);
   }
 

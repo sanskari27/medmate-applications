@@ -349,6 +349,9 @@ class StockServiceTest {
     assertThat(batchRows.get(0).getPaidQty()).isEqualTo(2);
     assertThat(batchRows.get(0).getQty()).isEqualTo(3);
     assertThat(productRows.get(0).getReorderLevel()).isEqualTo(20);
+    assertThat(productRows.get(0).isSellLoose()).isTrue();
+    assertThat(productRows.get(0).getUnitsPerPack()).isEqualTo(10);
+    assertThat(productRows.get(0).getPackagingType()).isEqualTo("Strip");
     assertThat(movementRows).hasSize(1);
     assertThat(movementRows.get(0).getKind()).isEqualTo(StockRules.PURCHASE_KIND);
     assertThat(movementRows.get(0).getRate()).isEqualByComparingTo("10.50");
@@ -512,10 +515,25 @@ class StockServiceTest {
         .hasMessage("Batch terms do not match. Use a new batch code.");
     assertThat(batchRows.get(0).getQty()).isEqualTo(2);
     assertThat(batchRows.get(0).getRate()).isEqualByComparingTo("10.50");
+    batchRows.get(0).sellParts(0, 1, true, 10);
     DocumentView second = service.createPurchase(purchase("INV-3", "10.50", 1, 1, 0)).purchase();
     assertThat(second.id()).isEqualTo("PUR-002");
-    assertThat(batchRows.get(0).getQty()).isEqualTo(4);
-    assertThat(batchRows.get(0).getPaidQty()).isEqualTo(3);
+    assertThat(batchRows.get(0).getQty()).isEqualTo(3);
+    assertThat(batchRows.get(0).getPaidQty()).isEqualTo(2);
+    assertThat(batchRows.get(0).getLooseQty()).isEqualTo(9);
+    assertThat(productRows.get(0).getUnitsPerPack()).isEqualTo(10);
+    when(catalogProducts.many(any()))
+        .thenReturn(
+            new PublicProducts(List.of(drug("DR100"), drug("DR200")), List.of(), List.of()));
+    service.createPurchase(
+        JSON.readTree(
+            "{\"distributorId\":\"DST-001\",\"invoiceNo\":\"INV-5\",\"invoiceDate\":\"2026-11-14\",\"lines\":["
+                + "{\"productId\":\"DR200\",\"batchNo\":\"B2\",\"expiry\":\"2026-11\",\"qty\":1,\"freeQty\":0,\"rate\":10.50,\"mrp\":\"18.00\",\"gst\":0}]}"));
+    service.createPurchase(
+        JSON.readTree(
+            "{\"distributorId\":\"DST-001\",\"invoiceNo\":\"INV-4\",\"invoiceDate\":\"2026-11-14\",\"lines\":["
+                + "{\"productId\":\"DR100\",\"batchNo\":\"B1\",\"expiry\":\"2026-11\",\"qty\":1,\"freeQty\":0,\"rate\":10.50,\"mrp\":\"18.00\",\"gst\":0},"
+                + "{\"productId\":\"DR200\",\"batchNo\":\"B2\",\"expiry\":\"2026-11\",\"qty\":1,\"freeQty\":0,\"rate\":10.50,\"mrp\":\"18.00\",\"gst\":0}]}"));
     assertThat(productRows.get(0).getReorderLevel()).isEqualTo(5);
     assertThat(service.getPurchase("PUR-001").purchase().lines().get(0).returnedQty()).isZero();
   }
@@ -931,8 +949,8 @@ class StockServiceTest {
         null,
         null,
         "Strip",
-        null,
-        null,
+        new BigDecimal("10"),
+        "count",
         null,
         "Tablet",
         "25.00",
@@ -940,8 +958,8 @@ class StockServiceTest {
         null,
         null,
         null,
-        null,
-        false,
+        "Strip",
+        true,
         List.of(),
         List.of(),
         List.of(),

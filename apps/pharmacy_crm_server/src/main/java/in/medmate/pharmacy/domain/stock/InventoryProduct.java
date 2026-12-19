@@ -58,6 +58,24 @@ public class InventoryProduct {
   @Column(name = "online_price", precision = 14, scale = 2)
   private BigDecimal onlinePrice;
 
+  @Column(name = "packaging_type", columnDefinition = "text")
+  private String packagingType;
+
+  @Column(name = "qty_amount")
+  private BigDecimal qtyAmount;
+
+  @Column(name = "qty_unit", columnDefinition = "text")
+  private String qtyUnit;
+
+  @Column(name = "loosely_sellable", nullable = false)
+  private boolean looselySellable;
+
+  @Column(name = "sell_loose", nullable = false)
+  private boolean sellLoose;
+
+  @Column(name = "units_per_pack")
+  private Integer unitsPerPack;
+
   protected InventoryProduct() {}
 
   public static InventoryProduct create(
@@ -95,6 +113,33 @@ public class InventoryProduct {
     this.pack = pack;
     this.type = type;
     this.prescriptionRequired = prescriptionRequired;
+  }
+
+  public void catalog(
+      String packagingType,
+      BigDecimal qtyAmount,
+      String qtyUnit,
+      boolean looselySellable,
+      boolean firstImport,
+      boolean openLooseRemains) {
+    this.packagingType = packagingType;
+    this.qtyAmount = qtyAmount;
+    this.qtyUnit = qtyUnit;
+    this.looselySellable = looselySellable;
+    Integer packSize = StockRules.packSize(qtyAmount);
+    if (firstImport || !openLooseRemains) {
+      this.unitsPerPack = packSize;
+    }
+    if (firstImport) {
+      this.sellLoose = looselySellable && this.unitsPerPack != null;
+    }
+  }
+
+  public void sellLoose(boolean on) {
+    if (on && (!looselySellable || unitsPerPack == null)) {
+      throw new StockRules.Invalid(StockRules.LOOSE_OFF);
+    }
+    this.sellLoose = on;
   }
 
   public void reorder(int level) {
@@ -169,5 +214,29 @@ public class InventoryProduct {
 
   public BigDecimal getOnlinePrice() {
     return onlinePrice;
+  }
+
+  public String getPackagingType() {
+    return packagingType;
+  }
+
+  public BigDecimal getQtyAmount() {
+    return qtyAmount;
+  }
+
+  public String getQtyUnit() {
+    return qtyUnit;
+  }
+
+  public boolean isLooselySellable() {
+    return looselySellable;
+  }
+
+  public boolean isSellLoose() {
+    return sellLoose;
+  }
+
+  public Integer getUnitsPerPack() {
+    return unitsPerPack;
   }
 }

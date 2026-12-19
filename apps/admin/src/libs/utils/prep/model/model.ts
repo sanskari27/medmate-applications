@@ -16,8 +16,6 @@ export type PrepLine = {
   rate: string | null;
   mrp: string | null;
   gst: number | null;
-  sellLoose: boolean | null;
-  unitsPerPack: number | null;
 };
 
 export type PrepDetail = {
@@ -41,8 +39,6 @@ export type LineBody = {
   rate: string | null;
   mrp: string | null;
   gst: number | null;
-  sellLoose: boolean | null;
-  unitsPerPack: number | null;
 };
 
 export type CatalogHit = {

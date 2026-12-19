@@ -34,6 +34,7 @@ class ShelfMovesTest {
   private final ShelfMoves moves = new ShelfMoves(products, batches, movements);
   private final UUID pharmacyId = UUID.randomUUID();
   private final Instant now = Instant.parse("2026-12-13T04:30:00Z");
+  private final InventoryProduct shelfProduct = looseProduct();
 
   @Test
   void listSkipsABatchWhoseProductIsGone() {
@@ -91,6 +92,8 @@ class ShelfMovesTest {
     InventoryBatch batch = batch(5, 1);
     when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
         .thenReturn(Optional.of(batch));
+    when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a"))
+        .thenReturn(Optional.of(shelfProduct));
     UUID actorId = UUID.randomUUID();
     ShelfMoves.Moved sold =
         moves.move(pharmacyId, "med-a", "B1", 2, false, 0, 0, "INV-0001", actorId, now);
@@ -139,9 +142,20 @@ class ShelfMovesTest {
                     pharmacyId, "med-a", "B1", 1, false, 0, 0, "INV-0001", UUID.randomUUID(), now))
         .isInstanceOf(ApiException.class)
         .hasMessage(ShelfMoves.BATCH_MISSING);
+    when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
+        .thenReturn(Optional.of(batch(1, 0)));
+    when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a")).thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () ->
+                moves.move(
+                    pharmacyId, "med-a", "B1", 1, false, 0, 0, "INV-0001", UUID.randomUUID(), now))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(ShelfMoves.BATCH_MISSING);
     InventoryBatch batch = batch(1, 0);
     when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
         .thenReturn(Optional.of(batch));
+    when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a"))
+        .thenReturn(Optional.of(shelfProduct));
     assertThatThrownBy(
             () ->
                 moves.move(
@@ -172,6 +186,8 @@ class ShelfMovesTest {
                 10));
     when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
         .thenReturn(Optional.of(batch));
+    when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a"))
+        .thenReturn(Optional.of(shelfProduct));
     Moved sold =
         moves.move(
             pharmacyId, "med-a", "B1", 0, 3, false, 0, 0, 0, 0, "INV-0001", UUID.randomUUID(), now);
@@ -255,8 +271,22 @@ class ShelfMovesTest {
                     UUID.randomUUID(),
                     now))
         .isInstanceOf(IllegalStateException.class);
+    InventoryProduct closed =
+        InventoryProduct.create(
+            pharmacyId,
+            "med-a",
+            "Para",
+            "GSK",
+            "Paracetamol",
+            "Tablet",
+            "Strip",
+            "Medicine",
+            false,
+            20);
     when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
         .thenReturn(Optional.of(batch(1, 0)));
+    when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a"))
+        .thenReturn(Optional.of(closed));
     assertThatThrownBy(
             () ->
                 moves.move(
@@ -275,6 +305,23 @@ class ShelfMovesTest {
                     now))
         .isInstanceOf(ApiException.class)
         .hasMessage(ShelfMoves.SHORT);
+  }
+
+  private InventoryProduct looseProduct() {
+    InventoryProduct product =
+        InventoryProduct.create(
+            pharmacyId,
+            "med-a",
+            "Para",
+            "GSK",
+            "Paracetamol",
+            "Tablet",
+            "Strip",
+            "Medicine",
+            false,
+            20);
+    product.catalog("Strip", new BigDecimal("10"), "count", true, true, false);
+    return product;
   }
 
   private static InventoryBatch batch(int paid, int free) {

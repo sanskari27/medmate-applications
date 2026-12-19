@@ -3,6 +3,7 @@ package in.medmate.pharmacy.stock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -98,7 +99,9 @@ class StockFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.product.batches[0].qty").value(3))
         .andExpect(jsonPath("$.data.product.batches[0].rate").value("10.50"))
-        .andExpect(jsonPath("$.data.product.reorderLevel").value(20));
+        .andExpect(jsonPath("$.data.product.reorderLevel").value(20))
+        .andExpect(jsonPath("$.data.product.sellLoose").value(false))
+        .andExpect(jsonPath("$.data.product.batches[0].looseQty").value(0));
 
     mvc.perform(
             post("/pharmacy/purchases")
@@ -132,6 +135,60 @@ class StockFlowIT {
                 Long.class,
                 owner.pharmacyId()))
         .isEqualTo(1L);
+  }
+
+  @Test
+  void firstPurchaseCopiesCatalogLooseAndABillRejectsLooseWhenTheToggleIsOff() throws Exception {
+    SignedIn owner = owner();
+    String productId = "loo" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    String admin = admin();
+    mvc.perform(
+            post("/api/v1/catalog/drugs")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(looseDrug(productId)))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/distributors")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"North Wind Wholesale\",\"phone\":\"9000000000\"}"))
+        .andExpect(status().isCreated());
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+    String expiry = YearMonth.now(ZoneId.of("Asia/Kolkata")).plusMonths(6).toString();
+    mvc.perform(
+            post("/pharmacy/purchases")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(purchase(productId, today.toString(), expiry, "10.50", 2, 0, 12)))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            get("/pharmacy/inventory/" + productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.sellLoose").value(true))
+        .andExpect(jsonPath("$.data.product.unitsPerPack").value(10))
+        .andExpect(jsonPath("$.data.product.looselySellable").value(true))
+        .andExpect(jsonPath("$.data.product.batches[0].qty").value(2));
+    mvc.perform(
+            put("/pharmacy/inventory/" + productId + "/sell-loose")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellLoose\":false}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.sellLoose").value(false));
+    jdbc.update("update pharmacy set invoice_prefix = 'INV-' where id = ?", owner.pharmacyId());
+    mvc.perform(
+            post("/pharmacy/bills")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .header("Idempotency-Key", "loose-off")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"patientName\":\"Ada\",\"patientPhone\":\"9999999999\",\"tender\":\"cash\",\"lines\":[{\"productId\":\""
+                        + productId
+                        + "\",\"batchNo\":\"B1\",\"qty\":1,\"looseQty\":1}]}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("This batch is not sold loose"));
   }
 
   private int batchQty(SignedIn owner, String productId) {
@@ -190,6 +247,13 @@ class StockFlowIT {
   private static String drug(String id) {
     return """
         {"productId":"%s","productName":"Para","marketerName":"GSK","prescriptionRequired":false,"package":"Strip","mrp":25,"categories":["Pain"],"ingredients":[{"name":"Paracetamol","strength":"500 mg"}]}
+        """
+        .formatted(id);
+  }
+
+  private static String looseDrug(String id) {
+    return """
+        {"productId":"%s","productName":"Para","marketerName":"GSK","prescriptionRequired":false,"package":"Strip","packagingType":"Strip","qtyAmount":10,"qtyUnit":"count","looselySellable":true,"mrp":25,"categories":["Pain"],"ingredients":[{"name":"Paracetamol","strength":"500 mg"}]}
         """
         .formatted(id);
   }

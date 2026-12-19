@@ -4,6 +4,7 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.Ingredient;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.SearchResult;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -20,7 +21,11 @@ public final class StockSnapshots {
       String pack,
       String type,
       boolean prescriptionRequired,
-      String mrp) {}
+      String mrp,
+      String packagingType,
+      BigDecimal qtyAmount,
+      String qtyUnit,
+      boolean looselySellable) {}
 
   public record Hit(String productId, String name, String marketer, String pack, String mrp) {}
 
@@ -34,7 +39,11 @@ public final class StockSnapshots {
         blank(drug.pack()),
         blank(drug.medicineType()),
         drug.prescriptionRequired(),
-        drug.mrp());
+        drug.mrp(),
+        blank(drug.packagingType()),
+        drug.qtyAmount(),
+        blank(drug.qtyUnit()),
+        drug.looselySellable());
   }
 
   public static Snapshot fmcg(FmcgPublic row) {
@@ -51,7 +60,11 @@ public final class StockSnapshots {
         blank(row.pack()),
         blank(row.type()),
         false,
-        row.mrp());
+        row.mrp(),
+        blank(row.packagingType()),
+        row.qtyAmount(),
+        blank(row.qtyUnit()),
+        row.looselySellable());
   }
 
   public static List<Hit> search(SearchResult result) {

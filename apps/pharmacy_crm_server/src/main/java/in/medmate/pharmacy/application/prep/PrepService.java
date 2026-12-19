@@ -166,9 +166,7 @@ public class PrepService {
               line.free(),
               line.rate(),
               copy.mrp(),
-              batchGst(line.productId(), line.batchNo()),
-              Boolean.TRUE.equals(line.sellLoose()),
-              line.unitsPerPack()));
+              batchGst(line.productId(), line.batchNo())));
       number++;
     }
     return new ExportFile(PrepRules.fileName(sheet.getName()), PrepRules.csv(filed));
@@ -190,9 +188,7 @@ public class PrepService {
       Integer free,
       String rate,
       String mrp,
-      Integer gst,
-      Boolean sellLoose,
-      Integer unitsPerPack) {}
+      Integer gst) {}
 
   public record Detail(UUID id, String name, Instant updatedAt, List<LineView> lines) {}
 
@@ -325,9 +321,7 @@ public class PrepService {
         row.getFreeQty(),
         money(row.getRate()),
         money(row.getMrp()),
-        row.getGst(),
-        row.getSellLoose(),
-        row.getUnitsPerPack());
+        row.getGst());
   }
 
   private static Line toLine(PrepLine row) {
@@ -340,9 +334,7 @@ public class PrepService {
         row.getFreeQty(),
         row.getRate(),
         row.getMrp(),
-        row.getGst(),
-        row.getSellLoose(),
-        row.getUnitsPerPack());
+        row.getGst());
   }
 
   private static String money(BigDecimal amount) {

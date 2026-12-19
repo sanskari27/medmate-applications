@@ -142,8 +142,8 @@ class PrepFlowIT {
     String csv =
         """
         # This file is not a goods receipt.
-        product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
-        %s,Catalog Prep Tablet,B1,2027-08,4,2,9.50,25.00,,false,
+        product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst
+        %s,Catalog Prep Tablet,B1,2027-08,4,2,9.50,25.00,
         """
             .formatted(productId);
     mvc.perform(

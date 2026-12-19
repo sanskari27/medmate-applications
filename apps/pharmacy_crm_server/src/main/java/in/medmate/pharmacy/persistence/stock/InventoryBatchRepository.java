@@ -34,10 +34,12 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
       """
       select new in.medmate.pharmacy.domain.stock.BatchFact(
           batch.productId, batch.batchNo, batch.expiry, batch.qty, batch.paidQty,
-          batch.rate, batch.mrp, batch.gst, batch.sellLoose, batch.unitsPerPack,
+          batch.rate, batch.mrp, batch.gst, product.sellLoose, product.unitsPerPack,
           batch.looseQty, batch.loosePaid)
-      from InventoryBatch batch
+      from InventoryBatch batch, InventoryProduct product
       where batch.pharmacyId = :pharmacyId
+        and product.pharmacyId = batch.pharmacyId
+        and product.productId = batch.productId
       order by batch.productId, batch.batchNo
       """)
   List<BatchFact> facts(@Param("pharmacyId") UUID pharmacyId);

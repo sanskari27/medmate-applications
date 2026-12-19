@@ -11,6 +11,7 @@ export type InventoryState = {
   location: AsyncState<null>;
   hsn: AsyncState<null>;
   price: AsyncState<null>;
+  loose: AsyncState<null>;
 };
 
 const initialState: InventoryState = {
@@ -20,6 +21,7 @@ const initialState: InventoryState = {
   location: idle(),
   hsn: idle(),
   price: idle(),
+  loose: idle(),
 };
 
 const slice = createSlice({

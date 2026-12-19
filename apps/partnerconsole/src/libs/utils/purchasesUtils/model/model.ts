@@ -97,8 +97,6 @@ export type DraftLine = {
   rate: string;
   mrp: string;
   gst: string;
-  sellLoose?: boolean;
-  unitsPerPack?: string;
 };
 
 export type PurchaseDraft = {
@@ -155,8 +153,6 @@ export function blankLine(): DraftLine {
     rate: "",
     mrp: "",
     gst: "",
-    sellLoose: false,
-    unitsPerPack: "",
   };
 }
 
@@ -174,8 +170,7 @@ export function lineComplete(line: DraftLine): boolean {
     qty + free > 0 &&
     moneyOk(line.rate) &&
     moneyOk(line.mrp) &&
-    GST.has(line.gst) &&
-    packOk(line)
+    GST.has(line.gst)
   );
 }
 
@@ -209,8 +204,6 @@ export function purchasePayload(draft: PurchaseDraft) {
       rate: Number(line.rate),
       mrp: Number(line.mrp),
       gst: Number(line.gst),
-      sellLoose: line.sellLoose === true,
-      ...(line.sellLoose === true ? { unitsPerPack: Number(line.unitsPerPack) } : {}),
     })),
   };
 }
@@ -232,10 +225,4 @@ export function canReturn(document: PurchaseDocument): boolean {
 function moneyOk(value: string): boolean {
   if (!/^\d+(\.\d{1,2})?$/.test(value.trim())) return false;
   return Number(value) >= 0;
-}
-
-function packOk(line: DraftLine): boolean {
-  if (line.sellLoose !== true) return !line.unitsPerPack;
-  const pack = Number(line.unitsPerPack);
-  return Number.isInteger(pack) && pack >= 2 && pack <= 999;
 }

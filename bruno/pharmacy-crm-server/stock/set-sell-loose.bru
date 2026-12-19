@@ -1,0 +1,31 @@
+meta {
+  name: Set sell loose
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/pharmacy/inventory/DR100/sell-loose
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "sellLoose": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.product.sellLoose: eq true
+}

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  canSellLoose,
   inventoryCsv,
   isLow,
   isOut,
   hsnProblem,
   onlinePriceProblem,
+  quantityLabel,
   tableComposition,
   type InventoryProduct,
 } from "./model";
@@ -82,5 +84,16 @@ describe("inventory stock rules", () => {
     expect(row.split("\n")[0]).toBe(
       "Product,Type,Batches,Expiry,Stock,MRP,Online MRP,Online price,Value",
     );
+  });
+
+  it("allows sell loose only when the catalog pack size is set", () => {
+    expect(canSellLoose({ looselySellable: true, unitsPerPack: 10 })).toBe(true);
+    expect(canSellLoose({ looselySellable: true, unitsPerPack: 1 })).toBe(false);
+    expect(canSellLoose({ looselySellable: true, unitsPerPack: null })).toBe(false);
+    expect(canSellLoose({ looselySellable: false, unitsPerPack: 10 })).toBe(false);
+    expect(quantityLabel({ qtyAmount: "10", qtyUnit: "count", pack: "Strip" })).toBe("10 count");
+    expect(quantityLabel({ qtyAmount: "10", qtyUnit: null, pack: "Strip" })).toBe("10");
+    expect(quantityLabel({ qtyAmount: null, qtyUnit: null, pack: "Strip" })).toBe("Strip");
+    expect(quantityLabel({ qtyAmount: null, qtyUnit: null, pack: null })).toBe("—");
   });
 });

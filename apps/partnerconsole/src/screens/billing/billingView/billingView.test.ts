@@ -79,11 +79,11 @@ describe("billing view", () => {
     invalid.batches = [{ ...invalid.batches[0]!, rate: "nope" }];
     expect(billTotals([line], [invalid], [], { type: "none", value: 0 }).costFloor).toBe(0);
     const loose = product();
+    loose.sellLoose = true;
+    loose.unitsPerPack = 10;
     loose.batches = [
       {
         ...loose.batches[0]!,
-        sellLoose: true,
-        unitsPerPack: 10,
         looseQty: 4,
         qty: 2,
       },
@@ -91,8 +91,10 @@ describe("billing view", () => {
     const mixed: CartLine = { ...line, qty: 2, looseQty: 3 };
     const figures = lineFigures(mixed, loose, loose.batches[0]!, []);
     expect(figures?.net).toBe(69);
-    expect(batchLabel(loose.batches[0]!)).toContain("2 + 4");
-    expect(batchLabel({ ...loose.batches[0]!, looseQty: undefined }).endsWith("₹30.00")).toBe(true);
+    expect(batchLabel(loose.batches[0]!, false, true)).toContain("2 + 4");
+    expect(
+      batchLabel({ ...loose.batches[0]!, looseQty: undefined }, false, true).endsWith("₹30.00"),
+    ).toBe(true);
     expect(billTotals([mixed], [loose], [], { type: "none", value: 0 }).units).toBe(5);
     const sealedTablets = billTotals([{ ...line, looseQty: 3 }], [product()], [], {
       type: "none",

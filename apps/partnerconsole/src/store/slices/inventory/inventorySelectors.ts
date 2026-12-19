@@ -7,3 +7,4 @@ export const selectInventoryLocation = (state: { inventory: InventoryState }) =>
   state.inventory.location;
 export const selectInventoryHsn = (state: { inventory: InventoryState }) => state.inventory.hsn;
 export const selectInventoryPrice = (state: { inventory: InventoryState }) => state.inventory.price;
+export const selectInventoryLoose = (state: { inventory: InventoryState }) => state.inventory.loose;

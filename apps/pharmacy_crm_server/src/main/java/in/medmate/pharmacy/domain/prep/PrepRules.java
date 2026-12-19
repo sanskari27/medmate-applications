@@ -63,23 +63,7 @@ public final class PrepRules {
       Integer free,
       BigDecimal rate,
       BigDecimal mrp,
-      Integer gst,
-      Boolean sellLoose,
-      Integer unitsPerPack) {
-
-    public Line(
-        String productId,
-        String productName,
-        String batchNo,
-        String expiry,
-        Integer qty,
-        Integer free,
-        BigDecimal rate,
-        BigDecimal mrp,
-        Integer gst) {
-      this(productId, productName, batchNo, expiry, qty, free, rate, mrp, gst, null, null);
-    }
-  }
+      Integer gst) {}
 
   public record CsvRow(
       String productId,
@@ -90,23 +74,7 @@ public final class PrepRules {
       int free,
       BigDecimal rate,
       String mrp,
-      Integer gst,
-      boolean sellLoose,
-      Integer unitsPerPack) {
-
-    public CsvRow(
-        String productId,
-        String name,
-        String batchNo,
-        String expiry,
-        int qty,
-        int free,
-        BigDecimal rate,
-        String mrp,
-        Integer gst) {
-      this(productId, name, batchNo, expiry, qty, free, rate, mrp, gst, false, null);
-    }
-  }
+      Integer gst) {}
 
   PrepRules() {}
 
@@ -184,13 +152,6 @@ public final class PrepRules {
       if (line.gst() == null) {
         throw new Invalid(row(number, GST));
       }
-      if (Boolean.TRUE.equals(line.sellLoose())) {
-        if (line.unitsPerPack() == null || line.unitsPerPack() < 2 || line.unitsPerPack() > 999) {
-          throw new Invalid(row(number, PACK));
-        }
-      } else if (line.unitsPerPack() != null) {
-        throw new Invalid(row(number, PACK));
-      }
       number++;
     }
   }
@@ -228,8 +189,7 @@ public final class PrepRules {
   public static String csv(List<CsvRow> rows) {
     StringBuilder out = new StringBuilder();
     out.append("# ").append(NOT_RECEIPT).append('\n');
-    out.append(
-        "product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack\n");
+    out.append("product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst\n");
     for (CsvRow row : rows) {
       out.append(cell(row.productId()))
           .append(',')
@@ -248,10 +208,6 @@ public final class PrepRules {
           .append(cell(row.mrp() == null ? "" : row.mrp()))
           .append(',')
           .append(row.gst() == null ? "" : row.gst())
-          .append(',')
-          .append(row.sellLoose() ? "true" : "false")
-          .append(',')
-          .append(row.unitsPerPack() == null ? "" : row.unitsPerPack())
           .append('\n');
     }
     return out.toString();
@@ -267,34 +223,7 @@ public final class PrepRules {
         whole(fields.get("free"), row(number, QTY)),
         money(fields.get("rate"), row(number, RATE)),
         money(fields.get("mrp"), row(number, MRP)),
-        gst(fields.get("gst"), number),
-        loose(fields.get("sellLoose"), number),
-        pack(fields.get("unitsPerPack"), fields.get("sellLoose"), number));
-  }
-
-  private static Boolean loose(Object value, int number) {
-    if (value == null) {
-      return null;
-    }
-    if (value instanceof Boolean flag) {
-      return flag;
-    }
-    throw new Invalid(row(number, PACK));
-  }
-
-  private static Integer pack(Object value, Object loose, int number) {
-    boolean on = loose instanceof Boolean flag && flag;
-    if (!on) {
-      if (value != null) {
-        throw new Invalid(row(number, PACK));
-      }
-      return null;
-    }
-    Integer size = whole(value, row(number, PACK));
-    if (size != null && (size < 2 || size > 999)) {
-      throw new Invalid(row(number, PACK));
-    }
-    return size;
+        gst(fields.get("gst"), number));
   }
 
   private static String requiredText(Object value, int max, String message) {

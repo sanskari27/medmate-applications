@@ -15,8 +15,6 @@ export type InventoryBatch = {
   rate: string;
   mrp: string;
   gst?: number | null;
-  sellLoose?: boolean;
-  unitsPerPack?: number | null;
   looseQty?: number;
 };
 
@@ -35,8 +33,25 @@ export type InventoryProduct = {
   onlineMrp?: string | null;
   onlinePrice?: string | null;
   hsn?: string | null;
+  packagingType?: string | null;
+  qtyAmount?: string | null;
+  qtyUnit?: string | null;
+  looselySellable?: boolean;
+  sellLoose?: boolean;
+  unitsPerPack?: number | null;
   batches: InventoryBatch[];
 };
+
+export function canSellLoose(product: Pick<InventoryProduct, "looselySellable" | "unitsPerPack">) {
+  return product.looselySellable === true && (product.unitsPerPack ?? 0) >= 2;
+}
+
+export function quantityLabel(product: Pick<InventoryProduct, "qtyAmount" | "qtyUnit" | "pack">) {
+  if (product.qtyAmount) {
+    return product.qtyUnit ? `${product.qtyAmount} ${product.qtyUnit}` : product.qtyAmount;
+  }
+  return product.pack ?? "—";
+}
 
 export type InventoryFilter = "all" | "low" | "out" | "expiring" | "expired";
 

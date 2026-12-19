@@ -61,9 +61,9 @@ public class ShelfMoves {
               batch.getMrp(),
               batch.getGst(),
               product.getOnlinePrice(),
-              batch.isSellLoose(),
+              product.isSellLoose(),
               batch.getLooseQty(),
-              batch.getUnitsPerPack()));
+              product.getUnitsPerPack()));
     }
     return rows;
   }
@@ -120,6 +120,10 @@ public class ShelfMoves {
         batches
             .findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, productId, batchNo)
             .orElseThrow(() -> ApiException.notFound(BATCH_MISSING));
+    InventoryProduct product =
+        products
+            .findByPharmacyIdAndProductId(pharmacyId, productId)
+            .orElseThrow(() -> ApiException.notFound(BATCH_MISSING));
     String kind;
     if (restoring) {
       if (units > 0) {
@@ -130,7 +134,8 @@ public class ShelfMoves {
       }
       if (loosePaid + looseFree > 0) {
         try {
-          batch.restoreLoose(loosePaid, looseFree);
+          batch.restoreLoose(
+              loosePaid, looseFree, product.isSellLoose(), product.getUnitsPerPack());
         } catch (IllegalStateException ex) {
           if ("open strip".equals(ex.getMessage())) {
             throw ApiException.conflict(OPEN_STRIP);
@@ -144,7 +149,7 @@ public class ShelfMoves {
     } else {
       int[] split;
       try {
-        split = batch.sellParts(units, tablets);
+        split = batch.sellParts(units, tablets, product.isSellLoose(), product.getUnitsPerPack());
       } catch (IllegalStateException ex) {
         throw ApiException.conflict(SHORT);
       }

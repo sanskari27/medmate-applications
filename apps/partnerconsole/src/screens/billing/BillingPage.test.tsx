@@ -43,6 +43,8 @@ const inventory = {
       rack: null,
       rackAlt: null,
       prescriptionRequired: false,
+      sellLoose: true,
+      unitsPerPack: 10 as number | undefined,
       batches: [
         {
           batchNo: "B1",
@@ -51,8 +53,6 @@ const inventory = {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
         },
         {
           batchNo: "B2",
@@ -61,7 +61,6 @@ const inventory = {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
           looseQty: 2,
         },
       ],
@@ -1385,5 +1384,20 @@ describe("BillingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(postedBills.some((body) => body.includes('"paid":"10.00"'))).toBe(true);
+  });
+
+  it("accepts a loose quantity when the product pack size is missing", async () => {
+    renderPage(["billing:read", "billing:create"], {
+      ...inventory,
+      products: [{ ...inventory.products[0]!, unitsPerPack: undefined }],
+    });
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "para" } });
+    expect(await screen.findByText(/Paracetamol/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    fireEvent.change(await screen.findByLabelText("Loose for Crocin Advance"), {
+      target: { value: "2" },
+    });
+    expect((screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement).value).toBe("2");
   });
 });

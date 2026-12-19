@@ -11,6 +11,7 @@ import {
   Input,
   Stack,
   Text,
+  Toggle,
 } from "@medmate/ui";
 
 import { PageBar } from "@/components/molecules/PageBar";
@@ -22,9 +23,16 @@ import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAuthState } from "@/store/slices/auth";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { findInventory, loadInventory, selectInventory } from "@/store/slices/inventory";
+import {
+  findInventory,
+  loadInventory,
+  saveSellLoose,
+  selectInventory,
+  selectInventoryLoose,
+} from "@/store/slices/inventory";
 import { cn } from "@/libs/utils/className";
 import {
+  canSellLoose,
   cost,
   expiringCost,
   expiryLabel,
@@ -75,6 +83,7 @@ export function InventoryPage() {
   const needle = useDebounced(register.q.trim());
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectInventory));
+  const looseState = asyncView(useAppSelector(selectInventoryLoose));
   const [exporting, setExporting] = useState(false);
   useEffect(() => {
     void dispatch(
@@ -144,6 +153,11 @@ export function InventoryPage() {
       {list.isError ? (
         <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load inventory")}
+        </Text>
+      ) : null}
+      {looseState.isError ? (
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
+          {problemMessage(looseState.error, "Could not update sell loose")}
         </Text>
       ) : null}
       <Box className="mb-4 flex items-center justify-end gap-2">
@@ -295,6 +309,25 @@ export function InventoryPage() {
             align: "right",
             cellClassName: "font-semibold whitespace-nowrap tabular-nums",
             render: (product) => (product.onlinePrice ? inr(Number(product.onlinePrice)) : "—"),
+          },
+          {
+            key: "loose",
+            header: "Sell loose",
+            render: (product) => (
+              <Toggle
+                checked={product.sellLoose === true}
+                disabled={!access.update || (!canSellLoose(product) && product.sellLoose !== true)}
+                aria-label={`Sell loose for ${product.name}`}
+                onChange={() => {
+                  void dispatch(
+                    saveSellLoose({
+                      productId: product.productId,
+                      sellLoose: product.sellLoose !== true,
+                    }),
+                  );
+                }}
+              />
+            ),
           },
           {
             key: "value",

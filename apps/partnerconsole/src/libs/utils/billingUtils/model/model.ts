@@ -64,7 +64,7 @@ export function sellableBatches(product: InventoryProduct, today = new Date()): 
   return product.batches
     .filter(
       (batch) =>
-        (batch.qty > 0 || (Boolean(batch.sellLoose) && (batch.looseQty ?? 0) > 0)) &&
+        (batch.qty > 0 || (Boolean(product.sellLoose) && (batch.looseQty ?? 0) > 0)) &&
         batch.gst != null &&
         batch.expiry >= month,
     )
@@ -147,8 +147,8 @@ export function addProduct(
   }
   if (last.qty >= batch.qty) {
     const tablets = (last.looseQty ?? 0) + 1;
-    const pack = batch.unitsPerPack ?? 0;
-    if (batch.sellLoose && pack >= 2 && tablets < pack && tablets <= (batch.looseQty ?? 0)) {
+    const pack = product.unitsPerPack ?? 0;
+    if (product.sellLoose && pack >= 2 && tablets < pack && tablets <= (batch.looseQty ?? 0)) {
       return {
         lines: lines.map((line) => (line.key === last.key ? { ...line, looseQty: tablets } : line)),
         error: null,
@@ -306,11 +306,16 @@ export function setPart(
   );
 }
 
-function fits(batch: InventoryBatch, strips: number, tablets: number): boolean {
+function fits(
+  product: InventoryProduct,
+  batch: InventoryBatch,
+  strips: number,
+  tablets: number,
+): boolean {
   if (strips < 0 || tablets < 0 || strips + tablets < 1) return false;
   if (tablets === 0) return strips >= 1 && strips <= batch.qty;
-  if (!batch.sellLoose || batch.unitsPerPack == null) return false;
-  if (tablets >= batch.unitsPerPack) return false;
+  if (!product.sellLoose || product.unitsPerPack == null) return false;
+  if (tablets >= product.unitsPerPack) return false;
   const extra = tablets > (batch.looseQty ?? 0) ? 1 : 0;
   return strips + extra <= batch.qty;
 }
@@ -465,8 +470,8 @@ export function chargeBlockReason(input: {
     if (line.qty < 1 && tablets < 1) {
       return "Enter a quantity of at least 1 that is still in stock.";
     }
-    if (!fits(batch, line.qty, tablets)) {
-      if (tablets > 0 && (!batch.sellLoose || tablets >= (batch.unitsPerPack ?? 0))) {
+    if (!fits(product, batch, line.qty, tablets)) {
+      if (tablets > 0 && (!product.sellLoose || tablets >= (product.unitsPerPack ?? 0))) {
         return "Enter a loose quantity below one strip, or sell full strips instead.";
       }
       return "Quantity is more than stock for this batch. Enter a lower quantity or split across batches.";

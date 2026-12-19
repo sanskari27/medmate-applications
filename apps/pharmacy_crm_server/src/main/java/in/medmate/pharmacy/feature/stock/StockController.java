@@ -83,6 +83,12 @@ public class StockController {
     return ResponseEntity.ok(ApiResponse.ok(stock.reorder(productId, body)));
   }
 
+  @PutMapping("/pharmacy/inventory/{productId}/sell-loose")
+  public ResponseEntity<ApiResponse<InventoryBody>> sellLoose(
+      @PathVariable String productId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(stock.sellLoose(productId, body)));
+  }
+
   @PutMapping("/pharmacy/inventory/{productId}/hsn")
   public ResponseEntity<ApiResponse<InventoryBody>> hsn(
       @PathVariable String productId, @RequestBody(required = false) JsonNode body) {

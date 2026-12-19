@@ -163,9 +163,17 @@ describe("ProductDialog", () => {
   });
 
   it("saves hsn, location, and price, then opens a purchase", async () => {
-    const { onClose, onLocationSaved, release } = renderDialog(product(), { holdPurchases: true });
+    const { onClose, onLocationSaved, release } = renderDialog(
+      product({ looselySellable: true, unitsPerPack: 10, sellLoose: true }),
+      { holdPurchases: true },
+    );
     expect(screen.getByText("Low stock — at or under reorder")).toBeTruthy();
     expect(screen.getByText("GSK")).toBeTruthy();
+    expect(screen.getByText("GSK · Tablet · 10s")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Sell loose" })).toBeTruthy();
+    expect(screen.getByText("Packaging type")).toBeTruthy();
+    expect(screen.getByText("Units per pack 10")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
     fireEvent.click(screen.getByRole("dialog", { name: "Crocin" }));
     expect(onClose).not.toHaveBeenCalled();
 
@@ -222,12 +230,21 @@ describe("ProductDialog", () => {
         form: null,
         pack: null,
         type: null,
+        marketer: null,
       }),
       { role: "staff", permissions: null },
     );
     expect(screen.getByText("Out of stock — reorder now")).toBeTruthy();
     expect(screen.getByText("Not listed online")).toBeTruthy();
+    expect(
+      screen.getByText("The catalog does not allow loose selling for this product."),
+    ).toBeTruthy();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    cleanup();
+    renderDialog(product({ looselySellable: true, unitsPerPack: null, sellLoose: false }));
+    expect(
+      screen.getByText("Pack size is missing, so this product cannot be sold loose."),
+    ).toBeTruthy();
     cleanup();
     renderDialog(
       product({
@@ -253,9 +270,23 @@ describe("ProductDialog", () => {
   });
 
   it("shows save failures", async () => {
-    renderDialog(product({ rack: null, rackAlt: "x", hsn: null, marketer: null, batches: [] }), {
-      fail: true,
-    });
+    renderDialog(
+      product({
+        rack: null,
+        rackAlt: "x",
+        hsn: null,
+        marketer: null,
+        batches: [],
+        looselySellable: true,
+        unitsPerPack: 10,
+        sellLoose: false,
+      }),
+      {
+        fail: true,
+      },
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
+    expect(await screen.findByText("Could not update sell loose")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "3004" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
     expect(await screen.findByText("Could not save the HSN")).toBeTruthy();
@@ -283,12 +314,16 @@ describe("ProductDialog", () => {
     render(
       <Provider store={store}>
         <MemoryRouter>
-          <ProductDialog product={product()} onClose={() => undefined} />
+          <ProductDialog
+            product={product({ looselySellable: true, unitsPerPack: 10, sellLoose: true })}
+            onClose={() => undefined}
+          />
         </MemoryRouter>
       </Provider>,
     );
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "300490" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
     fireEvent.submit(screen.getByRole("form", { name: "Set online price" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear online price" }));
     const save = screen.getByRole("button", { name: "Save HSN" });

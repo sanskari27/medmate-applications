@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { AmountInput, Box, Button, DataTable, Heading, Input, Stack, Text } from "@medmate/ui";
+import {
+  AmountInput,
+  Box,
+  Button,
+  DataTable,
+  Heading,
+  Input,
+  Stack,
+  Text,
+  Toggle,
+} from "@medmate/ui";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
@@ -13,13 +23,16 @@ import {
   saveHsn,
   saveLocation,
   saveOnlinePrice,
+  saveSellLoose,
   selectInventoryHsn,
   selectInventoryLocation,
+  selectInventoryLoose,
   selectInventoryPrice,
 } from "@/store/slices/inventory";
 import { loadPurchases, selectPurchases } from "@/store/slices/purchases";
 import {
   batchStock,
+  canSellLoose,
   cost,
   expiryLabel,
   expiryTone,
@@ -32,6 +45,7 @@ import {
   nearestExpiry,
   onlineAmounts,
   onlinePriceProblem,
+  quantityLabel,
   retail,
   units,
   type ExpiryTone,
@@ -41,6 +55,7 @@ import {
 const footCell =
   "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-13 font-extrabold text-ink-2";
 const sectionLabel = "mb-2 text-xs font-extrabold tracking-[0.08em] text-faint uppercase";
+const panel = "rounded-md border border-line bg-wash-2 p-3.5";
 const pillTone: Record<ExpiryTone, string> = {
   rose: "bg-rose-bg text-rose",
   gold: "bg-amber-bg text-gold-d",
@@ -78,6 +93,7 @@ export function ProductDialog({
   const locationState = asyncView(useAppSelector(selectInventoryLocation));
   const hsnState = asyncView(useAppSelector(selectInventoryHsn));
   const onlineState = asyncView(useAppSelector(selectInventoryPrice));
+  const looseState = asyncView(useAppSelector(selectInventoryLoose));
   const clearState = onlineState;
   const history = asyncView(useAppSelector(selectPurchases));
   useEffect(() => {
@@ -110,17 +126,15 @@ export function ProductDialog({
   const dirty =
     rack.trim().toUpperCase() !== (product.rack ?? "").trim().toUpperCase() ||
     alt.trim().toUpperCase() !== (product.rackAlt ?? "").trim().toUpperCase();
-  const detailRows: { label: string; value: ReactNode }[] = [
-    { label: "Marketer", value: product.marketer ?? "—" },
-    { label: "Composition", value: product.composition ?? "—" },
-    { label: "Form", value: product.form ?? "—" },
-    { label: "Pack", value: product.pack ?? "—" },
-    { label: "Type", value: product.type ?? "—" },
-    { label: "Stock", value: String(stock) },
-    { label: "Cost value", value: inr(cost(product)) },
-    { label: "Retail value", value: inr(retail(product)) },
-    { label: "Nearest expiry", value: expiry ? <ExpiryPill expiry={expiry} /> : "—" },
-  ];
+  const looseOn = product.sellLoose === true;
+  const looseLocked = !canPrice || (!canSellLoose(product) && !looseOn);
+  const identity = [product.marketer, product.form, product.pack].filter(Boolean).join(" · ");
+  const looseHint =
+    !canSellLoose(product) && !looseOn
+      ? product.looselySellable === true
+        ? "Pack size is missing, so this product cannot be sold loose."
+        : "The catalog does not allow loose selling for this product."
+      : null;
   return (
     <Box
       className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-6 backdrop-blur-[3px]"
@@ -144,8 +158,11 @@ export function ProductDialog({
             <Heading level={3} className="text-base">
               {product.name}
             </Heading>
+            {identity ? (
+              <Text className="mt-0.5 truncate text-13 text-muted">{identity}</Text>
+            ) : null}
             {isOut(product) || isLow(product) ? (
-              <Text className="mt-1  flex w-fit rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose">
+              <Text className="mt-1 flex w-fit rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose">
                 {isOut(product) ? "Out of stock — reorder now" : "Low stock — at or under reorder"}
               </Text>
             ) : null}
@@ -176,220 +193,245 @@ export function ProductDialog({
             </Button>
           </Box>
           {tab === "details" ? (
-            <Box>
-              <Text className={sectionLabel}>Product details</Text>
-              <DataTable
-                rows={[
-                  ...detailRows.map((row) => ({
-                    key: row.label,
-                    label: row.label,
-                    value: row.value,
-                  })),
-                  {
-                    key: "hsn",
-                    label: "HSN",
-                    value: canPrice ? (
-                      <Box className="flex flex-wrap items-center gap-2">
-                        <Input
-                          aria-label="HSN"
-                          inputMode="numeric"
-                          value={hsn}
-                          onChange={(event) => setHsnCode(event.target.value)}
-                          onBlur={() => setHsnTouched(true)}
-                          placeholder="30049011"
-                          className="w-[132px]"
-                        />
-                        <Button
-                          type="button"
-                          size="md"
-                          disabled={!hsnDirty || hsnProblem(hsn) !== null || hsnState.isLoading}
-                          onClick={() => {
-                            setHsnTouched(true);
-                            if (hsnProblem(hsn)) return;
-                            void dispatch(
-                              saveHsn({ productId: product.productId, hsn: hsn.trim() }),
-                            ).catch(() => undefined);
-                          }}
-                        >
-                          Save HSN
-                        </Button>
-                        {hsnError ? (
-                          <Text role="alert" className="text-13 text-rose">
-                            {hsnError}
-                          </Text>
-                        ) : null}
-                        {hsnState.isError ? (
-                          <Text className="text-13 text-rose">
-                            {problemMessage(hsnState.error, "Could not save the HSN")}
-                          </Text>
-                        ) : null}
-                      </Box>
-                    ) : (
-                      (product.hsn ?? "—")
-                    ),
-                  },
-                  {
-                    key: "rack",
-                    label: "Rack location",
-                    value: canPlace ? (
-                      <Box className="flex items-center gap-2">
-                        <Input
-                          aria-label="Rack location"
-                          value={rack}
-                          onChange={(event) => setRack(event.target.value.toUpperCase())}
-                          placeholder="A3-12"
-                          className="w-[110px]"
-                        />
-                        <Input
-                          aria-label="2nd slot"
-                          value={alt}
-                          onChange={(event) => setAlt(event.target.value.toUpperCase())}
-                          placeholder="2nd slot"
-                          className="w-[110px]"
-                        />
-                        <Button
-                          type="button"
-                          size="md"
-                          disabled={!dirty || locationState.isLoading}
-                          onClick={() => {
-                            void dispatch(
-                              saveLocation({
-                                productId: product.productId,
-                                rack: rack.trim(),
-                                rackAlt: alt.trim(),
-                              }),
-                            )
-                              .unwrap()
-                              .then(() => onLocationSaved?.())
-                              .catch(() => undefined);
-                          }}
-                        >
-                          Save location
-                        </Button>
-                        {locationState.isError ? (
-                          <Text className="text-13 text-rose">
-                            {problemMessage(locationState.error, "Could not set the location")}
-                          </Text>
-                        ) : null}
-                      </Box>
-                    ) : (
-                      locationLabel(product)
-                    ),
-                  },
-                  {
-                    key: "online",
-                    label: "Online price",
-                    value: canPrice ? (
-                      <form
-                        aria-label="Set online price"
-                        className="flex flex-wrap items-end gap-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          setPriceTouched(true);
-                          if (priceProblem || onlineState.isLoading) return;
-                          const amounts = onlineAmounts(onlineMrp, onlinePrice);
-                          void dispatch(
-                            saveOnlinePrice({
-                              productId: product.productId,
-                              onlineMrp: amounts.onlineMrp,
-                              onlinePrice: amounts.onlinePrice,
-                            }),
-                          ).catch(() => undefined);
+            <Box className="flex flex-col gap-3">
+              <Box className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Metric label="Stock" value={String(stock)} />
+                <Metric label="Cost value" value={inr(cost(product))} />
+                <Metric label="Retail value" value={inr(retail(product))} />
+                <Metric
+                  label="Nearest expiry"
+                  value={expiry ? <ExpiryPill expiry={expiry} /> : "—"}
+                />
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Product</Text>
+                <Detail label="Composition" value={product.composition ?? "—"} />
+                <Box className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                  <Detail label="Marketer" value={product.marketer ?? "—"} />
+                  <Detail label="Form" value={product.form ?? "—"} />
+                  <Detail label="Packaging type" value={product.packagingType ?? "—"} />
+                  <Detail label="Quantity" value={quantityLabel(product)} />
+                  <Detail label="Pack" value={product.pack ?? "—"} />
+                  <Detail label="Type" value={product.type ?? "—"} />
+                </Box>
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Selling</Text>
+                <Box className="flex items-center justify-between gap-3">
+                  <Box className="min-w-0">
+                    <Text as="span" className="text-13 font-semibold">
+                      Sell loose
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-muted">
+                      Units per pack{" "}
+                      {product.unitsPerPack == null ? "—" : String(product.unitsPerPack)}
+                    </Text>
+                    {looseHint ? (
+                      <Text className="mt-1 text-xs text-muted">{looseHint}</Text>
+                    ) : null}
+                  </Box>
+                  <Toggle
+                    checked={looseOn}
+                    disabled={looseLocked || looseState.isLoading}
+                    aria-label="Sell loose"
+                    onChange={() => {
+                      void dispatch(
+                        saveSellLoose({ productId: product.productId, sellLoose: !looseOn }),
+                      ).catch(() => undefined);
+                    }}
+                  />
+                </Box>
+                {looseState.isError ? (
+                  <Text className="mt-2 text-13 text-rose">
+                    {problemMessage(looseState.error, "Could not update sell loose")}
+                  </Text>
+                ) : null}
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>HSN</Text>
+                {canPrice ? (
+                  <Box className="flex flex-wrap items-center gap-2">
+                    <Input
+                      aria-label="HSN"
+                      inputMode="numeric"
+                      value={hsn}
+                      onChange={(event) => setHsnCode(event.target.value)}
+                      onBlur={() => setHsnTouched(true)}
+                      placeholder="30049011"
+                      className="w-[132px]"
+                    />
+                    <Button
+                      type="button"
+                      size="md"
+                      disabled={!hsnDirty || hsnProblem(hsn) !== null || hsnState.isLoading}
+                      onClick={() => {
+                        setHsnTouched(true);
+                        if (hsnProblem(hsn)) return;
+                        void dispatch(
+                          saveHsn({ productId: product.productId, hsn: hsn.trim() }),
+                        ).catch(() => undefined);
+                      }}
+                    >
+                      Save HSN
+                    </Button>
+                    {hsnError ? (
+                      <Text role="alert" className="text-13 text-rose">
+                        {hsnError}
+                      </Text>
+                    ) : null}
+                    {hsnState.isError ? (
+                      <Text className="text-13 text-rose">
+                        {problemMessage(hsnState.error, "Could not save the HSN")}
+                      </Text>
+                    ) : null}
+                  </Box>
+                ) : (
+                  <Text className="font-semibold text-ink">{product.hsn ?? "—"}</Text>
+                )}
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Rack location</Text>
+                {canPlace ? (
+                  <Box className="flex flex-wrap items-center gap-2">
+                    <Input
+                      aria-label="Rack location"
+                      value={rack}
+                      onChange={(event) => setRack(event.target.value.toUpperCase())}
+                      placeholder="A3-12"
+                      className="w-[110px]"
+                    />
+                    <Input
+                      aria-label="2nd slot"
+                      value={alt}
+                      onChange={(event) => setAlt(event.target.value.toUpperCase())}
+                      placeholder="2nd slot"
+                      className="w-[110px]"
+                    />
+                    <Button
+                      type="button"
+                      size="md"
+                      disabled={!dirty || locationState.isLoading}
+                      onClick={() => {
+                        void dispatch(
+                          saveLocation({
+                            productId: product.productId,
+                            rack: rack.trim(),
+                            rackAlt: alt.trim(),
+                          }),
+                        )
+                          .unwrap()
+                          .then(() => onLocationSaved?.())
+                          .catch(() => undefined);
+                      }}
+                    >
+                      Save location
+                    </Button>
+                    {locationState.isError ? (
+                      <Text className="text-13 text-rose">
+                        {problemMessage(locationState.error, "Could not set the location")}
+                      </Text>
+                    ) : null}
+                  </Box>
+                ) : (
+                  <Text className="font-semibold text-ink">{locationLabel(product)}</Text>
+                )}
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Online price</Text>
+                {canPrice ? (
+                  <form
+                    aria-label="Set online price"
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setPriceTouched(true);
+                      if (priceProblem || onlineState.isLoading) return;
+                      const amounts = onlineAmounts(onlineMrp, onlinePrice);
+                      void dispatch(
+                        saveOnlinePrice({
+                          productId: product.productId,
+                          onlineMrp: amounts.onlineMrp,
+                          onlinePrice: amounts.onlinePrice,
+                        }),
+                      ).catch(() => undefined);
+                    }}
+                  >
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                      Online MRP
+                      <AmountInput
+                        name="onlineMrp"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        required
+                        aria-invalid={priceError ? true : undefined}
+                        aria-describedby={priceError ? "online-price-error" : undefined}
+                        value={onlineMrp}
+                        onChange={(event) => setOnlineMrp(event.target.value)}
+                        onBlur={() => setPriceTouched(true)}
+                        placeholder="120.00"
+                        className="w-[110px]"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
+                      Online price
+                      <AmountInput
+                        name="onlinePrice"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        required
+                        aria-invalid={priceError ? true : undefined}
+                        aria-describedby={priceError ? "online-price-error" : undefined}
+                        value={onlinePrice}
+                        onChange={(event) => setOnlinePrice(event.target.value)}
+                        onBlur={() => setPriceTouched(true)}
+                        placeholder="99.00"
+                        className="w-[110px]"
+                      />
+                    </label>
+                    <Button
+                      type="submit"
+                      size="md"
+                      disabled={priceProblem !== null || onlineState.isLoading}
+                    >
+                      Save online price
+                    </Button>
+                    {listed ? (
+                      <Button
+                        type="button"
+                        size="md"
+                        variant="ghost"
+                        disabled={clearState.isLoading}
+                        onClick={() => {
+                          void dispatch(clearPrice(product.productId)).catch(() => undefined);
                         }}
                       >
-                        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-                          Online MRP
-                          <AmountInput
-                            name="onlineMrp"
-                            autoComplete="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            required
-                            aria-invalid={priceError ? true : undefined}
-                            aria-describedby={priceError ? "online-price-error" : undefined}
-                            value={onlineMrp}
-                            onChange={(event) => setOnlineMrp(event.target.value)}
-                            onBlur={() => setPriceTouched(true)}
-                            placeholder="120.00"
-                            className="w-[110px]"
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
-                          Online price
-                          <AmountInput
-                            name="onlinePrice"
-                            autoComplete="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            required
-                            aria-invalid={priceError ? true : undefined}
-                            aria-describedby={priceError ? "online-price-error" : undefined}
-                            value={onlinePrice}
-                            onChange={(event) => setOnlinePrice(event.target.value)}
-                            onBlur={() => setPriceTouched(true)}
-                            placeholder="99.00"
-                            className="w-[110px]"
-                          />
-                        </label>
-                        <Button
-                          type="submit"
-                          size="md"
-                          disabled={priceProblem !== null || onlineState.isLoading}
-                        >
-                          Save online price
-                        </Button>
-                        {listed ? (
-                          <Button
-                            type="button"
-                            size="md"
-                            variant="ghost"
-                            disabled={clearState.isLoading}
-                            onClick={() => {
-                              void dispatch(clearPrice(product.productId)).catch(() => undefined);
-                            }}
-                          >
-                            Clear online price
-                          </Button>
-                        ) : null}
-                        {priceError ? (
-                          <Text id="online-price-error" role="alert" className="text-13 text-rose">
-                            {priceError}
-                          </Text>
-                        ) : null}
-                        {onlineState.isError || clearState.isError ? (
-                          <Text className="text-13 text-rose">
-                            {problemMessage(
-                              onlineState.isError ? onlineState.error : clearState.error,
-                              "Could not save the online price",
-                            )}
-                          </Text>
-                        ) : null}
-                      </form>
-                    ) : listed ? (
-                      <Text>
-                        {inr(Number(product.onlinePrice))} · MRP {inr(Number(product.onlineMrp))}
+                        Clear online price
+                      </Button>
+                    ) : null}
+                    {priceError ? (
+                      <Text id="online-price-error" role="alert" className="text-13 text-rose">
+                        {priceError}
                       </Text>
-                    ) : (
-                      <Text>Not listed online</Text>
-                    ),
-                  },
-                ]}
-                rowKey={(row) => row.key}
-                columns={[
-                  {
-                    key: "label",
-                    header: "Detail",
-                    cellClassName: "w-[180px] font-semibold text-muted",
-                    render: (row) => row.label,
-                  },
-                  {
-                    key: "value",
-                    header: "Value",
-                    cellClassName: "font-semibold text-ink",
-                    render: (row) => row.value,
-                  },
-                ]}
-              />
+                    ) : null}
+                    {onlineState.isError || clearState.isError ? (
+                      <Text className="text-13 text-rose">
+                        {problemMessage(
+                          onlineState.isError ? onlineState.error : clearState.error,
+                          "Could not save the online price",
+                        )}
+                      </Text>
+                    ) : null}
+                  </form>
+                ) : listed ? (
+                  <Text>
+                    {inr(Number(product.onlinePrice))} · MRP {inr(Number(product.onlineMrp))}
+                  </Text>
+                ) : (
+                  <Text>Not listed online</Text>
+                )}
+              </Box>
             </Box>
           ) : (
             <Box>
@@ -516,6 +558,24 @@ export function ProductDialog({
           </Button>
         </Stack>
       </Box>
+    </Box>
+  );
+}
+
+function Detail({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <Box>
+      <Text className="text-xs font-semibold text-muted">{label}</Text>
+      <Text className="mt-0.5 text-13 font-semibold break-words text-ink">{value}</Text>
+    </Box>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <Box className="rounded-md border border-line bg-paper px-3 py-2.5">
+      <Text className="text-xs font-semibold text-muted">{label}</Text>
+      <Box className="mt-1 text-sm font-extrabold text-ink tabular-nums">{value}</Box>
     </Box>
   );
 }

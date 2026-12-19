@@ -131,33 +131,17 @@ P
     expect(revoke).toHaveBeenCalledWith("blob:sample");
   });
 
-  it("keeps a file without loose columns sealed and rejects a loose row without a pack", () => {
-    expect(parsePurchaseCsv(sample).lines[0]).toMatchObject({ sellLoose: false, unitsPerPack: "" });
-    const loose =
-      parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
-DR100,B1,2027-06,1,0,10,12,12,true,
-`);
-    expect(loose.lines).toEqual([]);
-    expect(loose.issues).toEqual([
-      {
-        line: 2,
-        message: "For loose stock, enter tablets per strip as a whole number from 2 to 999.",
-      },
-    ]);
-    const packed =
+  it("ignores leftover loose columns on an old purchase file", () => {
+    const parsed =
       parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
 DR100,B1,2027-06,1,0,10,12,12,yes,10
 `);
-    expect(packed.issues).toEqual([]);
-    expect(packed.lines[0]).toMatchObject({ sellLoose: true, unitsPerPack: "10" });
-    const numbered =
-      parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
-DR100,B1,2027-06,1,0,10,12,12,1,8
-`);
-    expect(numbered.lines[0]).toMatchObject({ sellLoose: true, unitsPerPack: "8" });
-    expect(draftFromCsv(numbered.lines[0]!, "Crocin").unitsPerPack).toBe("8");
-    expect(draftFromCsv({ ...numbered.lines[0]!, sellLoose: false }, "Crocin").unitsPerPack).toBe(
-      "",
-    );
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.lines[0]).toMatchObject({ productId: "DR100", qty: 1, gst: "12" });
+    expect(draftFromCsv(parsed.lines[0]!, "Crocin")).toMatchObject({
+      productId: "DR100",
+      name: "Crocin",
+      qty: "1",
+    });
   });
 });

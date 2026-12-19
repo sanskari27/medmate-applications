@@ -121,12 +121,4 @@ public class PurchaseLine {
   public BigDecimal getAmount() {
     return amount;
   }
-
-  public boolean isSellLoose() {
-    return sellLoose;
-  }
-
-  public Integer getUnitsPerPack() {
-    return unitsPerPack;
-  }
 }
