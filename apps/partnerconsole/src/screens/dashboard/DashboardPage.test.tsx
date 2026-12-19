@@ -63,6 +63,15 @@ function snapshot(filled: boolean): DashboardSnapshot {
     },
     window: {
       ...period(filled),
+      collected: filled
+        ? {
+            cash: "10.00",
+            upi: "4.00",
+            card: "0.00",
+            other: "0.00",
+            udhaar: "20.00",
+          }
+        : { cash: "0.00", upi: "0.00", card: "0.00", other: "0.00", udhaar: "0.00" },
       ...(filled
         ? {
             buckets: [
@@ -87,7 +96,6 @@ function snapshot(filled: boolean): DashboardSnapshot {
             ],
             returns: "2.00",
             profit: { gross: "40.00", net: "25.00", margin: "66.67" },
-            collected: { cash: "10.00", upi: "4.00", card: "0.00", other: "0.00" },
             expenseLines: [{ category: "Rent", amount: "15.00" }],
           }
         : {}),
@@ -165,7 +173,11 @@ describe("DashboardPage", () => {
     expect(screen.getByText("3 units")).toBeTruthy();
     expect(screen.getByText("Rent")).toBeTruthy();
     expect(screen.getByText("Gross profit")).toBeTruthy();
-    expect(screen.getByText("Collections")).toBeTruthy();
+    expect(screen.getByText("Payment modes")).toBeTruthy();
+    expect(screen.queryByText("Cash and udhaar")).toBeNull();
+    expect(screen.queryByText("Collections")).toBeNull();
+    expect(screen.getByText("Udhaar · ₹20.00")).toBeTruthy();
+    expect(screen.getByText("UPI · ₹4.00")).toBeTruthy();
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     await waitFor(() => expect(requested.some((url) => url.includes("range=7d"))).toBe(true));

@@ -41,7 +41,7 @@ describe("charts", () => {
         format={format}
       />,
     );
-    expect(screen.getByRole("img", { name: "Cash and credit" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Payment modes" })).toBeTruthy();
 
     rerender(<SalesChart slices={slices} buckets={buckets} kind="donut" format={format} />);
     rerender(<SalesChart slices={slices} buckets={[]} kind="line" format={format} />);

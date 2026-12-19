@@ -148,7 +148,7 @@ function Donut({
         viewBox="0 0 180 180"
         className="h-[180px] w-[180px]"
         role="img"
-        aria-label="Cash and credit"
+        aria-label="Payment modes"
       >
         {arcs.map((arc) => (
           <path key={arc.key} d={arc.d} fill={arc.color} fillRule="evenodd">

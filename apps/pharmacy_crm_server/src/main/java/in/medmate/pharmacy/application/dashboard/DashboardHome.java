@@ -72,7 +72,7 @@ public final class DashboardHome {
 
   public record Profit(String gross, String net, String margin) {}
 
-  public record Collected(String cash, String upi, String card, String other) {}
+  public record Collected(String cash, String upi, String card, String other, String udhaar) {}
 
   public record ExpenseLine(String category, String amount) {}
 
@@ -190,7 +190,7 @@ public final class DashboardHome {
         spent,
         money(returned(books, window.from(), window.to())),
         profit(windowSales, spent),
-        collected(books, window.from(), window.to()),
+        collected(books, sales, window.from(), window.to()),
         expenseLines(books, window.from(), window.to()),
         buckets(books, sales, purchases, window));
   }
@@ -206,10 +206,20 @@ public final class DashboardHome {
     return new Profit(money(gross), money(net), money(margin));
   }
 
-  private static Collected collected(ReportBooks books, LocalDate from, LocalDate to) {
-    BigDecimal[] pots = {ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO};
-    for (ReportBooks.Payment payment : books.payments()) {
-      addPot(pots, payment.mode(), payment.amount(), payment.on(), from, to);
+  private static Collected collected(
+      ReportBooks books, List<SaleLines.Move> sales, LocalDate from, LocalDate to) {
+    BigDecimal[] pots = {
+      ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO, ReportMoney.ZERO
+    };
+    for (SaleLines.Move move : sales) {
+      if (!inside(move.day(), from, to)) {
+        continue;
+      }
+      BigDecimal take = move.collected();
+      if (!ReportMoney.credit(move.tender())) {
+        addLane(pots, move.tender(), take);
+      }
+      pots[4] = ReportMoney.money(pots[4].add(move.inclusive().subtract(take)));
     }
     for (ReportBooks.Repayment repayment : books.repayments()) {
       addPot(pots, repayment.mode(), repayment.amount(), repayment.on(), from, to);
@@ -217,7 +227,8 @@ public final class DashboardHome {
     for (HospitalReceipt receipt : books.hospitalReceipts()) {
       addPot(pots, receipt.mode(), receipt.amount(), receipt.on(), from, to);
     }
-    return new Collected(money(pots[0]), money(pots[1]), money(pots[2]), money(pots[3]));
+    return new Collected(
+        money(pots[0]), money(pots[1]), money(pots[2]), money(pots[3]), money(pots[4]));
   }
 
   private static void addPot(
@@ -227,9 +238,13 @@ public final class DashboardHome {
       LocalDate day,
       LocalDate from,
       LocalDate to) {
-    if (!inside(day, from, to) || amount == null) {
+    if (!inside(day, from, to)) {
       return;
     }
+    addLane(pots, mode, amount);
+  }
+
+  private static void addLane(BigDecimal[] pots, String mode, BigDecimal amount) {
     int lane =
         switch (mode == null ? "" : mode.trim().toLowerCase(Locale.ENGLISH)) {
           case "cash" -> 0;

@@ -40,6 +40,7 @@ export type DashboardCollected = {
   upi: string;
   card: string;
   other: string;
+  udhaar: string;
 };
 
 export type DashboardExpenseLine = {
@@ -87,7 +88,7 @@ export type DashboardSnapshot = {
     buckets?: DashboardBucket[];
     returns?: string;
     profit?: DashboardProfit;
-    collected?: DashboardCollected;
+    collected: DashboardCollected;
     expenseLines?: DashboardExpenseLine[];
   };
   month?: { netSales: string; purchases: string; expenses: string };
