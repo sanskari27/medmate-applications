@@ -1,10 +1,10 @@
+import type { Session } from "@/libs/types";
+import type { StaffMember } from "@/libs/utils/usersUtils/catalog";
+import { writeSession } from "@/services/storage";
+import { createAppStore } from "@/store";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { writeSession } from "@/services/storage";
-import type { Session } from "@/libs/types";
-import type { StaffMember } from "@/libs/utils/usersUtils/catalog";
 import { UsersPage } from "./UsersPage";
 
 const session: Session = {
@@ -92,8 +92,8 @@ describe("UsersPage", () => {
     expect(screen.getByRole("checkbox", { name: "Billing Charge" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Sales Read" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Sales Return" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "CRM · Customers Read" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "CRM · Customers Update" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Customers Read" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Customers Update" })).toBeTruthy();
     expect(screen.getByText("Management")).toBeTruthy();
     expect(screen.getByText("Manage users")).toBeTruthy();
     expect(screen.getByText("Help & Support")).toBeTruthy();
