@@ -209,7 +209,7 @@ export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
       <Aside />
       <Stack className="grid min-w-0 flex-1 place-items-center p-8 max-[767px]:px-4 max-[767px]:py-5">
         <Stack className="w-full max-w-[440px]">
-          <BrandLogo className="mb-6 h-14 rounded-md bg-[#0c2516] px-2 py-1 min-[861px]:hidden" />
+          <BrandLogo onLight className="mb-6 h-14 self-center min-[861px]:hidden" />
           {phase === "intro" ? (
             <IntroPhase slide={slide} onPick={pickSlide} onStart={start} onLogin={login} />
           ) : null}

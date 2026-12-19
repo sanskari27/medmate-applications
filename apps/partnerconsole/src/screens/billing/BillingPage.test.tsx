@@ -6,7 +6,7 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { canOpenBilling } from ".";
-import { linesReplaced } from "@/store/slices/billing";
+import { linesReplaced, saleCleared } from "@/store/slices/billing";
 import { BillingPage } from "./BillingPage";
 
 const session: Session = {
@@ -371,6 +371,43 @@ describe("BillingPage", () => {
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+
+  it("clears cash and search when the sale is discarded", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const store = createAppStore();
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "100" } });
+    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("100");
+    store.dispatch(saleCleared());
+    expect(await screen.findByLabelText("Scan or search")).toBeTruthy();
+    expect((screen.getByLabelText("Scan or search") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByLabelText("Batch for Crocin Advance")).toBeNull();
   });
 
   it("rejects a special percent and a bill percent above the role cap", async () => {

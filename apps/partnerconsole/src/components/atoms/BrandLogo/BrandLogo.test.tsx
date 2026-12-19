@@ -12,5 +12,9 @@ describe("BrandLogo", () => {
     expect(screen.getByRole("img", { name: "MedMate Partner Console" }).className).toContain(
       "rail",
     );
+    view.rerender(<BrandLogo onLight className="light" />);
+    expect(screen.getByRole("img", { name: "MedMate Partner Console" }).className).toContain(
+      "light",
+    );
   });
 });

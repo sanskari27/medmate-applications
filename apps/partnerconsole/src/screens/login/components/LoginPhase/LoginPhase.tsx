@@ -144,7 +144,7 @@ export function LoginPhase({
       : "Your pharmacy, on one screen.";
 
   return (
-    <Stack className="animate-[pd-ob-in_0.25s_ease] motion-reduce:animate-none">
+    <Stack className="animate-[pd-ob-in_0.25s_ease] motion-reduce:animate-none max-[860px]:text-center">
       <Heading level={2} className="text-2xl">
         {heading}
       </Heading>
@@ -162,6 +162,7 @@ export function LoginPhase({
           >
             <PhoneInput
               id="login-phone"
+              className="text-left"
               value={phone}
               onChange={(digits) => {
                 form.setValue("phone", digits);

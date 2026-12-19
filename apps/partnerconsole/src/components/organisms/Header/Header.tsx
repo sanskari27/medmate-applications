@@ -1,5 +1,6 @@
 import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconMenu } from "@/components/atoms/Icon";
+import { NewSaleButton } from "./NewSaleButton";
 
 export type HeaderProps = {
   title: string;
@@ -58,6 +59,7 @@ export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) 
           {sub}
         </Text>
       </Stack>
+      <NewSaleButton />
     </Stack>
   );
 }
