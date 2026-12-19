@@ -34,28 +34,47 @@ export function ReceiptDialog({
           <Heading level={3}>
             {document.id} · {document.distributorName}
           </Heading>
-          <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
-            Close
-          </Button>
+          <Stack direction="row" align="center" gap={2}>
+            {showReturn ? (
+              <Button type="button" size="sm" onClick={onCreateReturn}>
+                Create return
+              </Button>
+            ) : null}
+            <Button type="button" variant="ghost" size="sm" aria-label="Close" onClick={onClose}>
+              Close
+            </Button>
+          </Stack>
         </Stack>
         <Text className="mb-3 text-13 text-muted">
           {typeLabel(document.type)} · Invoice {document.invoiceNo} ·{" "}
           {displayDate(document.invoiceDate)} · Entered {formatWhen(document.recordedAt)}
         </Text>
+        {document.type === "return" && document.reason ? (
+          <Text className="mb-3 text-13">Reason · {document.reason}</Text>
+        ) : null}
         <Box className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
-                {["Item", "Batch", "Exp", "Qty", "Free", "Rate", "MRP", "GST", "Amount"].map(
-                  (heading) => (
-                    <th
-                      key={heading}
-                      className="bg-wash-2 px-2 py-2 text-left text-xs font-bold text-muted uppercase"
-                    >
-                      {heading}
-                    </th>
-                  ),
-                )}
+                {[
+                  "Item",
+                  "Batch",
+                  "Exp",
+                  "Qty",
+                  "Free",
+                  "Rate",
+                  "MRP",
+                  "GST",
+                  "Amount",
+                  ...(document.type === "return" ? ["Reason"] : []),
+                ].map((heading) => (
+                  <th
+                    key={heading}
+                    className="bg-wash-2 px-2 py-2 text-left text-xs font-bold text-muted uppercase"
+                  >
+                    {heading}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -82,6 +101,9 @@ export function ReceiptDialog({
                   <td className="border-t border-line px-2 py-2 text-right font-bold whitespace-nowrap tabular-nums">
                     {inr2(line.amount)}
                   </td>
+                  {document.type === "return" ? (
+                    <td className="border-t border-line px-2 py-2">{line.reason || "—"}</td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -90,11 +112,6 @@ export function ReceiptDialog({
         <Text className="mt-3 font-bold whitespace-nowrap tabular-nums">
           Bill total ({document.units} units stocked) {inr2(document.total)}
         </Text>
-        {showReturn ? (
-          <Button type="button" className="mt-4" onClick={onCreateReturn}>
-            Create return
-          </Button>
-        ) : null}
       </Box>
     </Box>
   );

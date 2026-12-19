@@ -92,8 +92,8 @@ describe("UsersPage", () => {
     expect(screen.getByRole("checkbox", { name: "Billing Charge" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Sales Read" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Sales Return" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "CRM · Patients Read" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "CRM · Patients Update" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "CRM · Customers Read" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "CRM · Customers Update" })).toBeTruthy();
     expect(screen.getByText("Management")).toBeTruthy();
     expect(screen.getByText("Manage users")).toBeTruthy();
     expect(screen.getByText("Help & Support")).toBeTruthy();

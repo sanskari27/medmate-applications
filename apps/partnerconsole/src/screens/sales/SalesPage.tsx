@@ -116,7 +116,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const headings = [
     "Channel",
     "Invoice no.",
-    lockedChannel ? "Hospital" : "Patient",
+    lockedChannel ? "Hospital" : "Customer",
     "Phone",
     "Tender",
     "Date",
@@ -211,7 +211,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
         <FilterField label="Search" className="w-[260px]">
           <Input
             aria-label="Search sales"
-            placeholder="Invoice, phone, patient…"
+            placeholder="Invoice, phone, customer…"
             value={register.q}
             onChange={(event: ChangeEvent<HTMLInputElement>) =>
               register.setQuery({ q: event.target.value })

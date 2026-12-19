@@ -1,7 +1,13 @@
 import { useState } from "react";
-import { AmountInput, Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, Field, Heading, Input, Select, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
-import { inr2, type PurchaseDocument, type PurchaseLine } from "@/libs/utils/purchasesUtils/model";
+import {
+  inr2,
+  lineReturnReason,
+  RETURN_LINE_REASONS,
+  type PurchaseDocument,
+  type PurchaseLine,
+} from "@/libs/utils/purchasesUtils/model";
 
 const headCell =
   "sticky top-0 z-20 border-b border-line bg-wash-2 px-2 py-1.5 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
@@ -35,11 +41,17 @@ export function ReturnDialog({
   saving: boolean;
   error: string | null;
   onClose: () => void;
-  onReturn: (lines: { position: number; qty: number; freeQty: number }[]) => void;
+  onReturn: (payload: {
+    reason: string;
+    lines: { position: number; qty: number; freeQty: number; reason?: string }[];
+  }) => void;
 }) {
   const [qty, setQty] = useState<Record<number, string>>({});
   const [free, setFree] = useState<Record<number, string>>({});
+  const [reason, setReason] = useState("");
+  const [lineReason, setLineReason] = useState<Record<number, string>>({});
   const draft = review(document.lines, qty, free);
+  const headerReason = reason.trim();
 
   return (
     <Box
@@ -97,6 +109,14 @@ export function ReturnDialog({
                 className="bg-wash-2"
               />
             </Field>
+            <Field label="Return reason" className="md:col-span-3">
+              <Input
+                aria-label="Return reason"
+                maxLength={240}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </Field>
           </Box>
         </Box>
         <Box className="flex min-h-0 flex-1 flex-col">
@@ -115,101 +135,159 @@ export function ReturnDialog({
             </Text>
           </Stack>
           <Box className="min-h-0 flex-1 overflow-auto px-4 pb-2">
-            <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-              <Box className="overflow-x-auto">
-                <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
-                  <thead>
-                    <tr>
-                      {columns.map((column) => (
-                        <th
-                          key={column.label}
-                          className={cn(headCell, column.align === "right" && "text-right")}
+            <Box className="rounded-md border border-line bg-paper shadow-sm">
+              <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
+                <thead>
+                  <tr>
+                    {columns.map((column) => (
+                      <th
+                        key={column.label}
+                        className={cn(
+                          headCell,
+                          column.align === "right" && "text-right",
+                          column.label === "Medicine" &&
+                            "sticky left-0 z-[21] shadow-[2px_0_6px_rgba(13,32,21,0.08)]",
+                          column.label === "Return qty" && "sticky right-[10.5rem] z-[21]",
+                          column.label === "Return free" && "sticky right-[5.25rem] z-[21]",
+                          column.label === "Amount" && "sticky right-0 z-[21]",
+                        )}
+                      >
+                        {column.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {document.lines.map((line) => {
+                    const row = draft.rows[line.position];
+                    const billed = row ? row.qty : 0;
+                    const asked = draft.lines.find((item) => item.position === line.position);
+                    const returning = Boolean(row?.ok && asked && asked.qty + asked.freeQty > 0);
+                    return (
+                      <tr key={line.position} className="group hover:bg-wash-2">
+                        <td
+                          className={cn(
+                            bodyCell,
+                            "sticky left-0 z-[2] bg-paper font-bold whitespace-nowrap text-ink shadow-[2px_0_6px_rgba(13,32,21,0.08)] group-hover:bg-wash-2",
+                          )}
                         >
-                          {column.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {document.lines.map((line) => {
-                      const row = draft.rows[line.position];
-                      const billed = row?.qty ?? 0;
-                      return (
-                        <tr key={line.position} className="hover:bg-wash-2">
-                          <td className={cn(bodyCell, "font-bold whitespace-nowrap text-ink")}>
-                            {line.name}
-                          </td>
-                          <td className={cn(bodyCell, "whitespace-nowrap")}>{line.batchNo}</td>
-                          <td className={cn(bodyCell, "whitespace-nowrap")}>{line.expiry}</td>
-                          <td className={cn(bodyCell, "text-right tabular-nums")}>{line.qty}</td>
-                          <td className={cn(bodyCell, "text-right tabular-nums")}>
-                            {line.freeQty}
-                          </td>
-                          <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
-                            {returnedLabel(line)}
-                          </td>
-                          <td className={cn(bodyCell, "text-right tabular-nums")}>{line.onHand}</td>
-                          <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
-                            {inr2(line.rate)}
-                          </td>
-                          <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
-                            {inr2(line.mrp)}
-                          </td>
-                          <td className={cn(bodyCell, "text-right tabular-nums")}>{line.gst}%</td>
-                          <td className={cn(bodyCell, "w-[96px]")}>
-                            <AmountInput
-                              aria-label={`Return billed ${line.name}`}
-                              aria-invalid={row ? !row.ok : undefined}
-                              controlSize="sm"
-                              inputMode="numeric"
-                              className="text-right"
-                              disabled={line.qty - line.returnedQty <= 0 || line.onHand <= 0}
-                              value={qty[line.position] ?? ""}
+                          <Stack gap={1}>
+                            <Text as="span" className="font-bold">
+                              {line.name}
+                            </Text>
+                            <Select
+                              aria-label={`Return reason ${line.name}`}
+                              className="h-8 min-w-[140px] text-xs"
+                              disabled={!returning}
+                              value={lineReason[line.position] ?? ""}
                               onChange={(event) =>
-                                setQty({ ...qty, [line.position]: event.target.value })
+                                setLineReason({
+                                  ...lineReason,
+                                  [line.position]: event.target.value,
+                                })
                               }
-                            />
-                          </td>
-                          <td className={cn(bodyCell, "w-[96px]")}>
-                            <AmountInput
-                              aria-label={`Return free ${line.name}`}
-                              aria-invalid={row ? !row.ok : undefined}
-                              controlSize="sm"
-                              inputMode="numeric"
-                              className="text-right"
-                              disabled={line.freeQty - line.returnedFree <= 0 || line.onHand <= 0}
-                              value={free[line.position] ?? ""}
-                              onChange={(event) =>
-                                setFree({ ...free, [line.position]: event.target.value })
-                              }
-                            />
-                          </td>
-                          <td
-                            className={cn(
-                              bodyCell,
-                              "text-right font-bold whitespace-nowrap tabular-nums",
-                            )}
-                          >
-                            {inr2(lineAmount(line, billed))}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={10} className={footCell}>
-                        Return total
-                      </td>
-                      <td className={cn(footCell, "text-right tabular-nums")}>{draft.billed}</td>
-                      <td className={cn(footCell, "text-right tabular-nums")}>{draft.free}</td>
-                      <td className={cn(footCell, "text-right tabular-nums")}>
-                        {inr2(draft.amount)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </Box>
+                            >
+                              <option value="">Header reason</option>
+                              {RETURN_LINE_REASONS.map((label) => (
+                                <option key={label} value={label}>
+                                  {label}
+                                </option>
+                              ))}
+                            </Select>
+                          </Stack>
+                        </td>
+                        <td className={cn(bodyCell, "whitespace-nowrap")}>{line.batchNo}</td>
+                        <td className={cn(bodyCell, "whitespace-nowrap")}>{line.expiry}</td>
+                        <td className={cn(bodyCell, "text-right tabular-nums")}>{line.qty}</td>
+                        <td className={cn(bodyCell, "text-right tabular-nums")}>{line.freeQty}</td>
+                        <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
+                          {returnedLabel(line)}
+                        </td>
+                        <td className={cn(bodyCell, "text-right tabular-nums")}>{line.onHand}</td>
+                        <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
+                          {inr2(line.rate)}
+                        </td>
+                        <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
+                          {inr2(line.mrp)}
+                        </td>
+                        <td className={cn(bodyCell, "text-right tabular-nums")}>{line.gst}%</td>
+                        <td
+                          className={cn(
+                            bodyCell,
+                            "sticky right-[10.5rem] z-[2] w-[96px] bg-paper group-hover:bg-wash-2",
+                          )}
+                        >
+                          <AmountInput
+                            aria-label={`Return billed ${line.name}`}
+                            aria-invalid={row ? !row.ok : undefined}
+                            controlSize="sm"
+                            inputMode="numeric"
+                            className="text-right"
+                            disabled={line.qty - line.returnedQty <= 0 || line.onHand <= 0}
+                            value={qty[line.position] ?? ""}
+                            onChange={(event) =>
+                              setQty({ ...qty, [line.position]: event.target.value })
+                            }
+                          />
+                        </td>
+                        <td
+                          className={cn(
+                            bodyCell,
+                            "sticky right-[5.25rem] z-[2] w-[96px] bg-paper group-hover:bg-wash-2",
+                          )}
+                        >
+                          <AmountInput
+                            aria-label={`Return free ${line.name}`}
+                            aria-invalid={row ? !row.ok : undefined}
+                            controlSize="sm"
+                            inputMode="numeric"
+                            className="text-right"
+                            disabled={line.freeQty - line.returnedFree <= 0 || line.onHand <= 0}
+                            value={free[line.position] ?? ""}
+                            onChange={(event) =>
+                              setFree({ ...free, [line.position]: event.target.value })
+                            }
+                          />
+                        </td>
+                        <td
+                          className={cn(
+                            bodyCell,
+                            "sticky right-0 z-[2] bg-paper text-right font-bold whitespace-nowrap tabular-nums group-hover:bg-wash-2",
+                          )}
+                        >
+                          {inr2(lineAmount(line, billed))}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={10} className={footCell}>
+                      Return total
+                    </td>
+                    <td
+                      className={cn(
+                        footCell,
+                        "sticky right-[10.5rem] z-[3] text-right tabular-nums",
+                      )}
+                    >
+                      {draft.billed}
+                    </td>
+                    <td
+                      className={cn(
+                        footCell,
+                        "sticky right-[5.25rem] z-[3] text-right tabular-nums",
+                      )}
+                    >
+                      {draft.free}
+                    </td>
+                    <td className={cn(footCell, "sticky right-0 z-[3] text-right tabular-nums")}>
+                      {inr2(draft.amount)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
             </Box>
           </Box>
         </Box>
@@ -238,17 +316,21 @@ export function ReturnDialog({
           </Button>
           <Button
             type="button"
-            disabled={!draft.anyUnit || !draft.valid || saving}
+            disabled={!headerReason || !draft.anyUnit || !draft.valid || saving}
             onClick={() =>
-              onReturn(
-                draft.lines
+              onReturn({
+                reason: headerReason,
+                lines: draft.lines
                   .filter((line) => line.qty + line.freeQty > 0)
                   .map((line) => ({
                     position: line.position,
                     qty: line.qty,
                     freeQty: line.freeQty,
+                    ...(lineReturnReason(headerReason, lineReason[line.position])
+                      ? { reason: lineReturnReason(headerReason, lineReason[line.position]) }
+                      : {}),
                   })),
-              )
+              })
             }
           >
             Save return

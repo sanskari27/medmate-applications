@@ -88,7 +88,7 @@ export function PatientsPage() {
 
   async function downloadExport() {
     const csv = await dispatch(exportPatientsRequest({ q: needle, sort, segment })).unwrap();
-    download("patients.csv", csv, "text/csv");
+    download("customers.csv", csv, "text/csv");
   }
 
   return (
@@ -128,7 +128,7 @@ export function PatientsPage() {
       <Stack direction="row" align="end" wrap className="gap-3">
         <FilterField label="Search" className="w-[260px]">
           <Input
-            aria-label="Search patients"
+            aria-label="Search customers"
             placeholder="Search name or phone"
             value={register.q}
             onChange={(event) => register.setQuery({ q: event.target.value })}
@@ -171,16 +171,16 @@ export function PatientsPage() {
       </Stack>
       {list.isError ? (
         <Text className="text-13 font-bold text-rose" role="alert">
-          {problemMessage(list.error, "Could not load patients")}
+          {problemMessage(list.error, "Could not load customers")}
         </Text>
       ) : null}
       {list.isLoading || (list.isFetching && rows.length === 0) ? (
-        <LoadingState label="Loading patients" />
+        <LoadingState label="Loading customers" />
       ) : list.isError ? null : rows.length === 0 ? (
         <Stack gap={2}>
           <EmptyState
             compact
-            title={register.q.trim() ? "No patients match your search." : "No patients yet."}
+            title={register.q.trim() ? "No customers match your search." : "No customers yet."}
           />
           {register.q.replace(/\D/g, "").length === 10 ? (
             <Button variant="link" asChild>
@@ -196,7 +196,7 @@ export function PatientsPage() {
             <thead>
               <tr>
                 {[
-                  "Patient",
+                  "Customer",
                   "Phone",
                   "Orders",
                   "Lifetime",

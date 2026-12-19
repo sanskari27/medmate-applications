@@ -290,7 +290,9 @@ describe("PatientsPage", () => {
       );
     });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.change(screen.getByLabelText("Search patients"), { target: { value: "9886012345" } });
+    fireEvent.change(screen.getByLabelText("Search customers"), {
+      target: { value: "9886012345" },
+    });
     expect(await screen.findByRole("link", { name: "Find this phone in sales" })).toBeTruthy();
 
     cleanup();

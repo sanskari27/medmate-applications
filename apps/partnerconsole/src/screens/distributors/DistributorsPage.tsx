@@ -243,7 +243,7 @@ export function DistributorsPage() {
                     {distributor.paymentTerms || "—"}
                   </td>
                   <td
-                    className={`border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`}
+                    className={`border-t border-line px-3.5 py-3 font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`}
                   >
                     {inr(distributor.outstandingRupees)}
                   </td>

@@ -176,8 +176,9 @@ class ReportLoadTest {
                 12,
                 new BigDecimal("100.00")));
     PurchaseReturn purchaseReturn =
-        PurchaseReturn.create(pharmacyId, 1, purchase, totals, actor, NOW);
-    PurchaseReturn orphanReturn = PurchaseReturn.create(pharmacyId, 2, missing, totals, actor, NOW);
+        PurchaseReturn.create(pharmacyId, 1, purchase, totals, actor, NOW, "Damaged");
+    PurchaseReturn orphanReturn =
+        PurchaseReturn.create(pharmacyId, 2, missing, totals, actor, NOW, "Damaged");
     PurchaseReturnLine purchaseReturnLine =
         PurchaseReturnLine.create(
             pharmacyId, purchaseReturn.getId(), new StockRules.Asked(0, 4, 0));

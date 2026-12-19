@@ -143,7 +143,7 @@ export function BillingSettlement({
                   controlSize="sm"
                 />
               </Field>
-              <Field id="patient-name" label="Patient name">
+              <Field id="patient-name" label="Customer name">
                 <Input
                   id="patient-name"
                   value={patientName}

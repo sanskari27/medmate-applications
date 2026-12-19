@@ -418,6 +418,7 @@ DR100,B1,2027-06,2,0,10.50,18,12
     fireEvent.change(screen.getByLabelText("Return billed Crocin Advance"), {
       target: { value: "1" },
     });
+    fireEvent.change(screen.getByLabelText("Return reason"), { target: { value: "Damaged" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
     expect(await screen.findByText("Return refused")).toBeTruthy();
     cleanup();
@@ -447,6 +448,7 @@ DR100,B1,2027-06,2,0,10.50,18,12
     fireEvent.change(screen.getByLabelText("Return billed Crocin Advance"), {
       target: { value: "1" },
     });
+    fireEvent.change(screen.getByLabelText("Return reason"), { target: { value: "Damaged" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
     expect(await screen.findByRole("button", { name: "PUR-001" })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

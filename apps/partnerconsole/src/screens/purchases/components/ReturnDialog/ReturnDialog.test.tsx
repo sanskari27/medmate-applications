@@ -101,11 +101,41 @@ describe("ReturnDialog", () => {
       screen.getByText("Return is more than the quantity received or the stock on hand."),
     ).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Return billed Same batch"), { target: { value: "" } });
+    expect(
+      (screen.getByRole("button", { name: "Save return" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText("Return reason"), { target: { value: "Damaged" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(onReturn).toHaveBeenCalledWith([{ position: 0, qty: 2, freeQty: 1 }]);
+    expect(onReturn).toHaveBeenCalledWith({
+      reason: "Damaged",
+      lines: [{ position: 0, qty: 2, freeQty: 1 }],
+    });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("dialog").parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends a line preset when one is chosen", () => {
+    const onReturn = vi.fn();
+    render(
+      <ReturnDialog
+        document={document}
+        saving={false}
+        error={null}
+        onClose={vi.fn()}
+        onReturn={onReturn}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Return billed Crocin"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Return reason"), { target: { value: "Damaged" } });
+    fireEvent.change(screen.getByLabelText("Return reason Crocin"), {
+      target: { value: "Expired" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save return" }));
+    expect(onReturn).toHaveBeenCalledWith({
+      reason: "Damaged",
+      lines: [{ position: 0, qty: 1, freeQty: 0, reason: "Expired" }],
+    });
   });
 
   it("disables save while the return is posting", () => {

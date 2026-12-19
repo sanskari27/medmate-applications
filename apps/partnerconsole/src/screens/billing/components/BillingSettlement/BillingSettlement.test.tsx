@@ -27,7 +27,7 @@ function Harness({
   needsRx = false,
   chargeAllowed = true,
   ready = false,
-  chargeHint = "Enter the patient's name.",
+  chargeHint = "Enter the customer's name.",
   charging = false,
   error = null as string | null,
   change = 0,
@@ -116,7 +116,7 @@ describe("BillingSettlement", () => {
     expect(screen.getByText("No prescription on this bill")).toBeTruthy();
     expect((screen.getByRole("radio", { name: "Details" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Name required/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: " Ada " } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: " Ada " } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "98ab86012345999" } });
     expect(screen.getByText(/Ada/)).toBeTruthy();
     expect(
@@ -146,7 +146,7 @@ describe("BillingSettlement", () => {
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "60a.50" } });
     expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("60.50");
-    expect(screen.getByText("Enter the patient's name.")).toBeTruthy();
+    expect(screen.getByText("Enter the customer's name.")).toBeTruthy();
     expect(screen.getByText("-₹6.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
   });

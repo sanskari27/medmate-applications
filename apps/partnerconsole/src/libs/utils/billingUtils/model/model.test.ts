@@ -89,7 +89,7 @@ describe("chargeBlockReason", () => {
         ],
         patientName: "",
       }),
-    ).toBe("Enter the patient's name.");
+    ).toBe("Enter the customer's name.");
     expect(
       chargeBlockReason({
         ...empty,

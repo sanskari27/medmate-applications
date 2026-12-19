@@ -120,7 +120,8 @@ class StockFlowIT {
             post("/pharmacy/purchases/PUR-001/returns")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"lines\":[{\"position\":1,\"qty\":9,\"freeQty\":0}]}"))
+                .content(
+                    "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":9,\"freeQty\":0}]}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("Return is more than the quantity received"));
     assertThat(batchQty(owner, productId)).isEqualTo(3);

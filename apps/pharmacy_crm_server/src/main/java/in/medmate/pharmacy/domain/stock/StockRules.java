@@ -48,6 +48,10 @@ public final class StockRules {
   public static final String RACK_USED = "That rack already exists";
   public static final String PURCHASE_KIND = "purchase";
   public static final String RETURN_KIND = "purchase_return";
+  public static final String RETURN_REASON = "A return reason is required";
+  public static final String RETURN_LINE_REASON = "Return reason is not valid";
+  public static final Set<String> RETURN_LINE_REASONS =
+      Set.of("Expired", "Damaged", "Near expiry", "Excess stock", "Wrong item", "Other");
   public static final String SALE_KIND = "sale";
   public static final String SALE_RETURN_KIND = "sale_return";
   public static final int DEFAULT_REORDER = 20;
@@ -140,7 +144,11 @@ public final class StockRules {
       List<Line> lines,
       Bill bill) {}
 
-  public record Asked(int position, int qty, int freeQty) {}
+  public record Asked(int position, int qty, int freeQty, String reason) {
+    public Asked(int position, int qty, int freeQty) {
+      this(position, qty, freeQty, "");
+    }
+  }
 
   public record Source(
       int position,
@@ -196,6 +204,10 @@ public final class StockRules {
     return new PurchaseDraft(distributor, invoice, date, lines, charge(lines));
   }
 
+  public static String headerReason(Map<String, Object> body) {
+    return text(body == null ? null : body.get("reason"), 240, RETURN_REASON);
+  }
+
   public static List<Asked> requested(Map<String, Object> body) {
     Object raw = body == null ? null : body.get("lines");
     if (!(raw instanceof List<?> list)) {
@@ -222,7 +234,7 @@ public final class StockRules {
       if (!seen.add(position)) {
         throw new Invalid(RETURN_REPEAT);
       }
-      asked.add(new Asked(position, qty, free));
+      asked.add(new Asked(position, qty, free, lineReason(row.get("reason"))));
     }
     if (asked.isEmpty()) {
       throw new Invalid(RETURN_ONE);
@@ -865,6 +877,23 @@ public final class StockRules {
       throw new Invalid(QTY);
     }
     return qty;
+  }
+
+  private static String lineReason(Object value) {
+    if (value == null) {
+      return "";
+    }
+    if (!(value instanceof String raw)) {
+      throw new Invalid(RETURN_LINE_REASON);
+    }
+    String trimmed = raw.trim();
+    if (trimmed.isEmpty()) {
+      return "";
+    }
+    if (!RETURN_LINE_REASONS.contains(trimmed)) {
+      throw new Invalid(RETURN_LINE_REASON);
+    }
+    return trimmed;
   }
 
   private static String text(Object value, int max, String message) {

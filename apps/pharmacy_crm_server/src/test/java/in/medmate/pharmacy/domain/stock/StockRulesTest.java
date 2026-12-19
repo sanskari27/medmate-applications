@@ -583,6 +583,31 @@ class StockRulesTest {
         .containsExactly(new Asked(1, 0, 1));
     List<Asked> asked = StockRules.requested(Map.of("lines", List.of(ask(1, 0, 0), ask(1, 1, 1))));
     assertThat(asked).containsExactly(new Asked(1, 1, 1));
+    assertThatThrownBy(() -> StockRules.headerReason(null))
+        .hasMessage("A return reason is required");
+    assertThatThrownBy(() -> StockRules.headerReason(Map.of()))
+        .hasMessage("A return reason is required");
+    assertThatThrownBy(() -> StockRules.headerReason(Map.of("reason", 1)))
+        .hasMessage("A return reason is required");
+    assertThatThrownBy(() -> StockRules.headerReason(Map.of("reason", "x".repeat(241))))
+        .hasMessage("A return reason is required");
+    assertThat(StockRules.headerReason(Map.of("reason", "  Damaged  "))).isEqualTo("Damaged");
+    Map<String, Object> badReason = ask(1, 1, 0);
+    badReason.put("reason", "Nope");
+    assertThatThrownBy(() -> StockRules.requested(Map.of("lines", List.of(badReason))))
+        .hasMessage("Return reason is not valid");
+    Map<String, Object> typedReason = ask(1, 1, 0);
+    typedReason.put("reason", 1);
+    assertThatThrownBy(() -> StockRules.requested(Map.of("lines", List.of(typedReason))))
+        .hasMessage("Return reason is not valid");
+    Map<String, Object> blankReason = ask(1, 1, 0);
+    blankReason.put("reason", "  ");
+    assertThat(StockRules.requested(Map.of("lines", List.of(blankReason))))
+        .containsExactly(new Asked(1, 1, 0, ""));
+    Map<String, Object> lineReason = ask(1, 1, 0);
+    lineReason.put("reason", "Near expiry");
+    assertThat(StockRules.requested(Map.of("lines", List.of(lineReason))))
+        .containsExactly(new Asked(1, 1, 0, "Near expiry"));
     List<Source> sources =
         List.of(new Source(1, "DR", "B1", 2, 1, new BigDecimal("10.50"), 0, 2, List.of()));
     ReturnPlan plan =

@@ -28,6 +28,9 @@ public class PurchaseReturnLine {
   @Column(name = "free_qty", nullable = false)
   private int freeQty;
 
+  @Column(columnDefinition = "text")
+  private String reason;
+
   protected PurchaseReturnLine() {}
 
   public static PurchaseReturnLine create(UUID pharmacyId, UUID returnId, Asked asked) {
@@ -38,6 +41,7 @@ public class PurchaseReturnLine {
     row.position = asked.position();
     row.qty = asked.qty();
     row.freeQty = asked.freeQty();
+    row.reason = asked.reason();
     return row;
   }
 
@@ -55,5 +59,9 @@ public class PurchaseReturnLine {
 
   public int getFreeQty() {
     return freeQty;
+  }
+
+  public String getReason() {
+    return reason;
   }
 }

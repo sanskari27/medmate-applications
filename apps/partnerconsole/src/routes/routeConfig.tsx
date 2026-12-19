@@ -74,8 +74,8 @@ export const appRoutes: AppRoute[] = [
   },
   {
     path: "/patients",
-    label: "CRM - Patients",
-    title: "CRM - Patients",
+    label: "CRM - Customers",
+    title: "CRM - Customers",
     sub: "Customers and khata",
     icon: <IconCredit size={19} />,
     element: <PatientsPage />,

@@ -398,7 +398,7 @@ describe("AppRouter", () => {
       "Billing",
       "Online Orders",
       "Sales",
-      "CRM - Patients",
+      "CRM - Customers",
       "Hospital",
       "Hospitals",
       "Hospital Billing",
@@ -601,7 +601,7 @@ describe("AppRouter", () => {
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
-  it("shows CRM - Patients to staff who can read it", () => {
+  it("shows CRM - Customers to staff who can read it", () => {
     writeSession({
       ...session,
       account: { ...session.account, pharmacyRole: "staff", permissions: ["patients:read"] },
@@ -611,18 +611,18 @@ describe("AppRouter", () => {
     const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
     expect(names[1]).toBe("Counter");
-    expect(names[2]).toBe("CRM - Patients");
+    expect(names[2]).toBe("CRM - Customers");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
-  it("sends pharmacy staff without patients:read away from CRM - Patients", () => {
+  it("sends pharmacy staff without patients:read away from CRM - Customers", () => {
     writeSession({
       ...session,
       account: { ...session.account, pharmacyRole: "staff", permissions: ["patients:update"] },
     });
     renderAt("/patients");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "CRM - Patients" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "CRM - Customers" })).toBeNull();
   });
 
   it("sends pharmacy staff without sales:read away from Sales", () => {

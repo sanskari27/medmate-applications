@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canOpenPurchases, draftProblem, purchaseAccess, inr, inr2 } from "./model";
+import {
+  canOpenPurchases,
+  draftProblem,
+  lineReturnReason,
+  purchaseAccess,
+  inr,
+  inr2,
+} from "./model";
 
 describe("model", () => {
   it("exports its helpers", () => {
@@ -26,5 +33,11 @@ describe("model", () => {
         invoiceDate: "2026-01-15",
       }),
     ).toBe("Add at least one complete line with product, batch, quantity, and prices.");
+  });
+
+  it("keeps a line reason and skips a blank one", () => {
+    expect(lineReturnReason("Damaged", "Near expiry")).toBe("Near expiry");
+    expect(lineReturnReason("Damaged", "  ")).toBeUndefined();
+    expect(lineReturnReason("Damaged", undefined)).toBeUndefined();
   });
 });

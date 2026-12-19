@@ -450,7 +450,7 @@ export function chargeBlockReason(input: {
   if (!input.patientName.trim()) {
     return input.basis === "cost"
       ? "Choose a hospital for this bill."
-      : "Enter the patient's name.";
+      : "Enter the customer's name.";
   }
   if (!phoneReady(input.patientPhone)) return "Enter a 10-digit phone number.";
   let prescription = false;
