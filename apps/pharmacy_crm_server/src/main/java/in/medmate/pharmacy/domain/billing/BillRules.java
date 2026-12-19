@@ -433,10 +433,10 @@ public final class BillRules {
     return new Window(start, end);
   }
 
-  /** Blank keeps hospital bills off the main register. */
+  /** Blank lists every channel. */
   public static List<String> channels(String channel) {
     if (channel == null || channel.isBlank()) {
-      return List.of(COUNTER, ONLINE);
+      return List.of(COUNTER, ONLINE, HOSPITAL);
     }
     if (COUNTER.equals(channel) || ONLINE.equals(channel) || HOSPITAL.equals(channel)) {
       return List.of(channel);

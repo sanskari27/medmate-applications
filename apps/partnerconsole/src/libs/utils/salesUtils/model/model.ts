@@ -158,7 +158,7 @@ export function visibleBills(
   to: string,
 ) {
   return filterSales(rows, query).filter((row) => {
-    if (channel ? row.channel !== channel : row.channel === "hospital") return false;
+    if (channel && row.channel !== channel) return false;
     const day = row.soldAt.slice(0, 10);
     if (from && day < from) return false;
     if (to && day > to) return false;

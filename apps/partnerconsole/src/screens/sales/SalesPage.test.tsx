@@ -186,7 +186,7 @@ function billsFor(url: string) {
     ? []
     : filterSales(
         list.bills.filter((row) => {
-          if (channel ? row.channel !== channel : row.channel === "hospital") return false;
+          if (channel && row.channel !== channel) return false;
           if (tender && row.tender !== tender) return false;
           const collected = Number((row as SaleRow & { paid?: string }).paid ?? row.payable);
           const due = Number(row.payable);
@@ -264,6 +264,7 @@ describe("SalesPage", () => {
     expect(screen.getAllByText("Udhaar").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
+    expect(screen.getByRole("button", { name: "INV-H" })).toBeTruthy();
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
     fireEvent.click(invoices[0]!);
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
@@ -418,7 +419,7 @@ describe("SalesPage", () => {
     cleanup();
     salesMode = "ok";
     renderPage(["sales:read"]);
-    expect(await screen.findAllByRole("link", { name: "+91 98860 12345" })).toHaveLength(2);
+    expect(await screen.findAllByRole("link", { name: "+91 98860 12345" })).toHaveLength(3);
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByRole("combobox", { name: "Sale channel" }), {
       target: { value: "online" },
