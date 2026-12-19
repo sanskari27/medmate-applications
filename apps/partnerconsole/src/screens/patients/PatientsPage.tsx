@@ -93,7 +93,7 @@ export function PatientsPage() {
 
   return (
     <Stack gap={3}>
-      <Box className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
+      <Box className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
         <Stat label="Customers" value={String(summary?.named ?? 0)} hint="Named on a bill" />
         <Stat
           label="Lifetime sales"
@@ -287,12 +287,12 @@ export function PatientsPage() {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="text-xl leading-tight font-bold text-dark" title={value}>
+    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-5 shadow-sm">
+      <CardLine className="text-sm font-bold text-muted uppercase">{label}</CardLine>
+      <FitText className="mt-1 text-2xl leading-tight font-bold text-dark" title={value}>
         {value}
       </FitText>
-      <CardLine className="text-xs text-muted">{hint}</CardLine>
+      <CardLine className="mt-1 text-sm text-muted">{hint}</CardLine>
     </Box>
   );
 }

@@ -12,6 +12,7 @@ import {
   lineDiscountProblem,
   priceAfterOffer,
   round2,
+  phoneReady,
   sellableBatches,
   setLineDiscount,
   setPart,
@@ -24,7 +25,7 @@ import {
 } from "@/libs/utils/billingUtils/model";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { Tender } from "@/services/billing";
+import { readBillCustomer, type CounterCustomer, type Tender } from "@/services/billing";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -75,6 +76,10 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const cost = mode === "hospital";
   const hospitalRows = useAppSelector(selectHospitalRows);
   const [tender, setTender] = useState<Tender>("cash");
+  const [customer, setCustomer] = useState<CounterCustomer | null>(null);
+  const filledName = useRef<string | null>(null);
+  const nameRef = useRef(cart.patientName);
+  nameRef.current = cart.patientName;
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
   const [focusTick, setFocusTick] = useState(0);
   const scanRef = useRef<HTMLInputElement>(null);
@@ -108,15 +113,28 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     },
     cost ? "cost" : "mrp",
   );
-  const blockReason = chargeBlockReason({
-    lines: cart.lines,
-    products,
-    patientName: partyName,
-    patientPhone: partyPhone,
-    prescribedBy: cart.prescribedBy,
-    prescriptionNumber: cart.prescriptionNumber,
-    basis: cost ? "cost" : "mrp",
-  });
+  const onKhata =
+    cost || walkIn
+      ? 0
+      : tender === "udhaar"
+        ? totals.payable
+        : round2(Math.max(0, totals.payable - collectedAmount(cashReceived, totals.payable)));
+  const creditHint =
+    onKhata > 0 &&
+    customer &&
+    round2(Number(customer.outstanding) + onKhata) > round2(Number(customer.creditLimit))
+      ? "Udhaar is above the credit limit"
+      : null;
+  const blockReason =
+    chargeBlockReason({
+      lines: cart.lines,
+      products,
+      patientName: partyName,
+      patientPhone: partyPhone,
+      prescribedBy: cart.prescribedBy,
+      prescriptionNumber: cart.prescriptionNumber,
+      basis: cost ? "cost" : "mrp",
+    }) ?? creditHint;
   const settleHint = cost
     ? null
     : settleBlockReason({
@@ -129,6 +147,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     chargeAllowed &&
     !cart.posted &&
     settleHint == null &&
+    !creditHint &&
     chargeReady({
       lines: cart.lines,
       products,
@@ -138,6 +157,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       prescriptionNumber: cart.prescriptionNumber,
       basis: cost ? "cost" : "mrp",
     });
+
   const role = session?.account.pharmacyRole;
 
   function refuseLineDiscount(line: CartLine, type: CartLine["discountType"], value: number) {
@@ -269,6 +289,38 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   }, [dispatch, cost]);
 
   useEffect(() => {
+    if (cost || walkIn || !phoneReady(cart.patientPhone)) {
+      setCustomer(null);
+      return;
+    }
+    const phone = cart.patientPhone;
+    let cancelled = false;
+    setCustomer(null);
+    void readBillCustomer(phone)
+      .then((body) => {
+        if (cancelled) return;
+        setCustomer(body.customer);
+        if (body.customer.known && body.customer.name) {
+          if (!nameRef.current.trim() || nameRef.current === filledName.current) {
+            dispatch(patientSet({ name: body.customer.name, phone }));
+            filledName.current = body.customer.name;
+          }
+          return;
+        }
+        if (filledName.current && nameRef.current === filledName.current) {
+          dispatch(patientSet({ name: "", phone }));
+        }
+        filledName.current = null;
+      })
+      .catch(() => {
+        if (!cancelled) setCustomer(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [cart.patientPhone, cost, dispatch, walkIn]);
+
+  useEffect(() => {
     const ids = [...new Set(linesRef.current.map((line) => line.productId))].filter(
       (id) => !seen.current.has(id),
     );
@@ -316,6 +368,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     setDiscountFault(null);
     setCashReceived("");
     setTender("cash");
+    setCustomer(null);
+    filledName.current = null;
     setQtyDraft({});
   }, [saleEmpty]);
 
@@ -641,6 +695,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         hospitals={hospitalRows}
         hospitalId={hospitalId}
         onHospital={setHospitalId}
+        customer={cost || walkIn ? null : customer}
       />
       {cart.posted ? (
         <PostedInvoice

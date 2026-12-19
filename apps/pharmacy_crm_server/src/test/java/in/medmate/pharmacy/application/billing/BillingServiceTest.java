@@ -19,6 +19,7 @@ import in.medmate.pharmacy.application.billing.BillingService.BillBody;
 import in.medmate.pharmacy.application.billing.BillingService.OnlineSale;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
 import in.medmate.pharmacy.application.crm.PatientService;
+import in.medmate.pharmacy.application.crm.PatientService.CounterCustomer;
 import in.medmate.pharmacy.application.hospital.HospitalService;
 import in.medmate.pharmacy.application.hospital.HospitalService.Buyer;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
@@ -158,6 +159,19 @@ class BillingServiceTest {
   @AfterEach
   void clear() {
     CurrentPrincipal.clear();
+  }
+
+  @Test
+  void counterLookupReturnsTheKnownCustomerAndAZeroLimitWhenUnknown() {
+    owner();
+    when(patients.counterCustomer(pharmacyId, "9999999999"))
+        .thenReturn(new CounterCustomer(true, "9999999999", "Ada", "500.00", "60.00"));
+    when(patients.counterCustomer(pharmacyId, "9000000000"))
+        .thenReturn(new CounterCustomer(false, "9000000000", null, "0.00", "0.00"));
+    assertThat(service.customer("9999999999").customer().name()).isEqualTo("Ada");
+    assertThat(service.customer("9999999999").customer().creditLimit()).isEqualTo("500.00");
+    assertThat(service.customer("9000000000").customer().known()).isFalse();
+    assertStatus(() -> service.customer("999"), HttpStatus.BAD_REQUEST, BillRules.PHONE);
   }
 
   @Test
@@ -335,6 +349,7 @@ class BillingServiceTest {
         HttpStatus.FORBIDDEN,
         BillRules.CANNOT_READ);
     assertStatus(() -> service.get("INV-0001"), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
+    assertStatus(() -> service.customer("9999999999"), HttpStatus.FORBIDDEN, BillRules.CANNOT_READ);
     assertStatus(
         () -> service.refund("INV-0001", json("{}")),
         HttpStatus.FORBIDDEN,

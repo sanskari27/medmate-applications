@@ -1,0 +1,28 @@
+meta {
+  name: Lookup bill customer
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/bills/customer?phone=9999999999
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Counter lookup by 10-digit phone. known is false when this pharmacy has no patient on that phone. Money is a string at scale 2.
+}

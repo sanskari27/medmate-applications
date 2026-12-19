@@ -1219,6 +1219,10 @@ public final class BillRules {
     return raw;
   }
 
+  public static String customerPhone(String value) {
+    return phone(value);
+  }
+
   private static String phone(Object value) {
     if (!(value instanceof String raw) || !raw.trim().matches("[0-9]{10}")) {
       throw new Invalid(PHONE);
