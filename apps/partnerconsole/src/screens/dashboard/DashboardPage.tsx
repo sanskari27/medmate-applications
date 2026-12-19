@@ -14,7 +14,6 @@ import {
   margin,
   moneyNumber,
   percent,
-  type DashboardBucket,
   type DashboardRange,
   type DashboardSnapshot,
 } from "@/libs/utils/dashboardUtils/model";
@@ -171,20 +170,12 @@ export function DashboardPage() {
             }))}
           />
         </Panel>
-        <Panel title="Cash and udhaar" hint="Bill value by tender">
-          <SalesChart
-            kind="donut"
-            format={inr}
-            slices={tenderSlices(buckets)}
-            buckets={tenderBuckets(buckets)}
-          />
+        <Panel title="Payment modes" hint="Collections by mode, including udhaar, in this range">
+          <SalesChart kind="donut" format={inr} slices={collectionSlices(view)} buckets={[]} />
         </Panel>
       </Box>
 
-      <Box className="grid gap-2 xl:grid-cols-[1.2fr_1fr_1fr]">
-        <Panel title="Collections" hint="Payments and udhaar repayments in this range">
-          <SalesChart kind="donut" format={inr} slices={collectionSlices(view)} buckets={[]} />
-        </Panel>
+      <Box className="grid gap-2 xl:grid-cols-2">
         <Panel title="Expenses" hint="Largest categories in this range">
           {expenseLines.length === 0 ? (
             <Text className="text-13 text-muted">No expenses in this range</Text>
@@ -314,26 +305,8 @@ export function DashboardPage() {
   );
 }
 
-function tenderSlices(buckets: DashboardBucket[]) {
-  const cash = buckets.reduce((sum, bucket) => sum + moneyNumber(bucket.cash), 0);
-  const udhaar = buckets.reduce((sum, bucket) => sum + moneyNumber(bucket.udhaar), 0);
-  return [
-    { key: "cash", label: "Cash", color: "var(--color-gold)", amount: cash },
-    { key: "udhaar", label: "Udhaar", color: "var(--color-mid)", amount: udhaar },
-  ];
-}
-
-function tenderBuckets(buckets: DashboardBucket[]) {
-  return buckets.map((bucket) => ({
-    label: bucket.label,
-    cash: moneyNumber(bucket.cash),
-    credit: moneyNumber(bucket.udhaar),
-  }));
-}
-
 function collectionSlices(view: DashboardSnapshot) {
   const collected = view.window.collected;
-  if (!collected) return tenderSlices(view.window.buckets ?? []);
   return [
     { key: "cash", label: "Cash", color: "var(--color-gold)", amount: moneyNumber(collected.cash) },
     { key: "upi", label: "UPI", color: "var(--color-mid)", amount: moneyNumber(collected.upi) },
@@ -343,6 +316,12 @@ function collectionSlices(view: DashboardSnapshot) {
       label: "Other",
       color: "var(--color-olive)",
       amount: moneyNumber(collected.other),
+    },
+    {
+      key: "udhaar",
+      label: "Udhaar",
+      color: "var(--color-rose)",
+      amount: moneyNumber(collected.udhaar),
     },
   ];
 }

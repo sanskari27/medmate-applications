@@ -114,10 +114,11 @@ class DashboardHomeTest {
     assertThat(snapshot.window().profit().gross()).isEqualTo("102.00");
     assertThat(snapshot.window().profit().net()).isEqualTo("82.00");
     assertThat(snapshot.window().profit().margin()).isEqualTo("83.61");
-    assertThat(snapshot.window().collected().cash()).isEqualTo("12.00");
-    assertThat(snapshot.window().collected().upi()).isEqualTo("4.00");
+    assertThat(snapshot.window().collected().cash()).isEqualTo("124.00");
+    assertThat(snapshot.window().collected().upi()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().card()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().other()).isEqualTo("0.00");
+    assertThat(snapshot.window().collected().udhaar()).isEqualTo("0.00");
     assertThat(snapshot.window().expenseLines())
         .extracting(DashboardHome.ExpenseLine::category, DashboardHome.ExpenseLine::amount)
         .containsExactly(tuple("Rent", "15.00"), tuple("Utilities", "5.00"));
@@ -197,6 +198,7 @@ class DashboardHomeTest {
     assertThat(snapshot.today().udhaar()).isEqualTo("130.00");
     assertThat(snapshot.today().cash()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().cash()).isEqualTo("40.00");
+    assertThat(snapshot.window().collected().udhaar()).isEqualTo("130.00");
   }
 
   @Test
@@ -231,6 +233,8 @@ class DashboardHomeTest {
         DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
     assertThat(snapshot.today().cash()).isEqualTo("10.00");
     assertThat(snapshot.today().udhaar()).isEqualTo("20.00");
+    assertThat(snapshot.window().collected().cash()).isEqualTo("10.00");
+    assertThat(snapshot.window().collected().udhaar()).isEqualTo("20.00");
   }
 
   @Test
@@ -390,37 +394,35 @@ class DashboardHomeTest {
                     expense("2026-12-13", "Rent", "1.00")),
                 List.of(
                     new Repayment(
-                        "CR", "1", instant("2026-12-13"), TODAY, new BigDecimal("1.50"), "cheque")),
-                List.of(
-                    new Payment(
-                        "P",
-                        "Counter",
-                        instant("2026-12-13"),
-                        TODAY,
-                        new BigDecimal("2.00"),
-                        "UPI"),
-                    new Payment(
-                        "CARD",
-                        "Counter",
-                        instant("2026-12-13"),
-                        TODAY,
-                        new BigDecimal("3.00"),
-                        "card"),
-                    new Payment(
-                        "NONE",
-                        "Counter",
-                        instant("2026-12-13"),
-                        TODAY,
-                        new BigDecimal("0.50"),
-                        null),
-                    new Payment("SKIP", "Counter", instant("2026-12-13"), TODAY, null, "cash"),
-                    new Payment(
+                        "CR", "1", instant("2026-12-13"), TODAY, new BigDecimal("1.50"), "cheque"),
+                    new Repayment(
+                        "UPI", "1", instant("2026-12-13"), TODAY, new BigDecimal("2.00"), "UPI"),
+                    new Repayment(
+                        "CARD", "1", instant("2026-12-13"), TODAY, new BigDecimal("3.00"), "card"),
+                    new Repayment(
+                        "NONE", "1", instant("2026-12-13"), TODAY, new BigDecimal("0.50"), null),
+                    new Repayment(
                         "OLD",
-                        "Counter",
+                        "1",
                         instant("2026-01-01"),
                         LocalDate.of(2026, 1, 1),
                         new BigDecimal("99.00"),
                         "cash")),
+                List.of(
+                    new Payment(
+                        "PAY-OUT",
+                        "Counter",
+                        instant("2026-12-13"),
+                        TODAY,
+                        new BigDecimal("80.00"),
+                        "cash"),
+                    new Payment(
+                        "PAY-UPI",
+                        "Counter",
+                        instant("2026-12-13"),
+                        TODAY,
+                        new BigDecimal("40.00"),
+                        "upi")),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -435,6 +437,7 @@ class DashboardHomeTest {
     assertThat(lanes.window().collected().card()).isEqualTo("3.00");
     assertThat(lanes.window().collected().other()).isEqualTo("2.00");
     assertThat(lanes.window().collected().cash()).isEqualTo("0.00");
+    assertThat(lanes.window().collected().udhaar()).isEqualTo("0.00");
     assertThat(lanes.window().profit().margin()).isEqualTo("0.00");
   }
 
