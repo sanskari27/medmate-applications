@@ -20,7 +20,7 @@ describe("staff permission catalog", () => {
       "Billing",
       "Online Orders",
       "Sales",
-      "CRM · Customers",
+      "Customers",
       "Hospitals",
     ]);
     expect(PERMISSION_AREAS[1]?.modules.map((module) => module.module)).toEqual([

@@ -1,31 +1,31 @@
-import type { ReactNode } from "react";
 import {
   IconBox,
   IconCash,
   IconCredit,
   IconDashboard,
-  IconHistory,
-  IconReports,
   IconHelp,
-  IconTruck,
+  IconHistory,
   IconOffer,
   IconReceipt,
+  IconReports,
   IconSettings,
   IconStore,
   IconTag,
+  IconTruck,
   IconUser,
   IconUsers,
 } from "@/components/atoms/Icon";
+import type { NavEntry } from "@/components/organisms/shell";
 import { BillingPage } from "@/screens/billing";
 import { DashboardPage } from "@/screens/dashboard";
 import { DistributorsPage } from "@/screens/distributors";
 import { EmployeesPage } from "@/screens/employees";
 import { ExpensesPage } from "@/screens/expenses";
+import { HospitalsPage } from "@/screens/hospitals";
 import { InventoryPage } from "@/screens/inventory";
 import { InvoiceSettingsPage } from "@/screens/invoice-settings";
 import { OffersPage } from "@/screens/offers";
 import { OnlineOrdersPage } from "@/screens/online-orders";
-import { HospitalsPage } from "@/screens/hospitals";
 import { PatientsPage } from "@/screens/patients";
 import { ProfilePage } from "@/screens/profile";
 import { PurchasesPage } from "@/screens/purchases";
@@ -34,7 +34,7 @@ import { ReportsPage } from "@/screens/reports";
 import { SalesPage } from "@/screens/sales";
 import { SupportPage } from "@/screens/support";
 import { UsersPage } from "@/screens/users";
-import type { NavEntry } from "@/components/organisms/shell";
+import type { ReactNode } from "react";
 
 export type AppRoute = NavEntry & { element: ReactNode };
 
@@ -74,8 +74,8 @@ export const appRoutes: AppRoute[] = [
   },
   {
     path: "/patients",
-    label: "CRM - Customers",
-    title: "CRM - Customers",
+    label: "Customers",
+    title: "Customers",
     sub: "Customers and khata",
     icon: <IconCredit size={19} />,
     element: <PatientsPage />,

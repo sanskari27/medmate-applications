@@ -1,10 +1,10 @@
+import type { Session } from "@/libs/types";
+import { writeSession } from "@/services/storage";
+import { createAppStore } from "@/store";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { writeSession } from "@/services/storage";
-import type { Session } from "@/libs/types";
 import { AppRouter } from "./AppRouter";
 
 const session: Session = {
@@ -398,7 +398,7 @@ describe("AppRouter", () => {
       "Billing",
       "Online Orders",
       "Sales",
-      "CRM - Customers",
+      "Customers",
       "Hospital",
       "Hospitals",
       "Hospital Billing",
@@ -601,7 +601,7 @@ describe("AppRouter", () => {
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
-  it("shows CRM - Customers to staff who can read it", () => {
+  it("shows Customers to staff who can read it", () => {
     writeSession({
       ...session,
       account: { ...session.account, pharmacyRole: "staff", permissions: ["patients:read"] },
@@ -611,18 +611,18 @@ describe("AppRouter", () => {
     const names = navItemLabels(nav as HTMLElement);
     expect(names[0]).toBe("Dashboard");
     expect(names[1]).toBe("Counter");
-    expect(names[2]).toBe("CRM - Customers");
+    expect(names[2]).toBe("Customers");
     expect(screen.getByText("Counter")).toBeTruthy();
   });
 
-  it("sends pharmacy staff without patients:read away from CRM - Customers", () => {
+  it("sends pharmacy staff without patients:read away from Customers", () => {
     writeSession({
       ...session,
       account: { ...session.account, pharmacyRole: "staff", permissions: ["patients:update"] },
     });
     renderAt("/patients");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "CRM - Customers" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Customers" })).toBeNull();
   });
 
   it("sends pharmacy staff without sales:read away from Sales", () => {
