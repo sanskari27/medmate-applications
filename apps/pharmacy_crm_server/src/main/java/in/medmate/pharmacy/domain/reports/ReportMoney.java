@@ -216,6 +216,20 @@ public final class ReportMoney {
     return UDHAAR.equals(tender) || BillRules.HOSPITAL.equals(tender);
   }
 
+  public static BigDecimal collected(BigDecimal payable, BigDecimal paid, BigDecimal inclusive) {
+    if (payable == null || payable.signum() == 0 || inclusive == null) {
+      return ZERO;
+    }
+    BigDecimal take = paid == null ? payable : paid;
+    if (take.signum() <= 0) {
+      return ZERO;
+    }
+    if (take.compareTo(payable) >= 0) {
+      return money(inclusive);
+    }
+    return money(inclusive.multiply(take).divide(payable, 2, RoundingMode.HALF_UP));
+  }
+
   public static List<Open> udhaar(
       List<Charge> charges, Map<String, BigDecimal> repaid, LocalDate today) {
     return udhaar(charges, repaid, Map.of(), today);

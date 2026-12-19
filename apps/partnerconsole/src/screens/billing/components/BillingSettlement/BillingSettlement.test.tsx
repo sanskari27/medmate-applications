@@ -59,6 +59,7 @@ function Harness({
   const [discountValue, setDiscountValue] = useState(0);
   const [cash, setCash] = useState("");
   const [tender, setTender] = useState<Tender>("cash");
+  const [walkIn, setWalkIn] = useState(false);
   const onCharge = vi.fn();
   return (
     <BillingSettlement
@@ -94,6 +95,8 @@ function Harness({
       onCharge={onCharge}
       tender={tender}
       onTender={setTender}
+      walkIn={walkIn}
+      onWalkIn={setWalkIn}
       cost={cost}
       hospitals={[{ id: "h1", name: "City Hospital", phone: "9886012345" }]}
       hospitalId={hospitalId}
@@ -111,6 +114,7 @@ describe("BillingSettlement", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("No prescription on this bill")).toBeTruthy();
+    expect((screen.getByRole("radio", { name: "Details" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Name required/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: " Ada " } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "98ab86012345999" } });
@@ -127,6 +131,13 @@ describe("BillingSettlement", () => {
     expect(screen.queryByLabelText("Reference number")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect(screen.getByText("On the customer's khata. Settled later.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Walk In" }));
+    expect(screen.getByText("Walk - In · 9999999999")).toBeTruthy();
+    expect(screen.queryByLabelText("Phone")).toBeNull();
+    expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Walk-in bills must be paid in full.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Details" }));
+    expect(screen.getByLabelText("Phone")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
     expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "percent" } });

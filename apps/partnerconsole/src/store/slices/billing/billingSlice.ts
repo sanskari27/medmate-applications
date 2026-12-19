@@ -8,6 +8,7 @@ export type BillingState = {
   lines: CartLine[];
   patientName: string;
   patientPhone: string;
+  walkIn: boolean;
   prescribedBy: string;
   prescriptionNumber: string;
   discountType: DiscountKind;
@@ -21,6 +22,7 @@ export const initialBillingState: BillingState = {
   lines: [],
   patientName: "",
   patientPhone: "",
+  walkIn: false,
   prescribedBy: "",
   prescriptionNumber: "",
   discountType: "none",
@@ -41,6 +43,14 @@ const billingSlice = createSlice({
     patientSet(state, action: PayloadAction<{ name: string; phone: string }>) {
       state.patientName = action.payload.name;
       state.patientPhone = action.payload.phone;
+      state.walkIn = false;
+    },
+    walkInSet(state, action: PayloadAction<boolean>) {
+      state.walkIn = action.payload;
+      if (action.payload) {
+        state.patientName = "";
+        state.patientPhone = "";
+      }
     },
     prescriptionSet(state, action: PayloadAction<{ doctor: string; number: string }>) {
       state.prescribedBy = action.payload.doctor;
@@ -62,6 +72,7 @@ const billingSlice = createSlice({
       state.lines = [];
       state.patientName = "";
       state.patientPhone = "";
+      state.walkIn = false;
       state.prescribedBy = "";
       state.prescriptionNumber = "";
       state.discountType = "none";
@@ -76,6 +87,7 @@ const billingSlice = createSlice({
 export const {
   linesReplaced,
   patientSet,
+  walkInSet,
   prescriptionSet,
   discountSet,
   billPosted,

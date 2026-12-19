@@ -25,7 +25,8 @@ public final class SaleLines {
       int qty,
       int gst,
       BigDecimal inclusive,
-      BigDecimal frozenRate) {}
+      BigDecimal frozenRate,
+      BigDecimal collected) {}
 
   public record Totals(
       BigDecimal taxable,
@@ -46,7 +47,9 @@ public final class SaleLines {
       }
     }
     for (SaleReturn returned : books.saleReturns()) {
+      Bill bill = bill(books, returned.billId());
       if (returned.lines().isEmpty()) {
+        BigDecimal inclusive = returned.amount().negate();
         moves.add(
             new Move(
                 returned.on(),
@@ -58,13 +61,14 @@ public final class SaleLines {
                 "",
                 0,
                 0,
-                returned.amount().negate(),
-                null));
+                inclusive,
+                null,
+                collected(bill, inclusive)));
         continue;
       }
-      Bill bill = bill(books, returned.billId());
       for (ReturnLine line : returned.lines()) {
         Line sold = bill == null ? null : line(bill, line.billPosition());
+        BigDecimal inclusive = line.amount().negate();
         moves.add(
             new Move(
                 returned.on(),
@@ -76,8 +80,9 @@ public final class SaleLines {
                 sold == null ? "" : sold.name(),
                 -line.qty(),
                 sold == null ? 0 : sold.gst(),
-                line.amount().negate(),
-                sold == null ? null : sold.rate()));
+                inclusive,
+                sold == null ? null : sold.rate(),
+                collected(bill, inclusive)));
       }
     }
     return List.copyOf(moves);
@@ -126,7 +131,15 @@ public final class SaleLines {
         line.qty(),
         line.gst(),
         line.amount(),
-        line.rate());
+        line.rate(),
+        collected(bill, line.amount()));
+  }
+
+  private static BigDecimal collected(Bill bill, BigDecimal inclusive) {
+    if (bill == null) {
+      return inclusive;
+    }
+    return ReportMoney.collected(bill.payable(), bill.paid(), inclusive);
   }
 
   private static Bill bill(ReportBooks books, java.util.UUID id) {

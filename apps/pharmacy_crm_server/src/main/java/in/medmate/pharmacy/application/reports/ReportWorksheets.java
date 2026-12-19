@@ -201,11 +201,8 @@ public final class ReportWorksheets {
         continue;
       }
       units += move.qty();
-      if (ReportMoney.credit(move.tender())) {
-        credit = ReportMoney.money(credit.add(move.inclusive()));
-      } else {
-        cash = ReportMoney.money(cash.add(move.inclusive()));
-      }
+      cash = ReportMoney.money(cash.add(move.collected()));
+      credit = ReportMoney.money(credit.add(move.inclusive().subtract(move.collected())));
     }
     int bills = 0;
     for (Bill bill : books.bills()) {
@@ -449,8 +446,8 @@ public final class ReportWorksheets {
       }
     }
     for (SaleLines.Move move : SaleLines.moves(books)) {
-      if (inRange(move.day(), from, to) && !ReportMoney.credit(move.tender())) {
-        cashSales = ReportMoney.money(cashSales.add(move.inclusive()));
+      if (inRange(move.day(), from, to)) {
+        cashSales = ReportMoney.money(cashSales.add(move.collected()));
       }
     }
     int[] counts = new int[3];
@@ -1071,9 +1068,7 @@ public final class ReportWorksheets {
       Ledger ledger =
           ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, move.party()));
       ledger.billed = ReportMoney.money(ledger.billed.add(move.inclusive()));
-      if (!ReportMoney.credit(move.tender())) {
-        ledger.received = ReportMoney.money(ledger.received.add(move.inclusive()));
-      }
+      ledger.received = ReportMoney.money(ledger.received.add(move.collected()));
     }
     for (Bill bill : books.bills()) {
       if (inRange(bill.soldOn(), from, to)) {
@@ -1289,7 +1284,7 @@ public final class ReportWorksheets {
               : credit.returned();
       charges.add(
           new Charge(
-              bill.tender(),
+              credit == null ? bill.tender() : ReportMoney.UDHAAR,
               bill.phone(),
               bill.party(),
               bill.number(),

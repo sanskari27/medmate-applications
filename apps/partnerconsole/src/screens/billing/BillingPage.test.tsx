@@ -1084,4 +1084,45 @@ describe("BillingPage", () => {
     expect(posts.some((body) => body.includes('"tender":"udhaar"'))).toBe(true);
     expect(posts.some((body) => body.includes("City Hospital"))).toBe(true);
   });
+
+  it("bills a walk-in without a name and sends a partial cash remainder as paid", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Walk In" }));
+    expect((screen.getByRole("radio", { name: "Cash" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Details" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Walk In" }));
+    expect(screen.queryByLabelText("Phone")).toBeNull();
+    expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.getAllByText("Walk-in bills must be paid in full.").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
+    expect(postedBills.some((body) => body.includes('"patientName":"Walk - In"'))).toBe(true);
+    expect(postedBills.some((body) => body.includes('"patientPhone":"9999999999"'))).toBe(true);
+  });
+
+  it("posts a partial cash amount so the balance can go to udhaar", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
+    expect(postedBills.some((body) => body.includes('"paid":"10.00"'))).toBe(true);
+  });
 });

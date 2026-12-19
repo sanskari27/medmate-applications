@@ -215,6 +215,11 @@ public class BillingService {
                     active.titles(),
                     cap,
                     clock.month()));
+    BigDecimal paid =
+        check(
+            () ->
+                BillRules.collected(
+                    payload, priced.patientName(), priced.tender(), priced.payable()));
     return new BillBody(
         save(
             pharmacy,
@@ -225,6 +230,7 @@ public class BillingService {
             key,
             null,
             null,
+            paid,
             () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
   }
 
@@ -262,6 +268,7 @@ public class BillingService {
             key,
             null,
             hospitalId,
+            BigDecimal.ZERO.setScale(2),
             () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
   }
 
@@ -416,6 +423,7 @@ public class BillingService {
             null,
             null,
             null,
+            priced.payable(),
             () -> bills.findByPharmacyIdAndOrderId(pharmacy.getId(), sale.orderId())));
   }
 
@@ -581,6 +589,7 @@ public class BillingService {
       String idempotencyKey,
       String tenderReference,
       UUID hospitalId,
+      BigDecimal paid,
       Supplier<Optional<Bill>> raced) {
     int seq = allocate(pharmacy.getId());
     Bill bill =
@@ -593,7 +602,8 @@ public class BillingService {
             idempotencyKey,
             actorId,
             clock.instant(),
-            tenderReference);
+            tenderReference,
+            paid);
     if (hospitalId != null) {
       bill.assignHospital(hospitalId);
     }
@@ -660,6 +670,7 @@ public class BillingService {
           priced.prescribedBy(),
           priced.tender(),
           priced.payable(),
+          paid,
           units,
           bill.getSoldAt());
     } else {

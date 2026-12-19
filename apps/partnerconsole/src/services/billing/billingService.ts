@@ -12,6 +12,7 @@ export type BillPayload = {
   prescriptionNumber: string;
   tender: Tender;
   tenderReference?: string;
+  paid?: string;
   discount: BillDiscount;
   lines: {
     productId: string;

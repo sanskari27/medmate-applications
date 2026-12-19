@@ -7,6 +7,8 @@ import {
   billDiscountProblem,
   chargeBlockReason,
   chargeReady,
+  collectedAmount,
+  settleBlockReason,
   discountAmount,
   includedGst,
   lineDiscountProblem,
@@ -125,6 +127,18 @@ describe("chargeBlockReason", () => {
       }),
     ).toBe("This batch has no purchase rate. Choose another batch or set the rate first.");
     expect(chargeReady({ ...empty, lines: [] })).toBe(false);
+    expect(collectedAmount("", 30)).toBe(30);
+    expect(collectedAmount("10", 30)).toBe(10);
+    expect(collectedAmount("40", 30)).toBe(30);
+    expect(
+      settleBlockReason({ walkIn: true, tender: "udhaar", cashReceived: "", payable: 30 }),
+    ).toBe("Walk-in bills cannot go on udhaar.");
+    expect(
+      settleBlockReason({ walkIn: true, tender: "cash", cashReceived: "10", payable: 30 }),
+    ).toBe("Walk-in bills must be paid in full.");
+    expect(
+      settleBlockReason({ walkIn: false, tender: "cash", cashReceived: "10", payable: 30 }),
+    ).toBeNull();
     expect(
       chargeReady({
         ...empty,

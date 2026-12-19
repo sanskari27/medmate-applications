@@ -60,6 +60,9 @@ public class Bill {
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal payable;
 
+  @Column(nullable = false, precision = 14, scale = 2)
+  private BigDecimal paid;
+
   @Column(name = "extra_type", nullable = false, columnDefinition = "text")
   private String extraType;
 
@@ -100,6 +103,30 @@ public class Bill {
       UUID actorAccountId,
       Instant soldAt,
       String tenderReference) {
+    return create(
+        pharmacyId,
+        number,
+        channel,
+        orderId,
+        priced,
+        idempotencyKey,
+        actorAccountId,
+        soldAt,
+        tenderReference,
+        null);
+  }
+
+  public static Bill create(
+      UUID pharmacyId,
+      String number,
+      String channel,
+      UUID orderId,
+      Priced priced,
+      String idempotencyKey,
+      UUID actorAccountId,
+      Instant soldAt,
+      String tenderReference,
+      BigDecimal paid) {
     Bill row = new Bill();
     row.id = UUID.randomUUID();
     row.pharmacyId = pharmacyId;
@@ -117,6 +144,10 @@ public class Bill {
     row.discount = priced.discount();
     row.fee = priced.fee();
     row.payable = priced.payable();
+    row.paid =
+        paid != null
+            ? paid
+            : "udhaar".equals(priced.tender()) ? new BigDecimal("0.00") : priced.payable();
     row.extraType = priced.extraType();
     row.extraValue = priced.extraValue();
     row.idempotencyKey = idempotencyKey;
@@ -182,6 +213,10 @@ public class Bill {
 
   public BigDecimal getPayable() {
     return payable;
+  }
+
+  public BigDecimal getPaid() {
+    return paid;
   }
 
   public String getExtraType() {

@@ -407,6 +407,35 @@ export function phoneReady(phone: string): boolean {
   return /^[0-9]{10}$/.test(phone);
 }
 
+export const WALK_IN_NAME = "Walk - In";
+export const WALK_IN_PHONE = "9999999999";
+
+export function collectedAmount(cashReceived: string, payable: number): number {
+  if (cashReceived.trim() === "") return payable;
+  const received = Number(cashReceived);
+  if (!Number.isFinite(received) || received < 0) return 0;
+  return received > payable ? payable : round2(received);
+}
+
+export function settleBlockReason(input: {
+  walkIn: boolean;
+  tender: string;
+  cashReceived: string;
+  payable: number;
+}): string | null {
+  if (input.walkIn && input.tender === "udhaar") {
+    return "Walk-in bills cannot go on udhaar.";
+  }
+  if (
+    input.walkIn &&
+    input.tender !== "udhaar" &&
+    collectedAmount(input.cashReceived, input.payable) < input.payable
+  ) {
+    return "Walk-in bills must be paid in full.";
+  }
+  return null;
+}
+
 export function chargeBlockReason(input: {
   lines: CartLine[];
   products: InventoryProduct[];

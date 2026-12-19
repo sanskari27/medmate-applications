@@ -92,6 +92,28 @@ class ReportMoneyTest {
     assertThat(ReportMoney.credit("udhaar")).isTrue();
     assertThat(ReportMoney.credit("hospital")).isTrue();
     assertThat(ReportMoney.credit("cash")).isFalse();
+    assertThat(
+            ReportMoney.collected(
+                new BigDecimal("30.00"), new BigDecimal("10.00"), new BigDecimal("30.00")))
+        .isEqualByComparingTo("10.00");
+    assertThat(ReportMoney.collected(null, new BigDecimal("10.00"), new BigDecimal("30.00")))
+        .isEqualByComparingTo("0.00");
+    assertThat(
+            ReportMoney.collected(
+                new BigDecimal("0.00"), new BigDecimal("10.00"), new BigDecimal("30.00")))
+        .isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.collected(new BigDecimal("30.00"), new BigDecimal("10.00"), null))
+        .isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.collected(new BigDecimal("30.00"), null, new BigDecimal("30.00")))
+        .isEqualByComparingTo("30.00");
+    assertThat(
+            ReportMoney.collected(
+                new BigDecimal("30.00"), new BigDecimal("0.00"), new BigDecimal("30.00")))
+        .isEqualByComparingTo("0.00");
+    assertThat(
+            ReportMoney.collected(
+                new BigDecimal("30.00"), new BigDecimal("30.00"), new BigDecimal("30.00")))
+        .isEqualByComparingTo("30.00");
     List<Open> hospitalTender =
         ReportMoney.udhaar(
             List.of(

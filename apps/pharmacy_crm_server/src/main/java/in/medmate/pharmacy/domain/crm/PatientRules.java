@@ -172,6 +172,7 @@ public final class PatientRules {
     return name != null
         && !name.isBlank()
         && !"Walk-in".equals(name)
+        && !"Walk - In".equals(name)
         && !"Kiosk (self-order)".equals(name);
   }
 
@@ -186,10 +187,18 @@ public final class PatientRules {
   }
 
   public static Split split(String tender, BigDecimal payable) {
-    if ("udhaar".equals(tender)) {
-      return new Split(ZERO, payable);
+    return split(tender, payable, "udhaar".equals(tender) ? ZERO : payable);
+  }
+
+  public static Split split(String tender, BigDecimal payable, BigDecimal paid) {
+    BigDecimal collected = paid == null ? ("udhaar".equals(tender) ? ZERO : payable) : paid;
+    if (collected.signum() < 0) {
+      collected = ZERO;
     }
-    return new Split(payable, ZERO);
+    if (collected.compareTo(payable) > 0) {
+      collected = payable;
+    }
+    return new Split(collected, payable.subtract(collected));
   }
 
   public static boolean prescribed(String prescribedBy) {
