@@ -40,6 +40,7 @@ const list = {
       patientName: "Ada",
       patientPhone: "9886012345",
       tender: "cash",
+      paid: "72.00",
       channel: "counter",
       soldAt: "2026-11-12T05:00:00Z",
       items: 2,
@@ -51,6 +52,7 @@ const list = {
       patientName: "Bea",
       patientPhone: "",
       tender: "udhaar",
+      paid: "0.00",
       channel: "online",
       soldAt: "2026-11-12T06:00:00Z",
       payable: "10.00",
@@ -73,6 +75,7 @@ const list = {
       patientName: "City Hospital",
       patientPhone: "9886012345",
       tender: "udhaar",
+      paid: "8.00",
       channel: "hospital",
       soldAt: "2026-11-12T08:00:00Z",
       items: 1,
@@ -156,12 +159,21 @@ function billsFor(url: string) {
   const q = params.get("q") ?? "";
   const searching = q === "nobody" || url.includes("from=2026-01-01");
   const channel = params.get("channel");
+  const tender = params.get("tender");
+  const paid = params.get("paid");
   const bills = searching
     ? []
     : filterSales(
-        list.bills.filter((row) =>
-          channel ? row.channel === channel : row.channel !== "hospital",
-        ) as SaleRow[],
+        list.bills.filter((row) => {
+          if (channel ? row.channel !== channel : row.channel === "hospital") return false;
+          if (tender && row.tender !== tender) return false;
+          const collected = Number((row as SaleRow & { paid?: string }).paid ?? row.payable);
+          const due = Number(row.payable);
+          if (paid === "paid" && collected < due) return false;
+          if (paid === "unpaid" && collected > 0) return false;
+          if (paid === "partial" && !(collected > 0 && collected < due)) return false;
+          return true;
+        }) as SaleRow[],
         q,
       );
   return {
@@ -227,7 +239,7 @@ describe("SalesPage", () => {
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText(/Returns this month/)).toBeTruthy();
     expect(screen.getByText(/Net this month/)).toBeTruthy();
-    expect(screen.getByText("Udhaar")).toBeTruthy();
+    expect(screen.getAllByText("Udhaar").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
     const invoices = screen.getAllByRole("button", { name: "INV-0001" });
@@ -244,6 +256,7 @@ describe("SalesPage", () => {
     expect(screen.getByLabelText("To")).toHaveProperty("value", "2025-05-13");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
+    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
@@ -295,6 +308,42 @@ describe("SalesPage", () => {
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText("₹48.00")).toBeTruthy();
+  });
+
+  it("asks the server for the chosen period, payment type, and payment status", async () => {
+    renderPage(["sales:read"]);
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "1");
+    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "custom" } });
+    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
+    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "2" } });
+    const today = kolkataDay();
+    await waitFor(() => {
+      expect(
+        requested.some(
+          (url) => url.includes("from=") && url.includes(`to=${today}`) && url.includes("size=25"),
+        ),
+      ).toBe(true);
+    });
+    fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "cash" } });
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("tender=cash"))).toBe(true);
+    });
+    expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "INV-0002" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "paid" } });
+    expect(screen.getByLabelText("Payment status")).toHaveProperty("value", "paid");
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "partial" } });
+    expect(screen.getByLabelText("Payment status")).toHaveProperty("value", "partial");
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "unpaid" } });
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("paid=unpaid"))).toBe(true);
+    });
+    expect(await screen.findByRole("button", { name: "INV-0002" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "INV-0001" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "" } });
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
   });
 
   it("filters the loaded bills by channel", async () => {

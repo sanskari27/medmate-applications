@@ -120,6 +120,34 @@ export function payLabel(mode: string | null | undefined) {
   return "—";
 }
 
+export const SALE_TENDERS = ["cash", "udhaar", "card", "upi", "cod"] as const;
+
+export const SALE_PERIODS = [
+  { key: "1", label: "1 day" },
+  { key: "2", label: "2 days" },
+  { key: "3", label: "3 days" },
+  { key: "7", label: "7 days" },
+  { key: "30", label: "30 days" },
+  { key: "custom", label: "Custom" },
+] as const;
+
+export function shiftDay(day: string, delta: number) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
+}
+
+export function salePeriodRange(days: number, today: string) {
+  return { from: shiftDay(today, 1 - days), to: today };
+}
+
+export function salePeriod(from: string, to: string, today: string) {
+  for (const days of [1, 2, 3, 7, 30]) {
+    const range = salePeriodRange(days, today);
+    if (range.from === from && range.to === to) return String(days);
+  }
+  return "custom";
+}
+
 export function visibleBills(
   rows: SaleRow[],
   query: string,

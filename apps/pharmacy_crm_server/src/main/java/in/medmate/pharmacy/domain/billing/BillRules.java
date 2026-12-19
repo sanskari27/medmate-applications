@@ -66,6 +66,7 @@ public final class BillRules {
   public static final String RANGE = "The date range is not valid.";
   public static final String CHANNEL = "Channel is not valid";
   public static final String QUERY = "Search is too long";
+  public static final String SETTLEMENT = "Payment status is not valid";
   public static final int PAGE_SIZE = 25;
   public static final int PAGE_CAP = 50;
 
@@ -441,6 +442,28 @@ public final class BillRules {
       return List.of(channel);
     }
     throw new Invalid(CHANNEL);
+  }
+
+  /** Blank keeps every payment type. */
+  public static String tenderFilter(String tender) {
+    if (tender == null || tender.isBlank()) {
+      return null;
+    }
+    if (COUNTER_TENDERS.contains(tender)) {
+      return tender;
+    }
+    throw new Invalid(TENDER);
+  }
+
+  /** Blank keeps paid, unpaid, and partial bills. */
+  public static String settlement(String paid) {
+    if (paid == null || paid.isBlank()) {
+      return null;
+    }
+    if ("paid".equals(paid) || "unpaid".equals(paid) || "partial".equals(paid)) {
+      return paid;
+    }
+    throw new Invalid(SETTLEMENT);
   }
 
   public static String needle(String q) {

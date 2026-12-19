@@ -178,6 +178,31 @@ class BillingFlowIT {
                 .header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isBadRequest());
     mvc.perform(
+            get("/pharmacy/bills")
+                .param("tender", "cash")
+                .param("paid", "paid")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(2));
+    mvc.perform(
+            get("/pharmacy/bills").param("tender", "upi").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("paid", "unpaid")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(0));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("tender", "cheque")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            get("/pharmacy/bills").param("paid", "owing").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
             post("/pharmacy/bills/INV-0001/returns")
                 .header(HttpHeaders.AUTHORIZATION, bearer)
                 .contentType(MediaType.APPLICATION_JSON)

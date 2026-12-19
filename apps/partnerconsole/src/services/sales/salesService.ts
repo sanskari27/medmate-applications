@@ -8,6 +8,8 @@ export type SaleQuery = {
   from?: string;
   to?: string;
   channel?: string;
+  tender?: string;
+  paid?: string;
 };
 
 export function listSales(query: SaleQuery) {
@@ -19,6 +21,8 @@ export function listSales(query: SaleQuery) {
       from: query.from,
       to: query.to,
       channel: query.channel,
+      tender: query.tender,
+      paid: query.paid,
     }),
   );
 }

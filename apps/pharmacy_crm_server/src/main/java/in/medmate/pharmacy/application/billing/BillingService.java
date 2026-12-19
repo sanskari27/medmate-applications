@@ -95,16 +95,26 @@ public class BillingService {
   }
 
   @Transactional(readOnly = true)
-  public BillList list(String page, String size, String q, String from, String to, String channel) {
+  public BillList list(
+      String page,
+      String size,
+      String q,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String paid) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
     BillRules.PageQuery query = check(() -> BillRules.page(page, size));
     BillRules.Dates dates = check(() -> BillRules.dates(from, to));
     List<String> channels = check(() -> BillRules.channels(channel));
+    String tenderFilter = check(() -> BillRules.tenderFilter(tender));
+    String settlement = check(() -> BillRules.settlement(paid));
     String pattern = check(() -> BillRules.like(q));
     List<String> tenderHits = BillRules.tenderHits(q);
     BillRules.Window window = BillRules.window(dates, clock.zone());
-    Bound bound = bind(channels, window, pattern, tenderHits);
+    Bound bound = bind(channels, window, pattern, tenderHits, tenderFilter, settlement);
     // shortcut: offset paging, switch to a cursor if a shop walks far past the first pages.
     long offset = (long) (query.page() - 1) * query.size();
     List<Paper> papers = readPapers(loadPapers(pharmacyId, bound, query.size(), offset));
@@ -851,6 +861,10 @@ public class BillingService {
             bound.needle(),
             bound.tenderHit(),
             bound.tenders(),
+            bound.tenderOpen(),
+            bound.tender(),
+            bound.paidOpen(),
+            bound.paidStatus(),
             limit,
             offset);
     return rows == null ? List.of() : rows;
@@ -867,11 +881,20 @@ public class BillingService {
         bound.textOpen(),
         bound.needle(),
         bound.tenderHit(),
-        bound.tenders());
+        bound.tenders(),
+        bound.tenderOpen(),
+        bound.tender(),
+        bound.paidOpen(),
+        bound.paidStatus());
   }
 
   private static Bound bind(
-      List<String> channels, BillRules.Window window, String pattern, List<String> tenderHits) {
+      List<String> channels,
+      BillRules.Window window,
+      String pattern,
+      List<String> tenderHits,
+      String tender,
+      String paid) {
     Instant open = Instant.EPOCH;
     return new Bound(
         channels,
@@ -882,7 +905,11 @@ public class BillingService {
         pattern == null ? 1 : 0,
         pattern == null ? "%" : pattern,
         tenderHits.isEmpty() ? 0 : 1,
-        tenderHits.isEmpty() ? List.of("") : tenderHits);
+        tenderHits.isEmpty() ? List.of("") : tenderHits,
+        tender == null ? 1 : 0,
+        tender == null ? "" : tender,
+        paid == null ? 1 : 0,
+        paid == null ? "" : paid);
   }
 
   private static List<Paper> readPapers(List<Object[]> rows) {
@@ -924,7 +951,11 @@ public class BillingService {
       int textOpen,
       String needle,
       int tenderHit,
-      List<String> tenders) {}
+      List<String> tenders,
+      int tenderOpen,
+      String tender,
+      int paidOpen,
+      String paidStatus) {}
 
   private record Paper(String kind, UUID id) {}
 
