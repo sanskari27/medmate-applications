@@ -246,9 +246,7 @@ describe("InventoryPage", () => {
     fireEvent.change(screen.getByLabelText("Search inventory"), {
       target: { value: "extra" },
     });
-    expect((await screen.findByText("Crocin Advance")).className).toContain(
-      "whitespace-normal",
-    );
+    expect((await screen.findByText("Crocin Advance")).className).toContain("whitespace-normal");
     await waitFor(() => {
       expect(screen.queryByText("Bulk Drops")).toBeNull();
     });
