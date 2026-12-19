@@ -195,6 +195,9 @@ class ReportWorksheetsTest {
 
     ReportBooks hospital = hospitalCredit();
     assertThat(ReportWorksheets.udhaarOutstanding(hospital, TODAY)).isEqualByComparingTo("110.00");
+    assertThat(ReportWorksheets.patientOutstanding(hospital, TODAY)).isEqualByComparingTo("0.00");
+    assertThat(ReportWorksheets.hospitalOutstanding(hospital, TODAY))
+        .isEqualByComparingTo("110.00");
     View hospitalAgeing = build("receivable-ageing", hospital);
     assertThat(hospitalAgeing.rows()).hasSize(1);
     assertThat(hospitalAgeing.rows().get(0))
@@ -865,17 +868,21 @@ class ReportWorksheetsTest {
   }
 
   private static ReportBooks hospitalCredit() {
+    UUID hospitalId = UUID.fromString("00000000-0000-0000-0000-0000000000c8");
     return new ReportBooks(
         List.of(
-            bill(
+            new ReportBooks.Bill(
                 BILL_H,
                 "INV-H",
                 "City Hospital",
                 "9886098765",
                 "hospital",
-                "2026-11-01",
-                "200.00",
-                line(0, "med-a", "Crocin", 1, 0, 18, "200.00", "50.00"))),
+                hospitalId,
+                "udhaar",
+                at("2026-11-01"),
+                LocalDate.parse("2026-11-01"),
+                new BigDecimal("200.00"),
+                List.of(line(0, "med-a", "Crocin", 1, 0, 18, "200.00", "50.00")))),
         List.of(
             new ReportBooks.SaleReturn(
                 BILL_H,
@@ -902,19 +909,21 @@ class ReportWorksheetsTest {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
         List.of(
-            new ReportBooks.Repayment(
+            new ReportBooks.HospitalReceipt(
+                hospitalId,
                 "HR-001",
+                "City Hospital",
                 "9886098765",
                 at("2026-11-10"),
                 LocalDate.parse("2026-11-10"),
                 new BigDecimal("50.00"),
-                "cash")),
-        List.of(),
-        List.of(),
-        List.of(),
-        List.of(),
-        List.of());
+                "cash")));
   }
 
   private static ReportBooks books() {

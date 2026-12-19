@@ -97,6 +97,7 @@ class DashboardHomeTest {
     assertThat(snapshot.stock().low()).isEqualTo(1);
     assertThat(snapshot.stock().out()).isEqualTo(2);
     assertThat(snapshot.dues().patients()).isEqualTo("30.00");
+    assertThat(snapshot.dues().hospitals()).isEqualTo("0.00");
     assertThat(snapshot.dues().distributors()).isEqualTo(50);
     assertThat(snapshot.today().sales().inclusive()).isEqualTo("112.00");
     assertThat(snapshot.today().sales().taxable()).isEqualTo("100.00");
@@ -146,38 +147,54 @@ class DashboardHomeTest {
 
   @Test
   void hospitalCreditCountsOnDuesAndCollections() {
+    UUID hospitalId = UUID.fromString("00000000-0000-0000-0000-0000000000c9");
     ReportBooks books =
         new ReportBooks(
             List.of(
-                bill(
+                new Bill(
+                    UUID.randomUUID(),
                     "INV-H",
                     "City Hospital",
                     "9886098765",
                     "hospital",
+                    hospitalId,
+                    "udhaar",
+                    instant("2026-12-13"),
+                    TODAY,
+                    new BigDecimal("100.00"),
+                    List.of(line(1, 0, "100.00", null))),
+                bill(
+                    "INV-U",
+                    "Beena",
+                    "9886002222",
+                    "udhaar",
                     "2026-12-13",
-                    "100.00",
-                    line(1, 0, "100.00", null))),
+                    "30.00",
+                    line(1, 0, "30.00", null))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
             List.of(),
             List.of(),
             List.of(),
             List.of(),
             List.of(
-                new Repayment(
+                new HospitalReceipt(
+                    hospitalId,
                     "HR-001",
+                    "City Hospital",
                     "9886098765",
                     instant("2026-12-13"),
                     TODAY,
                     new BigDecimal("40.00"),
-                    "cash")),
-            List.of(),
-            List.of(),
-            List.of(),
-            List.of(),
-            List.of());
+                    "cash")));
     DashboardHome.Snapshot snapshot =
         DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
-    assertThat(snapshot.dues().patients()).isEqualTo("60.00");
-    assertThat(snapshot.today().udhaar()).isEqualTo("100.00");
+    assertThat(snapshot.dues().patients()).isEqualTo("30.00");
+    assertThat(snapshot.dues().hospitals()).isEqualTo("60.00");
+    assertThat(snapshot.today().udhaar()).isEqualTo("130.00");
     assertThat(snapshot.today().cash()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().cash()).isEqualTo("40.00");
   }

@@ -91,7 +91,7 @@ export type DashboardSnapshot = {
     expenseLines?: DashboardExpenseLine[];
   };
   month?: { netSales: string; purchases: string; expenses: string };
-  dues: { patients: string; distributors: number };
+  dues: { patients: string; hospitals: string; distributors: number };
   stock: { low: number; out: number; expiring: number; expired: number };
   recent?: DashboardBill[];
   topSellers?: DashboardSeller[];

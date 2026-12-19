@@ -280,8 +280,9 @@ export function DashboardPage() {
           </Box>
         </Panel>
         <Panel title="Dues" hint="Still owed, not limited to this range">
-          <Box className="grid gap-3 sm:grid-cols-2">
+          <Box className="grid gap-3 sm:grid-cols-3">
             <Mini label="Customer dues" value={inr(view.dues.patients)} />
+            <Mini label="Hospital dues" value={inr(view.dues.hospitals)} />
             <Mini label="Distributor dues" value={inr(view.dues.distributors)} />
           </Box>
         </Panel>

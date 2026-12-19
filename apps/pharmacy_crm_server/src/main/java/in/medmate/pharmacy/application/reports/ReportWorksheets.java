@@ -13,6 +13,7 @@ import in.medmate.pharmacy.application.reports.ReportBooks.Repayment;
 import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
 import in.medmate.pharmacy.application.reports.ReportSheet.Column;
 import in.medmate.pharmacy.application.reports.SaleLines.Totals;
+import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.offers.OfferWinner;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Charge;
@@ -26,10 +27,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -1255,11 +1258,45 @@ public final class ReportWorksheets {
   }
 
   public static BigDecimal udhaarOutstanding(ReportBooks books, LocalDate today) {
+    return sumOpen(open(books, today));
+  }
+
+  public static BigDecimal patientOutstanding(ReportBooks books, LocalDate today) {
+    return sumMatching(open(books, today), hospitalNumbers(books), false);
+  }
+
+  public static BigDecimal hospitalOutstanding(ReportBooks books, LocalDate today) {
+    return sumMatching(open(books, today), hospitalNumbers(books), true);
+  }
+
+  private static BigDecimal sumOpen(List<Open> bills) {
     BigDecimal total = ReportMoney.ZERO;
-    for (Open bill : open(books, today)) {
+    for (Open bill : bills) {
       total = ReportMoney.money(total.add(bill.outstanding()));
     }
     return total;
+  }
+
+  private static BigDecimal sumMatching(
+      List<Open> bills, Set<String> hospitalBills, boolean hospitals) {
+    BigDecimal total = ReportMoney.ZERO;
+    for (Open bill : bills) {
+      if (hospitalBills.contains(bill.number()) != hospitals) {
+        continue;
+      }
+      total = ReportMoney.money(total.add(bill.outstanding()));
+    }
+    return total;
+  }
+
+  private static Set<String> hospitalNumbers(ReportBooks books) {
+    Set<String> numbers = new HashSet<>();
+    for (Bill bill : books.bills()) {
+      if (BillRules.HOSPITAL.equals(bill.channel())) {
+        numbers.add(bill.number());
+      }
+    }
+    return numbers;
   }
 
   private static List<Open> open(ReportBooks books, LocalDate today) {
