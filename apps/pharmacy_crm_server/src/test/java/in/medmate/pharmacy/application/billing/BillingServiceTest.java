@@ -257,7 +257,7 @@ class BillingServiceTest {
     assertThat(saved.getValue().getHospitalId()).isEqualTo(hospitalId);
     verify(hospitals).recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("18.00")));
     verify(patients, never())
-        .recordSale(any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
+        .recordSale(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
 
     when(bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, "hosp-1"))
         .thenReturn(Optional.of(saved.getValue()));

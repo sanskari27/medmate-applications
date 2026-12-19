@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.reports;
 
+import in.medmate.pharmacy.domain.reports.ReportMoney;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,7 +31,35 @@ public record ReportBooks(
       Instant soldAt,
       LocalDate soldOn,
       BigDecimal payable,
-      List<Line> lines) {}
+      BigDecimal paid,
+      List<Line> lines) {
+    public Bill(
+        UUID id,
+        String number,
+        String party,
+        String phone,
+        String channel,
+        UUID hospitalId,
+        String tender,
+        Instant soldAt,
+        LocalDate soldOn,
+        BigDecimal payable,
+        List<Line> lines) {
+      this(
+          id,
+          number,
+          party,
+          phone,
+          channel,
+          hospitalId,
+          tender,
+          soldAt,
+          soldOn,
+          payable,
+          ReportMoney.credit(tender) ? ReportMoney.ZERO : payable,
+          lines);
+    }
+  }
 
   public record Line(
       int position,

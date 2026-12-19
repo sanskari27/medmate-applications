@@ -45,4 +45,6 @@ assert {
 docs {
   A retry with the same Idempotency-Key returns this bill and does not sell the batch again.
   Tender is cash, udhaar, card, upi, or cod. Money is a string at scale 2.
+  Optional paid is the amount collected. On cash, card, or upi the unpaid remainder goes to that phone's udhaar.
+  Walk-in and Walk - In cannot use udhaar and must pay the bill in full.
 }

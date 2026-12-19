@@ -29,6 +29,7 @@ class PatientRulesTest {
     assertThat(PatientRules.included(null)).isFalse();
     assertThat(PatientRules.included("  ")).isFalse();
     assertThat(PatientRules.included("Walk-in")).isFalse();
+    assertThat(PatientRules.included("Walk - In")).isFalse();
     assertThat(PatientRules.included("Kiosk (self-order)")).isFalse();
     assertThat(PatientRules.included("walk-in")).isTrue();
     assertThat(PatientRules.included("Online customer")).isTrue();
@@ -59,6 +60,16 @@ class PatientRulesTest {
     assertThat(PatientRules.split("udhaar", money("40.00")).udhaar()).isEqualByComparingTo("40.00");
     assertThat(PatientRules.split("cash", money("40.00")).paid()).isEqualByComparingTo("40.00");
     assertThat(PatientRules.split("card", money("15.00")).udhaar()).isEqualByComparingTo("0.00");
+    assertThat(PatientRules.split("cash", money("40.00"), money("10.00")).paid())
+        .isEqualByComparingTo("10.00");
+    assertThat(PatientRules.split("cash", money("40.00"), money("10.00")).udhaar())
+        .isEqualByComparingTo("30.00");
+    assertThat(PatientRules.split("cash", money("40.00"), money("-1.00")).paid())
+        .isEqualByComparingTo("0.00");
+    assertThat(PatientRules.split("cash", money("40.00"), money("50.00")).paid())
+        .isEqualByComparingTo("40.00");
+    assertThat(PatientRules.split("cash", money("40.00"), null).paid())
+        .isEqualByComparingTo("40.00");
     assertThat(PatientRules.prescribed(null)).isFalse();
     assertThat(PatientRules.prescribed("  ")).isFalse();
     assertThat(PatientRules.prescribed("Dr Shah")).isTrue();

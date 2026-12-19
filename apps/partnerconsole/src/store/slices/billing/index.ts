@@ -6,6 +6,7 @@ export {
   initialBillingState,
   linesReplaced,
   patientSet,
+  walkInSet,
   prescriptionSet,
   saleCleared,
 } from "./billingSlice";

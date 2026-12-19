@@ -39,6 +39,8 @@ export function BillingSettlement({
   chargeHint,
   charging,
   error,
+  walkIn = false,
+  onWalkIn,
   onPatient,
   onPrescription,
   onDiscountType,
@@ -70,6 +72,8 @@ export function BillingSettlement({
   chargeHint: string | null;
   charging: boolean;
   error: string | null;
+  walkIn?: boolean;
+  onWalkIn?: (walkIn: boolean) => void;
   onPatient: (name: string, phone: string) => void;
   onPrescription: (doctor: string, number: string) => void;
   onDiscountType: (type: DiscountKind) => void;
@@ -90,6 +94,22 @@ export function BillingSettlement({
           <Heading level={3} className="sm:col-span-2 text-sm font-extrabold text-mid">
             {cost ? "Hospital" : "Customer"}
           </Heading>
+          {cost ? null : (
+            <Stack direction="row" gap={1} className="rounded-sm bg-canvas p-1 sm:col-span-2">
+              <PayOption
+                name="party"
+                label="Walk In"
+                selected={walkIn}
+                onSelect={() => onWalkIn?.(true)}
+              />
+              <PayOption
+                name="party"
+                label="Details"
+                selected={!walkIn}
+                onSelect={() => onWalkIn?.(false)}
+              />
+            </Stack>
+          )}
           {cost ? (
             <Field id="hospital-account" label="Account" className="sm:col-span-2 min-w-0">
               <Select
@@ -107,6 +127,10 @@ export function BillingSettlement({
                 ))}
               </Select>
             </Field>
+          ) : walkIn ? (
+            <Text as="span" className="text-13 text-muted sm:col-span-2">
+              Walk - In · 9999999999
+            </Text>
           ) : (
             <>
               <Field id="patient-phone" label="Phone">
@@ -128,7 +152,7 @@ export function BillingSettlement({
               </Field>
             </>
           )}
-          {cost ? null : (
+          {cost || walkIn ? null : (
             <Text as="span" className="text-13 text-muted sm:col-span-2">
               {patientPhone.length}/10 digits
               {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
@@ -195,6 +219,7 @@ export function BillingSettlement({
               <PayOption
                 label="Udhaar"
                 selected={tender === "udhaar"}
+                disabled={walkIn}
                 onSelect={() => onTender("udhaar")}
               />
             </Stack>
@@ -202,11 +227,15 @@ export function BillingSettlement({
           {cost ? null : (
             <>
               <Text as="span" className="text-13 text-muted">
-                {tender === "udhaar"
-                  ? "On the customer's khata. Settled later."
-                  : tender === "cash"
-                    ? "Cash is collected at the counter."
-                    : "Collected with the tender chosen for this bill."}
+                {walkIn
+                  ? "Walk-in bills must be paid in full."
+                  : tender === "udhaar"
+                    ? "On the customer's khata. Settled later."
+                    : balance > 0 && cashReceived.trim() !== ""
+                      ? "Balance due goes to this customer's udhaar."
+                      : tender === "cash"
+                        ? "Cash is collected at the counter."
+                        : "Collected with the tender chosen for this bill."}
               </Text>
             </>
           )}
@@ -407,21 +436,26 @@ function tenderLabel(tender: Tender) {
 function PayOption({
   label,
   selected,
+  disabled,
+  name = "pay",
   onSelect,
 }: {
   label: string;
   selected?: boolean;
+  disabled?: boolean;
+  name?: string;
   onSelect: () => void;
 }) {
   return (
     <label
-      className={`flex-1 cursor-pointer rounded-sm px-2 py-1.5 text-center text-13 font-semibold ${selected ? "bg-dark text-white" : "text-muted"}`}
+      className={`flex-1 rounded-sm px-2 py-1.5 text-center text-13 font-semibold ${disabled ? "cursor-not-allowed text-muted opacity-50" : "cursor-pointer"} ${selected ? "bg-dark text-white" : "text-muted"}`}
     >
       <input
         type="radio"
-        name="pay"
+        name={name}
         value={label.toLowerCase()}
         checked={selected === true}
+        disabled={disabled}
         aria-label={label}
         onChange={onSelect}
         className="sr-only"

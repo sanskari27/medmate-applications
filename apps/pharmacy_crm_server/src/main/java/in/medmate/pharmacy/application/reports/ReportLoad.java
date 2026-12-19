@@ -84,6 +84,7 @@ public final class ReportLoad {
               bill.getSoldAt(),
               clock.date(bill.getSoldAt()),
               bill.getPayable(),
+              bill.getPaid(),
               List.copyOf(saleLines)));
     }
     Map<UUID, List<SaleReturnLine>> returnLines = new LinkedHashMap<>();

@@ -361,6 +361,31 @@ public class PatientService {
       BigDecimal payable,
       int units,
       Instant soldAt) {
+    recordSale(
+        pharmacyId,
+        number,
+        patientName,
+        patientPhone,
+        prescribedBy,
+        tender,
+        payable,
+        null,
+        units,
+        soldAt);
+  }
+
+  @Transactional
+  public void recordSale(
+      UUID pharmacyId,
+      String number,
+      String patientName,
+      String patientPhone,
+      String prescribedBy,
+      String tender,
+      BigDecimal payable,
+      BigDecimal paid,
+      int units,
+      Instant soldAt) {
     if (!PatientRules.included(patientName)) {
       return;
     }
@@ -374,6 +399,7 @@ public class PatientService {
               prescribedBy,
               tender,
               payable,
+              paid,
               units,
               soldAt);
           return null;
@@ -388,7 +414,7 @@ public class PatientService {
       String tender,
       String number,
       BigDecimal amount) {
-    if (!PatientRules.included(patientName) || !"udhaar".equals(tender)) {
+    if (!PatientRules.included(patientName)) {
       return;
     }
     Optional<PatientUdhaar> bill = udhaar.findByPharmacyIdAndNumber(pharmacyId, number);
@@ -399,8 +425,13 @@ public class PatientService {
     if (patient.isEmpty()) {
       return;
     }
-    bill.get().addReturned(amount);
-    patient.get().addReturned(amount);
+    BigDecimal open = bill.get().getPayable().subtract(bill.get().getReturned());
+    if (open.signum() <= 0) {
+      return;
+    }
+    BigDecimal applied = amount.compareTo(open) > 0 ? open : amount;
+    bill.get().addReturned(applied);
+    patient.get().addReturned(applied);
     udhaar.save(bill.get());
     patients.save(patient.get());
   }
@@ -591,21 +622,24 @@ public class PatientService {
       String prescribedBy,
       String tender,
       BigDecimal payable,
+      BigDecimal paid,
       int units,
       Instant soldAt) {
     if (sales.findByPharmacyIdAndNumber(pharmacyId, number).isPresent()) {
       return;
     }
     Optional<Patient> existing = patients.findByPharmacyIdAndPhone(pharmacyId, patientPhone);
-    PatientRules.allowUdhaar(
-        tender,
-        existing.map(Patient::outstanding).orElse(ZERO),
-        existing.map(Patient::getCreditLimit).orElse(ZERO),
-        payable);
+    Split split = PatientRules.split(tender, payable, paid);
+    if (split.udhaar().signum() > 0) {
+      PatientRules.allowUdhaar(
+          "udhaar",
+          existing.map(Patient::outstanding).orElse(ZERO),
+          existing.map(Patient::getCreditLimit).orElse(ZERO),
+          split.udhaar());
+    }
     Patient patient =
         existing.orElseGet(
             () -> Patient.open(pharmacyId, patientPhone, patientName, number, soldAt));
-    Split split = PatientRules.split(tender, payable);
     patient.addSale(
         patientName,
         number,
@@ -626,8 +660,8 @@ public class PatientService {
             tender,
             units,
             PatientRules.prescribed(prescribedBy)));
-    if ("udhaar".equals(tender)) {
-      udhaar.save(PatientUdhaar.open(pharmacyId, patientPhone, number, soldAt, payable));
+    if (split.udhaar().signum() > 0) {
+      udhaar.save(PatientUdhaar.open(pharmacyId, patientPhone, number, soldAt, split.udhaar()));
     }
   }
 

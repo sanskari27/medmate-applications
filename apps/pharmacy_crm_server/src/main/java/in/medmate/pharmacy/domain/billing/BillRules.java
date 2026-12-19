@@ -33,6 +33,8 @@ public final class BillRules {
   public static final String PHONE = "Phone is not valid";
   public static final String TENDER = "Payment type is not available";
   public static final String UDHAAR = "Udhaar needs a customer name";
+  public static final String PAID = "Amount paid is not valid";
+  public static final String WALK_IN_PAY = "Walk-in bills must be paid in full";
   public static final String LINES = "A line is required";
   public static final String BATCH = "Batch is required";
   public static final String PRODUCT = "Product is required";
@@ -377,6 +379,33 @@ public final class BillRules {
     return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
   }
 
+  public static boolean walkIn(String name) {
+    return blocked(name);
+  }
+
+  public static BigDecimal collected(
+      Map<String, Object> fields, String name, String tender, BigDecimal payable) {
+    Map<String, Object> body = fields == null ? Map.of() : fields;
+    BigDecimal paid;
+    if ("udhaar".equals(tender)) {
+      paid = ZERO;
+    } else if (body.get("paid") == null || "".equals(String.valueOf(body.get("paid")).trim())) {
+      paid = payable;
+    } else {
+      paid = money(body.get("paid"), PAID);
+      if (paid.compareTo(payable) > 0) {
+        paid = payable;
+      }
+    }
+    if (paid.compareTo(payable) < 0 && walkIn(name)) {
+      throw new Invalid(WALK_IN_PAY);
+    }
+    if (paid.compareTo(payable) < 0 && "cod".equals(tender)) {
+      throw new Invalid(PAID);
+    }
+    return paid;
+  }
+
   public record PageQuery(int page, int size) {}
 
   public record Dates(LocalDate from, LocalDate to) {}
@@ -485,7 +514,7 @@ public final class BillRules {
     String name = requiredText(body.get("patientName"), NAME);
     String phone = phone(body.get("patientPhone"));
     String tender = tender(body.get("tender"), COUNTER_TENDERS);
-    if ("udhaar".equals(tender) && blocked(name)) {
+    if ("udhaar".equals(tender) && walkIn(name)) {
       throw new Invalid(UDHAAR);
     }
     return new Request(
@@ -1071,7 +1100,7 @@ public final class BillRules {
   }
 
   private static boolean blocked(String name) {
-    return "Walk-in".equals(name) || "Kiosk (self-order)".equals(name);
+    return "Walk-in".equals(name) || "Walk - In".equals(name) || "Kiosk (self-order)".equals(name);
   }
 
   private static boolean expired(String expiry, YearMonth month) {

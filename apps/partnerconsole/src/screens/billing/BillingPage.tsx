@@ -8,6 +8,7 @@ import {
   chargeReady,
   chooseBatch,
   cleanDiscount,
+  collectedAmount,
   lineDiscountProblem,
   priceAfterOffer,
   round2,
@@ -15,7 +16,10 @@ import {
   setLineDiscount,
   setPart,
   setQuantity,
+  settleBlockReason,
   stockWarning,
+  WALK_IN_NAME,
+  WALK_IN_PHONE,
   type CartLine,
 } from "@/libs/utils/billingUtils/model";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
@@ -29,6 +33,7 @@ import {
   discountSet,
   linesReplaced,
   patientSet,
+  walkInSet,
   postBill,
   prescriptionSet,
   saleCleared,
@@ -85,35 +90,14 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const results = needle.length === 0 ? [] : searchHits;
   const activeOffers = cost ? [] : (offers.data?.offers ?? []);
   const hospital = hospitalRows.find((row) => row.id === hospitalId) ?? null;
-  const partyName = cost ? (hospital?.name ?? "") : cart.patientName;
-  const partyPhone = cost ? (hospital?.phone ?? "") : cart.patientPhone;
+  const walkIn = !cost && cart.walkIn;
+  const partyName = cost ? (hospital?.name ?? "") : walkIn ? WALK_IN_NAME : cart.patientName;
+  const partyPhone = cost ? (hospital?.phone ?? "") : walkIn ? WALK_IN_PHONE : cart.patientPhone;
   const chargeAllowed = canCharge(session?.account.pharmacyRole, session?.account.permissions);
   const needsRx = cart.lines.some((line) => {
     const product = products.find((item) => item.productId === line.productId);
     return product?.prescriptionRequired === true;
   });
-  const blockReason = chargeBlockReason({
-    lines: cart.lines,
-    products,
-    patientName: partyName,
-    patientPhone: partyPhone,
-    prescribedBy: cart.prescribedBy,
-    prescriptionNumber: cart.prescriptionNumber,
-    basis: cost ? "cost" : "mrp",
-  });
-  const ready =
-    chargeAllowed &&
-    !cart.posted &&
-    chargeReady({
-      lines: cart.lines,
-      products,
-      patientName: partyName,
-      patientPhone: partyPhone,
-      prescribedBy: cart.prescribedBy,
-      prescriptionNumber: cart.prescriptionNumber,
-      basis: cost ? "cost" : "mrp",
-    });
-
   const totals = billTotals(
     cart.lines,
     products,
@@ -124,6 +108,36 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     },
     cost ? "cost" : "mrp",
   );
+  const blockReason = chargeBlockReason({
+    lines: cart.lines,
+    products,
+    patientName: partyName,
+    patientPhone: partyPhone,
+    prescribedBy: cart.prescribedBy,
+    prescriptionNumber: cart.prescriptionNumber,
+    basis: cost ? "cost" : "mrp",
+  });
+  const settleHint = cost
+    ? null
+    : settleBlockReason({
+        walkIn,
+        tender,
+        cashReceived,
+        payable: totals.payable,
+      });
+  const ready =
+    chargeAllowed &&
+    !cart.posted &&
+    settleHint == null &&
+    chargeReady({
+      lines: cart.lines,
+      products,
+      patientName: partyName,
+      patientPhone: partyPhone,
+      prescribedBy: cart.prescribedBy,
+      prescriptionNumber: cart.prescriptionNumber,
+      basis: cost ? "cost" : "mrp",
+    });
   const role = session?.account.pharmacyRole;
 
   function refuseLineDiscount(line: CartLine, type: CartLine["discountType"], value: number) {
@@ -490,6 +504,9 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
           prescribedBy: needsRx ? cart.prescribedBy.trim() : "",
           prescriptionNumber: needsRx ? cart.prescriptionNumber.trim() : "",
           tender: cost ? "udhaar" : tender,
+          ...(!cost && tender !== "udhaar"
+            ? { paid: collectedAmount(cashReceived, totals.payable).toFixed(2) }
+            : {}),
           ...(cost ? { hospitalId } : {}),
           discount: { type: cart.discountType, value: scale2(cart.discountValue) },
           lines: cart.lines.map((line) => ({
@@ -510,8 +527,9 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     }
   }
 
-  const tendered = cashReceived.trim() === "" ? 0 : received;
-  const balance = tendered <= 0 ? totals.payable : Math.max(0, round2(totals.payable - tendered));
+  const collected = collectedAmount(cashReceived, totals.payable);
+  const balance =
+    tender === "udhaar" ? totals.payable : Math.max(0, round2(totals.payable - collected));
   const stock = stockWarning(cart.lines, products);
 
   function applySplit() {
@@ -593,9 +611,14 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         balance={balance}
         chargeAllowed={chargeAllowed}
         ready={ready}
-        chargeHint={blockReason}
+        chargeHint={blockReason ?? settleHint}
         charging={chargeState.isLoading}
         error={cart.error}
+        walkIn={walkIn}
+        onWalkIn={(next) => {
+          dispatch(walkInSet(next));
+          if (next && tender === "udhaar") setTender("cash");
+        }}
         onPatient={(name, phone) => dispatch(patientSet({ name, phone }))}
         onPrescription={(doctor, number) => dispatch(prescriptionSet({ doctor, number }))}
         onDiscountType={(type) => {

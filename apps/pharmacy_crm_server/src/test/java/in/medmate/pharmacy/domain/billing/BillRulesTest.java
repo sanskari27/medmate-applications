@@ -257,6 +257,25 @@ class BillRulesTest {
     assertThat(lower.tender()).isEqualTo("udhaar");
     assertThat(lower.patientName()).isEqualTo("walk-in");
     invalid(
+        UDHAAR(),
+        () -> price(request("Walk - In", "udhaar", List.of(line(1, null)), null), shelf(), 100));
+    assertThat(BillRules.collected(null, "Ada", "cash", new BigDecimal("30.00")))
+        .isEqualByComparingTo("30.00");
+    assertThat(BillRules.collected(Map.of("paid", "  "), "Ada", "cash", new BigDecimal("30.00")))
+        .isEqualByComparingTo("30.00");
+    assertThat(BillRules.collected(Map.of("paid", "10.00"), "Ada", "cash", new BigDecimal("30.00")))
+        .isEqualByComparingTo("10.00");
+    assertThat(BillRules.collected(Map.of("paid", "40.00"), "Ada", "upi", new BigDecimal("30.00")))
+        .isEqualByComparingTo("30.00");
+    invalid(
+        WALK_IN_PAY(),
+        () ->
+            BillRules.collected(
+                Map.of("paid", "10.00"), "Walk - In", "cash", new BigDecimal("30.00")));
+    invalid(
+        PAID(),
+        () -> BillRules.collected(Map.of("paid", "10.00"), "Ada", "cod", new BigDecimal("30.00")));
+    invalid(
         TENDER(),
         () ->
             counter(
@@ -1296,6 +1315,14 @@ class BillRulesTest {
 
   private static String UDHAAR() {
     return BillRules.UDHAAR;
+  }
+
+  private static String WALK_IN_PAY() {
+    return BillRules.WALK_IN_PAY;
+  }
+
+  private static String PAID() {
+    return BillRules.PAID;
   }
 
   private static String TENDER() {

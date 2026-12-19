@@ -183,6 +183,40 @@ class DashboardHomeTest {
   }
 
   @Test
+  void aPartialCashBillCountsTowardUdhaar() {
+    ReportBooks books =
+        new ReportBooks(
+            List.of(
+                new Bill(
+                    UUID.randomUUID(),
+                    "INV-M",
+                    "Ada",
+                    "9886001111",
+                    "counter",
+                    null,
+                    "cash",
+                    instant("2026-12-13"),
+                    TODAY,
+                    new BigDecimal("30.00"),
+                    new BigDecimal("10.00"),
+                    List.of(line(1, 0, "30.00", "10.00")))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    DashboardHome.Snapshot snapshot =
+        DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
+    assertThat(snapshot.today().cash()).isEqualTo("10.00");
+    assertThat(snapshot.today().udhaar()).isEqualTo("20.00");
+  }
+
+  @Test
   void recentBillsStopAtSixAndABlankSellerTakesTheNextName() {
     List<Bill> bills = new java.util.ArrayList<>();
     for (int index = 0; index < 7; index++) {

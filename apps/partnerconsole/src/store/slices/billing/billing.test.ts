@@ -3,8 +3,8 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { billingReducer, initialBillingState } from "./billingSlice";
 import { saleHasData } from "./billingSelectors";
+import { billingReducer, walkInSet, initialBillingState } from "./billingSlice";
 import { postBill } from "./billingThunks";
 const session: Session = {
   accessToken: "access",
@@ -148,5 +148,12 @@ describe("billing slice", () => {
         },
       }),
     ).toBe(true);
+    it("clears patient fields for walk-in and restores details mode", () => {
+      const next = store();
+      next.dispatch(walkInSet(true));
+      expect(next.getState().billing.walkIn).toBe(true);
+      next.dispatch(walkInSet(false));
+      expect(next.getState().billing.walkIn).toBe(false);
+    });
   });
 });

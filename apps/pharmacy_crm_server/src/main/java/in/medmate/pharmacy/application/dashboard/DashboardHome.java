@@ -148,8 +148,8 @@ public final class DashboardHome {
         bought(PurchaseLines.sum(betweenPurchases(purchases, day, day))),
         expenses(books, day, day),
         money(net),
-        money(inclusive(tender(moves, false))),
-        money(inclusive(tender(moves, true))),
+        money(tender(moves, false)),
+        money(tender(moves, true)),
         money(average),
         money(returned(books, day, day)));
   }
@@ -356,8 +356,8 @@ public final class DashboardHome {
     List<SaleLines.Move> moves = between(sales, from, to);
     return new Bucket(
         label,
-        money(inclusive(tender(moves, false))),
-        money(inclusive(tender(moves, true))),
+        money(tender(moves, false)),
+        money(tender(moves, true)),
         billCount(books, from, to, false),
         billCount(books, from, to, true),
         money(inclusive(moves)),
@@ -438,14 +438,13 @@ public final class DashboardHome {
     return matched;
   }
 
-  private static List<SaleLines.Move> tender(List<SaleLines.Move> moves, boolean udhaar) {
-    List<SaleLines.Move> matched = new ArrayList<>();
+  private static BigDecimal tender(List<SaleLines.Move> moves, boolean udhaar) {
+    BigDecimal total = ReportMoney.ZERO;
     for (SaleLines.Move move : moves) {
-      if (udhaar == ReportMoney.credit(move.tender())) {
-        matched.add(move);
-      }
+      BigDecimal part = udhaar ? move.inclusive().subtract(move.collected()) : move.collected();
+      total = ReportMoney.money(total.add(part));
     }
-    return matched;
+    return total;
   }
 
   private static BigDecimal inclusive(List<SaleLines.Move> moves) {
@@ -480,7 +479,8 @@ public final class DashboardHome {
       if (!inside(bill.soldOn(), from, to)) {
         continue;
       }
-      boolean credit = ReportMoney.credit(bill.tender());
+      boolean credit =
+          ReportMoney.credit(bill.tender()) || bill.paid().compareTo(bill.payable()) < 0;
       if (udhaar == null || udhaar == credit) {
         count++;
       }

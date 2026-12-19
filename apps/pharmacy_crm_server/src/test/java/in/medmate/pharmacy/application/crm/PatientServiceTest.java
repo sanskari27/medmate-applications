@@ -287,14 +287,21 @@ class PatientServiceTest {
     limit(patientRows.get(0), "500.00");
     service.recordSale(pharmacyId, "INV-4", "Ada", PHONE, null, "udhaar", money("60.00"), 2, NOW);
     assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("60.00");
-    assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("150.00");
+    service.recordSale(
+        pharmacyId, "INV-P", "Ada", PHONE, null, "cash", money("40.00"), money("10.00"), 1, NOW);
+    assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("90.00");
+    assertThat(udhaarRows).hasSize(2);
+    service.recordReturn(pharmacyId, "Ada", PHONE, "cash", "INV-P", money("40.00"));
+    service.recordReturn(pharmacyId, "Ada", PHONE, "cash", "INV-P", money("10.00"));
+    assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("60.00");
+    assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("160.00");
     service.recordReturn(pharmacyId, "Walk-in", PHONE, "udhaar", "INV-4", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", PHONE, "cash", "INV-3", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", PHONE, "udhaar", "MISSING", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", "9000000000", "udhaar", "INV-4", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", PHONE, "udhaar", "INV-4", money("20.00"));
     assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("40.00");
-    assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("150.00");
+    assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("160.00");
 
     var page = service.list(null, null, null, null, null);
     assertThat(page.patients()).hasSize(1);
@@ -307,8 +314,8 @@ class PatientServiceTest {
 
     PatientBody detail = service.get(PHONE);
     assertThat(detail.patient().outstanding()).isEqualTo("40.00");
-    assertThat(detail.patient().purchases()).hasSize(3);
-    assertThat(detail.patient().purchases().get(0).tender()).isEqualTo("udhaar");
+    assertThat(detail.patient().purchases()).hasSize(4);
+    assertThat(detail.patient().purchases().get(0).tender()).isEqualTo("cash");
     assertThat(detail.patient().creditLimit()).isEqualTo("500.00");
     assertThat(detail.patient().profile().creditLimit()).isEqualTo("500.00");
     assertThat(detail.patient().rx()).isTrue();
