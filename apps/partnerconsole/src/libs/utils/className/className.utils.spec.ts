@@ -4,6 +4,7 @@ import { clampPercent, cn, joinClassNames } from "./className.utils";
 describe("cn", () => {
   it("drops empty parts and lets a later Tailwind class win", () => {
     expect(cn("flex", false, null, undefined, "", "gap-2", "px-2", "px-4")).toBe("flex gap-2 px-4");
+    expect(cn("text-muted", "text-13")).toBe("text-muted text-13");
   });
 });
 

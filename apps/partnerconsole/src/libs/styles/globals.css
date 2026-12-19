@@ -234,6 +234,11 @@ body {
   transform: scale(calc(100cqi / 210mm));
 }
 
+.invoice-dialog-fit {
+  width: 210mm;
+  zoom: calc(100cqi / 210mm);
+}
+
 @media print {
   @page {
     margin: 12mm;
@@ -272,6 +277,10 @@ body {
   }
   .invoice-a4-fit {
     transform: none !important;
+  }
+  .invoice-dialog-fit {
+    zoom: 1 !important;
+    width: auto !important;
   }
   .print-area[data-template="classic"],
   .print-area[data-template="modern"],

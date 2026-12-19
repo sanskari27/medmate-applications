@@ -779,23 +779,18 @@ class BillingServiceTest {
   }
 
   @Test
-  void cardAndUpiStoreAReferenceAndCashDoesNot() {
+  void cardUpiAndCashDoNotStoreAReference() {
     owner();
-    assertStatus(
-        () -> service.create("card-missing", json(tender("card", false, null))),
-        HttpStatus.BAD_REQUEST,
-        BillRules.REFERENCE);
-    assertStatus(
-        () -> service.create("card-blank", json(tender("card", true, "  "))),
-        HttpStatus.BAD_REQUEST,
-        BillRules.REFERENCE);
-    assertStatus(
-        () -> service.create("card-bad", json(tender("card", true, "no space"))),
-        HttpStatus.BAD_REQUEST,
-        BillRules.REFERENCE_BAD);
-    BillBody posted = service.create("card-ok", json(tender("upi", true, " AB-12/3 ")));
-    assertThat(posted.bill().tender()).isEqualTo("upi");
-    assertThat(posted.bill().tenderReference()).isEqualTo("AB-12/3");
+    BillBody posted = service.create("card-missing", json(tender("card", false, null)));
+    assertThat(posted.bill().tender()).isEqualTo("card");
+    assertThat(posted.bill().tenderReference()).isNull();
+    BillBody cardKept = service.create("card-ref", json(tender("card", true, "KEEP")));
+    assertThat(cardKept.bill().tenderReference()).isNull();
+    BillBody upi = service.create("upi-missing", json(tender("upi", false, null)));
+    assertThat(upi.bill().tender()).isEqualTo("upi");
+    assertThat(upi.bill().tenderReference()).isNull();
+    BillBody upiKept = service.create("upi-ref", json(tender("upi", true, "KEEP")));
+    assertThat(upiKept.bill().tenderReference()).isNull();
     BillBody cash = service.create("cash-ref", json(tender("cash", true, "KEEP")));
     assertThat(cash.bill().tenderReference()).isNull();
     BillBody cod = service.create("cod-ref", json(tender("cod", true, "KEEP")));

@@ -88,7 +88,8 @@ describe("BillingSearch", () => {
     expect(screen.getByText("—")).toBeTruthy();
     expect(screen.getByText(/No composition/)).toBeTruthy();
     const option = screen.getByRole("option", { name: /Plain Salt/ });
-    expect(option.querySelector("span")?.className).toContain("whitespace-normal");
+    expect(screen.getByText("Plain Salt").className).toContain("whitespace-normal");
+    expect(option.textContent).not.toMatch(/OTC|RX/);
     fireEvent.mouseDown(option);
     expect(listed.onPick).toHaveBeenCalledWith(bare);
   });
@@ -102,5 +103,28 @@ describe("BillingSearch", () => {
       "true",
     );
     expect(screen.getByText("₹30.00")).toBeTruthy();
+    expect(screen.queryByText("A1")).toBeNull();
+    cleanup();
+    renderSearch({
+      query: "para",
+      results: [{ ...priced, rack: "A1", rackAlt: "B2" }],
+      total: 1,
+    });
+    expect(screen.getByText("A1 · B2").className).toContain("text-xs");
+  });
+
+  it("shows OTC or RX beside the name when the product status is known", () => {
+    renderSearch({
+      query: "para",
+      results: [
+        { ...priced, prescriptionRequired: false },
+        { ...bare, prescriptionRequired: true },
+        { ...priced, productId: "med-c", name: "Mystery Mix", prescriptionRequired: null },
+      ],
+      total: 3,
+    });
+    expect(screen.getByRole("option", { name: /Crocin Advance/ }).textContent).toContain("OTC");
+    expect(screen.getByRole("option", { name: /Plain Salt/ }).textContent).toContain("RX");
+    expect(screen.getByRole("option", { name: /Mystery Mix/ }).textContent).not.toMatch(/OTC|RX/);
   });
 });

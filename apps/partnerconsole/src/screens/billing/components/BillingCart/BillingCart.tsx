@@ -1,5 +1,5 @@
 import { AmountInput, amountShakeClass, Box, Button, cn, Stack, Text } from "@medmate/ui";
-import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import { locationLabel, type InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { Offer } from "@/libs/utils/offersUtils/model";
 import type { KeyboardEvent } from "react";
 import {
@@ -98,6 +98,7 @@ export function BillingCart({
               const batch = batches.find((item) => item.batchNo === line.batchNo) ?? null;
               const view = lineFigures(line, product, batch, offers, cost ? "cost" : "mrp");
               const name = product?.name ?? line.productId;
+              const rack = product ? locationLabel(product) : "—";
               return (
                 <tr
                   key={line.key}
@@ -118,6 +119,14 @@ export function BillingCart({
                       <Text as="span" className="font-medium text-muted">
                         {line.productId}
                       </Text>
+                      {rack !== "—" ? (
+                        <>
+                          {" "}
+                          <Text as="span" className="text-xs font-medium text-muted">
+                            {rack}
+                          </Text>
+                        </>
+                      ) : null}
                     </Text>
                   </td>
                   <td className={bodyCell}>

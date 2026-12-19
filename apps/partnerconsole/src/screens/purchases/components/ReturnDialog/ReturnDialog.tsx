@@ -4,9 +4,9 @@ import { cn } from "@/libs/utils/className";
 import { inr2, type PurchaseDocument, type PurchaseLine } from "@/libs/utils/purchasesUtils/model";
 
 const headCell =
-  "sticky top-0 z-20 border-b border-line bg-wash-2 px-2 py-2 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-13 text-ink-2";
-const footCell = "border-t-2 border-line-2 bg-wash-2 px-2 py-2 text-13 font-extrabold text-ink-2";
+  "sticky top-0 z-20 border-b border-line bg-wash-2 px-2 py-1.5 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
+const bodyCell = "border-b border-line px-2 py-1 align-middle text-13 text-ink-2";
+const footCell = "border-t-2 border-line-2 bg-wash-2 px-2 py-1.5 text-13 font-extrabold text-ink-2";
 
 const columns: { label: string; align: "left" | "right" }[] = [
   { label: "Medicine", align: "left" },
@@ -43,14 +43,14 @@ export function ReturnDialog({
 
   return (
     <Box
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-4 backdrop-blur-[3px] md:p-6"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(13,32,21,0.5)] p-4 backdrop-blur-[3px]"
       onClick={onClose}
     >
       <Box
         role="dialog"
         aria-modal="true"
         aria-label="Create return"
-        className="flex h-[min(880px,calc(100vh-2rem))] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
+        className="flex max-h-[min(880px,calc(100vh-2rem))] w-full max-w-[1200px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
         <Stack
@@ -58,7 +58,7 @@ export function ReturnDialog({
           align="center"
           justify="between"
           gap={3}
-          className="border-b border-line px-5 py-4"
+          className="border-b border-line px-4 py-2.5"
         >
           <Box className="min-w-0">
             <Heading level={3}>Create return</Heading>
@@ -70,8 +70,8 @@ export function ReturnDialog({
             Close
           </Button>
         </Stack>
-        <Box className="shrink-0 border-b border-line px-5 py-3">
-          <Box className="grid gap-3 md:grid-cols-3">
+        <Box className="shrink-0 border-b border-line px-4 py-2">
+          <Box className="grid gap-2 md:grid-cols-3">
             <Field label="Distributor / supplier">
               <Input
                 aria-label="Distributor"
@@ -105,7 +105,7 @@ export function ReturnDialog({
             align="center"
             justify="between"
             gap={2}
-            className="shrink-0 px-5 pt-3 pb-2"
+            className="shrink-0 px-4 pt-2 pb-1.5"
           >
             <Heading level={4} className="text-sm">
               Items on this bill
@@ -114,7 +114,7 @@ export function ReturnDialog({
               Enter return qty and free. They cannot exceed what is still on this bill and in stock
             </Text>
           </Stack>
-          <Box className="min-h-0 flex-1 overflow-auto px-5 pb-3">
+          <Box className="min-h-0 flex-1 overflow-auto px-4 pb-2">
             <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
               <Box className="overflow-x-auto">
                 <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
@@ -213,9 +213,9 @@ export function ReturnDialog({
             </Box>
           </Box>
         </Box>
-        {error ? <Text className="shrink-0 px-5 text-13 font-bold text-rose">{error}</Text> : null}
+        {error ? <Text className="shrink-0 px-4 text-13 font-bold text-rose">{error}</Text> : null}
         {!draft.valid && draft.touched ? (
-          <Text className="shrink-0 px-5 text-13 font-bold text-rose">
+          <Text className="shrink-0 px-4 text-13 font-bold text-rose">
             Return is more than the quantity received or the stock on hand.
           </Text>
         ) : null}
@@ -225,7 +225,7 @@ export function ReturnDialog({
           justify="end"
           gap={3}
           wrap
-          className="shrink-0 border-t border-line px-5 py-3"
+          className="shrink-0 border-t border-line px-4 py-2"
         >
           <Text as="span" className="text-13 text-muted">
             {draft.billed + draft.free} units

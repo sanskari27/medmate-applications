@@ -717,29 +717,6 @@ class BillRulesTest {
     assertThat(BillRules.returnSplit(1, 2, 1, 2)).containsExactly(1, 1);
     assertThat(BillRules.returnSplit(3, 2, 0, 5)).containsExactly(3, 2);
     assertThat(BillRules.returnSplit(null, null, 0, 2)).containsExactly(2, 0);
-    invalid(REFERENCE(), () -> BillRules.tenderReference("counter", "card", null));
-    invalid(REFERENCE(), () -> BillRules.tenderReference("counter", "upi", "  "));
-    invalid(REFERENCE_BAD(), () -> BillRules.tenderReference("counter", "card", "no space"));
-    invalid(REFERENCE_BAD(), () -> BillRules.tenderReference("counter", "upi", "x".repeat(41)));
-    assertThat(BillRules.tenderReference("counter", "card", " AB-12/3 ")).isEqualTo("AB-12/3");
-    assertThat(BillRules.tenderReference("counter", "card", 12)).isEqualTo("12");
-    invalid(
-        REFERENCE(),
-        () ->
-            BillRules.tenderReference(
-                "counter",
-                "upi",
-                new Object() {
-                  @Override
-                  public String toString() {
-                    return " ";
-                  }
-                }));
-    assertThat(BillRules.tenderReference("counter", "cash", "KEEP")).isNull();
-    assertThat(BillRules.tenderReference("counter", "udhaar", "KEEP")).isNull();
-    assertThat(BillRules.tenderReference("counter", "cod", "KEEP")).isNull();
-    assertThat(BillRules.tenderReference("online", "card", null)).isNull();
-    assertThat(BillRules.tenderReference("online", "upi", "REF")).isNull();
   }
 
   @Test
@@ -1371,14 +1348,6 @@ class BillRulesTest {
 
   private static String RETURN_OVER() {
     return BillRules.RETURN_OVER;
-  }
-
-  private static String REFERENCE() {
-    return BillRules.REFERENCE;
-  }
-
-  private static String REFERENCE_BAD() {
-    return BillRules.REFERENCE_BAD;
   }
 
   private static String LINES() {

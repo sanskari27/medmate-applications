@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { AmountInput, Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import {
   inr2,
@@ -8,10 +6,12 @@ import {
   saleDate,
   type SaleDocument,
 } from "@/libs/utils/salesUtils/model";
+import { AmountInput, Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { useState } from "react";
 
 const headCell =
-  "border-b border-line bg-wash-2 px-2 py-2 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-2 py-1.5 align-middle text-13 text-ink-2";
+  "border-b border-line bg-wash-2 px-2 py-1.5 text-left text-xs font-bold tracking-[0.04em] whitespace-nowrap text-muted uppercase";
+const bodyCell = "border-b border-line px-2 py-1 align-middle text-13 text-ink-2";
 
 export function ReturnDialog({
   sale,
@@ -41,14 +41,14 @@ export function ReturnDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Create return"
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
+        className="flex max-h-[92vh] w-full max-w-[46rem] flex-col overflow-hidden rounded-lg bg-paper shadow-pop"
         onClick={(event) => event.stopPropagation()}
       >
         <Stack
           direction="row"
           align="center"
           justify="between"
-          className="border-b border-line px-5 py-4"
+          className="border-b border-line px-4 py-2.5"
         >
           <Box>
             <Heading level={3}>Create return</Heading>
@@ -60,7 +60,7 @@ export function ReturnDialog({
             Close
           </Button>
         </Stack>
-        <Box className="min-h-0 flex-1 overflow-auto px-5 py-3">
+        <Box className="min-h-0 flex-1 overflow-auto px-4 py-2">
           <table className="w-full border-separate border-spacing-0 text-13">
             <thead>
               <tr>
@@ -142,13 +142,13 @@ export function ReturnDialog({
               })}
             </tbody>
           </table>
-          {error ? <Text className="mt-3 text-13 font-bold text-[#b4232a]">{error}</Text> : null}
+          {error ? <Text className="mt-2 text-13 font-bold text-[#b4232a]">{error}</Text> : null}
         </Box>
         <Stack
           direction="row"
           align="center"
           justify="between"
-          className="border-t border-line px-5 py-3"
+          className="border-t border-line px-4 py-2"
         >
           <Stack className="min-w-0 gap-0.5">
             <Text className="text-13 font-bold">Refund {inr2(draft.amount)}</Text>

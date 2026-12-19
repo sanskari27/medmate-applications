@@ -46,9 +46,7 @@ export function BillingSettlement({
   onCash,
   onCharge,
   tender,
-  tenderReference,
   onTender,
-  onTenderReference,
   cost = false,
   hospitals = [],
   hospitalId = "",
@@ -79,9 +77,7 @@ export function BillingSettlement({
   onCash: (value: string) => void;
   onCharge: () => void;
   tender: Tender;
-  tenderReference: string;
   onTender: (tender: Tender) => void;
-  onTenderReference: (value: string) => void;
   cost?: boolean;
   hospitals: { id: string; name: string; phone: string }[];
   hospitalId: string;
@@ -212,22 +208,6 @@ export function BillingSettlement({
                     ? "Cash is collected at the counter."
                     : "Collected with the tender chosen for this bill."}
               </Text>
-              {tender === "card" || tender === "upi" ? (
-                <Field id="tender-reference" label="Reference number">
-                  <Input
-                    id="tender-reference"
-                    name="tenderReference"
-                    value={tenderReference}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    maxLength={40}
-                    required
-                    onChange={(event) => onTenderReference(event.target.value)}
-                    controlSize="sm"
-                  />
-                </Field>
-              ) : null}
             </>
           )}
           <Box className="grid grid-cols-2 gap-2">

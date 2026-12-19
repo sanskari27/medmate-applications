@@ -1,9 +1,9 @@
-import { useEffect } from "react";
+import { IconX } from "@/components/atoms/Icon";
 import { InvoicePaper, type InvoiceSale } from "@/components/organisms/InvoicePaper";
+import type { PostedBill } from "@/libs/utils/billingUtils/posted";
 import type { InvoiceSettingsView } from "@/libs/utils/invoiceSettingsUtils/model";
 import { Box, Button, Stack, Text } from "@medmate/ui";
-import { IconX } from "@/components/atoms/Icon";
-import type { PostedBill } from "@/libs/utils/billingUtils/posted";
+import { useEffect } from "react";
 
 export function PostedInvoice({
   posted,
@@ -49,6 +49,25 @@ export function PostedInvoice({
     return () => window.removeEventListener("keydown", onKey);
   }, [onNew]);
 
+  const sheet = settings
+    ? {
+        template: settings.template,
+        accent: settings.accent,
+        title: settings.title,
+        prefix: settings.prefix,
+        signatory: settings.signatory,
+        bankLine: settings.bankLine,
+        showBank: settings.showBank,
+        terms: settings.terms,
+        showLogo: settings.showLogo && Boolean(settings.logo),
+        showStamp: settings.showStamp && Boolean(settings.signature),
+        logoUrl: settings.logo?.url ?? null,
+        stampUrl: settings.signature?.url ?? null,
+        pharmacy: settings.pharmacy,
+        bill: sale,
+      }
+    : null;
+
   return (
     <Box
       role="dialog"
@@ -57,12 +76,12 @@ export function PostedInvoice({
       data-posted-bill=""
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
     >
-      <Box className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-paper shadow-pop">
+      <Box className="flex max-h-[92vh] w-full max-w-[46rem] flex-col overflow-hidden rounded-lg bg-paper shadow-pop">
         <Stack
           direction="row"
           align="center"
           justify="between"
-          className="shrink-0 border-b border-line bg-dark px-3 py-2 text-white print:hidden"
+          className="shrink-0 border-b border-line bg-dark px-3 py-1.5 text-white print:hidden"
         >
           <Text as="span" className="text-13 font-bold text-white">
             {posted.tender === "udhaar"
@@ -88,25 +107,15 @@ export function PostedInvoice({
             </Button>
           </Stack>
         </Stack>
-        <Box className="min-h-0 flex-1 overflow-auto bg-canvas p-3">
-          {settings ? (
-            <InvoicePaper
-              template={settings.template}
-              accent={settings.accent}
-              title={settings.title}
-              prefix={settings.prefix}
-              signatory={settings.signatory}
-              bankLine={settings.bankLine}
-              showBank={settings.showBank}
-              terms={settings.terms}
-              showLogo={settings.showLogo && Boolean(settings.logo)}
-              showStamp={settings.showStamp && Boolean(settings.signature)}
-              logoUrl={settings.logo?.url ?? null}
-              stampUrl={settings.signature?.url ?? null}
-              pharmacy={settings.pharmacy}
-              bill={sale}
-              className="print-area"
-            />
+        <Box className="min-h-0 flex-1 overflow-auto bg-canvas p-2">
+          {sheet ? (
+            sheet.template === "thermal" ? (
+              <InvoicePaper {...sheet} className="print-area mx-auto" />
+            ) : (
+              <Box className="invoice-a4-frame">
+                <InvoicePaper {...sheet} className="invoice-dialog-fit print-area !min-h-0" />
+              </Box>
+            )
           ) : (
             <Text as="span" className="font-bold">
               {posted.number}

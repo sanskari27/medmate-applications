@@ -157,5 +157,15 @@ describe("PostedInvoice", () => {
       </MemoryRouter>,
     );
     expect(document.querySelector(".print-area")).toBeTruthy();
+    rerender(
+      <MemoryRouter>
+        <PostedInvoice
+          posted={posted}
+          settings={settings({ template: "thermal" })}
+          onNew={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector(".print-area.mx-auto, .mx-auto.print-area")).toBeTruthy();
   });
 });
