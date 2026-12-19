@@ -41,7 +41,8 @@ export function ReturnSummary({
               className="min-w-0 gap-3 py-1.5"
             >
               <Text className="min-w-0 break-words">
-                {line.name} · {line.batchNo} · {line.qty}
+                {line.name} · {line.batchNo} ·{" "}
+                {(line.looseQty ?? 0) > 0 ? `${line.qty} + ${line.looseQty}` : line.qty}
               </Text>
               <Text className="shrink-0 font-bold whitespace-nowrap tabular-nums">
                 {inr2(line.amount)}

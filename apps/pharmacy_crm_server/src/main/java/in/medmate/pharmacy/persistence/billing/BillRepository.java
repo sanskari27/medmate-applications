@@ -118,6 +118,8 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
 
   Optional<Bill> findByPharmacyIdAndNumber(UUID pharmacyId, String number);
 
+  Optional<Bill> findByPharmacyIdAndId(UUID pharmacyId, UUID id);
+
   Optional<Bill> findByPharmacyIdAndIdempotencyKey(UUID pharmacyId, String idempotencyKey);
 
   Optional<Bill> findByPharmacyIdAndOrderId(UUID pharmacyId, UUID orderId);

@@ -203,7 +203,19 @@ public class BillingService {
   public BillBody get(String number) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
-    return new BillBody(view(bill(pharmacyId, number)));
+    Optional<Bill> found = bills.findByPharmacyIdAndNumber(pharmacyId, number);
+    if (found.isPresent()) {
+      return new BillBody(view(found.get()));
+    }
+    SaleReturn saleReturn =
+        returns
+            .findByPharmacyIdAndCode(pharmacyId, number)
+            .orElseThrow(() -> ApiException.notFound(BillRules.BILL_MISSING));
+    Bill original =
+        bills
+            .findByPharmacyIdAndId(pharmacyId, saleReturn.getBillId())
+            .orElseThrow(() -> ApiException.notFound(BillRules.BILL_MISSING));
+    return new BillBody(null, viewReturn(pharmacyId, saleReturn, original));
   }
 
   @Transactional
@@ -562,7 +574,11 @@ public class BillingService {
       int size,
       int total) {}
 
-  public record BillBody(BillView bill) {}
+  public record BillBody(BillView bill, ReturnView saleReturn) {
+    public BillBody(BillView bill) {
+      this(bill, null);
+    }
+  }
 
   public record CustomerBody(PatientService.CounterCustomer customer) {}
 
@@ -714,6 +730,38 @@ public class BillingService {
 
   private BillView view(Bill bill) {
     return view(bill, billLines.findByBillIdOrderByPositionAsc(bill.getId()));
+  }
+
+  private ReturnView viewReturn(UUID pharmacyId, SaleReturn saleReturn, Bill bill) {
+    Map<Integer, BillLine> byPosition = new HashMap<>();
+    for (BillLine line : billLines.findByBillIdOrderByPositionAsc(bill.getId())) {
+      byPosition.put(line.getPosition(), line);
+    }
+    List<ReturnLineView> rendered = new ArrayList<>();
+    for (SaleReturnLine line :
+        returnLines.findByPharmacyIdAndReturnIdOrderByPositionAsc(pharmacyId, saleReturn.getId())) {
+      BillLine sold = byPosition.get(line.getBillPosition());
+      if (sold == null) {
+        throw ApiException.notFound(BillRules.BILL_MISSING);
+      }
+      rendered.add(
+          new ReturnLineView(
+              line.getPosition(),
+              line.getBillPosition(),
+              sold.getProductId(),
+              sold.getName(),
+              sold.getBatchNo(),
+              line.getQty(),
+              line.getLooseQty(),
+              BillRules.money(line.getAmount())));
+    }
+    return new ReturnView(
+        saleReturn.getCode(),
+        bill.getNumber(),
+        bill.getPatientName(),
+        bill.getPatientPhone(),
+        BillRules.money(saleReturn.getAmount()),
+        rendered);
   }
 
   private BillView view(Bill bill, List<BillLine> lines) {

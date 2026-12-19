@@ -253,6 +253,72 @@ class BillingServiceTest {
         .isEqualTo("0.00");
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     assertThat(service.get("INV-0001").bill().lines().get(0).returnedQty()).isZero();
+    assertThat(service.get("INV-0001").saleReturn()).isNull();
+  }
+
+  @Test
+  void aReturnOpensByItsOwnNumber() {
+    owner();
+    PricedLine pricedLine =
+        new PricedLine(
+            0,
+            "med-a",
+            "Para",
+            "Paracetamol",
+            "B1",
+            "2027-06",
+            3,
+            new BigDecimal("4.00"),
+            new BigDecimal("4.00"),
+            12,
+            new BigDecimal("0.00"),
+            null,
+            null,
+            new BigDecimal("10.00"));
+    Priced priced =
+        new Priced(
+            "Ada",
+            "9999999999",
+            "cash",
+            null,
+            null,
+            "none",
+            new BigDecimal("0.00"),
+            new BigDecimal("12.00"),
+            new BigDecimal("2.00"),
+            new BigDecimal("0.00"),
+            new BigDecimal("10.00"),
+            List.of(pricedLine));
+    Bill bill =
+        Bill.create(pharmacyId, "INV-0001", "counter", null, priced, "bill-1", accountId, NOW);
+    BillLine line = BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00"));
+    SaleReturn saleReturn =
+        SaleReturn.create(
+            pharmacyId, bill.getId(), "SRT-001", new BigDecimal("3.34"), accountId, NOW);
+    SaleReturnLine returned =
+        SaleReturnLine.create(
+            pharmacyId,
+            saleReturn.getId(),
+            new BillRules.Take(0, 0, "med-a", "Para", "B1", 1, new BigDecimal("3.34")));
+    when(returns.findByPharmacyIdAndCode(pharmacyId, "SRT-001"))
+        .thenReturn(Optional.of(saleReturn));
+    when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.of(bill));
+    when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
+    when(returnLines.findByPharmacyIdAndReturnIdOrderByPositionAsc(pharmacyId, saleReturn.getId()))
+        .thenReturn(List.of(returned));
+    BillBody body = service.get("SRT-001");
+    assertThat(body.bill()).isNull();
+    assertThat(body.saleReturn().number()).isEqualTo("SRT-001");
+    assertThat(body.saleReturn().billNumber()).isEqualTo("INV-0001");
+    assertThat(body.saleReturn().patientName()).isEqualTo("Ada");
+    assertThat(body.saleReturn().amount()).isEqualTo("3.34");
+    assertThat(body.saleReturn().lines().get(0).name()).isEqualTo("Para");
+    assertThat(body.saleReturn().lines().get(0).qty()).isEqualTo(1);
+    when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.empty());
+    assertStatus(() -> service.get("SRT-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
+    when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.of(bill));
+    when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of());
+    assertStatus(() -> service.get("SRT-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
   }
 
   @Test

@@ -12,6 +12,9 @@ public interface SaleReturnLineRepository extends JpaRepository<SaleReturnLine, 
 
   List<SaleReturnLine> findByPharmacyId(UUID pharmacyId);
 
+  List<SaleReturnLine> findByPharmacyIdAndReturnIdOrderByPositionAsc(
+      UUID pharmacyId, UUID returnId);
+
   @Query(
       """
       select line.returnId, coalesce(sum(line.qty), 0)
