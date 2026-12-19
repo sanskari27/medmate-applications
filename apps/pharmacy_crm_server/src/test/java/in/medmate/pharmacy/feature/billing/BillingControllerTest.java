@@ -81,6 +81,7 @@ class BillingControllerTest {
         .thenReturn(
             new CustomerBody(new CounterCustomer(true, "9999999999", "Ada", "500.00", "60.00")));
     when(billing.get("INV-0001")).thenReturn(new BillBody(bill));
+    when(billing.get("SRT-001")).thenReturn(new BillBody(null, saleReturn));
     when(billing.create("bill-1", node)).thenReturn(new BillBody(bill));
     when(billing.refund("INV-0001", node)).thenReturn(new ReturnBody(saleReturn));
 
@@ -100,6 +101,8 @@ class BillingControllerTest {
         .isEqualTo("500.00");
     assertThat(controller.get("INV-0001").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.get("INV-0001").getBody().data().bill().payable()).isEqualTo("60.00");
+    assertThat(controller.get("SRT-001").getBody().data().saleReturn().number())
+        .isEqualTo("SRT-001");
     assertThat(controller.create("bill-1", node).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(controller.create("bill-1", node).getBody().data().bill().tender())
         .isEqualTo("cash");

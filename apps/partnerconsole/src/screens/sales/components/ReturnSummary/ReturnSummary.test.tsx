@@ -17,6 +17,7 @@ const saleReturn: SaleReturn = {
       name: "Crocin",
       batchNo: "B1",
       qty: 1,
+      looseQty: 2,
       amount: "10.00",
     },
   ],
@@ -29,6 +30,7 @@ describe("ReturnSummary", () => {
     expect(screen.getByRole("dialog", { name: "Return summary" })).toBeTruthy();
     expect(screen.getByText("SRT-001")).toBeTruthy();
     expect(screen.getByText(/INV-1/)).toBeTruthy();
+    expect(screen.getByText(/1 \+ 2/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });

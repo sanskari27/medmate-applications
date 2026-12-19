@@ -62,6 +62,7 @@ export type SaleReturnLine = {
   name: string;
   batchNo: string;
   qty: number;
+  looseQty?: number;
   amount: string;
 };
 
@@ -85,7 +86,8 @@ export type SaleList = {
 };
 
 export type SaleOne = {
-  bill: SaleDocument;
+  bill: SaleDocument | null;
+  saleReturn?: SaleReturn | null;
 };
 
 export type SaleReturnBody = {

@@ -1,0 +1,25 @@
+meta {
+  name: Get sale return
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/bills/SRT-001
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.saleReturn.number: eq SRT-001
+  res.body.data.saleReturn.billNumber: eq INV-0001
+}

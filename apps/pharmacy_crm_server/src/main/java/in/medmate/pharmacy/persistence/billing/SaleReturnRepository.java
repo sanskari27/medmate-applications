@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -16,6 +17,8 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, UUID> {
   List<String> codes(@Param("id") UUID pharmacyId);
 
   List<SaleReturn> findByPharmacyId(UUID pharmacyId);
+
+  Optional<SaleReturn> findByPharmacyIdAndCode(UUID pharmacyId, String code);
 
   List<SaleReturn> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
 

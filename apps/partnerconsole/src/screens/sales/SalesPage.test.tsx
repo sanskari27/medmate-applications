@@ -84,6 +84,27 @@ const list = {
   ],
 };
 
+const saleReturn = {
+  saleReturn: {
+    number: "SRT-001",
+    billNumber: "INV-0001",
+    patientName: "Ada",
+    patientPhone: "9886012345",
+    amount: "24.00",
+    lines: [
+      {
+        position: 0,
+        billPosition: 0,
+        productId: "med-a",
+        name: "Crocin Advance",
+        batchNo: "B1",
+        qty: 1,
+        amount: "24.00",
+      },
+    ],
+  },
+};
+
 const sale = {
   bill: {
     number: "INV-0001",
@@ -201,6 +222,7 @@ function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital
       if (url.includes("/pharmacy/bills/INV-0001/returns") && !url.endsWith("/returns")) {
         return json({ saleReturn: { number: "SRT-001" } }, 201);
       }
+      if (url.includes("/pharmacy/bills/SRT-001")) return json(saleReturn);
       if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
       if (url.includes("/pharmacy/bills")) return json(billsFor(url));
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
@@ -235,7 +257,7 @@ describe("SalesPage", () => {
           url.includes("size=25") && url.includes(`from=${day}`) && url.includes(`to=${day}`),
       ),
     ).toBe(true);
-    expect(screen.getByText("SRT-001")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "SRT-001" })).toBeTruthy();
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText(/Returns this month/)).toBeTruthy();
     expect(screen.getByText(/Net this month/)).toBeTruthy();
@@ -247,6 +269,11 @@ describe("SalesPage", () => {
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Return" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "SRT-001" }));
+    expect(await screen.findByRole("dialog", { name: "Return summary" })).toBeTruthy();
+    expect(screen.getByText("Ada · INV-0001")).toBeTruthy();
+    expect(requested.some((url) => url.includes("/pharmacy/bills/SRT-001"))).toBe(true);
   });
 
   it("opens with the patient number already in the search", async () => {

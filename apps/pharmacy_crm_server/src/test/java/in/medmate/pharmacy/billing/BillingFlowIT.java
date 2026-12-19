@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -156,6 +157,12 @@ class BillingFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.bill.lines[0].returnedQty").value(1))
         .andExpect(jsonPath("$.data.bill.tender").value("cash"));
+    mvc.perform(get("/pharmacy/bills/SRT-001").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.bill").value(nullValue()))
+        .andExpect(jsonPath("$.data.saleReturn.number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.saleReturn.billNumber").value("INV-0001"))
+        .andExpect(jsonPath("$.data.saleReturn.lines[0].qty").value(1));
     mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.page").value(1))

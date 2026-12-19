@@ -15,6 +15,7 @@ import { useAuthState } from "@/store/slices/auth";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import { InvoiceDialog } from "./components/InvoiceDialog";
 import { ReturnDialog } from "./components/ReturnDialog";
+import { ReturnSummary } from "./components/ReturnSummary";
 import {
   channelLabel,
   channelTone,
@@ -91,7 +92,12 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const listed = saleRows ?? [];
   const loaded = detail.data?.bill;
   const sale = selectedId && loaded?.number === selectedId ? loaded : null;
-  usePageChrome(sale ? `Invoice ${sale.number}` : undefined, sale ? "Sale detail" : undefined);
+  const saleReturn =
+    selectedId && detail.data?.saleReturn?.number === selectedId ? detail.data.saleReturn : null;
+  usePageChrome(
+    saleReturn ? `Return ${saleReturn.number}` : sale ? `Invoice ${sale.number}` : undefined,
+    saleReturn || sale ? "Sale detail" : undefined,
+  );
 
   function close() {
     setReturning(false);
@@ -286,15 +292,9 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
                     </Text>
                   </td>
                   <td className="border-t border-line px-3.5 py-[11px]">
-                    {row.type === "return" ? (
-                      <Text as="span" className="font-semibold">
-                        {row.number}
-                      </Text>
-                    ) : (
-                      <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
-                        {row.number}
-                      </Button>
-                    )}
+                    <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
+                      {row.number}
+                    </Button>
                   </td>
                   <td className="border-t border-line px-3.5 py-[11px]">{row.patientName}</td>
                   <td className="border-t border-line px-3.5 py-[11px]">
@@ -332,6 +332,7 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
         total={shown?.total ?? listed.length}
         onPage={(next) => register.setQuery({ page: next })}
       />
+      {saleReturn ? <ReturnSummary saleReturn={saleReturn} onClose={close} /> : null}
       {sale && !returning ? (
         <InvoiceDialog
           sale={sale}
