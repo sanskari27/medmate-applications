@@ -60,12 +60,12 @@ export function InvoiceDialog({
       aria-label="Invoice"
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
     >
-      <Box className="flex max-h-[92vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-lg bg-paper shadow-pop">
+      <Box className="flex max-h-[92vh] w-full max-w-[46rem] flex-col overflow-hidden rounded-lg bg-paper shadow-pop">
         <Stack
           direction="row"
           align="center"
           justify="between"
-          className="shrink-0 border-b border-line bg-dark px-3 py-2 text-white print:hidden"
+          className="shrink-0 border-b border-line bg-dark px-3 py-1.5 text-white print:hidden"
         >
           <Text as="span" className="text-13 font-bold text-white">
             Invoice {sale.number}
@@ -84,7 +84,11 @@ export function InvoiceDialog({
             </Button>
           </Stack>
         </Stack>
-        <Stack direction="row" wrap className="gap-2 border-b border-line px-3 py-2 print:hidden">
+        <Stack
+          direction="row"
+          wrap
+          className="gap-1.5 border-b border-line px-3 py-1.5 print:hidden"
+        >
           {sale.lines.map((line) => (
             <Button key={line.position} variant="link" asChild>
               <Link to={`/inventory?q=${encodeURIComponent(line.productId || line.name)}`}>
@@ -93,15 +97,13 @@ export function InvoiceDialog({
             </Button>
           ))}
         </Stack>
-        <Box className="min-h-0 flex-1 overflow-auto bg-canvas p-3">
+        <Box className="min-h-0 flex-1 overflow-auto bg-canvas p-2">
           {sheet ? (
             sheet.template === "thermal" ? (
               <InvoicePaper {...sheet} className="print-area mx-auto" />
             ) : (
               <Box className="invoice-a4-frame">
-                <Box className="invoice-a4-sizer">
-                  <InvoicePaper {...sheet} className="invoice-a4-fit print-area" />
-                </Box>
+                <InvoicePaper {...sheet} className="invoice-dialog-fit print-area !min-h-0" />
               </Box>
             )
           ) : (

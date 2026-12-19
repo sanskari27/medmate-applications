@@ -464,17 +464,17 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("radio", { name: "Card" }));
-    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "  UTR-1 " } });
-    fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
     expect(screen.queryByLabelText("Reference number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
     fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
-    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UTR-9" } });
+    expect(screen.queryByLabelText("Reference number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Card" }));
     fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "2" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
-    expect(postedBills.some((body) => body.includes('"tenderReference":"UTR-9"'))).toBe(true);
+    expect(postedBills.some((body) => body.includes("tenderReference"))).toBe(false);
     expect(postedBills.some((body) => body.includes('"looseQty":2'))).toBe(true);
     const paper = document.querySelector(".print-area");
     expect(paper?.textContent).toContain("INV-0001");

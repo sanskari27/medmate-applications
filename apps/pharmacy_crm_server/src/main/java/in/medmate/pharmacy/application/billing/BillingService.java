@@ -215,11 +215,6 @@ public class BillingService {
                     active.titles(),
                     cap,
                     clock.month()));
-    String reference =
-        check(
-            () ->
-                BillRules.tenderReference(
-                    BillRules.COUNTER, priced.tender(), payload.get("tenderReference")));
     return new BillBody(
         save(
             pharmacy,
@@ -228,7 +223,7 @@ public class BillingService {
             BillRules.COUNTER,
             null,
             key,
-            reference,
+            null,
             null,
             () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
   }

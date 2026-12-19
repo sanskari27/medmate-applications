@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
-import type { KeyboardEvent, MouseEvent, RefObject } from "react";
-import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
-import { Box, Button, Text } from "@medmate/ui";
 import { hintBatch, sellableUnits } from "@/libs/utils/billingUtils/model";
+import { locationLabel, type InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import { Box, Button, Text } from "@medmate/ui";
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import { Link } from "react-router-dom";
 import { rupee, shortComposition } from "../../billingView";
 
 export function BillingSearch({
@@ -75,7 +75,7 @@ export function BillingSearch({
         <Box
           role="listbox"
           aria-label="Matches"
-          className="absolute top-full right-0 left-0 z-20 mt-1.5 max-h-72 overflow-auto rounded-md border border-line bg-paper shadow-pop"
+          className="absolute top-full right-0 left-0 mt-1.5 max-h-72 overflow-auto rounded-md border border-line bg-paper shadow-pop z-[9999]"
         >
           <Box className="sticky top-0 flex items-center justify-between border-b border-line bg-canvas px-3.5 py-2 text-xs font-bold tracking-wide text-muted uppercase">
             <span>
@@ -96,6 +96,7 @@ export function BillingSearch({
             const hint = hintBatch(product);
             const units = sellableUnits(product);
             const composition = shortComposition(product.composition);
+            const rack = locationLabel(product);
             return (
               <button
                 key={product.productId}
@@ -110,9 +111,26 @@ export function BillingSearch({
                   onPick(product);
                 }}
               >
-                <Text as="span" className="text-sm font-bold break-words whitespace-normal">
-                  {product.name}
-                </Text>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Text as="span" className="text-sm font-bold break-words whitespace-normal">
+                    {product.name}
+                  </Text>
+                  {product.prescriptionRequired === true ? (
+                    <Text
+                      as="span"
+                      className="inline-flex shrink-0 items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-xs font-bold text-gold-d"
+                    >
+                      RX
+                    </Text>
+                  ) : product.prescriptionRequired === false ? (
+                    <Text
+                      as="span"
+                      className="inline-flex shrink-0 items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
+                    >
+                      OTC
+                    </Text>
+                  ) : null}
+                </span>
                 <Text as="span" className="text-13 whitespace-nowrap tabular-nums">
                   {hint ? rupee(Number(hint.mrp)) : "—"}
                 </Text>
@@ -120,7 +138,16 @@ export function BillingSearch({
                   as="span"
                   className="col-span-2 text-13 break-words whitespace-normal text-muted"
                 >
-                  {composition} · {product.productId} · {units} in stock
+                  {composition} · {product.productId}
+                  {rack !== "—" ? (
+                    <>
+                      {" · "}
+                      <Text as="span" className="text-xs">
+                        {rack}
+                      </Text>
+                    </>
+                  ) : null}{" "}
+                  · {units} in stock
                 </Text>
               </button>
             );

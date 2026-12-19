@@ -193,8 +193,6 @@ class CrmFlowIT {
   }
 
   private static String bill(String productId, String name, String tender, int qty) {
-    String reference =
-        "card".equals(tender) || "upi".equals(tender) ? ",\"tenderReference\":\"CARD-1\"" : "";
     return "{\"patientName\":\""
         + name
         + "\",\"patientPhone\":\""
@@ -202,7 +200,6 @@ class CrmFlowIT {
         + "\",\"tender\":\""
         + tender
         + "\""
-        + reference
         + ",\"lines\":[{\"productId\":\""
         + productId
         + "\",\"batchNo\":\"B1\",\"qty\":"

@@ -179,6 +179,14 @@ describe("BillingCart", () => {
     });
   });
 
+  it("shows the rack beside the product id in extra-small type", () => {
+    renderCart();
+    expect(screen.queryByText("A1")).toBeNull();
+    cleanup();
+    renderCart({ products: [{ ...product, rack: "A1", rackAlt: "B2" }] });
+    expect(screen.getByText("A1 · B2").className).toContain("text-xs");
+  });
+
   it("shows an empty bill, a stock split, and rows that cannot be priced", () => {
     render(
       <BillingCart

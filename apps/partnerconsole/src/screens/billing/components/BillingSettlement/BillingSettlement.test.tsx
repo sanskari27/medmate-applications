@@ -59,7 +59,6 @@ function Harness({
   const [discountValue, setDiscountValue] = useState(0);
   const [cash, setCash] = useState("");
   const [tender, setTender] = useState<Tender>("cash");
-  const [tenderReference, setTenderReference] = useState("");
   const onCharge = vi.fn();
   return (
     <BillingSettlement
@@ -94,12 +93,7 @@ function Harness({
       onCash={setCash}
       onCharge={onCharge}
       tender={tender}
-      tenderReference={tenderReference}
-      onTender={(next) => {
-        setTender(next);
-        if (next !== "card" && next !== "upi") setTenderReference("");
-      }}
-      onTenderReference={setTenderReference}
+      onTender={setTender}
       cost={cost}
       hospitals={[{ id: "h1", name: "City Hospital", phone: "9886012345" }]}
       hospitalId={hospitalId}
@@ -128,12 +122,10 @@ describe("BillingSettlement", () => {
     expect(screen.queryByRole("radio", { name: "COD" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "UPI" }));
     expect(screen.getByText("Collected with the tender chosen for this bill.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Reference number"), { target: { value: "UPI-1" } });
-    expect((screen.getByLabelText("Reference number") as HTMLInputElement).value).toBe("UPI-1");
-    fireEvent.click(screen.getByRole("radio", { name: "Card" }));
-    expect(screen.getByLabelText("Reference number")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect(screen.queryByLabelText("Reference number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Card" }));
+    expect(screen.queryByLabelText("Reference number")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect(screen.getByText("On the customer's khata. Settled later.")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
     expect(screen.getByText(/Cash is collected at the counter/)).toBeTruthy();

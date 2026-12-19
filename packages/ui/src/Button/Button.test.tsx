@@ -12,6 +12,12 @@ describe("Button", () => {
     const button = screen.getByRole("button", { name: "Save bill" });
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(button.className).toContain("bg-mid");
+    expect(button.className).toContain("text-white");
+  });
+
+  it("keeps secondary label color at the default size", () => {
+    render(<Button variant="secondary">Print</Button>);
+    expect(screen.getByRole("button", { name: "Print" }).className).toContain("text-primary");
   });
 
   it("renders as the child element", () => {

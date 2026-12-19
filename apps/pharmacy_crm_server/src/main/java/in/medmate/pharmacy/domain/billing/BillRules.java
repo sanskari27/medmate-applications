@@ -60,8 +60,6 @@ public final class BillRules {
   public static final String ONLINE_PRICE = "Online price is not set";
   public static final String FEE = "Fee is not valid";
   public static final String RETURN_OVER = "Return is more than the quantity sold";
-  public static final String REFERENCE = "Card and UPI need a reference number.";
-  public static final String REFERENCE_BAD = "Reference number is not valid.";
   public static final String PAGE = "Page is not valid";
   public static final String RANGE = "The date range is not valid.";
   public static final String CHANNEL = "Channel is not valid";
@@ -465,28 +463,6 @@ public final class BillRules {
       return true;
     }
     return tender != null && tenderHits(folded).contains(tender);
-  }
-
-  public static String tenderReference(String channel, String tender, Object raw) {
-    String value = null;
-    if (raw instanceof String text) {
-      String trimmed = text.trim();
-      value = trimmed.isEmpty() ? null : trimmed;
-    } else if (raw != null) {
-      String trimmed = String.valueOf(raw).trim();
-      value = trimmed.isEmpty() ? null : trimmed;
-    }
-    boolean required = COUNTER.equals(channel) && ("card".equals(tender) || "upi".equals(tender));
-    if (!required) {
-      return null;
-    }
-    if (value == null) {
-      throw new Invalid(REFERENCE);
-    }
-    if (!value.matches("[A-Za-z0-9/\\-]{1,40}")) {
-      throw new Invalid(REFERENCE_BAD);
-    }
-    return value;
   }
 
   // shortcut: lines saved before the split have no free qty, upgrade if those bills must recover

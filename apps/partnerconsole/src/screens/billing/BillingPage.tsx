@@ -69,7 +69,6 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const cost = mode === "hospital";
   const hospitalRows = useAppSelector(selectHospitalRows);
   const [tender, setTender] = useState<Tender>("cash");
-  const [tenderReference, setTenderReference] = useState("");
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
   const [focusTick, setFocusTick] = useState(0);
   const scanRef = useRef<HTMLInputElement>(null);
@@ -479,9 +478,6 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
           prescriptionNumber: needsRx ? cart.prescriptionNumber.trim() : "",
           tender: cost ? "udhaar" : tender,
           ...(cost ? { hospitalId } : {}),
-          ...(tender === "card" || tender === "upi"
-            ? { tenderReference: tenderReference.trim() }
-            : {}),
           discount: { type: cart.discountType, value: scale2(cart.discountValue) },
           lines: cart.lines.map((line) => ({
             productId: line.productId,
@@ -603,12 +599,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         }}
         onCash={setCashReceived}
         tender={tender}
-        tenderReference={tenderReference}
-        onTender={(next) => {
-          setTender(next);
-          if (next !== "card" && next !== "upi") setTenderReference("");
-        }}
-        onTenderReference={setTenderReference}
+        onTender={setTender}
         onCharge={() => void charge()}
         cost={cost}
         hospitals={hospitalRows}
