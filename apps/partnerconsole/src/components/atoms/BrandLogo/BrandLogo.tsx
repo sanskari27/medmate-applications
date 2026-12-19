@@ -1,5 +1,6 @@
-import logo from "@/assets/medmate-logo.png";
 import logoLight from "@/assets/medmate-logo-light.png";
+import logoIcon from "@/assets/medmate-logo-small.png";
+import logo from "@/assets/medmate-logo.png";
 import { cn } from "@/libs/utils/className";
 
 const ALT = "MedMate Partner Console";
@@ -15,19 +16,7 @@ export function BrandLogo({
 }) {
   if (compact) {
     // shortcut: crop matches the current PNG letter bounds, recrop if the asset changes
-    return (
-      <span
-        role="img"
-        aria-label={ALT}
-        className={cn("relative block h-10 w-10 shrink-0 overflow-hidden", className)}
-      >
-        <img
-          src={logo}
-          alt=""
-          className="absolute top-[-32%] left-[-32%] h-auto w-[662%] max-w-none"
-        />
-      </span>
-    );
+    return <img src={logoIcon} alt={ALT} className={cn("h-10 w-10", className)} />;
   }
   return (
     <img

@@ -267,8 +267,6 @@ describe("billing branches", () => {
       products: [product({ prescriptionRequired: true })],
       patientName: "Ada",
       patientPhone: "9876543210",
-      prescribedBy: "",
-      prescriptionNumber: "",
       today,
     };
     expect(chargeBlockReason({ ...checkout, products: [] })).toMatch(/batch/);
@@ -277,11 +275,7 @@ describe("billing branches", () => {
       /quantity/,
     );
     expect(chargeBlockReason({ ...checkout, lines: [line({ qty: 0 })] })).toMatch(/quantity/);
-    expect(chargeBlockReason(checkout)).toMatch(/doctor/);
-    expect(chargeBlockReason({ ...checkout, prescribedBy: "Rao" })).toMatch(/prescription number/);
-    expect(
-      chargeBlockReason({ ...checkout, prescribedBy: "Rao", prescriptionNumber: "RX1" }),
-    ).toBeNull();
+    expect(chargeBlockReason(checkout)).toBeNull();
 
     const split = product({
       batches: [

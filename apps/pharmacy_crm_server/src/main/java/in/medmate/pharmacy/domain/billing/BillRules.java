@@ -49,8 +49,6 @@ public final class BillRules {
   public static final String SHORT = "Not enough stock";
   public static final String NOT_LOOSE = "This batch is not sold loose";
   public static final String LOOSE_PART = "Loose quantity must be less than one strip";
-  public static final String DOCTOR = "Prescribed by is required";
-  public static final String RX = "Prescription number is required";
   public static final String UNIT = "Unit price is below cost";
   public static final String RATE = "Purchase rate is not set";
   public static final String FLOOR = "Discount is below cost";
@@ -612,8 +610,8 @@ public final class BillRules {
               offerId,
               offerTitle));
     }
-    String doctor = prescription ? required(request.prescribedBy(), DOCTOR) : null;
-    String rx = prescription ? required(request.prescriptionNumber(), RX) : null;
+    String doctor = prescription ? request.prescribedBy() : null;
+    String rx = prescription ? request.prescriptionNumber() : null;
     // Shelf GST is included in the MRP, so payable is not grossed up.
     return finish(
         request.patientName(),
@@ -695,8 +693,8 @@ public final class BillRules {
               null,
               null));
     }
-    String doctor = prescription ? required(request.prescribedBy(), DOCTOR) : null;
-    String rx = prescription ? required(request.prescriptionNumber(), RX) : null;
+    String doctor = prescription ? request.prescribedBy() : null;
+    String rx = prescription ? request.prescriptionNumber() : null;
     return finish(
         request.patientName(),
         request.patientPhone(),
@@ -1247,13 +1245,6 @@ public final class BillRules {
     }
     String trimmed = raw.trim();
     return trimmed.isEmpty() ? null : trimmed;
-  }
-
-  private static String required(String value, String message) {
-    if (value == null) {
-      throw new Invalid(message);
-    }
-    return value;
   }
 
   private static int count(Object value) {

@@ -1,11 +1,35 @@
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { readTableSearch, writeTableSearch } from "./tableSearch";
 
 export type RegisterPatch = Record<string, string | number | null>;
 
 export function useRegisterQuery() {
   const [params, setParams] = useSearchParams();
-  const pageRaw = Number(params.get("page") ?? "1");
+  const { pathname } = useLocation();
+  const boot = useRef<{ path: string; restore: string | null } | null>(null);
+  if (!boot.current || boot.current.path !== pathname) {
+    const saved = readTableSearch(pathname);
+    const empty = [...params.keys()].length === 0;
+    boot.current = { path: pathname, restore: empty && saved ? saved : null };
+  }
+  const view = boot.current.restore ? new URLSearchParams(boot.current.restore) : params;
+  const pageRaw = Number(view.get("page") ?? "1");
   const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+
+  useLayoutEffect(() => {
+    if (!boot.current?.restore) return;
+    setParams(boot.current.restore, { replace: true });
+  }, [pathname, setParams]);
+
+  useEffect(() => {
+    const restore = boot.current?.restore;
+    if (restore) {
+      if (params.toString() !== restore) return;
+      boot.current!.restore = null;
+    }
+    writeTableSearch(pathname, params);
+  }, [params, pathname]);
 
   function setQuery(patch: RegisterPatch, options?: { keepPage?: boolean }) {
     setParams(
@@ -26,11 +50,11 @@ export function useRegisterQuery() {
   }
 
   return {
-    q: params.get("q") ?? "",
-    from: params.get("from") ?? "",
-    to: params.get("to") ?? "",
+    q: view.get("q") ?? "",
+    from: view.get("from") ?? "",
+    to: view.get("to") ?? "",
     page,
-    get: (key: string) => params.get(key) ?? "",
+    get: (key: string) => view.get(key) ?? "",
     setQuery,
   };
 }

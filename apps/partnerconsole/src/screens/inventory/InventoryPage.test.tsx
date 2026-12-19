@@ -400,6 +400,7 @@ describe("InventoryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Purchase" }));
     expect(screen.getByTestId("loc").textContent).toBe("/purchases?new=1");
     cleanup();
+    sessionStorage.clear();
 
     inventoryMode = "export";
     if (typeof URL.createObjectURL !== "function") {
@@ -424,6 +425,11 @@ describe("InventoryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText("Search inventory"), { target: { value: "crocin" } });
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("q=crocin") && !url.includes("size=100"))).toBe(
+        true,
+      );
+    });
     fireEvent.click(screen.getByRole("button", { name: "Low stock" }));
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));

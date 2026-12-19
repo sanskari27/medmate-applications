@@ -13,6 +13,7 @@ function renderPage() {
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
 });
 
 describe("ReportsPage", () => {

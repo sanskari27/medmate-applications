@@ -66,8 +66,6 @@ describe("chargeBlockReason", () => {
     products: [product()],
     patientName: "Ada",
     patientPhone: "9876543210",
-    prescribedBy: "",
-    prescriptionNumber: "",
   };
 
   it("returns the first checkout blocker", () => {
@@ -401,8 +399,6 @@ describe("loose cart", () => {
       products: [loose],
       patientName: "Ada",
       patientPhone: "9876543210",
-      prescribedBy: "",
-      prescriptionNumber: "",
       today,
     };
     expect(chargeBlockReason({ ...base, lines: [{ ...line, qty: 0, looseQty: 0 }] })).toBe(

@@ -1,9 +1,9 @@
 import {
+  AmountInput,
   Box,
   Button,
   FitText,
   Heading,
-  AmountInput,
   Input,
   Label,
   PhoneInput,
@@ -12,12 +12,12 @@ import {
   Text,
 } from "@medmate/ui";
 
+import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import { cn } from "@/libs/utils/className";
+import { displayPhone } from "@/libs/utils/phoneUtils";
+import type { CounterCustomer, Tender } from "@/services/billing";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { DiscountKind } from "@/libs/utils/billingUtils/model";
-import { displayPhone } from "@/libs/utils/phoneUtils";
-import { cn } from "@/libs/utils/className";
-import type { CounterCustomer, Tender } from "@/services/billing";
 import { rupee, type BillTotals } from "../../billingView";
 
 export function BillingSettlement({
@@ -284,7 +284,7 @@ export function BillingSettlement({
             )}
             {cost ? null : (
               <>
-                <Field id="cash-received" label="Cash received">
+                <Field id="cash-received" label="Amount Received">
                   <AmountInput
                     id="cash-received"
                     value={cashReceived}

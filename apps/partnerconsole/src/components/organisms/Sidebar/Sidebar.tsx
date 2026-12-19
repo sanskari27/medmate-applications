@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { NavLink } from "react-router-dom";
-import { Box, Button, Stack, Text } from "@medmate/ui";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IconLogout } from "@/components/atoms/Icon";
+import { rememberedHref } from "@/libs/hooks/useRegisterQuery";
 import { cn } from "@/libs/utils/className";
+import { Box, Button, Stack, Text } from "@medmate/ui";
+import { useEffect, useMemo, useState } from "react";
+import { NavLink } from "react-router-dom";
 import { isNavActive } from "./navMatch";
 import type { NavEntry, SidebarProps } from "./Sidebar.types";
 
@@ -67,7 +68,7 @@ export function Sidebar({
         direction="row"
         align="center"
         className={cn(
-          "h-[72px] gap-2.5 overflow-hidden px-[18px]",
+          "h-18 gap-2.5 overflow-hidden m-auto",
           rail && "min-[1100px]:justify-center min-[1100px]:px-2",
         )}
       >
@@ -146,7 +147,7 @@ export function Sidebar({
                         )}
                       >
                         <NavLink
-                          to={item.path}
+                          to={rememberedHref(item.path)}
                           aria-current={active ? "page" : undefined}
                           onClick={() => onNavigate(item.path)}
                         >

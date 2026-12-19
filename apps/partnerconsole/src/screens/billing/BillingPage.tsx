@@ -113,28 +113,13 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     },
     cost ? "cost" : "mrp",
   );
-  const onKhata =
-    cost || walkIn
-      ? 0
-      : tender === "udhaar"
-        ? totals.payable
-        : round2(Math.max(0, totals.payable - collectedAmount(cashReceived, totals.payable)));
-  const creditHint =
-    onKhata > 0 &&
-    customer &&
-    round2(Number(customer.outstanding) + onKhata) > round2(Number(customer.creditLimit))
-      ? "Udhaar is above the credit limit"
-      : null;
-  const blockReason =
-    chargeBlockReason({
-      lines: cart.lines,
-      products,
-      patientName: partyName,
-      patientPhone: partyPhone,
-      prescribedBy: cart.prescribedBy,
-      prescriptionNumber: cart.prescriptionNumber,
-      basis: cost ? "cost" : "mrp",
-    }) ?? creditHint;
+  const blockReason = chargeBlockReason({
+    lines: cart.lines,
+    products,
+    patientName: partyName,
+    patientPhone: partyPhone,
+    basis: cost ? "cost" : "mrp",
+  });
   const settleHint = cost
     ? null
     : settleBlockReason({
@@ -147,14 +132,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     chargeAllowed &&
     !cart.posted &&
     settleHint == null &&
-    !creditHint &&
     chargeReady({
       lines: cart.lines,
       products,
       patientName: partyName,
       patientPhone: partyPhone,
-      prescribedBy: cart.prescribedBy,
-      prescriptionNumber: cart.prescriptionNumber,
       basis: cost ? "cost" : "mrp",
     });
 

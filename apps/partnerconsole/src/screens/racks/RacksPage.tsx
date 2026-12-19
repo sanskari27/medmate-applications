@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialog";
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -41,7 +42,7 @@ export function RacksPage() {
     void dispatch(loadInventory({ page: 1, size: 100 }));
   }, [dispatch]);
   const [tab, setTab] = useState<"map" | "assign">("map");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useTableQuery("racks");
   const [labels, setLabels] = useState(false);
   const [openRack, setOpenRack] = useState<string | null>(null);
   const [productId, setProductId] = useState<string | null>(null);

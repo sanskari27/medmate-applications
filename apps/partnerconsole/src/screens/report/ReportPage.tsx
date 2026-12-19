@@ -4,6 +4,7 @@ import { Box, Button, DataTable, DateFields, FilterField, Input, Stack, Text } f
 import { IconChart, IconDoc, IconPrint } from "@/components/atoms/Icon";
 
 import { PageBar } from "@/components/molecules/PageBar";
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
@@ -39,7 +40,7 @@ export function ReportPage() {
   const [preset, setPreset] = useState<ReportPreset>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [rowQuery, setRowQuery] = useState("");
+  const [rowQuery, setRowQuery] = useTableQuery(`report:${reportId}`);
   const [rowPage, setRowPage] = useState(1);
   const dispatch = useAppDispatch();
   const range = snapshot ? null : reportRange(preset, today, customFrom, customTo);

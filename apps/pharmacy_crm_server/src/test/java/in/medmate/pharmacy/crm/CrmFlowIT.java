@@ -102,21 +102,6 @@ class CrmFlowIT {
     mvc.perform(
             post("/pharmacy/bills")
                 .header(HttpHeaders.AUTHORIZATION, bearer)
-                .header("Idempotency-Key", "udhaar-too-soon")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(bill(productId, "Ada", "udhaar", 2)))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("Udhaar is above the credit limit"));
-    assertThat(
-            jdbc.update(
-                "update patient set credit_limit = 1000.00 where pharmacy_id = ? and phone = ?",
-                owner.pharmacyId(),
-                PHONE))
-        .isEqualTo(1);
-
-    mvc.perform(
-            post("/pharmacy/bills")
-                .header(HttpHeaders.AUTHORIZATION, bearer)
                 .header("Idempotency-Key", "udhaar-1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(bill(productId, "Ada", "udhaar", 2)))

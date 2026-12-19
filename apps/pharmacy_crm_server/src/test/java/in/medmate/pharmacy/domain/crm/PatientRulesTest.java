@@ -37,24 +37,6 @@ class PatientRulesTest {
   }
 
   @Test
-  void udhaarStopsAtTheCreditLimitAndOtherTendersDoNot() {
-    PatientRules.allowUdhaar("cash", money("0.00"), money("0.00"), money("1000.00"));
-    PatientRules.allowUdhaar("card", money("0.00"), money("0.00"), money("1000.00"));
-    PatientRules.allowUdhaar("upi", money("0.00"), money("0.00"), money("1000.00"));
-    PatientRules.allowUdhaar("cod", money("0.00"), money("0.00"), money("1000.00"));
-    PatientRules.allowUdhaar("udhaar", money("40.00"), money("100.00"), money("60.00"));
-    assertThatThrownBy(
-            () ->
-                PatientRules.allowUdhaar("udhaar", money("40.00"), money("100.00"), money("60.01")))
-        .isInstanceOf(Invalid.class)
-        .hasMessage(PatientRules.LIMIT);
-    assertThatThrownBy(
-            () -> PatientRules.allowUdhaar("udhaar", money("0.00"), money("0.00"), money("0.01")))
-        .isInstanceOf(Invalid.class)
-        .hasMessage(PatientRules.LIMIT);
-  }
-
-  @Test
   void pointsTiersAndOutstandingUseUdhaarSeparatelyFromPaidSpend() {
     assertThat(PatientRules.split("udhaar", money("40.00")).paid()).isEqualByComparingTo("0.00");
     assertThat(PatientRules.split("udhaar", money("40.00")).udhaar()).isEqualByComparingTo("40.00");

@@ -89,6 +89,7 @@ function renderAt(path: string, permissions: string[], body: ReportBody) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 describe("ReportPage", () => {

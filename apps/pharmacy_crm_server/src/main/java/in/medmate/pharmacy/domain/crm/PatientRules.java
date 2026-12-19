@@ -33,7 +33,6 @@ public final class PatientRules {
   public static final String PAGE = "Page is not valid";
   public static final String KEY_REQUIRED = "Idempotency key is required";
   public static final String KEY_LONG = "Idempotency key is too long";
-  public static final String LIMIT = "Udhaar is above the credit limit";
 
   private static final BigDecimal ZERO = new BigDecimal("0.00");
   private static final BigDecimal HUNDRED = new BigDecimal("100");
@@ -174,16 +173,6 @@ public final class PatientRules {
         && !"Walk-in".equals(name)
         && !"Walk - In".equals(name)
         && !"Kiosk (self-order)".equals(name);
-  }
-
-  public static void allowUdhaar(
-      String tender, BigDecimal outstanding, BigDecimal limit, BigDecimal payable) {
-    if (!"udhaar".equals(tender)) {
-      return;
-    }
-    if (outstanding.add(payable).compareTo(limit) > 0) {
-      throw new Invalid(LIMIT);
-    }
   }
 
   public static Split split(String tender, BigDecimal payable) {

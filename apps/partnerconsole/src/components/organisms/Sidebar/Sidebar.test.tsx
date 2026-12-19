@@ -30,7 +30,10 @@ const more: NavEntry = {
 };
 
 describe("Sidebar", () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+  });
 
   it("collapses a group, signs out, and uses a fallback initial", () => {
     const onNavigate = vi.fn();
@@ -90,5 +93,24 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("link", { name: /Home/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Sales/ })).toBeTruthy();
+  });
+
+  it("returns to a screen with its last search", () => {
+    sessionStorage.setItem("medmate.tableSearch:/sales", "q=ada");
+    render(
+      <MemoryRouter>
+        <Sidebar
+          items={[home, sales]}
+          currentPath="/dashboard"
+          open={false}
+          rail={false}
+          displayName="Ada"
+          roleLabel="Owner"
+          onNavigate={() => {}}
+          onSignOut={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Sales/ }).getAttribute("href")).toBe("/sales?q=ada");
   });
 });

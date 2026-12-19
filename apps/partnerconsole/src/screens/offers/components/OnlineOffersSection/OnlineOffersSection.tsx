@@ -4,6 +4,7 @@ import { Box, Button, FilterField, Heading, Input, Select, Stack, Text, Toggle }
 import { IconPlus, IconTag } from "@/components/atoms/Icon";
 
 import { apiFileUrl } from "@/config/env";
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -35,7 +36,7 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
     void dispatch(loadOnlineOffers());
   }, [dispatch]);
   const [dialog, setDialog] = useState<OnlineOffer | "create" | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useTableQuery("online-offers");
   const [status, setStatus] = useState<"all" | "active" | "paused">("all");
   const offers = list.data?.coupons ?? [];
   const needle = query.trim().toLowerCase();
