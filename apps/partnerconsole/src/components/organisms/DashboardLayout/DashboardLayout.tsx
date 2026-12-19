@@ -1,11 +1,11 @@
+import { cn } from "@/libs/utils/className";
+import { Box, Button, Stack } from "@medmate/ui";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Box, Button, Stack } from "@medmate/ui";
-import { cn } from "@/libs/utils/className";
 import { Header } from "../Header/Header";
 import { PageChromeProvider, usePageChromeState } from "../PageChrome/PageChromeContext";
-import { activeNavItem } from "../Sidebar/navMatch";
 import { Sidebar, type NavEntry } from "../Sidebar";
+import { activeNavItem } from "../Sidebar/navMatch";
 
 export function DashboardLayout({
   items,
@@ -26,7 +26,7 @@ export function DashboardLayout({
   useEffect(() => {
     const item = activeNavItem(items, location.pathname);
     if (item?.title) {
-      document.title = `${item.title} · Namma MedMate Partner Console`;
+      document.title = `${item.title} · Medmate Partner Console`;
     }
   }, [items, location.pathname]);
 

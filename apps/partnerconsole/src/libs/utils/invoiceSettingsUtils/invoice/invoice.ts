@@ -46,7 +46,7 @@ export const SAMPLE_CUSTOMER = {
   address: "14 Residency Road, Bengaluru",
 };
 
-export const FOOTER_NOTE = "Thank you — get well soon! Powered by Namma MedMate.";
+export const FOOTER_NOTE = "Thank you — get well soon! Powered by Medmate.";
 
 export const SAMPLE_LINES: InvoiceLine[] = [
   {

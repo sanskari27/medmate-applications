@@ -1,5 +1,3 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import {
   IconArrowRight,
@@ -9,8 +7,10 @@ import {
   IconReports,
   IconRx,
 } from "@/components/atoms/Icon";
-import { cn } from "@/libs/utils/className";
 import type { PharmacyPortalRole } from "@/libs/types";
+import { cn } from "@/libs/utils/className";
+import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { useEffect, useState, type ReactNode } from "react";
 import { LoginPhase } from "../LoginPhase";
 
 type OnboardingCarouselProps = { className?: string };
@@ -27,7 +27,7 @@ const SLIDES: { icon: Glyph; title: string; body: string }[] = [
   {
     icon: IconGlobe,
     title: "Sell online & accept orders",
-    body: "List your store on the Namma MedMate app, manage prescriptions, offers and a self-order kiosk.",
+    body: "List your store on the Medmate app, manage prescriptions, offers and a self-order kiosk.",
   },
   {
     icon: IconChart,

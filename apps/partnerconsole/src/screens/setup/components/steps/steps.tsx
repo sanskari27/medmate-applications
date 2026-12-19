@@ -1,9 +1,13 @@
-import type { ChangeEvent } from "react";
-import { displayPhone } from "@/libs/utils/phoneUtils";
+import { IconChart, IconGlobe, IconReceipt, IconStore, IconUsers } from "@/components/atoms/Icon";
 import { OpeningHoursFields, closedWeek } from "@/components/organisms/OpeningHours";
 import { PharmacyPin, addressFromPin } from "@/components/organisms/PharmacyPin";
-import { Box, Field, Heading, Input, Stack, Text } from "@medmate/ui";
-import { IconChart, IconGlobe, IconReceipt, IconStore, IconUsers } from "@/components/atoms/Icon";
+import { displayPhone } from "@/libs/utils/phoneUtils";
+import type {
+  DocumentSlot,
+  DraftPatch,
+  PharmacyType,
+  SetupDraft,
+} from "@/libs/utils/setupUtils/types";
 import { hasDocument } from "@/screens/setup/model/draft";
 import {
   BUSINESS_TYPES,
@@ -14,12 +18,8 @@ import {
   choiceOptions,
   documentAccept,
 } from "@/screens/setup/model/options";
-import type {
-  DocumentSlot,
-  DraftPatch,
-  PharmacyType,
-  SetupDraft,
-} from "@/libs/utils/setupUtils/types";
+import { Box, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import type { ChangeEvent } from "react";
 import { FeatureRow, FileField, LogoPicker, SelectField } from "../fields";
 import { IconBox, IconBulb, IconInventory, IconKiosk, IconRupee, IconSparkle } from "../icons";
 
@@ -357,7 +357,7 @@ export function FeaturesStep({ draft, onChange }: StepProps) {
       <FeatureRow
         icon={<IconStore size={18} />}
         title="Accept online orders"
-        subtitle="List your store on the Namma MedMate customer app"
+        subtitle="List your store on the Medmate customer app"
         checked={draft.acceptOnlineOrders}
         onToggle={() => onChange({ acceptOnlineOrders: !draft.acceptOnlineOrders })}
       />
