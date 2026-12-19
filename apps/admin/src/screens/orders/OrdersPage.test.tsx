@@ -105,7 +105,7 @@ describe("OrdersPage", () => {
     expect(screen.getByText("919800000000")).toBeTruthy();
     expect(screen.getByText("Care Pharmacy")).toBeTruthy();
     expect(screen.getByText("₹90.00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "000000" }));
+    fireEvent.click(screen.getByRole("link", { name: "000000" }).closest("tr")!);
     expect(await screen.findByText("Opened detail")).toBeTruthy();
   });
 

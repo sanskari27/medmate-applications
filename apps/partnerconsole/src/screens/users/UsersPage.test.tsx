@@ -177,7 +177,7 @@ describe("UsersPage", () => {
       return json(member);
     });
     expect(await screen.findByText("No PIN")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit Counter" }));
+    fireEvent.click(screen.getByText("Counter"));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Nope")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Box, Button, DateFields, FilterField, Input, Select, Stack, Text } from "@medmate/ui";
+import {
+  Box,
+  Button,
+  DataTable,
+  DateFields,
+  FilterField,
+  Input,
+  Select,
+  Stack,
+  Text,
+} from "@medmate/ui";
 
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
@@ -119,16 +129,6 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     paid.length > 0 ||
     register.from !== today ||
     register.to !== today;
-  const headings = [
-    "Channel",
-    "Invoice no.",
-    lockedChannel ? "Hospital" : "Customer",
-    "Phone",
-    "Tender",
-    "Date",
-    "Items",
-    "Amount",
-  ];
   const month = shown;
 
   return (
@@ -250,82 +250,83 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           </Text>
         </Stack>
       ) : null}
-      <Box className="overflow-hidden rounded-md border border-line bg-paper">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr>
-                {headings.map((heading) => (
-                  <th
-                    key={heading}
-                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase ${heading === "Amount" || heading === "Items" ? "text-right" : "text-left"}`}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {listed.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={headings.length}
-                    className="border-t border-line px-3 py-6 text-center text-muted"
-                  >
-                    <Text className="text-13 text-muted">
-                      {filtered ? "No sales match your search." : "No sales yet."}
-                    </Text>
-                  </td>
-                </tr>
-              ) : null}
-              {listed.map((row) => (
-                <tr key={row.number}>
-                  <td className="border-t border-line px-3.5 py-[11px]">
-                    <Text
-                      as="span"
-                      className={cn(
-                        "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
-                        channelTone(row.channel),
-                      )}
-                    >
-                      {channelLabel(row.channel)}
-                    </Text>
-                  </td>
-                  <td className="border-t border-line px-3.5 py-[11px]">
-                    <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
-                      {row.number}
-                    </Button>
-                  </td>
-                  <td className="border-t border-line px-3.5 py-[11px]">{row.patientName}</td>
-                  <td className="border-t border-line px-3.5 py-[11px]">
-                    {row.patientPhone ? (
-                      <Link
-                        to={`${lockedChannel ? "/hospitals" : "/patients"}?q=${encodeURIComponent(row.patientPhone)}`}
-                        className="font-semibold text-ink-2 hover:text-ink hover:underline"
-                      >
-                        {displayPhone(row.patientPhone)}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-[11px]">
-                    {payLabel(row.tender)}
-                    {row.tenderReference ? ` ${row.tenderReference}` : ""}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-[11px]">{saleDate(row.soldAt)}</td>
-                  <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums">
-                    {row.items ?? "—"}
-                  </td>
-                  <td className="border-t border-line px-3.5 py-[11px] text-right font-bold whitespace-nowrap tabular-nums">
-                    {inr2(row.payable)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Box>
-      </Box>
+      <DataTable
+        rows={listed}
+        rowKey={(row) => row.number}
+        empty={filtered ? "No sales match your search." : "No sales yet."}
+        onRowActivate={(row) => setOpened(row.number)}
+        columns={[
+          {
+            key: "channel",
+            header: "Channel",
+            render: (row) => (
+              <Text
+                as="span"
+                className={cn(
+                  "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
+                  channelTone(row.channel),
+                )}
+              >
+                {channelLabel(row.channel)}
+              </Text>
+            ),
+          },
+          {
+            key: "number",
+            header: "Invoice no.",
+            render: (row) => (
+              <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
+                {row.number}
+              </Button>
+            ),
+          },
+          {
+            key: "patient",
+            header: lockedChannel ? "Hospital" : "Customer",
+            render: (row) => row.patientName,
+          },
+          {
+            key: "phone",
+            header: "Phone",
+            render: (row) =>
+              row.patientPhone ? (
+                <Link
+                  to={`${lockedChannel ? "/hospitals" : "/patients"}?q=${encodeURIComponent(row.patientPhone)}`}
+                  className="font-semibold text-ink-2 hover:text-ink hover:underline"
+                >
+                  {displayPhone(row.patientPhone)}
+                </Link>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            key: "tender",
+            header: "Tender",
+            render: (row) =>
+              `${payLabel(row.tender)}${row.tenderReference ? ` ${row.tenderReference}` : ""}`,
+          },
+          {
+            key: "date",
+            header: "Date",
+            render: (row) => saleDate(row.soldAt),
+          },
+          {
+            key: "items",
+            header: "Items",
+            align: "right",
+            cellClassName: "tabular-nums",
+            render: (row) => row.items ?? "—",
+          },
+          {
+            key: "amount",
+            header: "Amount",
+            align: "right",
+            cellClassName: "font-bold whitespace-nowrap tabular-nums",
+            render: (row) => inr2(row.payable),
+          },
+        ]}
+      />
       <PageBar
         page={shown?.page ?? register.page}
         size={shown?.size ?? 25}

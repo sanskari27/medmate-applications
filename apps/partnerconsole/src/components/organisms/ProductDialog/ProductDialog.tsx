@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { AmountInput, Box, Button, Heading, Input, Stack, Text } from "@medmate/ui";
+import { AmountInput, Box, Button, DataTable, Heading, Input, Stack, Text } from "@medmate/ui";
 import { PageBar } from "@/components/molecules/PageBar";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
@@ -38,9 +38,6 @@ import {
   type InventoryProduct,
 } from "@/libs/utils/inventoryUtils/model";
 
-const headCell =
-  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
 const footCell =
   "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-13 font-extrabold text-ink-2";
 const sectionLabel = "mb-2 text-xs font-extrabold tracking-[0.08em] text-faint uppercase";
@@ -181,17 +178,17 @@ export function ProductDialog({
           {tab === "details" ? (
             <Box>
               <Text className={sectionLabel}>Product details</Text>
-              <DataTable headings={["Detail", "Value"]} alignRight={[false, false]}>
-                {detailRows.map(({ label, value }) => (
-                  <tr key={label} className="transition-colors duration-100 hover:bg-wash-2">
-                    <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>{label}</td>
-                    <td className={cn(bodyCell, "font-semibold text-ink")}>{value}</td>
-                  </tr>
-                ))}
-                <tr className="transition-colors duration-100 hover:bg-wash-2">
-                  <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>HSN</td>
-                  <td className={cn(bodyCell, "font-semibold text-ink")}>
-                    {canPrice ? (
+              <DataTable
+                rows={[
+                  ...detailRows.map((row) => ({
+                    key: row.label,
+                    label: row.label,
+                    value: row.value,
+                  })),
+                  {
+                    key: "hsn",
+                    label: "HSN",
+                    value: canPrice ? (
                       <Box className="flex flex-wrap items-center gap-2">
                         <Input
                           aria-label="HSN"
@@ -229,15 +226,12 @@ export function ProductDialog({
                       </Box>
                     ) : (
                       (product.hsn ?? "—")
-                    )}
-                  </td>
-                </tr>
-                <tr className="transition-colors duration-100 hover:bg-wash-2">
-                  <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>
-                    Rack location
-                  </td>
-                  <td className={cn(bodyCell, "font-semibold text-ink")}>
-                    {canPlace ? (
+                    ),
+                  },
+                  {
+                    key: "rack",
+                    label: "Rack location",
+                    value: canPlace ? (
                       <Box className="flex items-center gap-2">
                         <Input
                           aria-label="Rack location"
@@ -280,15 +274,12 @@ export function ProductDialog({
                       </Box>
                     ) : (
                       locationLabel(product)
-                    )}
-                  </td>
-                </tr>
-                <tr className="transition-colors duration-100 hover:bg-wash-2">
-                  <td className={cn(bodyCell, "w-[180px] font-semibold text-muted")}>
-                    Online price
-                  </td>
-                  <td className={cn(bodyCell, "font-semibold text-ink")}>
-                    {canPrice ? (
+                    ),
+                  },
+                  {
+                    key: "online",
+                    label: "Online price",
+                    value: canPrice ? (
                       <form
                         aria-label="Set online price"
                         className="flex flex-wrap items-end gap-2"
@@ -380,17 +371,33 @@ export function ProductDialog({
                       </Text>
                     ) : (
                       <Text>Not listed online</Text>
-                    )}
-                  </td>
-                </tr>
-              </DataTable>
+                    ),
+                  },
+                ]}
+                rowKey={(row) => row.key}
+                columns={[
+                  {
+                    key: "label",
+                    header: "Detail",
+                    cellClassName: "w-[180px] font-semibold text-muted",
+                    render: (row) => row.label,
+                  },
+                  {
+                    key: "value",
+                    header: "Value",
+                    cellClassName: "font-semibold text-ink",
+                    render: (row) => row.value,
+                  },
+                ]}
+              />
             </Box>
           ) : (
             <Box>
               <Text className={sectionLabel}>Batches · stock & expiry</Text>
               <DataTable
-                headings={["Batch", "Expiry", "Qty", "Rate", "MRP", "Value"]}
-                alignRight={[false, false, true, true, true, true]}
+                rows={batches}
+                rowKey={(batch) => batch.batchNo}
+                empty="No stock."
                 footer={
                   batches.length > 0 ? (
                     <tr>
@@ -406,107 +413,94 @@ export function ProductDialog({
                     </tr>
                   ) : null
                 }
-              >
-                {batches.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
-                        No stock.
-                      </Text>
-                    </td>
-                  </tr>
-                ) : (
-                  batches.map((batch) => (
-                    <tr
-                      key={batch.batchNo}
-                      className="transition-colors duration-100 hover:bg-wash-2"
-                    >
-                      <td className={cn(bodyCell, "font-bold text-ink")}>{batch.batchNo || "—"}</td>
-                      <td className={bodyCell}>
-                        <ExpiryPill expiry={batch.expiry} />
-                      </td>
-                      <td className={cn(bodyCell, "text-right font-bold tabular-nums")}>
-                        {batchStock(batch)}
-                      </td>
-                      <td
-                        className={cn(
-                          bodyCell,
-                          "text-right font-semibold whitespace-nowrap tabular-nums",
-                        )}
-                      >
-                        {inr(Number(batch.rate))}
-                      </td>
-                      <td
-                        className={cn(
-                          bodyCell,
-                          "text-right font-semibold whitespace-nowrap tabular-nums",
-                        )}
-                      >
-                        {inr(Number(batch.mrp))}
-                      </td>
-                      <td
-                        className={cn(
-                          bodyCell,
-                          "text-right font-semibold whitespace-nowrap tabular-nums",
-                        )}
-                      >
-                        {inr(Number(batch.rate) * batch.qty)}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </DataTable>
+                columns={[
+                  {
+                    key: "batch",
+                    header: "Batch",
+                    cellClassName: "font-bold text-ink",
+                    render: (batch) => batch.batchNo || "—",
+                  },
+                  {
+                    key: "expiry",
+                    header: "Expiry",
+                    render: (batch) => <ExpiryPill expiry={batch.expiry} />,
+                  },
+                  {
+                    key: "qty",
+                    header: "Qty",
+                    align: "right",
+                    cellClassName: "font-bold tabular-nums",
+                    render: (batch) => batchStock(batch),
+                  },
+                  {
+                    key: "rate",
+                    header: "Rate",
+                    align: "right",
+                    cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+                    render: (batch) => inr(Number(batch.rate)),
+                  },
+                  {
+                    key: "mrp",
+                    header: "MRP",
+                    align: "right",
+                    cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+                    render: (batch) => inr(Number(batch.mrp)),
+                  },
+                  {
+                    key: "value",
+                    header: "Value",
+                    align: "right",
+                    cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+                    render: (batch) => inr(Number(batch.rate) * batch.qty),
+                  },
+                ]}
+              />
               <Text className={cn(sectionLabel, "mt-5")}>Purchase history</Text>
               <DataTable
-                headings={["Document", "Type", "Invoice", "Date", "Total"]}
-                alignRight={[false, false, false, false, true]}
-              >
-                {history.isLoading ? (
-                  <tr>
-                    <td colSpan={5} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
-                        Loading purchases
-                      </Text>
-                    </td>
-                  </tr>
-                ) : purchases.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className={bodyCell}>
-                      <Text className="px-3.5 py-3.5 text-center text-13 text-muted">
-                        No purchases recorded.
-                      </Text>
-                    </td>
-                  </tr>
-                ) : (
-                  purchases.map((row) => (
-                    <tr key={row.id} className="transition-colors duration-100 hover:bg-wash-2">
-                      <td className={bodyCell}>
-                        <Button
-                          type="button"
-                          variant="link"
-                          className="text-13 font-bold"
-                          onClick={() => navigate(`/purchases/${row.id}`)}
-                        >
-                          {row.id}
-                        </Button>
-                      </td>
-                      <td className={cn(bodyCell, "font-semibold capitalize")}>{row.type}</td>
-                      <td className={bodyCell}>{row.invoiceNo || "—"}</td>
-                      <td className={cn(bodyCell, "whitespace-nowrap")}>
-                        {displayDate(row.invoiceDate)}
-                      </td>
-                      <td
-                        className={cn(
-                          bodyCell,
-                          "text-right font-bold whitespace-nowrap tabular-nums",
-                        )}
+                rows={purchases}
+                rowKey={(row) => row.id}
+                empty={history.isLoading ? "Loading purchases" : "No purchases recorded."}
+                columns={[
+                  {
+                    key: "document",
+                    header: "Document",
+                    render: (row) => (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="text-13 font-bold"
+                        onClick={() => navigate(`/purchases/${row.id}`)}
                       >
-                        {inr(Number(row.total))}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </DataTable>
+                        {row.id}
+                      </Button>
+                    ),
+                  },
+                  {
+                    key: "type",
+                    header: "Type",
+                    cellClassName: "font-semibold capitalize",
+                    render: (row) => row.type,
+                  },
+                  {
+                    key: "invoice",
+                    header: "Invoice",
+                    render: (row) => row.invoiceNo || "—",
+                  },
+                  {
+                    key: "date",
+                    header: "Date",
+                    cellClassName: "whitespace-nowrap",
+                    render: (row) => displayDate(row.invoiceDate),
+                  },
+                  {
+                    key: "total",
+                    header: "Total",
+                    align: "right",
+                    cellClassName: "font-bold whitespace-nowrap tabular-nums",
+                    render: (row) => inr(Number(row.total)),
+                  },
+                ]}
+              />
               <PageBar
                 page={history.data?.page ?? historyPage}
                 size={history.data?.size ?? 25}
@@ -521,38 +515,6 @@ export function ProductDialog({
             Close
           </Button>
         </Stack>
-      </Box>
-    </Box>
-  );
-}
-
-function DataTable({
-  headings,
-  alignRight,
-  footer,
-  children,
-}: {
-  headings: string[];
-  alignRight: boolean[];
-  footer?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-      <Box className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 [&_tbody_tr:last-child_td]:border-b-0">
-          <thead>
-            <tr>
-              {headings.map((heading, index) => (
-                <th key={heading} className={cn(headCell, alignRight[index] && "text-right")}>
-                  {heading}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-          {footer ? <tfoot>{footer}</tfoot> : null}
-        </table>
       </Box>
     </Box>
   );

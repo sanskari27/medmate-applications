@@ -246,11 +246,9 @@ describe("InventoryPage", () => {
     fireEvent.change(screen.getByLabelText("Search inventory"), {
       target: { value: "extra" },
     });
-    expect((await screen.findByRole("button", { name: "Crocin Advance" })).className).toContain(
-      "whitespace-normal",
-    );
+    expect((await screen.findByText("Crocin Advance")).className).toContain("whitespace-normal");
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Bulk Drops" })).toBeNull();
+      expect(screen.queryByText("Bulk Drops")).toBeNull();
     });
     fireEvent.change(screen.getByLabelText("Search inventory"), { target: { value: "" } });
 
@@ -258,15 +256,15 @@ describe("InventoryPage", () => {
     await waitFor(() => {
       expect(requested.some((url) => url.includes("filter=low") && !url.includes("q="))).toBe(true);
     });
-    expect(await screen.findByRole("button", { name: "Crocin Advance" })).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Costly Strip" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Empty Bottle" })).toBeTruthy();
+    expect(await screen.findByText("Crocin Advance")).toBeTruthy();
+    expect(await screen.findByText("Costly Strip")).toBeTruthy();
+    expect(screen.getByText("Empty Bottle")).toBeTruthy();
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Bulk Drops" })).toBeNull();
+      expect(screen.queryByText("Bulk Drops")).toBeNull();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    fireEvent.click(screen.getByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.queryByText("Reorder level")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
     expect(screen.queryByText("Purchase history")).toBeNull();
@@ -286,7 +284,7 @@ describe("InventoryPage", () => {
     renderPage(["inventory:read", "inventory:update", "inventory:export"]);
     await screen.findByText("Total SKUs");
     expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.queryByLabelText("Reorder level")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
   });
@@ -295,13 +293,13 @@ describe("InventoryPage", () => {
     renderPage(["inventory:read"]);
     expect(await screen.findByRole("columnheader", { name: "Location" })).toBeTruthy();
     expect(screen.getByText("A3-12 · C2")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.getByText("Rack location")).toBeTruthy();
     expect(screen.queryByLabelText("2nd slot")).toBeNull();
 
     cleanup();
     renderPage(["inventory:read", "racks:update"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(await screen.findByText("Crocin Advance"));
     fireEvent.change(screen.getByLabelText("Rack location"), { target: { value: "c4" } });
     fireEvent.change(screen.getByLabelText("2nd slot"), { target: { value: "d1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save location" }));
@@ -321,7 +319,7 @@ describe("InventoryPage", () => {
     renderPage(["inventory:read"]);
     expect(await screen.findByRole("columnheader", { name: "Online" })).toBeTruthy();
     expect(screen.getByText("₹90.00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.getByText("Not listed online")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save online price" })).toBeNull();
     delete inventory.products[1].onlineMrp;
@@ -332,7 +330,7 @@ describe("InventoryPage", () => {
     inventory.products[0].onlineMrp = "120.00";
     inventory.products[0].onlinePrice = "99.00";
     renderPage(["inventory:update"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(await screen.findByText("Crocin Advance"));
     expect(screen.getByRole("button", { name: "Clear online price" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Online MRP"), { target: { value: "150" } });
     fireEvent.change(screen.getByLabelText("Online price"), { target: { value: "140.5" } });
@@ -351,7 +349,7 @@ describe("InventoryPage", () => {
 
   it("refuses an online price above the online MRP", async () => {
     renderPage(["inventory:update"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Crocin Advance" }));
+    fireEvent.click(await screen.findByText("Crocin Advance"));
     fireEvent.change(screen.getByLabelText("Online MRP"), { target: { value: "90" } });
     fireEvent.change(screen.getByLabelText("Online price"), { target: { value: "99" } });
     fireEvent.blur(screen.getByLabelText("Online price"));

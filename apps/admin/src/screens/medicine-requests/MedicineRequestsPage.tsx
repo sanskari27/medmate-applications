@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchMedicineRequests, selectMedicineRequests } from "@/store/slices/medicineRequests";
-import { Link } from "react-router-dom";
-import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
 import { IconRx } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import {
@@ -14,7 +14,7 @@ import {
   timingLabel,
 } from "@/libs/utils/medicineRequests/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { MedicineRequestSummary, RequestStatus } from "@/libs/types/medicineRequests";
+import type { RequestStatus } from "@/libs/types/medicineRequests";
 
 const FILTERS: { value: RequestStatus | "all"; label: string }[] = [
   { value: "pending", label: "Pending" },
@@ -39,6 +39,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export function MedicineRequestsPage() {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<RequestStatus | "all">("pending");
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectMedicineRequests);
@@ -99,56 +100,61 @@ export function MedicineRequestsPage() {
               </Text>
             </Box>
           ) : (
-            <Box className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-[13.5px]">
-                <thead>
-                  <tr>
-                    {["Medicine", "Customer", "Need", "Timing", "Qty", "Status", "Requested"].map(
-                      (heading) => (
-                        <th
-                          key={heading}
-                          className={cn(
-                            "bg-wash-2 px-3.5 py-[11px] text-[10.5px] font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
-                            heading === "Qty" ? "text-right" : "text-left",
-                          )}
-                        >
-                          {heading}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {requests.map((row: MedicineRequestSummary) => (
-                    <tr key={row.id} className="hover:bg-wash-2/70">
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <Button variant="link" asChild>
-                          <Link to={`/medicine-requests/${row.id}`}>{row.name}</Link>
-                        </Button>
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {row.customerPhone}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {prescriptionNeedLabel(row.prescription)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {timingLabel(row.timing)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums text-ink-2">
-                        {row.qty}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <StatusPill status={row.status} />
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
-                        <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Box>
+            <DataTable
+              className="rounded-none border-0 shadow-none"
+              rows={requests}
+              rowKey={(row) => row.id}
+              onRowActivate={(row) => navigate(`/medicine-requests/${row.id}`)}
+              columns={[
+                {
+                  key: "medicine",
+                  header: "Medicine",
+                  render: (row) => (
+                    <Button variant="link" asChild>
+                      <Link to={`/medicine-requests/${row.id}`}>{row.name}</Link>
+                    </Button>
+                  ),
+                },
+                {
+                  key: "customer",
+                  header: "Customer",
+                  cellClassName: "text-ink-2",
+                  render: (row) => row.customerPhone,
+                },
+                {
+                  key: "need",
+                  header: "Need",
+                  cellClassName: "text-ink-2",
+                  render: (row) => prescriptionNeedLabel(row.prescription),
+                },
+                {
+                  key: "timing",
+                  header: "Timing",
+                  cellClassName: "text-ink-2",
+                  render: (row) => timingLabel(row.timing),
+                },
+                {
+                  key: "qty",
+                  header: "Qty",
+                  align: "right",
+                  cellClassName: "tabular-nums text-ink-2",
+                  render: (row) => row.qty,
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => <StatusPill status={row.status} />,
+                },
+                {
+                  key: "requested",
+                  header: "Requested",
+                  cellClassName: "whitespace-nowrap text-muted",
+                  render: (row) => (
+                    <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                  ),
+                },
+              ]}
+            />
           )}
         </Box>
       )}

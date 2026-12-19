@@ -88,7 +88,7 @@ describe("PrescriptionsPage", () => {
     renderPage();
     expect(await screen.findByText("+919811111111")).toBeTruthy();
     expect(screen.getByText("rx.pdf")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "+919811111111" }));
+    fireEvent.click(screen.getByRole("link", { name: "+919811111111" }).closest("tr")!);
     expect(await screen.findByText("Opened rx-1")).toBeTruthy();
   });
 

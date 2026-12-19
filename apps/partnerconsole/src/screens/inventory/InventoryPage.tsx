@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   CardLine,
+  DataTable,
   FilterChip,
   FilterField,
   FitText,
@@ -45,9 +46,6 @@ import {
   type InventoryProduct,
 } from "@/libs/utils/inventoryUtils/model";
 
-const headCell =
-  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-b border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
 const pillTone: Record<ExpiryTone, string> = {
   rose: "bg-rose-bg text-rose",
   gold: "bg-amber-bg text-gold-d",
@@ -207,134 +205,112 @@ export function InventoryPage() {
           />
         </FilterField>
       </Stack>
-      <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-13 [&_tbody_tr:last-child_td]:border-b-0">
-            <thead>
-              <tr>
-                {[
-                  "Product",
-                  "Location",
-                  "Type",
-                  "Batches",
-                  "Expiry",
-                  "Stock",
-                  "MRP",
-                  "Online",
-                  "Value",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className={cn(
-                      headCell,
-                      heading === "Type" && "xl:hidden",
-                      heading === "Product" && "max-w-[200px] xl:max-w-[168px]",
-                      ["Batches", "Stock", "MRP", "Online", "Value"].includes(heading) &&
-                        "text-right",
-                    )}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((product) => {
-                const shown = product.batches.filter(
-                  (batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0,
-                );
-                const expiry = nearestExpiry(product);
-                const subtitle = [tableComposition(product.composition), product.marketer]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <tr
-                    key={product.productId}
-                    className="cursor-pointer transition-colors duration-100 hover:bg-wash-2"
-                    onClick={() => setSelected(product.productId)}
-                  >
-                    <td className={cn(bodyCell, "max-w-[200px] xl:max-w-[168px]")}>
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="h-auto min-w-0 w-full max-w-full justify-start text-left text-13 font-bold break-words whitespace-normal text-ink"
-                        onClick={() => setSelected(product.productId)}
-                      >
-                        {product.name}
-                      </Button>
-                      <Text className="text-xs leading-normal text-ink-2">{subtitle || "—"}</Text>
-                    </td>
-                    <td className={cn(bodyCell, "whitespace-nowrap")}>{locationLabel(product)}</td>
-                    <td className={cn(bodyCell, "whitespace-nowrap xl:hidden")}>
-                      {product.type ? (
-                        <Text
-                          as="span"
-                          className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
-                        >
-                          {product.type}
-                        </Text>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className={cn(bodyCell, "text-right font-semibold")}>{shown.length}</td>
-                    <td className={bodyCell}>{expiry ? <ExpiryPill expiry={expiry} /> : "—"}</td>
-                    <td
-                      className={cn(
-                        bodyCell,
-                        "text-right font-bold",
-                        isOut(product) && "text-rose",
-                        isLow(product) && "text-gold-d",
-                      )}
-                    >
-                      {stockLabel(product)}
-                    </td>
-                    <td
-                      className={cn(
-                        bodyCell,
-                        "text-right font-bold whitespace-nowrap tabular-nums",
-                      )}
-                    >
-                      {shown[0] ? inr(Number(shown[0].mrp)) : "—"}
-                    </td>
-                    <td
-                      className={cn(
-                        bodyCell,
-                        "text-right font-semibold whitespace-nowrap tabular-nums",
-                      )}
-                    >
-                      {product.onlinePrice ? inr(Number(product.onlinePrice)) : "—"}
-                    </td>
-                    <td
-                      className={cn(
-                        bodyCell,
-                        "text-right font-semibold whitespace-nowrap tabular-nums",
-                      )}
-                    >
-                      {inr(cost(product))}
-                    </td>
-                  </tr>
-                );
-              })}
-              {products.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className={bodyCell}>
-                    <Text className="px-3.5 py-8 text-center text-13 text-muted">
-                      No products match this filter.
-                    </Text>
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </Box>
-        <PageBar
-          page={list.data?.page ?? register.page}
-          size={list.data?.size ?? 25}
-          total={list.data?.total ?? products.length}
-          onPage={(next) => register.setQuery({ page: next })}
-        />
-      </Box>
+      <DataTable
+        rows={products}
+        rowKey={(product) => product.productId}
+        empty="No products match this filter."
+        onRowActivate={(product) => setSelected(product.productId)}
+        columns={[
+          {
+            key: "product",
+            header: "Product",
+            headerClassName: "max-w-[200px] xl:max-w-[168px]",
+            cellClassName: "max-w-[200px] xl:max-w-[168px]",
+            render: (product) => {
+              const subtitle = [tableComposition(product.composition), product.marketer]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <>
+                  <Text className="text-13 font-bold break-words whitespace-normal text-ink">
+                    {product.name}
+                  </Text>
+                  <Text className="text-xs leading-normal text-ink-2">{subtitle || "—"}</Text>
+                </>
+              );
+            },
+          },
+          {
+            key: "location",
+            header: "Location",
+            cellClassName: "whitespace-nowrap",
+            render: (product) => locationLabel(product),
+          },
+          {
+            key: "type",
+            header: "Type",
+            headerClassName: "xl:hidden",
+            cellClassName: "whitespace-nowrap xl:hidden",
+            render: (product) =>
+              product.type ? (
+                <Text
+                  as="span"
+                  className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
+                >
+                  {product.type}
+                </Text>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            key: "batches",
+            header: "Batches",
+            align: "right",
+            cellClassName: "font-semibold",
+            render: (product) =>
+              product.batches.filter((batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0).length,
+          },
+          {
+            key: "expiry",
+            header: "Expiry",
+            render: (product) => {
+              const expiry = nearestExpiry(product);
+              return expiry ? <ExpiryPill expiry={expiry} /> : "—";
+            },
+          },
+          {
+            key: "stock",
+            header: "Stock",
+            align: "right",
+            cellClassName: (product) =>
+              cn("font-bold", isOut(product) && "text-rose", isLow(product) && "text-gold-d"),
+            render: (product) => stockLabel(product),
+          },
+          {
+            key: "mrp",
+            header: "MRP",
+            align: "right",
+            cellClassName: "font-bold whitespace-nowrap tabular-nums",
+            render: (product) => {
+              const shown = product.batches.filter(
+                (batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0,
+              );
+              return shown[0] ? inr(Number(shown[0].mrp)) : "—";
+            },
+          },
+          {
+            key: "online",
+            header: "Online",
+            align: "right",
+            cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+            render: (product) => (product.onlinePrice ? inr(Number(product.onlinePrice)) : "—"),
+          },
+          {
+            key: "value",
+            header: "Value",
+            align: "right",
+            cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+            render: (product) => inr(cost(product)),
+          },
+        ]}
+      />
+      <PageBar
+        page={list.data?.page ?? register.page}
+        size={list.data?.size ?? 25}
+        total={list.data?.total ?? products.length}
+        onPage={(next) => register.setQuery({ page: next })}
+      />
       {selected ? (
         <ProductDialog
           product={products.find((product) => product.productId === selected) ?? null}

@@ -193,7 +193,7 @@ describe("PatientsPage", () => {
     renderPage(["patients:read", "patients:update"]);
     expect(await screen.findByText("Ada")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Profile for Ada" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Credit for Ada" }));
+    fireEvent.click(screen.getByText("Ada"));
     expect(await screen.findByRole("dialog", { name: "Credit for Ada" })).toBeTruthy();
     expect(screen.getByText("Credit given")).toBeTruthy();
     expect(screen.getByText("Outstanding")).toBeTruthy();

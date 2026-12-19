@@ -219,6 +219,9 @@ describe("PurchasesPage", () => {
     expect(screen.getAllByText("₹21.00").length).toBeGreaterThan(0);
     expect(screen.getByText("1 bill")).toBeTruthy();
     expect(screen.getByText("1 return")).toBeTruthy();
+    fireEvent.click(screen.getByText("INV-1"));
+    expect(await screen.findByRole("dialog", { name: "PUR-001 receipt" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("button", { name: "More ways to add a purchase" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New purchase entry" }));
     expect(screen.getByRole("button", { name: "Upload CSV" })).toBeTruthy();

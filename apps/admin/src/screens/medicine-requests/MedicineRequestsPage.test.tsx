@@ -89,7 +89,7 @@ describe("MedicineRequestsPage", () => {
     );
     renderPage();
     expect(await screen.findByRole("link", { name: "Thyronorm 50" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Thyronorm 50" }));
+    fireEvent.click(screen.getByRole("link", { name: "Thyronorm 50" }).closest("tr")!);
     expect(await screen.findByText("Opened rq-1")).toBeTruthy();
   });
 

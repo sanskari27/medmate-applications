@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   CardLine,
+  DataTable,
   DateFields,
   FilterField,
   FitText,
@@ -35,7 +36,6 @@ import {
   kolkataDate,
   payLabel,
   type ExpensePreset,
-  type ExpenseRow,
 } from "@/libs/utils/expensesUtils/model";
 import {
   createExpenseRequest,
@@ -189,58 +189,75 @@ export function ExpensesPage() {
           {problemMessage(list.error, "Could not load expenses")}
         </Text>
       ) : null}
-      <Box className="overflow-hidden rounded-md border border-line bg-paper">
-        <Box className="overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 text-13">
-            <thead>
-              <tr>
-                {["Date", "Expense No.", "Party Name", "Category", "Payment", "Amount"].map(
-                  (heading) => (
-                    <th
-                      key={heading}
-                      className="sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-left text-xs font-bold tracking-[0.07em] text-muted uppercase"
-                    >
-                      {heading}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-9 text-center text-muted">
-                    <Text>No expenses match the current filter.</Text>
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row) => <ExpenseLine key={row.number} row={row} />)
-              )}
-            </tbody>
-            {(summary?.count ?? 0) > 0 ? (
-              <tfoot>
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold"
-                  >
-                    Total · {summary?.count} expenses
-                  </td>
-                  <td className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] text-right font-extrabold whitespace-nowrap tabular-nums">
-                    {inr(summary?.total ?? "0.00")}
-                  </td>
-                </tr>
-              </tfoot>
-            ) : null}
-          </table>
-        </Box>
-        <PageBar
-          page={list.data?.page ?? register.page}
-          size={list.data?.size ?? 25}
-          total={list.data?.total ?? 0}
-          onPage={(next) => register.setQuery({ page: next })}
-        />
-      </Box>
+      <DataTable
+        rows={rows}
+        rowKey={(row) => row.number}
+        empty="No expenses match the current filter."
+        footer={
+          (summary?.count ?? 0) > 0 ? (
+            <tr>
+              <td
+                colSpan={5}
+                className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold"
+              >
+                Total · {summary?.count} expenses
+              </td>
+              <td className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] text-right font-extrabold whitespace-nowrap tabular-nums">
+                {inr(summary?.total ?? "0.00")}
+              </td>
+            </tr>
+          ) : null
+        }
+        columns={[
+          {
+            key: "date",
+            header: "Date",
+            cellClassName: "whitespace-nowrap",
+            render: (row) => expenseDate(row.spentOn),
+          },
+          {
+            key: "number",
+            header: "Expense No.",
+            cellClassName: "font-bold",
+            render: (row) => row.number,
+          },
+          {
+            key: "party",
+            header: "Party Name",
+            render: (row) => displayPartyName(row.party),
+          },
+          {
+            key: "category",
+            header: "Category",
+            render: (row) => (
+              <Text
+                as="span"
+                className="inline-flex rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
+              >
+                {row.category}
+              </Text>
+            ),
+          },
+          {
+            key: "payment",
+            header: "Payment",
+            render: (row) => payLabel(row.paymentMode),
+          },
+          {
+            key: "amount",
+            header: "Amount",
+            align: "right",
+            cellClassName: "font-extrabold whitespace-nowrap tabular-nums",
+            render: (row) => inr(row.amount),
+          },
+        ]}
+      />
+      <PageBar
+        page={list.data?.page ?? register.page}
+        size={list.data?.size ?? 25}
+        total={list.data?.total ?? 0}
+        onPage={(next) => register.setQuery({ page: next })}
+      />
       {(summary?.count ?? 0) > 0 ? (
         <Stack direction="row" align="center" className="mt-3.5 gap-2">
           <Text className="flex-1 text-13 text-muted">Download the filtered expense register</Text>
@@ -282,29 +299,5 @@ function Card({ label, value }: { label: string; value: string }) {
       <CardLine className="text-13 text-muted">{label}</CardLine>
       <FitText className="mt-px text-base font-bold text-dark">{value}</FitText>
     </Box>
-  );
-}
-
-function ExpenseLine({ row }: { row: ExpenseRow }) {
-  return (
-    <tr>
-      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap">
-        {expenseDate(row.spentOn)}
-      </td>
-      <td className="border-t border-line px-3.5 py-[11px] font-bold">{row.number}</td>
-      <td className="border-t border-line px-3.5 py-[11px]">{displayPartyName(row.party)}</td>
-      <td className="border-t border-line px-3.5 py-[11px]">
-        <Text
-          as="span"
-          className="inline-flex rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
-        >
-          {row.category}
-        </Text>
-      </td>
-      <td className="border-t border-line px-3.5 py-[11px]">{payLabel(row.paymentMode)}</td>
-      <td className="border-t border-line px-3.5 py-[11px] text-right font-extrabold whitespace-nowrap tabular-nums">
-        {inr(row.amount)}
-      </td>
-    </tr>
   );
 }

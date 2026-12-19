@@ -9,6 +9,8 @@ export type { FitTextProps } from "./FitText";
 export { cn } from "./cn";
 export { ConfirmDialog } from "./ConfirmDialog";
 export type { ConfirmDialogProps, ConfirmTone } from "./ConfirmDialog";
+export { DataTable } from "./DataTable";
+export type { DataTableColumn, DataTableProps } from "./DataTable";
 export { DateFields } from "./DateFields";
 export { Field } from "./Field";
 export type { FieldProps } from "./Field";

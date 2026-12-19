@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Box, Button, Stack, Text } from "@medmate/ui";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 import { IconTruck } from "@/components/atoms/Icon";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
@@ -47,6 +47,7 @@ function customerName(row: OnlineOrder) {
 }
 
 export function OnlineOrdersPage() {
+  const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectOnlineOrders));
   useEffect(() => {
@@ -80,78 +81,79 @@ export function OnlineOrdersPage() {
             </Text>
           </Box>
         ) : (
-          <Box className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr>
-                  {[
-                    "Order",
-                    "Customer",
-                    "Delivery",
-                    "Payment",
-                    "Items",
-                    "Payable",
-                    "Status",
-                    "Placed",
-                  ].map((heading) => (
-                    <th
-                      key={heading}
-                      className={cn(
-                        "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase",
-                        ["Items", "Payable"].includes(heading) ? "text-right" : "text-left",
-                      )}
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((row) => {
-                  const name = customerName(row);
-                  return (
-                    <tr key={row.id} className="hover:bg-wash-2/70">
-                      <td className="border-t border-line px-3.5 py-[11px] font-bold whitespace-nowrap text-ink">
-                        <Button variant="link" asChild>
-                          <Link to={`/online-orders/${row.id}`} title={row.id}>
-                            {shortOrderId(row.id)}
-                          </Link>
-                        </Button>
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <Button variant="link" asChild>
-                          <Link to={`/online-orders/${row.id}`}>{customerLabel(row)}</Link>
-                        </Button>
-                        {name ? (
-                          <Text as="span" className="mt-0.5 block text-xs text-muted">
-                            {name}
-                          </Text>
-                        ) : null}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {deliveryLabel(row.deliveryType)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-ink-2">
-                        {paymentLabel(row.paymentMethod)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-right tabular-nums text-ink-2">
-                        {row.lines.length}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] text-right font-bold whitespace-nowrap tabular-nums text-ink">
-                        {money(row.payable)}
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px]">
-                        <StatusPill status={row.status} />
-                      </td>
-                      <td className="border-t border-line px-3.5 py-[11px] whitespace-nowrap text-muted">
-                        <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Box>
+          <DataTable
+            className="rounded-none border-0 shadow-none"
+            rows={orders}
+            rowKey={(row) => row.id}
+            onRowActivate={(row) => navigate(`/online-orders/${row.id}`)}
+            columns={[
+              {
+                key: "order",
+                header: "Order",
+                cellClassName: "font-bold whitespace-nowrap text-ink",
+                render: (row) => (
+                  <Button variant="link" asChild>
+                    <Link to={`/online-orders/${row.id}`} title={row.id}>
+                      {shortOrderId(row.id)}
+                    </Link>
+                  </Button>
+                ),
+              },
+              {
+                key: "customer",
+                header: "Customer",
+                render: (row) => (
+                  <>
+                    <Button variant="link" asChild>
+                      <Link to={`/online-orders/${row.id}`}>{customerLabel(row)}</Link>
+                    </Button>
+                    {customerName(row) ? (
+                      <Text as="span" className="mt-0.5 block text-xs text-muted">
+                        {customerName(row)}
+                      </Text>
+                    ) : null}
+                  </>
+                ),
+              },
+              {
+                key: "delivery",
+                header: "Delivery",
+                cellClassName: "text-ink-2",
+                render: (row) => deliveryLabel(row.deliveryType),
+              },
+              {
+                key: "payment",
+                header: "Payment",
+                cellClassName: "text-ink-2",
+                render: (row) => paymentLabel(row.paymentMethod),
+              },
+              {
+                key: "items",
+                header: "Items",
+                align: "right",
+                cellClassName: "tabular-nums text-ink-2",
+                render: (row) => row.lines.length,
+              },
+              {
+                key: "payable",
+                header: "Payable",
+                align: "right",
+                cellClassName: "font-bold whitespace-nowrap tabular-nums text-ink",
+                render: (row) => money(row.payable),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (row) => <StatusPill status={row.status} />,
+              },
+              {
+                key: "placed",
+                header: "Placed",
+                cellClassName: "whitespace-nowrap text-muted",
+                render: (row) => <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>,
+              },
+            ]}
+          />
         )}
       </Box>
 

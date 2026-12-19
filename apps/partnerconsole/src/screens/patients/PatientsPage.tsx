@@ -11,6 +11,7 @@ import {
   Box,
   Button,
   CardLine,
+  DataTable,
   FilterField,
   FitText,
   Input,
@@ -191,87 +192,96 @@ export function PatientsPage() {
           ) : null}
         </Stack>
       ) : (
-        <Box className="overflow-x-auto rounded-md border border-line bg-paper">
-          <table className="w-full border-separate border-spacing-0 text-13">
-            <thead>
-              <tr>
-                {[
-                  "Customer",
-                  "Phone",
-                  "Orders",
-                  "Lifetime",
-                  "Last visit",
-                  "Segment",
-                  "Credit due",
-                  "Actions",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className={`sticky top-0 z-[1] border-b border-line bg-wash-2 px-3 py-2 text-xs font-bold uppercase text-muted ${["Lifetime", "Credit due", "Actions"].includes(heading) ? "text-right" : "text-left"}`}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.phone}>
-                  <td className="border-b border-line px-3 py-2">{row.name}</td>
-                  <td className="border-b border-line px-3 py-2">{displayPhone(row.phone)}</td>
-                  <td className="border-b border-line px-3 py-2">{row.orders}</td>
-                  <td className="border-b border-line px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                    {rupee(row.spent)}
-                  </td>
-                  <td className="border-b border-line px-3 py-2">{visitDate(row.lastAt)}</td>
-                  <td className="border-b border-line px-3 py-2">
-                    {row.segments.map(segmentLabel).join(", ")}
-                  </td>
-                  <td className="border-b border-line px-3 py-2 text-right whitespace-nowrap tabular-nums">
-                    {rupee(row.creditOutstanding)}
-                  </td>
-                  <td className="border-b border-line px-3 py-2 text-right">
-                    <Stack direction="row" gap={1} justify="end">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`History for ${row.name}`}
-                        onClick={() => openHistory(row)}
-                      >
-                        <IconHistory size={16} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Credit for ${row.name}`}
-                        onClick={() => openCredit(row)}
-                      >
-                        <IconCredit size={16} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Bill for ${row.name}`}
-                        onClick={() => openBill(row)}
-                      >
-                        <IconReceipt size={16} />
-                      </Button>
-                    </Stack>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <>
+          <DataTable
+            rows={rows}
+            rowKey={(row) => row.phone}
+            onRowActivate={openCredit}
+            columns={[
+              {
+                key: "patient",
+                header: "Customer",
+                render: (row) => row.name,
+              },
+              {
+                key: "phone",
+                header: "Phone",
+                render: (row) => displayPhone(row.phone),
+              },
+              {
+                key: "orders",
+                header: "Orders",
+                render: (row) => row.orders,
+              },
+              {
+                key: "lifetime",
+                header: "Lifetime",
+                align: "right",
+                cellClassName: "whitespace-nowrap tabular-nums",
+                render: (row) => rupee(row.spent),
+              },
+              {
+                key: "last",
+                header: "Last visit",
+                render: (row) => visitDate(row.lastAt),
+              },
+              {
+                key: "segment",
+                header: "Segment",
+                render: (row) => row.segments.map(segmentLabel).join(", "),
+              },
+              {
+                key: "credit",
+                header: "Credit due",
+                align: "right",
+                cellClassName: "whitespace-nowrap tabular-nums",
+                render: (row) => rupee(row.creditOutstanding),
+              },
+              {
+                key: "actions",
+                header: "Actions",
+                align: "right",
+                render: (row) => (
+                  <Stack direction="row" gap={1} justify="end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`History for ${row.name}`}
+                      onClick={() => openHistory(row)}
+                    >
+                      <IconHistory size={16} />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Credit for ${row.name}`}
+                      onClick={() => openCredit(row)}
+                    >
+                      <IconCredit size={16} />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Bill for ${row.name}`}
+                      onClick={() => openBill(row)}
+                    >
+                      <IconReceipt size={16} />
+                    </Button>
+                  </Stack>
+                ),
+              },
+            ]}
+          />
           <PageBar
             page={list.data?.page ?? register.page}
             size={list.data?.size ?? 25}
             total={list.data?.total ?? 0}
             onPage={(next) => register.setQuery({ page: next })}
           />
-        </Box>
+        </>
       )}
 
       {creditOpen && phone && detail.data?.patient ? (
