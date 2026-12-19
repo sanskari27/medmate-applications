@@ -17,6 +17,9 @@ import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { DistributorForm } from "./components/DistributorForm";
@@ -85,6 +88,13 @@ export function DistributorsPage() {
   }, [dispatch, editingCode]);
   const distributors = list.data?.distributors ?? [];
   const rows = filterDistributors(distributors, register.q);
+  usePageExport({
+    run: () =>
+      saveServerCsv(
+        "distributors.csv",
+        withQuery("/pharmacy/distributors/export", { q: register.q.trim() || undefined }),
+      ),
+  });
   const statement = distributors.find((row) => row.id === statementId) ?? null;
   const statementView = statement
     ? {

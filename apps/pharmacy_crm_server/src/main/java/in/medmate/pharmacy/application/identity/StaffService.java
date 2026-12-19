@@ -137,6 +137,22 @@ public class StaffService {
     return rows;
   }
 
+  @Transactional(readOnly = true)
+  public String exportPharmacyStaff(Principal principal) {
+    List<in.medmate.pharmacy.domain.identity.StaffRules.StaffCsvRow> csv = new ArrayList<>();
+    for (StaffView row : pharmacyStaff(principal)) {
+      int enabled = row.permissions().size();
+      csv.add(
+          new in.medmate.pharmacy.domain.identity.StaffRules.StaffCsvRow(
+              row.displayName(),
+              row.phone(),
+              enabled + " permissions",
+              row.disabled(),
+              row.pinSet()));
+    }
+    return in.medmate.pharmacy.domain.identity.StaffRules.csv(csv);
+  }
+
   @Transactional
   public StaffView createPharmacyStaff(
       Principal principal,

@@ -402,4 +402,25 @@ class OrderRulesTest {
                     null, null, null, null, null, null, null, null, "yesterday", null, null))
         .hasMessage(OrderRules.DATE);
   }
+
+  @Test
+  void csvQuotesOnlineOrderRows() {
+    assertThat(OrderRules.csv(List.of()))
+        .isEqualTo("id,customer,phone,delivery,payment,items,payable,status,placed\n");
+    assertThat(
+            OrderRules.csv(
+                List.of(
+                    new OrderRules.OrderCsvRow(
+                        "ord-1",
+                        "A\"da",
+                        "9886012345",
+                        "delivery",
+                        "cod",
+                        2,
+                        "120.00",
+                        "CONFIRMATION_PENDING",
+                        "now"),
+                    new OrderRules.OrderCsvRow(null, null, null, null, null, 0, null, null, null))))
+        .contains("\"A\"\"da\"");
+  }
 }

@@ -40,7 +40,7 @@ export function NewSaleButton() {
       <Button
         type="button"
         variant="primary"
-        className="ml-auto shrink-0 !text-white max-[767px]:h-11"
+        className="shrink-0 !text-white max-[767px]:h-11"
         onClick={start}
       >
         <IconPlus size={16} />

@@ -5,6 +5,9 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { OffersPage } from "./OffersPage";
+import { MemoryRouter } from "react-router-dom";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -64,11 +67,31 @@ function renderPage(body: unknown, permissions: string[]) {
   writeSession({ ...session, account: { ...session.account, permissions } });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => json(body)),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/export")) {
+        return new Response("title\nNAMMA25\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
+      return json(body);
+    }),
   );
   return render(
     <Provider store={createAppStore()}>
-      <OffersPage />
+      <MemoryRouter>
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <OffersPage />
+        </PageChromeProvider>
+      </MemoryRouter>
     </Provider>,
   );
 }
@@ -89,6 +112,17 @@ describe("OffersPage", () => {
   it("shows a percent offer and a single-medicine offer", async () => {
     renderPage(offers, ["offers:read", "offers:create", "offers:update", "offers:delete"]);
     expect(await screen.findByText("NAMMA25")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:offers");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText("Search offers"), { target: { value: "NAMMA" } });
+    fireEvent.change(screen.getByLabelText("Offer status"), { target: { value: "active" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
+    fireEvent.change(screen.getByLabelText("Search offers"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Offer status"), { target: { value: "all" } });
     expect(screen.getByText("10.00% OFF")).toBeTruthy();
     expect(screen.getByText("all products")).toBeTruthy();
     expect(screen.getByText("1 product")).toBeTruthy();

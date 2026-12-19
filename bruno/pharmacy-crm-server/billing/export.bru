@@ -1,0 +1,28 @@
+meta {
+  name: Export bills
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/bills/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  billing:read. Same filters as the sales list: q, from, to, channel, tender, paid. No pagination.
+}

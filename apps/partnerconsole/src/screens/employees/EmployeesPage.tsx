@@ -15,6 +15,9 @@ import {
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -34,7 +37,6 @@ import {
   documentTotals,
   employeeAccess,
   employeeTenure,
-  employeesCsv,
   employmentCount,
   filterEmployees,
   formatDayText,
@@ -72,6 +74,17 @@ export function EmployeesPage() {
   const byPosition = countByPosition(employees);
   const positionMax = Math.max(1, ...byPosition.map((entry) => entry[1]));
   const now = Date.now();
+  usePageExport({
+    run: () =>
+      saveServerCsv(
+        "employees.csv",
+        withQuery("/pharmacy/employees/export", {
+          q: query.trim() || undefined,
+          position: position === "all" ? undefined : position,
+          status: status === "all" ? undefined : status,
+        }),
+      ),
+  });
 
   async function save(
     draft: EmployeeDraft,
@@ -105,16 +118,6 @@ export function EmployeesPage() {
       return;
     }
     setEditing(null);
-  }
-
-  function exportCsv() {
-    const blob = new Blob(["\uFEFF" + employeesCsv(rows)], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "employees.csv";
-    anchor.click();
-    URL.revokeObjectURL(url);
   }
 
   if (list.status === "loading") {
@@ -167,9 +170,6 @@ export function EmployeesPage() {
           />
         </Stack>
         <Box className="flex-1" />
-        <Button type="button" variant="ghost" disabled={!rows.length} onClick={exportCsv}>
-          Export
-        </Button>
         {access.create ? (
           <Button
             type="button"

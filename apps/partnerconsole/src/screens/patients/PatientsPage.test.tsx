@@ -6,6 +6,8 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { PatientsPage } from "./PatientsPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 let widenPatientFetch = false;
 
@@ -166,7 +168,21 @@ function renderPage(permissions: string[]) {
     <Provider store={store}>
       <MemoryRouter initialEntries={["/patients"]}>
         <Routes>
-          <Route path="/patients" element={<PatientsPage />} />
+          <Route
+            path="/patients"
+            element={
+              <PageChromeProvider>
+                <Header
+                  title="Customers"
+                  sub=""
+                  rail
+                  onMenu={() => undefined}
+                  onToggleRail={() => undefined}
+                />
+                <PatientsPage />
+              </PageChromeProvider>
+            }
+          />
           <Route path="/billing" element={<div>Billing counter</div>} />
           <Route path="/sales" element={<SalesStub />} />
         </Routes>
@@ -192,6 +208,11 @@ describe("PatientsPage", () => {
   it("opens credit and sends history to sales", async () => {
     renderPage(["patients:read", "patients:update"]);
     expect(await screen.findByText("Ada")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:patients");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Profile for Ada" })).toBeNull();
     fireEvent.click(screen.getByText("Ada"));
     expect(await screen.findByRole("dialog", { name: "Credit for Ada" })).toBeTruthy();
@@ -229,7 +250,7 @@ describe("PatientsPage", () => {
   it("hides CSV and Collect without patients:update", async () => {
     renderPage(["patients:read"]);
     expect(await screen.findByText("Ada")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "CSV" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Credit for Ada" }));
     expect(await screen.findByRole("dialog", { name: "Credit for Ada" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();
@@ -274,7 +295,16 @@ describe("PatientsPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <PatientsPage />
+          <PageChromeProvider>
+            <Header
+              title="Customers"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <PatientsPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
@@ -283,7 +313,7 @@ describe("PatientsPage", () => {
     expect(screen.getByText("2 bills")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "orders" } });
     fireEvent.change(screen.getByLabelText("Segment"), { target: { value: "lapsed" } });
-    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => {
       expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(
         false,
@@ -307,7 +337,16 @@ describe("PatientsPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <PatientsPage />
+          <PageChromeProvider>
+            <Header
+              title="Customers"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <PatientsPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );

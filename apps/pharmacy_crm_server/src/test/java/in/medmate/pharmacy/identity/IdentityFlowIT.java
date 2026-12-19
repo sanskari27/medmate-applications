@@ -187,17 +187,31 @@ class IdentityFlowIT {
                 .andReturn());
     String owner = pinSession.path("accessToken").asText();
     String counterPhone = phone();
-    mvc.perform(
-            post("/pharmacy/staff")
-                .header("Authorization", "Bearer " + owner)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"phone\":\""
-                        + counterPhone
-                        + "\",\"displayName\":\"Counter\",\"pin\":\"2590\",\"permissions\":[\"invoice-settings:read\",\"users:create\"]}"))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.data.pinSet").value(true))
-        .andExpect(jsonPath("$.data.permissions[1]").value("users:create"));
+    String counterId =
+        body(mvc.perform(
+                    post("/pharmacy/staff")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"phone\":\""
+                                + counterPhone
+                                + "\",\"displayName\":\"Counter\",\"pin\":\"2590\",\"permissions\":[\"invoice-settings:read\",\"users:create\"]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.pinSet").value(true))
+                .andExpect(jsonPath("$.data.permissions[1]").value("users:create"))
+                .andReturn())
+            .path("id")
+            .asText();
+    String staffCsv =
+        mvc.perform(
+                get("/pharmacy/staff/export")
+                    .header("Authorization", "Bearer " + owner)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(staffCsv).contains("Counter");
     JsonNode counter =
         body(
             mvc.perform(
@@ -218,6 +232,33 @@ class IdentityFlowIT {
                         + "\",\"displayName\":\"Other\",\"pin\":\"1111\",\"permissions\":[]}"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.message").value("Only an approved pharmacy owner can manage staff"));
+    mvc.perform(
+            get("/pharmacy/staff/export")
+                .header("Authorization", "Bearer " + counter.path("accessToken").asText())
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            get("/pharmacy/inventory/export")
+                .header("Authorization", "Bearer " + counter.path("accessToken").asText())
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isForbidden());
+    mvc.perform(
+            patch("/pharmacy/staff/" + counterId)
+                .header("Authorization", "Bearer " + owner)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"disabled\":true}"))
+        .andExpect(status().isOk());
+    jdbc.update("delete from pin_credential where account_id = ?", UUID.fromString(counterId));
+    String disabledStaffCsv =
+        mvc.perform(
+                get("/pharmacy/staff/export")
+                    .header("Authorization", "Bearer " + owner)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(disabledStaffCsv).contains("disabled").contains("missing");
     mvc.perform(get("/pharmacy/invoice-settings").header("Authorization", "Bearer " + owner))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.prefix").value("CARE"));
@@ -227,7 +268,6 @@ class IdentityFlowIT {
         .andExpect(status().isOk());
     mvc.perform(get("/pharmacy-owners").header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk());
-    assertThat(staffId).isNotBlank();
   }
 
   @Test

@@ -11,6 +11,7 @@ import in.medmate.pharmacy.application.hospital.HospitalService.RepaymentBody;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -37,6 +38,13 @@ public class HospitalController {
   @GetMapping("/pharmacy/hospitals")
   public ResponseEntity<ApiResponse<HospitalList>> list(@RequestParam(required = false) String q) {
     return ResponseEntity.ok(ApiResponse.ok(hospitals.list(q)));
+  }
+
+  @GetMapping(value = "/pharmacy/hospitals/export", produces = "text/csv")
+  public ResponseEntity<String> export(@RequestParam(required = false) String q) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(hospitals.export(q));
   }
 
   @PostMapping("/pharmacy/hospitals")

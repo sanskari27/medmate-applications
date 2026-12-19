@@ -3,6 +3,9 @@ import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialo
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { loadInventory, selectInventory } from "@/store/slices/inventory";
@@ -16,19 +19,14 @@ import {
 } from "@/store/slices/racks";
 import { Box, Button, CardLine, FitText, Input, Text } from "@medmate/ui";
 
-import { IconPrint, IconReports, IconStore } from "@/components/atoms/Icon";
+import { IconPrint, IconStore } from "@/components/atoms/Icon";
 import { AssignLocations } from "./components/AssignLocations";
 import { LabelSheet } from "./components/LabelSheet";
 import { RackDialog } from "./components/RackDialog";
 import { RackMap } from "./components/RackMap";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import type { RackPage } from "@/services/racks";
-import {
-  auditCsv,
-  groupByLocation,
-  racksAccess,
-  unassignedProducts,
-} from "@/screens/racks/model/model";
+import { groupByLocation, racksAccess, unassignedProducts } from "@/screens/racks/model/model";
 
 export function RacksPage() {
   const { session } = useAuthState();
@@ -59,6 +57,17 @@ export function RacksPage() {
   const zones = new Set(groups.map((group) => group.zone));
   const detail = openRack ? groups.find((group) => group.code === openRack) : null;
   const selected = products.find((product) => product.productId === productId) ?? null;
+  usePageExport(
+    access.export
+      ? {
+          run: () =>
+            saveServerCsv(
+              "rack-audit.csv",
+              withQuery("/pharmacy/racks/export", { q: query.trim() || undefined }),
+            ),
+        }
+      : null,
+  );
 
   async function place(id: string, rack: string) {
     try {
@@ -121,16 +130,6 @@ export function RacksPage() {
           onChange={(event) => setQuery(event.target.value)}
           className="min-w-[240px] flex-1"
         />
-        {access.export ? (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={products.length === 0}
-            onClick={() => download(auditCsv(products))}
-          >
-            <IconReports size={16} /> Audit Excel
-          </Button>
-        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -256,14 +255,4 @@ function rackProducts(placed: RackPage["products"], stock: InventoryProduct[]): 
     (product) => !product.rack?.trim() && !seen.has(product.productId),
   );
   return [...located, ...unassigned];
-}
-
-function download(csv: string) {
-  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "rack-audit.csv";
-  link.click();
-  URL.revokeObjectURL(url);
 }

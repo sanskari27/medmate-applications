@@ -151,6 +151,8 @@ class AdminOrderServiceTest {
     OrderParcelPhoto blank = OrderParcelPhoto.open(orderId, "image/jpeg", "parcel.jpg", null, NOW);
     when(photos.findById(orderId)).thenReturn(Optional.of(blank));
     assertThatThrownBy(() -> service.photo(orderId)).isInstanceOf(ApiException.class);
+    when(photos.findById(orderId)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.photo(orderId)).isInstanceOf(ApiException.class);
     OrderViews.OrderView view = mock(OrderViews.OrderView.class);
     when(views.show(order, true, false)).thenReturn(view);
     when(desk.bills(orderId)).thenReturn(List.of());

@@ -18,6 +18,9 @@ import { IconPlus } from "@/components/atoms/Icon";
 import { PageBar } from "@/components/molecules/PageBar";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { useDebounced } from "@/libs/hooks/useDebounced";
@@ -84,18 +87,20 @@ export function ExpensesPage() {
     setMenuOpen(false);
   }
 
-  async function download(kind: "csv" | "pdf") {
+  const expenseExport = {
+    from: range.from,
+    to: range.to,
+    category,
+    q: needle || undefined,
+  };
+  usePageExport({
+    run: () => saveServerCsv("expenses.csv", withQuery("/pharmacy/expenses/export", expenseExport)),
+  });
+
+  async function downloadPdf() {
     try {
-      const saved = await dispatch(
-        exportExpensesRequest({
-          from: range.from,
-          to: range.to,
-          category,
-          q: needle || undefined,
-        }),
-      ).unwrap();
-      if (kind === "csv") downloadFile("expenses.csv", saved, "text/csv");
-      else downloadFile("expenses.pdf", expensePdf(expensesFromCsv(saved)), "application/pdf");
+      const saved = await dispatch(exportExpensesRequest(expenseExport)).unwrap();
+      downloadFile("expenses.pdf", expensePdf(expensesFromCsv(saved)), "application/pdf");
     } catch (error) {
       setError(problemMessage(error, "Could not download expenses"));
     }
@@ -261,10 +266,7 @@ export function ExpensesPage() {
       {(summary?.count ?? 0) > 0 ? (
         <Stack direction="row" align="center" className="mt-3.5 gap-2">
           <Text className="flex-1 text-13 text-muted">Download the filtered expense register</Text>
-          <Button type="button" variant="ghost" onClick={() => void download("csv")}>
-            Excel
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => void download("pdf")}>
+          <Button type="button" variant="ghost" onClick={() => void downloadPdf()}>
             PDF
           </Button>
         </Stack>

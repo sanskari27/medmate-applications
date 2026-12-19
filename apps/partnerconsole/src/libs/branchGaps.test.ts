@@ -33,7 +33,6 @@ import {
 import {
   expiryLabel,
   expiryTone,
-  inventoryCsv,
   isExpired,
   isOut,
   matches,
@@ -98,7 +97,7 @@ import {
 } from "@/libs/utils/salesUtils/model";
 import type { PatientRow } from "@/libs/utils/patientsUtils/model";
 import { downloadSample, draftFromCsv, parsePurchaseCsv } from "@/screens/purchases/model/csv";
-import { auditCsv, matchesRack } from "@/screens/racks/model/model";
+import { matchesRack } from "@/screens/racks/model/model";
 import {
   applyPatch,
   applicationForm,
@@ -113,7 +112,6 @@ import {
 } from "@/libs/utils/setupUtils/types";
 import {
   download,
-  exportCsv,
   exportText,
   messageHref,
   rupee,
@@ -568,11 +566,6 @@ describe("remaining model branches", () => {
     expect(onlinePriceProblem("10", "nope")).toMatch(/price/);
     expect(onlinePriceProblem("10", "12")).toMatch(/higher than online MRP/);
     expect(onlinePriceProblem("10", "8")).toBeNull();
-    expect(
-      inventoryCsv([
-        product({ name: 'Ada "Plus"', type: null, onlineMrp: null, onlinePrice: null }),
-      ]),
-    ).toContain('""');
     const looseBatch = {
       batchNo: "B1",
       expiry: "2027-06",
@@ -751,7 +744,6 @@ describe("remaining model branches", () => {
     }
     expect(messageHref("sms", "9876543210", "Hi")).toContain("sms:");
     expect(messageHref("whatsapp", "9876543210", "Hi")).toContain("wa.me");
-    expect(exportCsv([patient])).toContain("Ada");
     expect(exportText([patient])).toContain("Ada");
     download("patients.csv", "a", "text/csv");
 
@@ -980,30 +972,6 @@ describe("setup, racks, purchases csv, and profile", () => {
     expect(draftFromCsv(parsed.lines[0], "Crocin").name).toBe("Crocin");
     downloadSample();
 
-    const audited = auditCsv([
-      product({
-        composition: null,
-        marketer: null,
-        pack: null,
-        form: null,
-        type: null,
-        rack: null,
-        rackAlt: null,
-        batches: [],
-      }),
-      product({
-        name: 'Ada "Plus"',
-        batches: [
-          { batchNo: "B0", expiry: "", qty: 1, rate: "nope", mrp: "nope" },
-          { batchNo: "B1", expiry: "nope", qty: 1, rate: "10", mrp: "12" },
-          { batchNo: "B2", expiry: "2020-01", qty: 1, rate: "10", mrp: "12" },
-          { batchNo: "B3", expiry: "2026-12", qty: 1, rate: "10", mrp: "12" },
-          { batchNo: "B4", expiry: "2030-01", qty: 1, rate: "10", mrp: "12" },
-        ],
-      }),
-    ]);
-    expect(audited).toContain("Expired");
-    expect(audited).toContain("OK");
     expect(matchesRack(product({ composition: null, marketer: null }), "")).toBe(true);
     expect(matchesRack(product({ composition: null, marketer: null, rack: null }), "crocin")).toBe(
       true,

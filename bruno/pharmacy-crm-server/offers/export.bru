@@ -1,0 +1,28 @@
+meta {
+  name: Export offers
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/offers/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  Counter offers only. Filters: q, status (all, active, paused).
+}

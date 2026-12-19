@@ -20,18 +20,22 @@ public final class StockRules {
   public static final String PURCHASE_RETURN = "purchases:return";
   public static final String INVENTORY_READ = "inventory:read";
   public static final String INVENTORY_UPDATE = "inventory:update";
+  public static final String INVENTORY_EXPORT = "inventory:export";
   public static final String BILLING_READ = "billing:read";
   public static final String OFFERS_READ = "offers:read";
   public static final String RACKS_READ = "racks:read";
   public static final String RACKS_CREATE = "racks:create";
   public static final String RACKS_UPDATE = "racks:update";
+  public static final String RACKS_EXPORT = "racks:export";
 
   public static final String CANNOT_READ = "Purchases cannot be read";
   public static final String CANNOT_CREATE = "Purchases cannot be created";
   public static final String CANNOT_RETURN = "Purchases cannot be returned";
   public static final String INVENTORY_DENIED = "Inventory cannot be read";
   public static final String INVENTORY_LOCKED = "Inventory cannot be updated";
+  public static final String INVENTORY_EXPORT_DENIED = "Inventory cannot be exported";
   public static final String RACKS_DENIED = "Racks cannot be read";
+  public static final String RACKS_EXPORT_DENIED = "Racks cannot be exported";
   public static final String RACKS_DENIED_CREATE = "Racks cannot be created";
   public static final String RACKS_DENIED_UPDATE = "Racks cannot be updated";
   public static final String PHARMACY_MISSING = "Pharmacy was not found";
@@ -1026,5 +1030,145 @@ public final class StockRules {
     } catch (DateTimeException ex) {
       throw new Invalid(RANGE);
     }
+  }
+
+  public record PurchaseCsvRow(
+      String type,
+      String id,
+      String distributor,
+      String invoiceNo,
+      String invoiceDate,
+      long items,
+      String taxable,
+      String gst,
+      String total) {}
+
+  public record InventoryCsvRow(
+      String name,
+      String type,
+      int batches,
+      String expiry,
+      long stock,
+      String mrp,
+      String onlineMrp,
+      String onlinePrice,
+      String value) {}
+
+  public record RackCsvRow(
+      String rack,
+      String alt,
+      String name,
+      String composition,
+      String marketer,
+      String pack,
+      String form,
+      String type,
+      String batchNo,
+      String expiry,
+      String months,
+      String status,
+      int qty,
+      String rate,
+      String mrp,
+      String cost,
+      String retail) {}
+
+  public static String purchaseCsv(List<PurchaseCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder("type,id,distributor,invoiceNo,invoiceDate,items,taxable,gst,total\n");
+    for (PurchaseCsvRow row : rows) {
+      out.append(cell(row.type()))
+          .append(',')
+          .append(cell(row.id()))
+          .append(',')
+          .append(cell(row.distributor()))
+          .append(',')
+          .append(cell(row.invoiceNo()))
+          .append(',')
+          .append(cell(row.invoiceDate()))
+          .append(',')
+          .append(row.items())
+          .append(',')
+          .append(cell(row.taxable()))
+          .append(',')
+          .append(cell(row.gst()))
+          .append(',')
+          .append(cell(row.total()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  public static String inventoryCsv(List<InventoryCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder("Product,Type,Batches,Expiry,Stock,MRP,Online MRP,Online price,Value\n");
+    for (InventoryCsvRow row : rows) {
+      out.append(cell(row.name()))
+          .append(',')
+          .append(cell(row.type()))
+          .append(',')
+          .append(row.batches())
+          .append(',')
+          .append(cell(row.expiry()))
+          .append(',')
+          .append(row.stock())
+          .append(',')
+          .append(cell(row.mrp()))
+          .append(',')
+          .append(cell(row.onlineMrp()))
+          .append(',')
+          .append(cell(row.onlinePrice()))
+          .append(',')
+          .append(cell(row.value()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  public static String rackCsv(List<RackCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder(
+            "Rack,2nd slot,Medicine,Composition,Marketer,Pack,Form,Type,Batch no.,Expiry,Months to expiry,Status,Qty,Rate,MRP,Cost value,Retail value\n");
+    for (RackCsvRow row : rows) {
+      out.append(cell(row.rack()))
+          .append(',')
+          .append(cell(row.alt()))
+          .append(',')
+          .append(cell(row.name()))
+          .append(',')
+          .append(cell(row.composition()))
+          .append(',')
+          .append(cell(row.marketer()))
+          .append(',')
+          .append(cell(row.pack()))
+          .append(',')
+          .append(cell(row.form()))
+          .append(',')
+          .append(cell(row.type()))
+          .append(',')
+          .append(cell(row.batchNo()))
+          .append(',')
+          .append(cell(row.expiry()))
+          .append(',')
+          .append(cell(row.months()))
+          .append(',')
+          .append(cell(row.status()))
+          .append(',')
+          .append(row.qty())
+          .append(',')
+          .append(cell(row.rate()))
+          .append(',')
+          .append(cell(row.mrp()))
+          .append(',')
+          .append(cell(row.cost()))
+          .append(',')
+          .append(cell(row.retail()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
   }
 }

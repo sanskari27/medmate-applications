@@ -214,6 +214,85 @@ public class StockService {
   }
 
   @Transactional(readOnly = true)
+  public String exportPurchases(
+      String q, String from, String to, String productId, String distributorId) {
+    UUID pharmacyId = open(StockRules.PURCHASE_READ, StockRules.CANNOT_READ).pharmacyId();
+    pharmacy(pharmacyId, false);
+    Dates dates = check(() -> StockRules.dates(from, to));
+    Set<UUID> allowed = allowedPurchases(pharmacyId, productId);
+    String distributor = blank(distributorId);
+    List<Distributor> supplierRows = distributors.findByPharmacyIdOrderByCodeNumberAsc(pharmacyId);
+    Map<String, String> names = names(supplierRows);
+    List<Purchase> bought = purchases.findByPharmacyId(pharmacyId);
+    List<PurchaseReturn> sent = returns.findByPharmacyId(pharmacyId);
+    List<Paper> matched = new ArrayList<>();
+    for (Purchase purchase : bought) {
+      if (keeps(
+              purchase.getId(),
+              purchase.getDistributorCode(),
+              purchase.getCode(),
+              purchase.getInvoiceNo(),
+              names,
+              allowed,
+              distributor,
+              q)
+          && StockRules.inDates(purchase.getInvoiceDate(), dates.from(), dates.to())) {
+        matched.add(new Paper(purchase.getRecordedAt(), purchase.getCode(), purchase, null));
+      }
+    }
+    for (PurchaseReturn row : sent) {
+      LocalDate recorded = clock.date(row.getRecordedAt());
+      if (keeps(
+              row.getPurchaseId(),
+              row.getDistributorCode(),
+              row.getCode(),
+              row.getInvoiceNo(),
+              names,
+              allowed,
+              distributor,
+              q)
+          && StockRules.inDates(recorded, dates.from(), dates.to())) {
+        matched.add(new Paper(row.getRecordedAt(), row.getCode(), null, row));
+      }
+    }
+    matched.sort(
+        Comparator.comparing(Paper::recordedAt)
+            .reversed()
+            .thenComparing(Comparator.comparing(Paper::code).reversed()));
+    List<Purchase> pagePurchases = new ArrayList<>();
+    List<PurchaseReturn> pageReturns = new ArrayList<>();
+    for (Paper paper : matched) {
+      if (paper.purchase() != null) {
+        pagePurchases.add(paper.purchase());
+      } else {
+        pageReturns.add(paper.sent());
+      }
+    }
+    List<DocumentView> documents = new ArrayList<>();
+    documents.addAll(renderPurchases(pharmacyId, pagePurchases, names));
+    documents.addAll(renderReturns(pharmacyId, pageReturns, names));
+    documents.sort(
+        Comparator.comparing(DocumentView::recordedAt)
+            .reversed()
+            .thenComparing(Comparator.comparing(DocumentView::id).reversed()));
+    List<StockRules.PurchaseCsvRow> rows = new ArrayList<>();
+    for (DocumentView document : documents) {
+      rows.add(
+          new StockRules.PurchaseCsvRow(
+              document.type(),
+              document.id(),
+              document.distributorName(),
+              document.invoiceNo(),
+              document.invoiceDate().toString(),
+              document.units(),
+              document.taxable(),
+              document.gst(),
+              document.total()));
+    }
+    return StockRules.purchaseCsv(rows);
+  }
+
+  @Transactional(readOnly = true)
   public PurchaseBody getPurchase(String id) {
     UUID pharmacyId = open(StockRules.PURCHASE_READ, StockRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
@@ -511,6 +590,48 @@ public class StockService {
   }
 
   @Transactional(readOnly = true)
+  public String exportInventory(String q, String filter) {
+    UUID pharmacyId =
+        open(StockRules.INVENTORY_EXPORT, StockRules.INVENTORY_EXPORT_DENIED).pharmacyId();
+    pharmacy(pharmacyId, false);
+    String chosen = check(() -> StockRules.filter(filter));
+    List<ProductView> matched = inventoryViews(pharmacyId, q, chosen, true);
+    List<StockRules.InventoryCsvRow> rows = new ArrayList<>();
+    for (ProductView product : matched) {
+      List<BatchView> held = held(product.batches());
+      long stock = 0;
+      BigDecimal cost = BigDecimal.ZERO;
+      for (BatchView batch : product.batches()) {
+        stock += batch.qty() + batch.looseQty();
+        cost = cost.add(new BigDecimal(batch.rate()).multiply(BigDecimal.valueOf(batch.qty())));
+      }
+      String expiry = "";
+      String mrp = "";
+      if (!held.isEmpty()) {
+        expiry = held.get(0).expiry();
+        for (BatchView batch : held) {
+          if (batch.expiry().compareTo(expiry) < 0) {
+            expiry = batch.expiry();
+          }
+        }
+        mrp = held.get(0).mrp();
+      }
+      rows.add(
+          new StockRules.InventoryCsvRow(
+              product.name(),
+              product.type(),
+              held.size(),
+              expiry,
+              stock,
+              mrp,
+              product.onlineMrp(),
+              product.onlinePrice(),
+              StockRules.money(cost)));
+    }
+    return StockRules.inventoryCsv(rows);
+  }
+
+  @Transactional(readOnly = true)
   public InventoryBody getInventory(String productId) {
     UUID pharmacyId = open(StockRules.INVENTORY_READ, StockRules.INVENTORY_DENIED).pharmacyId();
     pharmacy(pharmacyId, false);
@@ -583,6 +704,73 @@ public class StockService {
     UUID pharmacyId = open(StockRules.RACKS_READ, StockRules.RACKS_DENIED).pharmacyId();
     pharmacy(pharmacyId, false);
     return rackPage(pharmacyId, page, size);
+  }
+
+  @Transactional(readOnly = true)
+  public String exportRacks(String q) {
+    UUID pharmacyId = open(StockRules.RACKS_EXPORT, StockRules.RACKS_EXPORT_DENIED).pharmacyId();
+    pharmacy(pharmacyId, false);
+    List<ProductView> products = inventoryViews(pharmacyId, null, "all", true);
+    String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+    YearMonth month = clock.month();
+    List<StockRules.RackCsvRow> rows = new ArrayList<>();
+    for (ProductView product : products) {
+      if (!needle.isEmpty() && !rackHit(product, needle)) {
+        continue;
+      }
+      List<BatchView> batches =
+          product.batches().isEmpty() ? List.of(emptyBatch()) : product.batches();
+      for (BatchView batch : batches) {
+        String expiry = batch.expiry();
+        String months = "";
+        String status = "";
+        if (!expiry.isBlank()) {
+          int delta = monthIndex(expiry) - (month.getYear() * 12 + month.getMonthValue());
+          months = String.valueOf(delta);
+          if (delta < 0) {
+            status = "Expired";
+          } else if (delta <= 4) {
+            status = "Expiring (" + delta + "mo)";
+          } else {
+            status = "OK";
+          }
+        }
+        String rack =
+            product.rack() == null ? "UNASSIGNED" : product.rack().trim().toUpperCase(Locale.ROOT);
+        String alt =
+            product.rackAlt() == null ? "" : product.rackAlt().trim().toUpperCase(Locale.ROOT);
+        BigDecimal rate = decimal(batch.rate());
+        BigDecimal mrp = decimal(batch.mrp());
+        rows.add(
+            new StockRules.RackCsvRow(
+                rack,
+                alt,
+                product.name(),
+                product.composition(),
+                product.marketer(),
+                product.pack(),
+                product.form(),
+                product.type(),
+                batch.batchNo(),
+                expiry,
+                months,
+                status,
+                batch.qty(),
+                batch.rate(),
+                batch.mrp(),
+                rate == null
+                    ? ""
+                    : StockRules.money(rate.multiply(BigDecimal.valueOf(batch.qty()))),
+                mrp == null
+                    ? ""
+                    : StockRules.money(mrp.multiply(BigDecimal.valueOf(batch.qty())))));
+      }
+    }
+    rows.sort(
+        Comparator.comparing(StockRules.RackCsvRow::rack, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(StockRules.RackCsvRow::name, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(StockRules.RackCsvRow::batchNo, String.CASE_INSENSITIVE_ORDER));
+    return StockRules.rackCsv(rows);
   }
 
   @Transactional
@@ -1189,6 +1377,90 @@ public class StockService {
       return false;
     }
     return StockRules.textHit(q, code, invoiceNo, names.get(distributorCode));
+  }
+
+  private List<ProductView> inventoryViews(
+      UUID pharmacyId, String q, String filter, boolean costs) {
+    List<InventoryProduct> rows = products.findByPharmacyId(pharmacyId);
+    Map<String, List<BatchFact>> grouped = new HashMap<>();
+    for (BatchFact fact : batches.facts(pharmacyId)) {
+      grouped.computeIfAbsent(fact.productId(), id -> new ArrayList<>()).add(fact);
+    }
+    YearMonth month = clock.month();
+    List<InventoryProduct> matched = new ArrayList<>();
+    for (InventoryProduct product : rows) {
+      List<BatchFact> facts = grouped.getOrDefault(product.getProductId(), List.of());
+      Shelf shelf = StockRules.shelf(facts, product.getReorderLevel(), month);
+      if (!hit(product, facts, q)) {
+        continue;
+      }
+      if (!StockRules.listed(
+          filter, shelf.units(), product.getReorderLevel(), shelf.expiring(), shelf.expired())) {
+        continue;
+      }
+      matched.add(product);
+    }
+    matched.sort(
+        Comparator.comparing(
+                (InventoryProduct product) -> StockRules.exact(product.getProductId(), q) ? 0 : 1)
+            .thenComparing(product -> product.getName().toLowerCase(Locale.ROOT))
+            .thenComparing(InventoryProduct::getProductId));
+    List<ProductView> visible = new ArrayList<>();
+    for (InventoryProduct product : matched) {
+      visible.add(
+          productFromFacts(
+              product, grouped.getOrDefault(product.getProductId(), List.of()), costs));
+    }
+    return visible;
+  }
+
+  private static List<BatchView> held(List<BatchView> batches) {
+    List<BatchView> rows = new ArrayList<>();
+    for (BatchView batch : batches) {
+      if (batch.qty() > 0 || batch.looseQty() > 0) {
+        rows.add(batch);
+      }
+    }
+    return rows;
+  }
+
+  private static boolean rackHit(ProductView product, String needle) {
+    String haystack =
+        (product.name()
+                + " "
+                + (product.composition() == null ? "" : product.composition())
+                + " "
+                + (product.marketer() == null ? "" : product.marketer()))
+            .toLowerCase(Locale.ROOT);
+    if (haystack.contains(needle)) {
+      return true;
+    }
+    String rack = product.rack() == null ? "" : product.rack().toLowerCase(Locale.ROOT);
+    String alt = product.rackAlt() == null ? "" : product.rackAlt().toLowerCase(Locale.ROOT);
+    return rack.contains(needle) || alt.contains(needle);
+  }
+
+  private static BatchView emptyBatch() {
+    return new BatchView("", "", 0, "", "", 0, 0);
+  }
+
+  private static int monthIndex(String expiry) {
+    String[] parts = expiry.split("-");
+    if (parts.length < 2) {
+      return 0;
+    }
+    try {
+      return Integer.parseInt(parts[0]) * 12 + Integer.parseInt(parts[1]);
+    } catch (NumberFormatException ex) {
+      return 0;
+    }
+  }
+
+  private static BigDecimal decimal(String raw) {
+    if (raw.isBlank()) {
+      return null;
+    }
+    return new BigDecimal(raw);
   }
 
   private static boolean hit(InventoryProduct product, List<BatchFact> facts, String q) {

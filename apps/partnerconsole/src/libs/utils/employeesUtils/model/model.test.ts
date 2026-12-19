@@ -10,7 +10,6 @@ import {
   draftIsValid,
   employeeAccess,
   employeeTenure,
-  employeesCsv,
   employmentCount,
   filterEmployees,
   formatDayText,
@@ -211,30 +210,6 @@ describe("employee model", () => {
     expect(documentTotals(rows)).toEqual({ total: 1, missing: 1 });
     expect(activeEmployeeCount(rows)).toBe(1);
     expect(monthlyPayroll(rows)).toBe(25000);
-    const csv = employeesCsv(rows);
-    expect(csv).toContain('"Ada ""Boss"""');
-    expect(csv).toContain("Bob 9999999999");
-    expect(
-      employeesCsv([
-        employee({
-          email: null,
-          dob: null,
-          joinedOn: null,
-          pan: null,
-          aadhaar: null,
-          bankName: null,
-          accountName: null,
-          accountNumber: null,
-          ifsc: null,
-          upi: null,
-          emergencyName: "Bob",
-          emergencyPhone: null,
-          address: null,
-          department: null,
-        }),
-      ]),
-    ).toContain("Bob ");
-    expect(employeesCsv([employee({ emergencyName: null })])).not.toContain("Bob");
     expect(inr(25000)).toBe("₹25,000.00");
     expect(barPercent(1, 0)).toBe(0);
     expect(barPercent(1, 4)).toBe(25);

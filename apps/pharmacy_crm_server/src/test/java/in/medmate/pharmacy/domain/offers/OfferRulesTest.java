@@ -199,4 +199,20 @@ class OfferRulesTest {
   private static void assertInvalid(Runnable call, String message) {
     assertThatThrownBy(call::run).isInstanceOf(Invalid.class).hasMessage(message);
   }
+
+  @Test
+  void csvQuotesOfferRows() {
+    assertThat(OfferRules.csv(java.util.List.of()))
+        .isEqualTo("title,code,type,value,scope,target,status\n");
+    assertThat(
+            OfferRules.csv(
+                java.util.List.of(
+                    new OfferRules.OfferCsvRow(
+                        "Monsoon \"Sale\"", "OFR-1", "pct", "10.00", "all", null, true),
+                    new OfferRules.OfferCsvRow(
+                        "Winter", "OFR-2", "pct", "5.00", "all", null, false))))
+        .contains("\"Monsoon \"\"Sale\"\"\"")
+        .contains("active")
+        .contains("paused");
+  }
 }

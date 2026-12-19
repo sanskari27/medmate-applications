@@ -3,7 +3,6 @@ import type { PatientRow } from "@/libs/utils/patientsUtils/model";
 import {
   collectHref,
   download,
-  exportCsv,
   exportText,
   messageHref,
   rupee,
@@ -28,7 +27,6 @@ const ada: PatientRow = {
 
 describe("patient export", () => {
   it("builds a csv row and a collect link", () => {
-    expect(exportCsv([ada])).toContain("Ada,9886012345,2,3,250.00,2");
     const link = collectHref(ada.phone, ada.name, ada.creditOutstanding);
     expect(link.startsWith("https://wa.me/919886012345?text=")).toBe(true);
     expect(decodeURIComponent(link)).toContain("Ada");

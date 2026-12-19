@@ -8,6 +8,7 @@ import in.medmate.pharmacy.application.billing.BillingService.CustomerBody;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +41,19 @@ public class BillingController {
       @RequestParam(required = false) String paid) {
     return ResponseEntity.ok(
         ApiResponse.ok(billing.list(page, size, q, from, to, channel, tender, paid)));
+  }
+
+  @GetMapping(value = "/pharmacy/bills/export", produces = "text/csv")
+  public ResponseEntity<String> export(
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String channel,
+      @RequestParam(required = false) String tender,
+      @RequestParam(required = false) String paid) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(billing.export(q, from, to, channel, tender, paid));
   }
 
   @GetMapping("/pharmacy/bills/customer")

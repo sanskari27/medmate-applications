@@ -5,6 +5,9 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { EmployeesPage } from "./EmployeesPage";
+import { MemoryRouter } from "react-router-dom";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -83,11 +86,31 @@ function renderPage(
   });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => json(list)),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/export")) {
+        return new Response("Code,Name\nEMP-001,Anjali Menon\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
+      return json(list);
+    }),
   );
   return render(
     <Provider store={createAppStore()}>
-      <EmployeesPage />
+      <MemoryRouter>
+        <PageChromeProvider>
+          <Header
+            title="Employees"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <EmployeesPage />
+        </PageChromeProvider>
+      </MemoryRouter>
     </Provider>,
   );
 }
@@ -142,12 +165,14 @@ describe("EmployeesPage", () => {
     expect(
       screen.getByText("No employees match this filter. Add your first team member."),
     ).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Position"), { target: { value: "all" } });
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "inactive" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText("Position"), { target: { value: "all" } });
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "all" } });
     fireEvent.change(screen.getByLabelText("Search employees"), { target: { value: "   " } });
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(URL.createObjectURL).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "ID card" }));
     expect(screen.getByRole("dialog", { name: /Anjali Menon/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

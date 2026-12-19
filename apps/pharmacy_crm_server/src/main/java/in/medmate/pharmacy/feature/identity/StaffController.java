@@ -8,6 +8,7 @@ import in.medmate.pharmacy.shared.web.ApiResponse;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -64,6 +65,13 @@ public class StaffController {
   @GetMapping("/pharmacy/staff")
   public ResponseEntity<ApiResponse<List<StaffView>>> pharmacy() {
     return ResponseEntity.ok(ApiResponse.ok(staff.pharmacyStaff(CurrentPrincipal.require())));
+  }
+
+  @GetMapping(value = "/pharmacy/staff/export", produces = "text/csv")
+  public ResponseEntity<String> exportPharmacy() {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(staff.exportPharmacyStaff(CurrentPrincipal.require()));
   }
 
   @PostMapping("/pharmacy/staff")

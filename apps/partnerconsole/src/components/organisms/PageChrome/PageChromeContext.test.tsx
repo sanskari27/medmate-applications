@@ -3,7 +3,13 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 import { Button } from "@medmate/ui";
-import { PageChromeProvider, usePageChrome, usePageChromeState } from "./PageChromeContext";
+import {
+  PageChromeProvider,
+  usePageChrome,
+  usePageChromeState,
+  usePageExport,
+} from "./PageChromeContext";
+import { ExportCsvButton } from "@/components/organisms/Header/ExportCsvButton";
 
 function Title() {
   const chrome = usePageChromeState();
@@ -79,5 +85,33 @@ describe("usePageChrome", () => {
   it("ignores chrome outside the provider", () => {
     render(<Blank />);
     expect(screen.getByText("Blank chrome")).toBeTruthy();
+  });
+
+  it("registers and clears a page export", async () => {
+    function Ready() {
+      usePageExport({ run: () => undefined });
+      return <ExportCsvButton />;
+    }
+    const view = render(
+      <PageChromeProvider>
+        <Ready />
+      </PageChromeProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "Export CSV" })).toBeTruthy();
+    view.rerender(
+      <PageChromeProvider>
+        <ExportCsvButton />
+      </PageChromeProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it("ignores export registration outside the provider", () => {
+    function Loose() {
+      usePageExport({ run: () => undefined });
+      return <p>Loose export</p>;
+    }
+    render(<Loose />);
+    expect(screen.getByText("Loose export")).toBeTruthy();
   });
 });

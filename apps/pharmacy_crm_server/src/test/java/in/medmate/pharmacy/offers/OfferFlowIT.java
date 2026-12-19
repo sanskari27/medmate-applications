@@ -87,6 +87,52 @@ class OfferFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.offers[0].id").value("OFR-001"))
         .andExpect(jsonPath("$.data.offers[0].code").value("NAMMA25"));
+    String offerCsv =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("status", "")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(offerCsv).contains("NAMMA25");
+    String activeHit =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("status", "active")
+                    .param("q", "NAMMA")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(activeHit).contains("NAMMA25");
+    String pausedOnly =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("status", "paused")
+                    .param("q", "NAMMA")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(pausedOnly).doesNotContain("NAMMA25");
+    String missedOffer =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("q", "zzz")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(missedOffer).doesNotContain("NAMMA25");
     assertThat(coupon(owner)).isEqualTo("NAMMA25");
     assertThat(batchQty(owner, productId)).isEqualTo(3);
 
@@ -100,6 +146,28 @@ class OfferFlowIT {
         .andExpect(jsonPath("$.data.offer.active").value(false))
         .andExpect(jsonPath("$.data.offer.code").value("NAMMA25"));
     assertThat(active(owner)).isFalse();
+    String activeOnly =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("status", "active")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(activeOnly).doesNotContain("NAMMA25");
+    String pausedOffer =
+        mvc.perform(
+                get("/pharmacy/offers/export")
+                    .param("status", "paused")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(pausedOffer).contains("NAMMA25").contains("paused");
 
     mvc.perform(delete("/pharmacy/offers/OFR-001").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isNoContent());

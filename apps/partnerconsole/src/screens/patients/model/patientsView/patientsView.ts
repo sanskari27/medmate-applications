@@ -40,16 +40,6 @@ export function messageHref(channel: "whatsapp" | "sms", phone: string, text: st
   return `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
 }
 
-export function exportCsv(rows: PatientRow[]) {
-  const lines = [
-    ["Name", "Phone", "Orders", "Units", "Lifetime", "Points"].join(","),
-    ...rows.map((row) =>
-      [row.name, row.phone, row.orders, row.units, row.spent, row.points].join(","),
-    ),
-  ];
-  return lines.join("\n");
-}
-
 export function exportText(rows: PatientRow[]) {
   return rows
     .map((row) => `${row.name} ${row.phone} ${row.orders} ${row.units} ${row.spent} ${row.points}`)

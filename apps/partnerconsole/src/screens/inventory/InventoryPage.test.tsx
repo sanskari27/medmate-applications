@@ -8,6 +8,8 @@ import type { Session } from "@/libs/types";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import { canOpenInventory } from ".";
 import { InventoryPage } from "./InventoryPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -120,6 +122,12 @@ function renderPage(permissions: string[] = ["inventory:read"], path = "/") {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
       requested.push(request.url);
+      if (request.url.includes("/export")) {
+        return new Response("Product,Type\nCrocin Advance,Tablet\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (inventoryMode === "hang") return new Promise(() => undefined);
       if (inventoryMode === "error") return json({ detail: "Inventory down" }, 500);
       if (inventoryMode === "empty") return json({ products: [] });
@@ -215,7 +223,16 @@ function renderPage(permissions: string[] = ["inventory:read"], path = "/") {
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter initialEntries={[path]}>
-        <InventoryPage />
+        <PageChromeProvider>
+          <Header
+            title="Inventory"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <InventoryPage />
+        </PageChromeProvider>
         <Location />
       </MemoryRouter>
     </Provider>,
@@ -249,7 +266,7 @@ describe("InventoryPage", () => {
     expect(screen.getByRole("button", { name: "Low stock" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Out of stock" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Expiring" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText(`${longComposition.slice(0, 50)} · GSK`)).toBeTruthy();
     expect(screen.queryByText(longComposition)).toBeNull();
@@ -294,7 +311,7 @@ describe("InventoryPage", () => {
   it("hides reorder with inventory:update and shows export with inventory:export", async () => {
     renderPage(["inventory:read", "inventory:update", "inventory:export"]);
     await screen.findByText("Total SKUs");
-    expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
     fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.queryByLabelText("Reorder level")).toBeNull();
@@ -445,8 +462,9 @@ describe("InventoryPage", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     renderPage(["inventory:read", "inventory:export"]);
     await screen.findByText("Total SKUs");
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(requested.some((url) => url.includes("/pharmacy/inventory/export"))).toBe(true);
     fireEvent.change(screen.getByLabelText("Search inventory"), { target: { value: "crocin" } });
     await waitFor(() => {
       expect(requested.some((url) => url.includes("q=crocin") && !url.includes("size=100"))).toBe(
@@ -454,13 +472,19 @@ describe("InventoryPage", () => {
       );
     });
     fireEvent.click(screen.getByRole("button", { name: "Low stock" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() =>
+      expect(
+        requested.some(
+          (url) => url.includes("/pharmacy/inventory/export") && url.includes("filter=low"),
+        ),
+      ).toBe(true),
+    );
     expect(revoke).toHaveBeenCalled();
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(
-        false,
-      ),
+      expect(
+        (screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
     );
   });
 });

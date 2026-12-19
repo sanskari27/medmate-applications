@@ -1,18 +1,30 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 type PageChrome = {
   title?: string;
   sub?: string;
 };
 
+export type PageExport = {
+  run: () => void | Promise<void>;
+  disabled?: boolean;
+};
+
 const PageChromeContext = createContext<PageChrome | null>(null);
 const SetPageChromeContext = createContext<((next: PageChrome | null) => void) | null>(null);
+const PageExportContext = createContext<PageExport | null>(null);
+const SetPageExportContext = createContext<((next: PageExport | null) => void) | null>(null);
 
 export function PageChromeProvider({ children }: { children: ReactNode }) {
   const [chrome, setChrome] = useState<PageChrome | null>(null);
+  const [pageExport, setPageExport] = useState<PageExport | null>(null);
   return (
     <SetPageChromeContext.Provider value={setChrome}>
-      <PageChromeContext.Provider value={chrome}>{children}</PageChromeContext.Provider>
+      <PageChromeContext.Provider value={chrome}>
+        <SetPageExportContext.Provider value={setPageExport}>
+          <PageExportContext.Provider value={pageExport}>{children}</PageExportContext.Provider>
+        </SetPageExportContext.Provider>
+      </PageChromeContext.Provider>
     </SetPageChromeContext.Provider>
   );
 }
@@ -32,4 +44,28 @@ export function usePageChrome(title?: string, sub?: string) {
 
 export function usePageChromeState() {
   return useContext(PageChromeContext);
+}
+
+export function usePageExport(spec: PageExport | null) {
+  const setExport = useContext(SetPageExportContext);
+  const runRef = useRef(spec?.run);
+  runRef.current = spec?.run;
+  const enabled = spec != null;
+  const disabled = spec?.disabled ?? false;
+  useEffect(() => {
+    if (!setExport) return;
+    if (!enabled) {
+      setExport(null);
+      return;
+    }
+    setExport({
+      disabled,
+      run: () => runRef.current?.(),
+    });
+    return () => setExport(null);
+  }, [setExport, enabled, disabled]);
+}
+
+export function usePageExportState() {
+  return useContext(PageExportContext);
 }

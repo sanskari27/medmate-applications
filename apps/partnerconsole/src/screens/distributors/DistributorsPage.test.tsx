@@ -6,6 +6,8 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { DistributorsPage } from "./DistributorsPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -115,12 +117,30 @@ function renderPage(
   });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => json(list)),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/export")) {
+        return new Response("name\nNorth\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
+      return json(list);
+    }),
   );
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter>
-        <DistributorsPage />
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <DistributorsPage />
+        </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -136,6 +156,17 @@ describe("DistributorsPage", () => {
   it("opens Add distributor with the form sections and validation on save", async () => {
     renderPage();
     expect(await screen.findByText("Bengaluru Pharma Distributors")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:distributors");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.change(screen.getByLabelText("Search distributors"), {
+      target: { value: "Bengaluru" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    fireEvent.change(screen.getByLabelText("Search distributors"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("columnheader", { name: "Products" })).toBeNull();
     expect(screen.queryByText("Supply list")).toBeNull();
     expect(screen.queryByText("Price compare")).toBeNull();

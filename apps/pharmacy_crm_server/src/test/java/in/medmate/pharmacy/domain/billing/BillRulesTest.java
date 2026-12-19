@@ -1424,4 +1424,32 @@ class BillRulesTest {
   private static String PRODUCT() {
     return BillRules.PRODUCT;
   }
+
+  @Test
+  void csvQuotesSaleRows() {
+    assertThat(BillRules.csv(List.of()))
+        .isEqualTo("channel,number,customer,phone,tender,soldAt,items,payable\n");
+    String csv =
+        BillRules.csv(
+            List.of(
+                new BillRules.SaleCsvRow(
+                    "counter",
+                    "INV-1",
+                    "A\"da",
+                    "9886012345",
+                    "cash",
+                    "2026-12-20T00:00:00Z",
+                    2,
+                    "60.00"),
+                new BillRules.SaleCsvRow(
+                    "counter",
+                    "SRT-1",
+                    "Ada",
+                    "9886012345",
+                    null,
+                    "2026-12-20T00:00:00Z",
+                    1,
+                    "30.00")));
+    assertThat(csv).contains("\"A\"\"da\"").contains("INV-1");
+  }
 }

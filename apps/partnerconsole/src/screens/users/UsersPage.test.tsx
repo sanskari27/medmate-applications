@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UsersPage } from "./UsersPage";
+import { MemoryRouter } from "react-router-dom";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -54,6 +57,12 @@ function renderPage(onCall?: (request: Request) => Promise<Response> | Response)
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = asRequest(input, init);
       if (onCall && request.url.includes("/pharmacy/staff")) return onCall(request);
+      if (request.url.includes("/export")) {
+        return new Response("name\nCounter\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (request.method === "GET" && request.url.includes("/pharmacy/staff")) return json(rows);
       if (request.method === "PATCH" && request.url.includes("/pharmacy/staff")) {
         const body = (await request.json()) as Partial<StaffMember>;
@@ -65,7 +74,18 @@ function renderPage(onCall?: (request: Request) => Promise<Response> | Response)
   );
   return render(
     <Provider store={createAppStore()}>
-      <UsersPage />
+      <MemoryRouter>
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <UsersPage />
+        </PageChromeProvider>
+      </MemoryRouter>
     </Provider>,
   );
 }
@@ -80,6 +100,11 @@ describe("UsersPage", () => {
   it("lists staff without a role field and shows the management permissions", async () => {
     renderPage();
     expect(await screen.findByText("Counter")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:users");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(screen.getByText("+91 98111 11108")).toBeTruthy();
     expect(screen.getByText("users only")).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();

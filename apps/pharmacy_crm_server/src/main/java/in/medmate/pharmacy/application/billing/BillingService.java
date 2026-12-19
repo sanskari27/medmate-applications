@@ -124,62 +124,7 @@ public class BillingService {
     long offset = (long) (query.page() - 1) * query.size();
     List<Paper> papers = readPapers(loadPapers(pharmacyId, bound, query.size(), offset));
     long matched = countPapers(pharmacyId, bound);
-    Map<UUID, Bill> byId = new HashMap<>();
-    Map<UUID, SaleReturn> returnsById = new HashMap<>();
-    List<UUID> billIds = new ArrayList<>();
-    List<UUID> returnIds = new ArrayList<>();
-    for (Paper paper : papers) {
-      if ("return".equals(paper.kind())) {
-        returnIds.add(paper.id());
-      } else {
-        billIds.add(paper.id());
-      }
-    }
-    if (!billIds.isEmpty()) {
-      for (Bill bill : bills.findByPharmacyIdAndIdIn(pharmacyId, billIds)) {
-        byId.put(bill.getId(), bill);
-      }
-    }
-    if (!returnIds.isEmpty()) {
-      for (SaleReturn saleReturn : returns.findByPharmacyIdAndIdIn(pharmacyId, returnIds)) {
-        returnsById.put(saleReturn.getId(), saleReturn);
-      }
-    }
-    Set<UUID> missing = new HashSet<>();
-    for (SaleReturn saleReturn : returnsById.values()) {
-      if (!byId.containsKey(saleReturn.getBillId())) {
-        missing.add(saleReturn.getBillId());
-      }
-    }
-    if (!missing.isEmpty()) {
-      for (Bill bill : bills.findByPharmacyIdAndIdIn(pharmacyId, missing)) {
-        byId.put(bill.getId(), bill);
-      }
-    }
-    Map<UUID, Integer> billItems =
-        billIds.isEmpty() ? Map.of() : counts(billLines.qtyByBill(pharmacyId, billIds));
-    Map<UUID, Integer> returnItems =
-        returnIds.isEmpty() ? Map.of() : counts(returnLines.qtyByReturn(pharmacyId, returnIds));
-    List<BillSummary> rows = new ArrayList<>();
-    for (Paper paper : papers) {
-      if ("return".equals(paper.kind())) {
-        SaleReturn saleReturn = returnsById.get(paper.id());
-        if (saleReturn == null) {
-          continue;
-        }
-        Bill bill = byId.get(saleReturn.getBillId());
-        if (bill == null) {
-          continue;
-        }
-        rows.add(returnRow(saleReturn, bill, returnItems.getOrDefault(saleReturn.getId(), 0)));
-      } else {
-        Bill bill = byId.get(paper.id());
-        if (bill == null) {
-          continue;
-        }
-        rows.add(summary(bill, billItems.getOrDefault(bill.getId(), 0)));
-      }
-    }
+    List<BillSummary> rows = summaries(pharmacyId, papers);
     YearMonth month = clock.month();
     Instant monthFrom = month.atDay(1).atStartOfDay(clock.zone()).toInstant();
     Instant monthTo = month.plusMonths(1).atDay(1).atStartOfDay(clock.zone()).toInstant();
@@ -194,6 +139,43 @@ public class BillingService {
         query.page(),
         query.size(),
         total);
+  }
+
+  @Transactional(readOnly = true)
+  public String export(
+      String q, String from, String to, String channel, String tender, String paid) {
+    UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
+    pharmacy(pharmacyId, false);
+    BillRules.Dates dates = check(() -> BillRules.dates(from, to));
+    List<String> channels = check(() -> BillRules.channels(channel));
+    String tenderFilter = check(() -> BillRules.tenderFilter(tender));
+    String settlement = check(() -> BillRules.settlement(paid));
+    String pattern = check(() -> BillRules.like(q));
+    List<String> tenderHits = BillRules.tenderHits(q);
+    BillRules.Window window = BillRules.window(dates, clock.zone());
+    Bound bound = bind(channels, window, pattern, tenderHits, tenderFilter, settlement);
+    long matched = countPapers(pharmacyId, bound);
+    int limit = matched > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) matched;
+    List<BillSummary> rows =
+        limit < 1
+            ? List.of()
+            : summaries(pharmacyId, readPapers(loadPapers(pharmacyId, bound, limit, 0)));
+    List<BillRules.SaleCsvRow> csv = new ArrayList<>();
+    for (BillSummary row : rows) {
+      String tenderLabel =
+          row.tenderReference() == null ? row.tender() : row.tender() + " " + row.tenderReference();
+      csv.add(
+          new BillRules.SaleCsvRow(
+              row.channel(),
+              row.number(),
+              row.patientName(),
+              row.patientPhone(),
+              tenderLabel,
+              row.soldAt().toString(),
+              row.items(),
+              row.payable()));
+    }
+    return BillRules.csv(csv);
   }
 
   @Transactional(readOnly = true)
@@ -960,6 +942,66 @@ public class BillingService {
         bound.tender(),
         bound.paidOpen(),
         bound.paidStatus());
+  }
+
+  private List<BillSummary> summaries(UUID pharmacyId, List<Paper> papers) {
+    Map<UUID, Bill> byId = new HashMap<>();
+    Map<UUID, SaleReturn> returnsById = new HashMap<>();
+    List<UUID> billIds = new ArrayList<>();
+    List<UUID> returnIds = new ArrayList<>();
+    for (Paper paper : papers) {
+      if ("return".equals(paper.kind())) {
+        returnIds.add(paper.id());
+      } else {
+        billIds.add(paper.id());
+      }
+    }
+    if (!billIds.isEmpty()) {
+      for (Bill bill : bills.findByPharmacyIdAndIdIn(pharmacyId, billIds)) {
+        byId.put(bill.getId(), bill);
+      }
+    }
+    if (!returnIds.isEmpty()) {
+      for (SaleReturn saleReturn : returns.findByPharmacyIdAndIdIn(pharmacyId, returnIds)) {
+        returnsById.put(saleReturn.getId(), saleReturn);
+      }
+    }
+    Set<UUID> missing = new HashSet<>();
+    for (SaleReturn saleReturn : returnsById.values()) {
+      if (!byId.containsKey(saleReturn.getBillId())) {
+        missing.add(saleReturn.getBillId());
+      }
+    }
+    if (!missing.isEmpty()) {
+      for (Bill bill : bills.findByPharmacyIdAndIdIn(pharmacyId, missing)) {
+        byId.put(bill.getId(), bill);
+      }
+    }
+    Map<UUID, Integer> billItems =
+        billIds.isEmpty() ? Map.of() : counts(billLines.qtyByBill(pharmacyId, billIds));
+    Map<UUID, Integer> returnItems =
+        returnIds.isEmpty() ? Map.of() : counts(returnLines.qtyByReturn(pharmacyId, returnIds));
+    List<BillSummary> rows = new ArrayList<>();
+    for (Paper paper : papers) {
+      if ("return".equals(paper.kind())) {
+        SaleReturn saleReturn = returnsById.get(paper.id());
+        if (saleReturn == null) {
+          continue;
+        }
+        Bill bill = byId.get(saleReturn.getBillId());
+        if (bill == null) {
+          continue;
+        }
+        rows.add(returnRow(saleReturn, bill, returnItems.getOrDefault(saleReturn.getId(), 0)));
+      } else {
+        Bill bill = byId.get(paper.id());
+        if (bill == null) {
+          continue;
+        }
+        rows.add(summary(bill, billItems.getOrDefault(bill.getId(), 0)));
+      }
+    }
+    return rows;
   }
 
   private static Bound bind(

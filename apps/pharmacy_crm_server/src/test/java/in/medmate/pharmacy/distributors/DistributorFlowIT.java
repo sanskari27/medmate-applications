@@ -91,6 +91,50 @@ class DistributorFlowIT {
         .andExpect(jsonPath("$.data.distributors[0].id").value("DST-001"))
         .andExpect(jsonPath("$.data.distributors[0].outstandingRupees").value(10000))
         .andExpect(jsonPath("$.data.distributors[0].transactions").doesNotExist());
+    String distributorCsv =
+        mvc.perform(
+                get("/pharmacy/distributors/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(distributorCsv).contains("North Wind Wholesale").contains("name,contactPerson");
+    String missedDistributor =
+        mvc.perform(
+                get("/pharmacy/distributors/export")
+                    .param("q", "zzz")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(missedDistributor).doesNotContain("North Wind Wholesale");
+    String hitDistributor =
+        mvc.perform(
+                get("/pharmacy/distributors/export")
+                    .param("q", "North")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(hitDistributor).contains("North Wind Wholesale");
+    mvc.perform(
+            patch("/pharmacy/distributors/DST-001")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"gstin\":\"29AAAAA0000A1Z5\",\"contactPerson\":\"Kiran Rao\","
+                        + "\"email\":\"desk@northwind.test\"}"))
+        .andExpect(status().isOk());
+    assertThat(exportDistributors(owner, "29aaaaa0000a1z5")).contains("North Wind Wholesale");
+    assertThat(exportDistributors(owner, "9000000000")).contains("North Wind Wholesale");
+    assertThat(exportDistributors(owner, "kiran")).contains("North Wind Wholesale");
+    assertThat(exportDistributors(owner, "northwind.test")).contains("North Wind Wholesale");
     mvc.perform(
             get("/pharmacy/distributors/DST-001")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
@@ -104,6 +148,7 @@ class DistributorFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.distributor.city").value("Mysuru"))
         .andExpect(jsonPath("$.data.distributor.outstandingRupees").value(10000));
+    assertThat(exportDistributors(owner, "mysuru")).contains("North Wind Wholesale");
     mvc.perform(
             get("/pharmacy/distributors/DST-001/payments")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
@@ -205,6 +250,18 @@ class DistributorFlowIT {
 
   private JsonNode body(MvcResult result) throws Exception {
     return json.readTree(result.getResponse().getContentAsString()).path("data");
+  }
+
+  private String exportDistributors(SignedIn owner, String q) throws Exception {
+    return mvc.perform(
+            get("/pharmacy/distributors/export")
+                .param("q", q)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   private static String bearer(String token) {
