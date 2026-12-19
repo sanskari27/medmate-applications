@@ -21,7 +21,11 @@ import {
   inr2,
   payLabel,
   saleDate,
+  salePeriod,
+  salePeriodRange,
   canReturnSale,
+  SALE_PERIODS,
+  SALE_TENDERS,
 } from "@/libs/utils/salesUtils/model";
 import { cn } from "@/libs/utils/className";
 import {
@@ -43,6 +47,8 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const dispatch = useAppDispatch();
   const needle = useDebounced(register.q.trim());
   const channel = lockedChannel ?? register.get("channel");
+  const tender = register.get("tender");
+  const paid = register.get("paid");
   const home = lockedChannel ? "/hospital-sales" : "/sales";
   const list = asyncView(useAppSelector(selectSales));
   const detail = asyncView(useAppSelector(selectSaleDetail));
@@ -64,9 +70,11 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
         from: register.from,
         to: register.to,
         channel: channel || undefined,
+        tender: tender || undefined,
+        paid: paid || undefined,
       }),
     );
-  }, [channel, dispatch, needle, register.from, register.page, register.to]);
+  }, [channel, dispatch, needle, paid, register.from, register.page, register.to, tender]);
   const held = useRef(list.data);
   if (list.data) held.current = list.data;
   const shown = list.data ?? held.current;
@@ -96,9 +104,13 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     return <Text className="text-sm text-muted">Loading sales</Text>;
   }
 
+  const period =
+    register.get("period") === "custom" ? "custom" : salePeriod(register.from, register.to, today);
   const filtered =
     needle.length > 0 ||
     (!lockedChannel && channel.length > 0) ||
+    tender.length > 0 ||
+    paid.length > 0 ||
     register.from !== today ||
     register.to !== today;
   const headings = [
@@ -121,11 +133,33 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
         </Text>
       ) : null}
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
+        <FilterField label="Date">
+          <Select
+            aria-label="Sale period"
+            value={period}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next === "custom") {
+                register.setQuery({ period: "custom" });
+                return;
+              }
+              const range = salePeriodRange(Number(next), today);
+              register.setQuery({ period: null, from: range.from, to: range.to });
+            }}
+            className="min-w-[140px]"
+          >
+            {SALE_PERIODS.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
         <DateFields
           from={register.from}
           to={register.to}
-          onFrom={(value) => register.setQuery({ from: value })}
-          onTo={(value) => register.setQuery({ to: value })}
+          onFrom={(value) => register.setQuery({ period: "custom", from: value })}
+          onTo={(value) => register.setQuery({ period: "custom", to: value })}
         />
         {lockedChannel ? null : (
           <FilterField label="Channel">
@@ -146,6 +180,34 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
             </Select>
           </FilterField>
         )}
+        <FilterField label="Payment Type">
+          <Select
+            aria-label="Payment Type"
+            value={payLabel(tender) === "—" ? "" : tender}
+            onChange={(event) => register.setQuery({ tender: event.target.value || null })}
+            className="min-w-[160px]"
+          >
+            <option value="">All</option>
+            {SALE_TENDERS.map((item) => (
+              <option key={item} value={item}>
+                {payLabel(item)}
+              </option>
+            ))}
+          </Select>
+        </FilterField>
+        <FilterField label="Payment">
+          <Select
+            aria-label="Payment status"
+            value={paid}
+            onChange={(event) => register.setQuery({ paid: event.target.value || null })}
+            className="min-w-[160px]"
+          >
+            <option value="">All</option>
+            <option value="paid">Paid</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="partial">Partially Paid</option>
+          </Select>
+        </FilterField>
         <FilterField label="Search" className="w-[260px]">
           <Input
             aria-label="Search sales"

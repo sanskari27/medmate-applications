@@ -73,16 +73,22 @@ class BillingControllerTest {
             "30.00",
             List.of(new ReturnLineView(0, 0, "med-a", "Para", "B1", 1, "30.00")));
     JsonNode node = new ObjectMapper().readTree("{\"tender\":\"cash\"}");
-    when(billing.list(null, null, null, null, null, null))
+    when(billing.list(null, null, null, null, null, null, null, null))
         .thenReturn(new BillList(List.of(summary), "60.00", "0.00", "60.00", 1, 25, 1));
     when(billing.get("INV-0001")).thenReturn(new BillBody(bill));
     when(billing.create("bill-1", node)).thenReturn(new BillBody(bill));
     when(billing.refund("INV-0001", node)).thenReturn(new ReturnBody(saleReturn));
 
-    assertThat(controller.list(null, null, null, null, null, null).getStatusCode())
+    assertThat(controller.list(null, null, null, null, null, null, null, null).getStatusCode())
         .isEqualTo(HttpStatus.OK);
-    assertThat(controller.list(null, null, null, null, null, null).getBody().success()).isTrue();
-    assertThat(controller.list(null, null, null, null, null, null).getBody().data().bills())
+    assertThat(controller.list(null, null, null, null, null, null, null, null).getBody().success())
+        .isTrue();
+    assertThat(
+            controller
+                .list(null, null, null, null, null, null, null, null)
+                .getBody()
+                .data()
+                .bills())
         .containsExactly(summary);
     assertThat(controller.get("INV-0001").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.get("INV-0001").getBody().data().bill().payable()).isEqualTo("60.00");
@@ -105,7 +111,7 @@ class BillingControllerTest {
             "\"rate\":\"10.00\"");
     assertThat(
             mapper.writeValueAsString(
-                controller.list(null, null, null, null, null, null).getBody().data()))
+                controller.list(null, null, null, null, null, null, null, null).getBody().data()))
         .contains(
             "\"type\":\"sale\"",
             "\"items\":2",

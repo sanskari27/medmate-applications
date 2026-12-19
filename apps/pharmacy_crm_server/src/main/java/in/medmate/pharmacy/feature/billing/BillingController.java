@@ -34,8 +34,11 @@ public class BillingController {
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String from,
       @RequestParam(required = false) String to,
-      @RequestParam(required = false) String channel) {
-    return ResponseEntity.ok(ApiResponse.ok(billing.list(page, size, q, from, to, channel)));
+      @RequestParam(required = false) String channel,
+      @RequestParam(required = false) String tender,
+      @RequestParam(required = false) String paid) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(billing.list(page, size, q, from, to, channel, tender, paid)));
   }
 
   @GetMapping("/pharmacy/bills/{number}")

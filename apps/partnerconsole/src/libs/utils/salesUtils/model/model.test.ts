@@ -11,6 +11,9 @@ import {
   returnBlockReason,
   returnDraft,
   saleDate,
+  salePeriod,
+  salePeriodRange,
+  shiftDay,
   visibleBills,
   type SaleLine,
   type SaleRow,
@@ -65,6 +68,12 @@ describe("sale labels", () => {
     expect(inr2("1000.5")).toBe("₹1,000.50");
     expect(inr2("-10")).toBe("-₹10.00");
     expect(saleDate("2026-11-13T09:00:00Z")).toEqual(expect.any(String));
+    expect(shiftDay("2026-12-01", -1)).toBe("2026-11-30");
+    expect(salePeriodRange(1, "2026-12-19")).toEqual({ from: "2026-12-19", to: "2026-12-19" });
+    expect(salePeriodRange(2, "2026-12-19")).toEqual({ from: "2026-12-18", to: "2026-12-19" });
+    expect(salePeriod("2026-12-19", "2026-12-19", "2026-12-19")).toBe("1");
+    expect(salePeriod("2026-12-13", "2026-12-19", "2026-12-19")).toBe("7");
+    expect(salePeriod("2026-12-01", "2026-12-19", "2026-12-19")).toBe("custom");
   });
 });
 

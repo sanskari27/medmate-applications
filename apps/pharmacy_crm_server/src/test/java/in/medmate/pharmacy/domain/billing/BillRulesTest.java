@@ -1256,6 +1256,16 @@ class BillRulesTest {
     assertThat(BillRules.channels("counter")).containsExactly("counter");
     assertThat(BillRules.channels("online")).containsExactly("online");
     invalid(BillRules.CHANNEL, () -> BillRules.channels("shop"));
+    assertThat(BillRules.tenderFilter(null)).isNull();
+    assertThat(BillRules.tenderFilter(" ")).isNull();
+    assertThat(BillRules.tenderFilter("upi")).isEqualTo("upi");
+    invalid(BillRules.TENDER, () -> BillRules.tenderFilter("cheque"));
+    assertThat(BillRules.settlement(null)).isNull();
+    assertThat(BillRules.settlement(" ")).isNull();
+    assertThat(BillRules.settlement("paid")).isEqualTo("paid");
+    assertThat(BillRules.settlement("unpaid")).isEqualTo("unpaid");
+    assertThat(BillRules.settlement("partial")).isEqualTo("partial");
+    invalid(BillRules.SETTLEMENT, () -> BillRules.settlement("owing"));
     assertThat(BillRules.needle("  ")).isNull();
     assertThat(BillRules.like("100%")).isEqualTo("%100!%%");
     assertThat(BillRules.like("a_b!")).isEqualTo("%a!_b!!%");

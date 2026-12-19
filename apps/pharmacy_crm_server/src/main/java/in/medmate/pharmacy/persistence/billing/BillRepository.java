@@ -26,6 +26,13 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or bill.sold_at >= :from)
           and (:toOpen = 1 or bill.sold_at < :to)
+          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (
+            :paidOpen = 1
+            or (:paidStatus = 'paid' and bill.paid >= bill.payable)
+            or (:paidStatus = 'unpaid' and bill.paid <= 0)
+            or (:paidStatus = 'partial' and bill.paid > 0 and bill.paid < bill.payable)
+          )
           and (
             :textOpen = 1
             or lower(bill.number) like :needle escape '!'
@@ -42,6 +49,13 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or sale_return.recorded_at >= :from)
           and (:toOpen = 1 or sale_return.recorded_at < :to)
+          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (
+            :paidOpen = 1
+            or (:paidStatus = 'paid' and bill.paid >= bill.payable)
+            or (:paidStatus = 'unpaid' and bill.paid <= 0)
+            or (:paidStatus = 'partial' and bill.paid > 0 and bill.paid < bill.payable)
+          )
           and (
             :textOpen = 1
             or lower(sale_return.code) like :needle escape '!'
@@ -67,6 +81,10 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       @Param("needle") String needle,
       @Param("tenderHit") int tenderHit,
       @Param("tenders") List<String> tenders,
+      @Param("tenderOpen") int tenderOpen,
+      @Param("tender") String tender,
+      @Param("paidOpen") int paidOpen,
+      @Param("paidStatus") String paidStatus,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
@@ -81,7 +99,11 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       @Param("textOpen") int textOpen,
       @Param("needle") String needle,
       @Param("tenderHit") int tenderHit,
-      @Param("tenders") List<String> tenders);
+      @Param("tenders") List<String> tenders,
+      @Param("tenderOpen") int tenderOpen,
+      @Param("tender") String tender,
+      @Param("paidOpen") int paidOpen,
+      @Param("paidStatus") String paidStatus);
 
   @Query(
       """

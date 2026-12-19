@@ -60,6 +60,8 @@ describe("listSales", () => {
         from: "2026-12-18",
         to: "2026-12-18",
         channel: "counter",
+        tender: "cash",
+        paid: "paid",
       }),
     ).resolves.toEqual({ bills: [], page: 1, size: 25, total: 0 });
     expect(url).toContain("/pharmacy/bills?");
@@ -69,6 +71,8 @@ describe("listSales", () => {
     expect(url).toContain("from=2026-12-18");
     expect(url).toContain("to=2026-12-18");
     expect(url).toContain("channel=counter");
+    expect(url).toContain("tender=cash");
+    expect(url).toContain("paid=paid");
   });
 
   it("throws the problem detail when the server rejects the call", async () => {
