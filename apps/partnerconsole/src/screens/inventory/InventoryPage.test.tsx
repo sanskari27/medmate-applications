@@ -276,7 +276,8 @@ describe("InventoryPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(screen.getByText("Crocin Advance"));
-    expect(screen.queryByText("Reorder level")).toBeNull();
+    expect(screen.getByText("Reorder level")).toBeTruthy();
+    expect(screen.queryByLabelText("Reorder level")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
     expect(screen.queryByText("Purchase history")).toBeNull();
     expect(screen.queryByText("PUR-1")).toBeNull();
@@ -291,14 +292,18 @@ describe("InventoryPage", () => {
     expect(screen.queryByText(/OLD/)).toBeNull();
   });
 
-  it("hides reorder with inventory:update and shows export with inventory:export", async () => {
+  it("saves reorder with inventory:update and shows export with inventory:export", async () => {
     renderPage(["inventory:read", "inventory:update", "inventory:export"]);
     await screen.findByText("Total SKUs");
     expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
     fireEvent.click(screen.getByText("Crocin Advance"));
-    expect(screen.queryByLabelText("Reorder level")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
+    expect(screen.getByLabelText("Reorder level")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reorder level" }));
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("/pharmacy/inventory/DR100"))).toBe(true);
+    });
   });
 
   it("shows a sell loose save failure", async () => {

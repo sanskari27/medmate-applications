@@ -35,6 +35,13 @@ export function setHsn(productId: string, hsn: string) {
   );
 }
 
+export function setReorderLevel(productId: string, reorderLevel: number) {
+  return request<{ product: InventoryProduct }>(
+    `/pharmacy/inventory/${encodeURIComponent(productId)}`,
+    { method: "PATCH", body: { reorderLevel } },
+  );
+}
+
 export function setOnlinePrice(productId: string, onlineMrp: string, onlinePrice: string) {
   return request<{ product: InventoryProduct }>(
     `/pharmacy/inventory/${encodeURIComponent(productId)}/online-price`,

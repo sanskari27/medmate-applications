@@ -198,6 +198,11 @@ export function matches(
   return true;
 }
 
+export function reorderProblem(value: string): string | null {
+  if (!/^\d+$/.test(value.trim())) return "Reorder level must be zero or more";
+  return null;
+}
+
 export function hsnProblem(value: string): string | null {
   const code = value.trim();
   if (!code) return null;

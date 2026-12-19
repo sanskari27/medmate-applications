@@ -15,6 +15,7 @@ import {
   setHsn,
   setInventoryLocation,
   setOnlinePrice,
+  setReorderLevel,
   setSellLoose,
   type InventoryQuery,
 } from "@/services/inventory";
@@ -101,6 +102,16 @@ export const saveHsn = createAsyncThunk<
   reload(thunkApi, "Could not save the HSN", () => setHsn(input.productId, input.hsn)),
 );
 
+export const saveReorder = createAsyncThunk<
+  InventoryList | null,
+  { productId: string; reorderLevel: number },
+  { rejectValue: string }
+>("inventory/reorder", (input, thunkApi) =>
+  reload(thunkApi, "Could not save the reorder level", () =>
+    setReorderLevel(input.productId, input.reorderLevel),
+  ),
+);
+
 export const saveOnlinePrice = createAsyncThunk<
   InventoryList | null,
   { productId: string; onlineMrp: string; onlinePrice: string },
@@ -161,6 +172,14 @@ export function bindInventory(builder: ActionReducerMapBuilder<InventoryState>) 
     })
     .addCase(saveHsn.rejected, (state, action) => {
       fail(state.hsn, rejectedText(action.payload, "Could not save the HSN"));
+    })
+    .addCase(saveReorder.pending, (state) => beginTask(state.reorder))
+    .addCase(saveReorder.fulfilled, (state, action) => {
+      succeedTask(state.reorder);
+      if (action.payload) succeed(state.list, action.payload);
+    })
+    .addCase(saveReorder.rejected, (state, action) => {
+      fail(state.reorder, rejectedText(action.payload, "Could not save the reorder level"));
     })
     .addCase(saveOnlinePrice.pending, (state) => beginTask(state.price))
     .addCase(saveOnlinePrice.fulfilled, (state, action) => {

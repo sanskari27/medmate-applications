@@ -1,0 +1,31 @@
+meta {
+  name: Set reorder level
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/pharmacy/inventory/DR100
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "reorderLevel": 2
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.product.reorderLevel: eq 2
+}
