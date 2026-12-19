@@ -36,9 +36,11 @@ public final class CatalogDocuments {
 
   public record SearchResult(List<DrugSummary> drug, List<FmcgSummary> fmcg) {}
 
-  public record DrugPage(List<DrugSummary> items, int page, int size, long total) {}
+  public record DrugPage(
+      List<DrugSummary> items, int page, int size, long total, long missingDisplayName) {}
 
-  public record FmcgPage(List<FmcgSummary> items, int page, int size, long total) {}
+  public record FmcgPage(
+      List<FmcgSummary> items, int page, int size, long total, long missingDisplayName) {}
 
   public record CatalogList(DrugPage drug, FmcgPage fmcg) {}
 

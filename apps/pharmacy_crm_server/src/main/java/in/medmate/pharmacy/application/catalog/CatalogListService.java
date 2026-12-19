@@ -78,7 +78,7 @@ public class CatalogListService {
 
   private DrugPage drugs(Listing listing) {
     if (!listing.drugs()) {
-      return new DrugPage(java.util.List.of(), listing.page(), listing.size(), 0);
+      return new DrugPage(java.util.List.of(), listing.page(), listing.size(), 0, 0);
     }
     var page =
         drugs.list(
@@ -96,12 +96,13 @@ public class CatalogListService {
         page.getContent().stream().map(CatalogViews::drugSummary).toList(),
         listing.page(),
         listing.size(),
-        page.getTotalElements());
+        page.getTotalElements(),
+        missingDrugs(listing, page.getTotalElements()));
   }
 
   private FmcgPage fmcg(Listing listing) {
     if (!listing.fmcg()) {
-      return new FmcgPage(java.util.List.of(), listing.page(), listing.size(), 0);
+      return new FmcgPage(java.util.List.of(), listing.page(), listing.size(), 0, 0);
     }
     var page =
         fmcg.list(
@@ -118,6 +119,43 @@ public class CatalogListService {
         page.getContent().stream().map(CatalogViews::fmcgSummary).toList(),
         listing.page(),
         listing.size(),
-        page.getTotalElements());
+        page.getTotalElements(),
+        missingFmcg(listing, page.getTotalElements()));
+  }
+
+  private long missingDrugs(Listing listing, long total) {
+    if ("missing".equals(listing.displayToken())) {
+      return total;
+    }
+    return drugs
+        .list(
+            listing.hasText(),
+            listing.exact(),
+            listing.contains(),
+            listing.prefix(),
+            "missing",
+            listing.prescriptionToken(),
+            listing.formLike(),
+            listing.medicineTypeLike(),
+            listing.marketerLike(),
+            PageRequest.of(0, 1, DRUG_SORT))
+        .getTotalElements();
+  }
+
+  private long missingFmcg(Listing listing, long total) {
+    if ("missing".equals(listing.displayToken())) {
+      return total;
+    }
+    return fmcg.list(
+            listing.hasText(),
+            listing.exact(),
+            listing.contains(),
+            listing.prefix(),
+            "missing",
+            listing.formLike(),
+            listing.fmcgTypeLike(),
+            listing.marketerLike(),
+            PageRequest.of(0, 1, FMCG_SORT))
+        .getTotalElements();
   }
 }

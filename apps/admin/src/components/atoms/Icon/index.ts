@@ -1,6 +1,9 @@
 export {
   IconArrowRight,
+  IconChevronRight,
   IconChart,
+  IconPlus,
+  IconSearch,
   IconCheck,
   IconDashboard,
   IconGlobe,
