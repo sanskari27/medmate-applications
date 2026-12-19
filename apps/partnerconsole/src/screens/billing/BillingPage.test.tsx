@@ -609,11 +609,11 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B1" },
     });
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Walk-in Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Walk-in Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect(await screen.findByText(/Known customer/)).toBeTruthy();
-    expect((screen.getByLabelText("Patient name") as HTMLInputElement).value).toBe("Walk-in Ada");
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "" } });
+    expect((screen.getByLabelText("Customer name") as HTMLInputElement).value).toBe("Walk-in Ada");
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9000000000" } });
     expect(await screen.findByText(/New customer/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
@@ -621,11 +621,11 @@ describe("BillingPage", () => {
     expect(screen.getByText(/Credit limit ₹500.00/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9000000000" } });
     await waitFor(() =>
-      expect((screen.getByLabelText("Patient name") as HTMLInputElement).value).toBe(""),
+      expect((screen.getByLabelText("Customer name") as HTMLInputElement).value).toBe(""),
     );
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9111111111" } });
     await waitFor(() => expect(screen.queryByText(/Credit limit/)).toBeNull());
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect(await screen.findByText(/Known customer/)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
