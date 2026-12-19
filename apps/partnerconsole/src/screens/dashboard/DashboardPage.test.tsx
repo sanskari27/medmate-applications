@@ -93,7 +93,11 @@ function snapshot(filled: boolean): DashboardSnapshot {
         : {}),
     },
     ...(filled ? { month: { netSales: "90.00", purchases: "40.00", expenses: "8.00" } } : {}),
-    dues: { patients: filled ? "20.00" : "0.00", distributors: filled ? 3 : 0 },
+    dues: {
+      patients: filled ? "20.00" : "0.00",
+      hospitals: filled ? "15.00" : "0.00",
+      distributors: filled ? 3 : 0,
+    },
     stock: {
       low: filled ? 1 : 0,
       out: filled ? 2 : 0,
@@ -149,6 +153,7 @@ describe("DashboardPage", () => {
     expect(screen.getAllByText("₹80.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹20.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Customer dues")).toBeTruthy();
+    expect(screen.getByText("Hospital dues")).toBeTruthy();
     expect(screen.getByText("Distributor dues")).toBeTruthy();
     expect(screen.getByText("Low stock")).toBeTruthy();
     expect(screen.getByText("Out of stock")).toBeTruthy();
@@ -176,6 +181,7 @@ describe("DashboardPage", () => {
     expect(await screen.findByText(/there/)).toBeTruthy();
     session.account.displayName = "Ada";
     expect(screen.getByText("Customer dues")).toBeTruthy();
+    expect(screen.getByText("Hospital dues")).toBeTruthy();
     expect(screen.getAllByText("₹0.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
     expect(screen.getByText("No bills yet")).toBeTruthy();

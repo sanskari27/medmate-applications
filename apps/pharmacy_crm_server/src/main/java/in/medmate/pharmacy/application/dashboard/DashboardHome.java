@@ -103,7 +103,7 @@ public final class DashboardHome {
   public record Purchases(
       String taxable, String cgst, String sgst, String tax, String total, int qty) {}
 
-  public record Dues(String patients, long distributors) {}
+  public record Dues(String patients, String hospitals, long distributors) {}
 
   public record Stock(int low, int out, int expiring, int expired) {}
 
@@ -125,7 +125,9 @@ public final class DashboardHome {
             money(purchaseTotal(betweenPurchases(purchases, month.atDay(1), month.atEndOfMonth()))),
             expenses(books, month.atDay(1), month.atEndOfMonth())),
         new Dues(
-            ReportMoney.text(ReportWorksheets.udhaarOutstanding(books, today)), distributorRupees),
+            ReportMoney.text(ReportWorksheets.patientOutstanding(books, today)),
+            ReportMoney.text(ReportWorksheets.hospitalOutstanding(books, today)),
+            distributorRupees),
         stock(books, month),
         recent(books),
         sellers(sales));

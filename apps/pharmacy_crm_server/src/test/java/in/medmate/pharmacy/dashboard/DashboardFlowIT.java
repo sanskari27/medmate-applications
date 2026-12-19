@@ -88,6 +88,7 @@ class DashboardFlowIT {
         .isEqualTo("These figures are a management worksheet, not a filed return.");
     assertThat(body.path("range").asText()).isEqualTo("7d");
     assertThat(body.path("dues").path("patients").asText()).isEqualTo("0.00");
+    assertThat(body.path("dues").path("hospitals").asText()).isEqualTo("0.00");
     assertThat(body.path("dues").path("distributors").asLong()).isZero();
     assertThat(body.path("stock").path("expiring").asInt()).isZero();
     assertThat(body.path("stock").path("expired").asInt()).isZero();

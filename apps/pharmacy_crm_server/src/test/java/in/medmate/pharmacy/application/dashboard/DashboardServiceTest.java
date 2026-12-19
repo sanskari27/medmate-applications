@@ -48,6 +48,7 @@ class DashboardServiceTest {
     assertThat(week.from()).hasToString("2026-12-07");
     assertThat(week.to()).hasToString("2026-12-13");
     assertThat(week.dues().patients()).isEqualTo("0.00");
+    assertThat(week.dues().hospitals()).isEqualTo("0.00");
     assertThat(week.dues().distributors()).isZero();
     assertThat(week.stock().expiring()).isZero();
     assertThat(week.stock().expired()).isZero();

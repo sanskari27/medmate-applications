@@ -97,6 +97,7 @@ class InsightServiceTest {
     assertThat(snapshot.today().sales().inclusive()).isEqualTo("0.00");
     assertThat(snapshot.today().purchases().total()).isEqualTo("0.00");
     assertThat(snapshot.dues().patients()).isEqualTo("0.00");
+    assertThat(snapshot.dues().hospitals()).isEqualTo("0.00");
     assertThat(snapshot.dues().distributors()).isZero();
   }
 
