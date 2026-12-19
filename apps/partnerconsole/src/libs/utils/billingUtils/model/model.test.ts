@@ -159,7 +159,7 @@ describe("billing counter math", () => {
         key: "line-1",
         productId: "med-a",
         batchNo: "B1",
-        qty: 1,
+        qty: 0,
         discountType: "none",
         discountValue: 0,
       },
@@ -315,7 +315,7 @@ describe("billing counter math", () => {
     };
     const typed = setQuantity([line], "line-1", 25);
     expect(typed[0]?.qty).toBe(25);
-    expect(setQuantity([line], "line-1", 0)[0]?.qty).toBe(1);
+    expect(setQuantity([line], "line-1", 0)[0]?.qty).toBe(0);
     expect(setQuantity([{ ...line, looseQty: 2 }], "line-1", 0)[0]?.qty).toBe(0);
     expect(stockWarning(typed, [dolo], today)).toEqual({
       key: "line-1",
@@ -364,8 +364,8 @@ describe("loose cart", () => {
     };
     expect(setPart([line], "line-1", 2, 10, 10)[0]).toMatchObject({ qty: 3, looseQty: 0 });
     expect(setPart([line], "line-1", 2, 3, 10)[0]).toMatchObject({ qty: 2, looseQty: 3 });
-    expect(setPart([line], "line-1", Number.NaN, 0, 0)[0]?.qty).toBe(1);
-    expect(setPart([line], "line-1", 0, 0, 10)[0]).toMatchObject({ qty: 0, looseQty: 1 });
+    expect(setPart([line], "line-1", Number.NaN, 0, 0)[0]?.qty).toBe(0);
+    expect(setPart([line], "line-1", 0, 0, 10)[0]).toMatchObject({ qty: 0, looseQty: 0 });
     expect(setPart([{ ...line, key: "other" }], "line-1", 1, 1, 10)[0]?.key).toBe("other");
     const loose = product({
       batches: [
@@ -449,7 +449,10 @@ describe("loose cart", () => {
         },
       ],
     });
-    expect(addProduct(addProduct([], full, today).lines, full, today).error).toBe("Only 1 left");
+    expect(
+      addProduct(addProduct(addProduct([], full, today).lines, full, today).lines, full, today)
+        .error,
+    ).toBe("Only 1 left");
     const unpacked = product({
       batches: [
         {
@@ -485,7 +488,7 @@ describe("loose cart", () => {
         },
       ],
     });
-    expect(addProduct([], tabletsOnly, today).lines[0]).toMatchObject({ qty: 0, looseQty: 1 });
+    expect(addProduct([], tabletsOnly, today).lines[0]).toMatchObject({ qty: 0 });
     const open = product({
       batches: [
         {
@@ -528,7 +531,10 @@ describe("loose cart", () => {
         },
       ],
     });
-    expect(addProduct(addProduct([], bare, today).lines, bare, today).error).toBe("Only 1 left");
+    expect(
+      addProduct(addProduct(addProduct([], bare, today).lines, bare, today).lines, bare, today)
+        .error,
+    ).toBe("Only 1 left");
     const unpackedFull = product({
       batches: [
         {
@@ -542,8 +548,12 @@ describe("loose cart", () => {
         },
       ],
     });
-    expect(addProduct(addProduct([], unpackedFull, today).lines, unpackedFull, today).error).toBe(
-      "Only 1 left",
-    );
+    expect(
+      addProduct(
+        addProduct(addProduct([], unpackedFull, today).lines, unpackedFull, today).lines,
+        unpackedFull,
+        today,
+      ).error,
+    ).toBe("Only 1 left");
   });
 });

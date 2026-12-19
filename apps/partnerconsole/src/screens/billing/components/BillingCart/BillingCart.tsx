@@ -149,7 +149,7 @@ export function BillingCart({
                       data-col="qty"
                       inputMode="numeric"
                       variant="plain"
-                      value={qtyDraft[line.key] ?? String(line.qty)}
+                      value={qtyDraft[line.key] ?? (line.qty === 0 ? "" : String(line.qty))}
                       onChange={(event) => onQtyChange(line, event.target.value)}
                       onBlur={() => onQtyBlur(line.key)}
                       onKeyDown={(event) => onQtyKey(event, line)}
@@ -162,7 +162,7 @@ export function BillingCart({
                         aria-label={`Loose for ${name}`}
                         inputMode="numeric"
                         variant="plain"
-                        value={String(line.looseQty ?? 0)}
+                        value={line.looseQty ? String(line.looseQty) : ""}
                         onChange={(event) => onLooseChange?.(line, event.target.value)}
                         className={cn(smallCell, "!w-14 text-center font-bold tabular-nums")}
                       />
@@ -200,7 +200,7 @@ export function BillingCart({
                         aria-invalid={discountFault?.source === line.key || undefined}
                         className={cn(
                           smallCell,
-                          "!w-16",
+                          "!w-20",
                           amountShakeClass(
                             discountFault?.source === line.key ? discountFault.tick : false,
                           ),

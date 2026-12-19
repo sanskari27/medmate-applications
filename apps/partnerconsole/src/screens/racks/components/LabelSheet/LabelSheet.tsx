@@ -1,5 +1,6 @@
 import type { RackGroup } from "@/screens/racks/model/model";
 import { Box, Button, Heading, Text } from "@medmate/ui";
+import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IconPrint, IconX } from "@/components/atoms/Icon";
 
 const labelPrint = `
@@ -55,10 +56,7 @@ export function LabelSheet({ groups, onClose }: { groups: RackGroup[]; onClose: 
                 <Text className="my-1 text-2xl font-extrabold tracking-[0.04em] text-[#111]">
                   {group.code}
                 </Text>
-                <Text className="text-xs font-extrabold">
-                  <span className="text-gold">Namma</span>{" "}
-                  <span className="text-dark">MedMate</span>
-                </Text>
+                <BrandLogo className="mx-auto mt-1 h-7 rounded-md bg-[#0c2516] px-1.5 py-0.5" />
               </Box>
             ))}
           </Box>

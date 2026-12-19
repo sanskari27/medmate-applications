@@ -197,6 +197,10 @@ afterEach(() => {
   postedBills.length = 0;
 });
 
+function typeQty(name: string, value = "1") {
+  fireEvent.change(screen.getByLabelText(`Quantity for ${name}`), { target: { value } });
+}
+
 describe("BillingPage", () => {
   it("lists a composition match, requires a batch, and keeps UPI and Card disabled", async () => {
     renderPage(["billing:read", "billing:create"]);
@@ -227,13 +231,15 @@ describe("BillingPage", () => {
     expect(screen.getByLabelText("Batch for Crocin Advance")).toBeTruthy();
     expect(screen.getByLabelText("Special discount for Crocin Advance")).toBeTruthy();
     const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    expect(qty.value).toBe("");
+    expect((screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement).value).toBe("");
     fireEvent.change(qty, { target: { value: "4" } });
     expect(qty.value).toBe("4");
     fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
-      target: { value: "" },
+      target: { value: "3" },
     });
     fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
-      target: { value: "3" },
+      target: { value: "" },
     });
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B2" },
@@ -350,16 +356,16 @@ describe("BillingPage", () => {
     render(page);
     const batch = (await screen.findByLabelText("Batch for Crocin Advance")) as HTMLSelectElement;
     expect(batch.value).toBe("B1");
-    expect((screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement).value).toBe(
-      "1",
-    );
-    expect(screen.getByText(/Units 1/)).toBeTruthy();
-    expect(screen.getAllByText("₹30.00").length).toBeGreaterThan(0);
+    const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    expect(qty.value).toBe("");
+    expect(screen.getByText(/Units 0/)).toBeTruthy();
     expect(
       requested
         .slice(beforeLeave)
         .some((url) => url.includes("/pharmacy/inventory") && url.includes("q=med-a")),
     ).toBe(true);
+    fireEvent.change(qty, { target: { value: "1" } });
+    expect(screen.getAllByText("₹30.00").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
@@ -444,6 +450,7 @@ describe("BillingPage", () => {
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B1" },
     });
@@ -482,6 +489,7 @@ describe("BillingPage", () => {
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B1" },
     });
@@ -587,8 +595,8 @@ describe("BillingPage", () => {
     expect(screen.getByLabelText("Quantity for Dolo")).toBeTruthy();
 
     const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
-    fireEvent.change(qty, { target: { value: "" } });
     fireEvent.change(qty, { target: { value: "2a" } });
+    fireEvent.change(qty, { target: { value: "" } });
     fireEvent.blur(qty);
     fireEvent.blur(qty);
     fireEvent.keyDown(qty, { key: "+" });
@@ -710,6 +718,7 @@ describe("BillingPage", () => {
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
     expect(await screen.findByLabelText("Prescribed by")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
@@ -1024,6 +1033,7 @@ describe("BillingPage", () => {
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
     fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
       target: { value: "B1" },
     });
