@@ -268,6 +268,8 @@ public final class CatalogRules {
         optional(body, "type"),
         optional(body, "packaging"),
         optional(body, "package"),
+        packagingType(body),
+        optionalBoolean(body, "looselySellable"),
         quantity(body, "qtyAmount"),
         fmcgUnit(body),
         optional(body, "qtyRaw"),

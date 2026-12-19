@@ -300,6 +300,6 @@ class CartQuoteTest {
   private static FmcgPublic fmcg(String id, String name) {
     return new FmcgPublic(
         id, name, null, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, null, null, null, null, null);
+        null, null, false, null, null, null, null, null, null);
   }
 }

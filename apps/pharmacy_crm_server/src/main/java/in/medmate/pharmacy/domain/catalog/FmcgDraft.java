@@ -11,6 +11,8 @@ public record FmcgDraft(
     String type,
     String packaging,
     String pack,
+    PackagingType packagingType,
+    boolean looselySellable,
     BigDecimal qtyAmount,
     QuantityUnit qtyUnit,
     String qtyRaw,

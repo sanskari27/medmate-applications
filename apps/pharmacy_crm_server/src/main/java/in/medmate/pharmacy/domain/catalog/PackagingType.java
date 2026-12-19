@@ -13,6 +13,7 @@ public enum PackagingType {
   PREFILLED_PEN("Prefilled pen"),
   JAR("Jar"),
   CARTRIDGE("Cartridge"),
+  CANISTER("Canister"),
   OTHER("Other"),
   UNKNOWN("Unknown");
 

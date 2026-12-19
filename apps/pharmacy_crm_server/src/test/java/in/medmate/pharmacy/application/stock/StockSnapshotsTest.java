@@ -227,6 +227,8 @@ class StockSnapshotsTest {
         null,
         null,
         marketer,
+        null,
+        false,
         List.of(),
         List.of(),
         ingredients,

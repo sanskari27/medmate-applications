@@ -541,6 +541,6 @@ class PrescriptionServiceTest {
   private static FmcgPublic fmcg(String id, String display, String name) {
     return new FmcgPublic(
         id, name, display, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        null, null, false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
   }
 }

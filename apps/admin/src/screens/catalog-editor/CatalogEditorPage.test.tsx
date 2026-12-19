@@ -329,6 +329,50 @@ describe("CatalogEditorPage", () => {
     expect((screen.getByLabelText("Quantity unit") as HTMLSelectElement).value).toBe("stone");
   });
 
+  it("saves fmcg packaging type, quantity unit, and sell loose from the product section", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : null;
+        const url = requestUrl(input);
+        const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+        if (url.includes("/api/v1/catalog/fmcg") && method === "POST") {
+          const raw = init?.body ?? (request ? await request.clone().text() : "{}");
+          bodies.push(JSON.parse(String(raw || "{}")) as Record<string, unknown>);
+          return json({ drug: [], fmcg: [{ productId: "FM200", productName: "Wash" }] }, 201);
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+
+    renderAt("/catalog/fmcg/new");
+    expect(screen.getByLabelText("Quantity")).toBeTruthy();
+    expect(screen.getByLabelText("Quantity unit")).toBeTruthy();
+    expect(screen.getByLabelText("Packaging type")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    expect(await screen.findByLabelText("Information")).toBeTruthy();
+    expect(screen.queryByLabelText("Quantity")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    fireEvent.change(screen.getByLabelText("Product id *"), { target: { value: "FM200" } });
+    fireEvent.change(screen.getByLabelText("Product name *"), { target: { value: "Wash" } });
+    fireEvent.change(screen.getByLabelText("Packaging type"), { target: { value: "Bottle" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Quantity unit"), { target: { value: "ml" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create product" }));
+    await waitFor(() => {
+      expect(bodies[0]?.productId).toBe("FM200");
+    });
+    expect(bodies[0]?.packagingType).toBe("Bottle");
+    expect(bodies[0]?.qtyAmount).toBe(100);
+    expect(bodies[0]?.qtyUnit).toBe("ml");
+    expect(bodies[0]?.looselySellable).toBe(true);
+  });
+
   it("loads an fmcg product with no name and reports a missing product", async () => {
     vi.stubGlobal(
       "fetch",
