@@ -120,7 +120,7 @@ export function addProduct(
           key: nextKey(lines),
           productId: product.productId,
           batchNo: batches[0].batchNo,
-          ...opening(batches[0]),
+          ...opening(),
           ...NO_DISCOUNT_LINE,
         },
       ],
@@ -138,7 +138,7 @@ export function addProduct(
           key: nextKey(lines),
           productId: product.productId,
           batchNo: batches[0].batchNo,
-          ...opening(batches[0]),
+          ...opening(),
           ...NO_DISCOUNT_LINE,
         },
       ],
@@ -186,9 +186,8 @@ export function chooseBatch(
     .map((line) => (line.key === other.key ? { ...line, qty, looseQty } : line));
 }
 
-function opening(batch: InventoryBatch): { qty: number; looseQty?: number } {
-  if (batch.qty > 0) return { qty: 1 };
-  return { qty: 0, looseQty: 1 };
+function opening(): { qty: number } {
+  return { qty: 0 };
 }
 
 export function setLineDiscount(
@@ -302,10 +301,6 @@ export function setPart(
     nextStrips += Math.floor(nextTablets / pack);
     nextTablets %= pack;
   }
-  if (nextStrips + nextTablets < 1) {
-    if (pack >= 2 && strips === 0) nextTablets = 1;
-    else nextStrips = 1;
-  }
   return lines.map((line) =>
     line.key === key ? { ...line, qty: nextStrips, looseQty: nextTablets } : line,
   );
@@ -325,8 +320,7 @@ export function setQuantity(lines: CartLine[], key: string, qty: number): CartLi
   if (!Number.isFinite(next)) return lines;
   return lines.map((line) => {
     if (line.key !== key) return line;
-    const floor = (line.looseQty ?? 0) > 0 ? 0 : 1;
-    return { ...line, qty: Math.max(floor, next) };
+    return { ...line, qty: Math.max(0, next) };
   });
 }
 

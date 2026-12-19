@@ -1,5 +1,6 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { BrandLogo } from "@/components/atoms/BrandLogo";
 import {
   IconArrowRight,
   IconChart,
@@ -40,46 +41,7 @@ function GlyphView({ glyph: Icon, size }: { glyph: Glyph; size: number }) {
 }
 
 function BrandLockup() {
-  const gradientId = useId().replace(/:/g, "");
-  return (
-    <Stack direction="row" align="center" gap={3} className="relative z-[1]">
-      <Box className="grid h-11 w-11 shrink-0 place-items-center rounded-md bg-white shadow-[0_8px_22px_#0000004d]">
-        <svg width={30} height={30} viewBox="0 0 40 40" fill="none" aria-hidden>
-          <defs>
-            <linearGradient
-              id={gradientId}
-              x1="6"
-              y1="4"
-              x2="34"
-              y2="36"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop stopColor="#4A9E6E" />
-              <stop offset="1" stopColor="#1B3D29" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M20 3.5C12.5 3.5 6.5 9.3 6.5 17c0 8.6 10.7 17.3 12.7 18.8a1.4 1.4 0 0 0 1.6 0C22.8 34.3 33.5 25.6 33.5 17 33.5 9.3 27.5 3.5 20 3.5Z"
-            fill={`url(#${gradientId})`}
-          />
-          <circle cx="20" cy="16.5" r="8.7" fill="#fff" />
-          <path d="M18 10.5h4V14h3.5v4H22v3.5h-4V18h-3.5v-4H18z" fill="#2F7D52" />
-          <circle cx="27" cy="9" r="3" fill="#D9A648" stroke="#fff" strokeWidth="1.4" />
-        </svg>
-      </Box>
-      <Stack gap={0}>
-        <Text as="span" className="block text-base font-extrabold text-white">
-          <Text as="span" className="text-gold not-italic">
-            Namma
-          </Text>{" "}
-          MedMate
-        </Text>
-        <Text as="span" className="text-xs font-bold tracking-[0.16em] text-mint uppercase">
-          Partner Console
-        </Text>
-      </Stack>
-    </Stack>
-  );
+  return <BrandLogo className="relative z-[1] h-14" />;
 }
 
 function TrustRow({ icon: Icon, label }: { icon: Glyph; label: string }) {
@@ -247,6 +209,7 @@ export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
       <Aside />
       <Stack className="grid min-w-0 flex-1 place-items-center p-8 max-[767px]:px-4 max-[767px]:py-5">
         <Stack className="w-full max-w-[440px]">
+          <BrandLogo className="mb-6 h-14 rounded-md bg-[#0c2516] px-2 py-1 min-[861px]:hidden" />
           {phase === "intro" ? (
             <IntroPhase slide={slide} onPick={pickSlide} onStart={start} onLogin={login} />
           ) : null}

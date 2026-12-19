@@ -1,40 +1,11 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { Box, Button, Stack, Text } from "@medmate/ui";
+import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IconLogout } from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
 import { isNavActive } from "./navMatch";
 import type { NavEntry, SidebarProps } from "./Sidebar.types";
-
-function BrandMark() {
-  const gradientId = useId().replace(/:/g, "");
-  return (
-    <Box className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-paper shadow-[0_4px_12px_#00000040]">
-      <svg width={24} height={24} viewBox="0 0 40 40" fill="none" aria-hidden>
-        <defs>
-          <linearGradient
-            id={gradientId}
-            x1="6"
-            y1="4"
-            x2="34"
-            y2="36"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop stopColor="#4A9E6E" />
-            <stop offset="1" stopColor="#1B3D29" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M20 3.5C12.5 3.5 6.5 9.3 6.5 17c0 8.6 10.7 17.3 12.7 18.8a1.4 1.4 0 0 0 1.6 0C22.8 34.3 33.5 25.6 33.5 17 33.5 9.3 27.5 3.5 20 3.5Z"
-          fill={`url(#${gradientId})`}
-        />
-        <circle cx="20" cy="16.5" r="8.7" fill="#fff" />
-        <path d="M18 10.5h4V14h3.5v4H22v3.5h-4V18h-3.5v-4H18z" fill="#2F7D52" />
-        <circle cx="27" cy="9" r="3" fill="#D9A648" stroke="#fff" strokeWidth="1.4" />
-      </svg>
-    </Box>
-  );
-}
 
 type NavSection = { key: string; label?: string; items: NavEntry[] };
 
@@ -95,17 +66,13 @@ export function Sidebar({
       <Stack
         direction="row"
         align="center"
-        className={cn("h-[72px] gap-2.5 overflow-hidden px-[18px]")}
+        className={cn(
+          "h-[72px] gap-2.5 overflow-hidden px-[18px]",
+          rail && "min-[1100px]:justify-center min-[1100px]:px-2",
+        )}
       >
-        <BrandMark />
-        <span className={cn("block min-w-0 flex-1 leading-[1.5]", rail && "min-[1100px]:hidden")}>
-          <Text as="span" className="block text-base font-extrabold tracking-[-0.01em] text-white">
-            <span className="text-gold">Namma</span> MedMate
-          </Text>
-          <Text as="span" className="text-xs font-bold tracking-[0.12em] text-mint uppercase">
-            Partner Console
-          </Text>
-        </span>
+        <BrandLogo className={cn("h-12", rail && "min-[1100px]:hidden")} />
+        {rail ? <BrandLogo compact className="hidden min-[1100px]:block" /> : null}
       </Stack>
       <Stack
         id="partner-nav"

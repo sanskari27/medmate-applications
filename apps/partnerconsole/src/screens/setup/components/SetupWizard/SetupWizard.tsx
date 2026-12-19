@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IconArrowRight, IconCheck } from "@/components/atoms/Icon";
 import { applicationForm, applyPatch, draftFromApplication } from "@/screens/setup/model/draft";
 import { STEPS } from "@/screens/setup/model/options";
@@ -82,11 +83,9 @@ export function SetupWizard({ phone, application, onSubmit, onSignOut }: SetupWi
         <Stack className="border-b border-line px-[26px] pt-[18px] pb-[14px]">
           <Stack direction="row" align="center" justify="between">
             <Stack direction="row" align="center" gap={2}>
-              <Box className="grid h-[30px] w-[30px] place-items-center rounded-sm bg-dark text-base text-white">
-                +
-              </Box>
+              <BrandLogo className="h-10 rounded-md bg-[#0c2516] px-2 py-1" />
               <Text as="span" className="text-base font-bold text-dark">
-                Namma MedMate · Store setup
+                Store setup
               </Text>
             </Stack>
             <Stack direction="row" align="center" gap={3}>

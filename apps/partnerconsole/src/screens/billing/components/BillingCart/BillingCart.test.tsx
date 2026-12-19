@@ -164,12 +164,16 @@ describe("BillingCart", () => {
     expect(screen.getByLabelText("Special discount for Crocin Advance").className).toContain(
       "pd-shake-odd",
     );
+    expect(screen.getByLabelText("Special discount for Crocin Advance").className).toContain(
+      "!w-20",
+    );
     cleanup();
     const loose: InventoryProduct = {
       ...product,
       batches: [{ ...product.batches[0]!, sellLoose: true, unitsPerPack: 10, looseQty: 2 }],
     };
     renderCart({ products: [loose] });
+    expect((screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Loose for Crocin Advance"), {
       target: { value: "2" },
     });
