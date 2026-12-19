@@ -10,6 +10,7 @@ export type InventoryState = {
   search: AsyncState<InventoryList>;
   location: AsyncState<null>;
   hsn: AsyncState<null>;
+  reorder: AsyncState<null>;
   price: AsyncState<null>;
   loose: AsyncState<null>;
 };
@@ -20,6 +21,7 @@ const initialState: InventoryState = {
   search: idle(),
   location: idle(),
   hsn: idle(),
+  reorder: idle(),
   price: idle(),
   loose: idle(),
 };

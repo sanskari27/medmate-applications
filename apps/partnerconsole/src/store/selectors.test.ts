@@ -20,6 +20,7 @@ import {
   selectInventoryLocation,
   selectInventoryLoose,
   selectInventoryPrice,
+  selectInventoryReorder,
   selectInventorySearch,
 } from "@/store/slices/inventory/inventorySelectors";
 import type { PatientList } from "@/libs/utils/patientsUtils/model";
@@ -51,6 +52,7 @@ describe("slice selectors", () => {
     expect(selectInventorySearch(inventory.getState()).status).toBe("idle");
     expect(selectInventoryLocation(inventory.getState()).status).toBe("idle");
     expect(selectInventoryHsn(inventory.getState()).status).toBe("idle");
+    expect(selectInventoryReorder(inventory.getState()).status).toBe("idle");
     expect(selectInventoryLoose(inventory.getState()).status).toBe("idle");
     expect(selectInventoryPrice(inventory.getState()).status).toBe("idle");
 

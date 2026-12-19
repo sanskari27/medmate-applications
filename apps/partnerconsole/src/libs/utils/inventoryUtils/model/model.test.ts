@@ -5,6 +5,7 @@ import {
   isOut,
   hsnProblem,
   onlinePriceProblem,
+  reorderProblem,
   quantityLabel,
   tableComposition,
   type InventoryProduct,
@@ -60,6 +61,15 @@ describe("inventory stock rules", () => {
     expect(tableComposition(full)?.endsWith("…")).toBe(false);
     expect(tableComposition("Paracetamol 500 mg")).toBe("Paracetamol 500 mg");
     expect(tableComposition(null)).toBeNull();
+  });
+
+  it("accepts a whole reorder level of zero or more", () => {
+    expect(reorderProblem("0")).toBeNull();
+    expect(reorderProblem("2")).toBeNull();
+    expect(reorderProblem("20")).toBeNull();
+    expect(reorderProblem("")).toBe("Reorder level must be zero or more");
+    expect(reorderProblem("-1")).toBe("Reorder level must be zero or more");
+    expect(reorderProblem("2.5")).toBe("Reorder level must be zero or more");
   });
 
   it("accepts a 4, 6, or 8 digit HSN and a blank clear", () => {

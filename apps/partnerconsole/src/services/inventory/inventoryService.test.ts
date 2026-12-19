@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { listInventory } from "./inventoryService";
+import { listInventory, setReorderLevel } from "./inventoryService";
 
 const session: Session = {
   accessToken: "access",
@@ -62,5 +62,20 @@ describe("listInventory", () => {
     await expect(listInventory()).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
+  });
+});
+
+describe("setReorderLevel", () => {
+  it("patches the product reorder level", async () => {
+    authed();
+    const fetchMock = vi.fn(async () => json({ product: { productId: "DR100", reorderLevel: 2 } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(setReorderLevel("DR100", 2)).resolves.toEqual({
+      product: { productId: "DR100", reorderLevel: 2 },
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toContain("/pharmacy/inventory/DR100");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ reorderLevel: 2 });
   });
 });

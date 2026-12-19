@@ -184,6 +184,12 @@ describe("ProductDialog", () => {
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "300490" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
 
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2.5" } });
+    fireEvent.blur(screen.getByLabelText("Reorder level"));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reorder level" }));
+
     fireEvent.change(screen.getByLabelText("Rack location"), { target: { value: "b2" } });
     fireEvent.change(screen.getByLabelText("2nd slot"), { target: { value: "c3" } });
     fireEvent.click(screen.getByRole("button", { name: "Save location" }));
@@ -235,6 +241,9 @@ describe("ProductDialog", () => {
       { role: "staff", permissions: null },
     );
     expect(screen.getByText("Out of stock — reorder now")).toBeTruthy();
+    expect(screen.getByText("Reorder level")).toBeTruthy();
+    expect(screen.queryByLabelText("Reorder level")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
     expect(screen.getByText("Not listed online")).toBeTruthy();
     expect(
       screen.getByText("The catalog does not allow loose selling for this product."),
@@ -290,6 +299,9 @@ describe("ProductDialog", () => {
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "3004" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
     expect(await screen.findByText("Could not save the HSN")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reorder level" }));
+    expect(await screen.findByText("Could not save the reorder level")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Rack location"), { target: { value: "Z" } });
     fireEvent.click(screen.getByRole("button", { name: "Save location" }));
     expect(await screen.findByText("Could not set the location")).toBeTruthy();
@@ -323,6 +335,8 @@ describe("ProductDialog", () => {
     );
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "300490" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save reorder level" }));
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
     fireEvent.submit(screen.getByRole("form", { name: "Set online price" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear online price" }));
@@ -330,6 +344,12 @@ describe("ProductDialog", () => {
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "12" } });
     const key = Object.keys(save).find((name) => name.startsWith("__reactProps"));
     (save as unknown as Record<string, { onClick?: () => void }>)[key ?? ""]?.onClick?.();
+    fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "x" } });
+    const saveReorder = screen.getByRole("button", { name: "Save reorder level" });
+    const reorderKey = Object.keys(saveReorder).find((name) => name.startsWith("__reactProps"));
+    (saveReorder as unknown as Record<string, { onClick?: () => void }>)[
+      reorderKey ?? ""
+    ]?.onClick?.();
     expect(screen.getByRole("dialog", { name: "Crocin" })).toBeTruthy();
   });
 });

@@ -23,11 +23,13 @@ import {
   saveHsn,
   saveLocation,
   saveOnlinePrice,
+  saveReorder,
   saveSellLoose,
   selectInventoryHsn,
   selectInventoryLocation,
   selectInventoryLoose,
   selectInventoryPrice,
+  selectInventoryReorder,
 } from "@/store/slices/inventory";
 import { loadPurchases, selectPurchases } from "@/store/slices/purchases";
 import {
@@ -46,6 +48,7 @@ import {
   onlineAmounts,
   onlinePriceProblem,
   quantityLabel,
+  reorderProblem,
   retail,
   units,
   type ExpiryTone,
@@ -89,9 +92,12 @@ export function ProductDialog({
   const [priceTouched, setPriceTouched] = useState(false);
   const [hsn, setHsnCode] = useState(product?.hsn ?? "");
   const [hsnTouched, setHsnTouched] = useState(false);
+  const [reorder, setReorder] = useState(String(product?.reorderLevel ?? 0));
+  const [reorderTouched, setReorderTouched] = useState(false);
   const dispatch = useAppDispatch();
   const locationState = asyncView(useAppSelector(selectInventoryLocation));
   const hsnState = asyncView(useAppSelector(selectInventoryHsn));
+  const reorderState = asyncView(useAppSelector(selectInventoryReorder));
   const onlineState = asyncView(useAppSelector(selectInventoryPrice));
   const looseState = asyncView(useAppSelector(selectInventoryLoose));
   const clearState = onlineState;
@@ -112,6 +118,8 @@ export function ProductDialog({
     setPriceTouched(false);
     setHsnCode(product?.hsn ?? "");
     setHsnTouched(false);
+    setReorder(String(product?.reorderLevel ?? 0));
+    setReorderTouched(false);
     setHistoryPage(1);
   }, [product]);
   if (!product) return null;
@@ -119,6 +127,8 @@ export function ProductDialog({
   const priceError = priceTouched ? priceProblem : null;
   const hsnError = hsnTouched ? hsnProblem(hsn) : null;
   const hsnDirty = hsn.trim() !== (product.hsn ?? "");
+  const reorderError = reorderTouched ? reorderProblem(reorder) : null;
+  const reorderDirty = reorder.trim() !== String(product.reorderLevel);
   const listed = Boolean(product.onlineMrp && product.onlinePrice);
   const stock = units(product);
   const purchases = history.data?.purchases ?? [];
@@ -246,6 +256,56 @@ export function ProductDialog({
                     {problemMessage(looseState.error, "Could not update sell loose")}
                   </Text>
                 ) : null}
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Reorder level</Text>
+                <Text className="mb-2 text-xs text-muted">
+                  Low-stock alert starts when qty is at or under this level. New products start at
+                  20; set 2 for rarely sold items.
+                </Text>
+                {canPrice ? (
+                  <Box className="flex flex-wrap items-center gap-2">
+                    <Input
+                      aria-label="Reorder level"
+                      inputMode="numeric"
+                      value={reorder}
+                      onChange={(event) => setReorder(event.target.value)}
+                      onBlur={() => setReorderTouched(true)}
+                      className="w-[132px]"
+                    />
+                    <Button
+                      type="button"
+                      size="md"
+                      disabled={
+                        !reorderDirty || reorderProblem(reorder) !== null || reorderState.isLoading
+                      }
+                      onClick={() => {
+                        setReorderTouched(true);
+                        if (reorderProblem(reorder)) return;
+                        void dispatch(
+                          saveReorder({
+                            productId: product.productId,
+                            reorderLevel: Number(reorder.trim()),
+                          }),
+                        ).catch(() => undefined);
+                      }}
+                    >
+                      Save reorder level
+                    </Button>
+                    {reorderError ? (
+                      <Text role="alert" className="text-13 text-rose">
+                        {reorderError}
+                      </Text>
+                    ) : null}
+                    {reorderState.isError ? (
+                      <Text className="text-13 text-rose">
+                        {problemMessage(reorderState.error, "Could not save the reorder level")}
+                      </Text>
+                    ) : null}
+                  </Box>
+                ) : (
+                  <Text className="font-semibold text-ink">{product.reorderLevel}</Text>
+                )}
               </Box>
               <Box className={panel}>
                 <Text className={sectionLabel}>HSN</Text>
