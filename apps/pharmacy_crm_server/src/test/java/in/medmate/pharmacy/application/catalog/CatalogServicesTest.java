@@ -259,11 +259,16 @@ class CatalogServicesTest {
     assertThat(both.drug().items()).hasSize(1);
     assertThat(both.drug().total()).isEqualTo(1);
     assertThat(both.drug().page()).isEqualTo(2);
+    assertThat(both.drug().missingDisplayName()).isEqualTo(1);
     assertThat(both.fmcg().total()).isZero();
     var fmcgOnly =
         lists.list(admin, "fmcg", null, "missing", null, null, null, "soap", null, null, null);
     assertThat(fmcgOnly.drug().items()).isEmpty();
     assertThat(fmcgOnly.fmcg().items()).hasSize(1);
+    assertThat(fmcgOnly.fmcg().missingDisplayName()).isEqualTo(1);
+    var drugMissing =
+        lists.list(admin, "drug", null, "missing", null, null, null, null, null, null, null);
+    assertThat(drugMissing.drug().missingDisplayName()).isEqualTo(drugMissing.drug().total());
     var neither =
         lists.list(admin, "both", null, null, "yes", null, null, "soap", null, null, null);
     assertThat(neither.drug().total()).isZero();

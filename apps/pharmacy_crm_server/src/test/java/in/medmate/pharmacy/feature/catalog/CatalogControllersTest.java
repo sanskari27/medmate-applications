@@ -67,7 +67,7 @@ class CatalogControllersTest {
     CurrentPrincipal.set(admin);
     CatalogStaffController controller = new CatalogStaffController(lists, writes);
     CatalogList list =
-        new CatalogList(new DrugPage(List.of(), 1, 25, 0), new FmcgPage(List.of(), 1, 25, 0));
+        new CatalogList(new DrugPage(List.of(), 1, 25, 0, 0), new FmcgPage(List.of(), 1, 25, 0, 0));
     when(lists.list(admin, "drug", "q", "any", "yes", "tab", "syrup", null, "gsk", "2", "10"))
         .thenReturn(list);
     assertThat(

@@ -1,108 +1,124 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import { fetchCatalog, selectCatalog } from "@/store/slices/catalog";
-import { Link } from "react-router-dom";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
-import { PageBar } from "@/components/molecules/PageBar";
+import { Link, useNavigate } from "react-router-dom";
+import { Box, Button, DataTable, Input, Text } from "@medmate/ui";
+import { IconChevronRight, IconPlus, IconSearch } from "@/components/atoms/Icon";
 import {
   emptyFilters,
-  rowMeta,
-  type CatalogFilters,
+  type CatalogFilters as CatalogFilterValues,
+  type CatalogKind,
   type DrugSummary,
   type FmcgSummary,
 } from "@/libs/utils/catalog/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import { FilterDialog } from "./components/FilterDialog/FilterDialog";
+import { CatalogFilters } from "./components/CatalogFilters/CatalogFilters";
 
 const textDelayMs = 300;
+const pageSizes = [25, 50, 100] as const;
 
-const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus";
-
-const advancedKeys = [
-  "displayName",
-  "prescription",
-  "form",
-  "medicineType",
-  "fmcgType",
-  "marketer",
-] as const satisfies readonly (keyof CatalogFilters)[];
-
-function advancedCount(filters: CatalogFilters) {
-  return advancedKeys.filter((key) => filters[key] !== "").length;
+function productPath(kind: CatalogKind, productId: string) {
+  return `/catalog/${kind === "drug" ? "drugs" : "fmcg"}/${encodeURIComponent(productId)}`;
 }
 
-function ProductCard({ kind, row }: { kind: "drug" | "fmcg"; row: DrugSummary | FmcgSummary }) {
-  const name = row.productName || row.productId;
-  const kindLabel = kind === "drug" ? "Drug" : "FMCG";
-  return (
-    <Link
-      to={`/catalog/${kind === "drug" ? "drugs" : "fmcg"}/${encodeURIComponent(row.productId)}`}
-      aria-label={name}
-      className="group block h-full rounded-lg outline-none focus-visible:shadow-focus"
-    >
-      <article className="flex h-full min-h-[148px] flex-col gap-3 rounded-lg border border-line bg-paper p-4 shadow-sm transition-[border-color,box-shadow] duration-150 group-hover:border-mid group-hover:shadow-card">
-        <header className="flex items-start justify-between gap-3">
-          <Heading level={3} className="min-w-0 text-[16px]">
-            <span className="line-clamp-2">{name}</span>
-          </Heading>
-          <span className="shrink-0 rounded-full bg-wash px-2 py-0.5 text-[11px] font-bold tracking-wide text-mid uppercase">
-            {kindLabel}
-          </span>
-        </header>
-        <Text variant="muted" className="line-clamp-2">
-          {row.displayName || "No display name"}
-        </Text>
-        <footer className="mt-auto border-t border-line pt-3">
-          <Text variant="caption" className="truncate">
-            {rowMeta(row.productId, row.marketerName)}
-          </Text>
-        </footer>
-      </article>
-    </Link>
-  );
+function qtyText(amount: number | string | null | undefined, unit: string | null | undefined) {
+  if (amount == null || amount === "" || !unit) return "";
+  const value = Number(amount);
+  const shown = Number.isFinite(value) ? String(value) : String(amount);
+  return `${shown} ${unit}`;
 }
 
-function Section({
-  title,
-  empty,
+function packLine(row: DrugSummary | FmcgSummary) {
+  const pack = row.package?.trim() ?? "";
+  const qty = qtyText(row.qtyAmount, row.qtyUnit);
+  if (pack && qty) return `${pack} · ${qty}`;
+  return pack || qty || "—";
+}
+
+function mrpText(mrp: string | number | null | undefined) {
+  if (mrp == null || mrp === "") return null;
+  const value = Number(mrp);
+  if (!Number.isFinite(value)) return String(mrp);
+  return `₹${value.toFixed(2)}`;
+}
+
+function CatalogPager({
+  page,
+  size,
   total,
-  children,
+  noun,
+  onPage,
+  onSize,
 }: {
-  title: string;
-  empty: string;
+  page: number;
+  size: number;
   total: number;
-  children: ReactNode;
+  noun: string;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
 }) {
+  const pages = Math.max(1, Math.ceil(total / Math.max(size, 1)));
+  const from = (page - 1) * size + 1;
+  const to = Math.min(page * size, total);
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-paper shadow-sm">
-      <header className="flex items-center justify-between gap-3 border-b border-line bg-wash-2 px-4 py-3">
-        <Heading level={3}>{`${title} · ${total}`}</Heading>
-      </header>
-      {total === 0 ? (
-        <Text className="px-4 py-10 text-center text-[13.5px] text-muted">{empty}</Text>
-      ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-3 p-3">
-          {children}
-        </div>
-      )}
-    </section>
+    <div className="flex flex-col gap-3 border-t border-line bg-wash-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <Text className="text-[13px] text-muted">
+        {`Showing ${from}-${to} of ${total} ${noun} · Page ${page} of ${pages}`}
+      </Text>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-[13px] text-muted">
+          Rows:
+          <select
+            aria-label="Rows"
+            className="rounded-md border border-line-2 bg-paper px-2 py-1 text-[13px] text-ink"
+            value={size}
+            onChange={(event) => onSize(Number(event.target.value))}
+          >
+            {pageSizes.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+        >
+          Previous
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={page >= pages}
+          onClick={() => onPage(page + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    </div>
   );
 }
 
 export function CatalogPage() {
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<CatalogFilters>(emptyFilters);
+  const [size, setSize] = useState(25);
+  const [filters, setFilters] = useState<CatalogFilterValues>(emptyFilters);
   const [query, setQuery] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const appliedQuery = useRef(filters.q);
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const list = useAppSelector(selectCatalog);
+  const kind: CatalogKind = filters.kind === "fmcg" ? "fmcg" : "drug";
+
   useEffect(() => {
-    void dispatch(fetchCatalog({ page, size: 25, ...filters }));
-  }, [dispatch, filters, page]);
-  const activeFilters = advancedCount(filters);
+    void dispatch(fetchCatalog({ page, size, ...filters, kind }));
+  }, [dispatch, filters, kind, page, size]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -114,7 +130,10 @@ export function CatalogPage() {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  function choose<Key extends keyof CatalogFilters>(key: Key, value: CatalogFilters[Key]) {
+  function choose<Key extends keyof CatalogFilterValues>(
+    key: Key,
+    value: CatalogFilterValues[Key],
+  ) {
     setFilters((current) => ({ ...current, [key]: value }));
     setPage(1);
   }
@@ -136,69 +155,97 @@ export function CatalogPage() {
   const fmcg = list.data?.fmcg.items ?? [];
   const drugTotal = list.data?.drug.total ?? 0;
   const fmcgTotal = list.data?.fmcg.total ?? 0;
+  const pageData = kind === "drug" ? list.data?.drug : list.data?.fmcg;
+  const rows = kind === "drug" ? drugs : fmcg;
+  const total = kind === "drug" ? drugTotal : fmcgTotal;
+  const missing = pageData?.missingDisplayName ?? 0;
+  const missingOn = filters.displayName === "missing";
 
   return (
-    <Stack className="gap-4">
-      <section className="rounded-xl border border-line bg-paper p-4 shadow-sm sm:p-5">
-        <Stack direction="row" align="center" justify="between" wrap className="mb-4 gap-3">
-          <Stack className="gap-0.5">
-            <Heading level={3}>Find a product</Heading>
-            <Text variant="muted">Search both catalogs, then open a card to edit it.</Text>
-          </Stack>
-          <Stack direction="row" wrap className="gap-2">
-            <Button asChild>
-              <Link to="/catalog/drugs/new">New drug</Link>
-            </Button>
-            <Button asChild variant="secondary">
-              <Link to="/catalog/fmcg/new">New FMCG</Link>
-            </Button>
-          </Stack>
-        </Stack>
-        <search>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_auto] md:items-end">
-            <Field label="Text" htmlFor="catalog-text">
-              <Input
-                id="catalog-text"
-                value={query}
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="Name, id, or marketer"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </Field>
-            <Field label="Kind" htmlFor="catalog-kind">
-              <select
-                id="catalog-kind"
-                data-slot="select"
-                className={selectClass}
-                value={filters.kind}
-                onChange={(event) => choose("kind", event.target.value as CatalogFilters["kind"])}
+    <Box className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div
+          className="flex items-end gap-5 border-b border-line"
+          role="tablist"
+          aria-label="Catalog kind"
+        >
+          {(
+            [
+              ["drug", "Drugs", drugTotal],
+              ["fmcg", "FMCG", fmcgTotal],
+            ] as const
+          ).map(([value, label, count]) => {
+            const selected = kind === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={
+                  selected
+                    ? "-mb-px cursor-pointer border-b-2 border-mid pb-2 text-[14px] font-bold text-dark"
+                    : "cursor-pointer border-b-2 border-transparent pb-2 text-[14px] font-bold text-muted hover:text-dark"
+                }
+                onClick={() => choose("kind", value)}
               >
-                <option value="">Both</option>
-                <option value="drug">Drug</option>
-                <option value="fmcg">FMCG</option>
-              </select>
-            </Field>
-            <Button
-              type="button"
-              variant="line"
-              className="w-full md:w-auto"
-              onClick={() => setFiltersOpen(true)}
-            >
-              Filters
-              {activeFilters > 0 ? (
-                <span
-                  aria-hidden
-                  className="grid size-5 place-items-center rounded-full bg-mid text-[11px] text-white"
-                >
-                  {activeFilters}
+                {label}{" "}
+                <span className="ml-1 rounded-full bg-wash px-1.5 py-0.5 text-[11px] tabular-nums text-mid">
+                  {count}
                 </span>
-              ) : null}
-            </Button>
-          </div>
-        </search>
-      </section>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="secondary">
+            <Link to="/catalog/fmcg/new">
+              <IconPlus size={16} />
+              New FMCG
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/catalog/drugs/new">
+              <IconPlus size={16} />
+              New drug
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <search className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <div className="relative min-w-0 flex-1">
+          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
+            <IconSearch size={16} />
+          </span>
+          <Input
+            id="catalog-text"
+            aria-label="Text"
+            value={query}
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search name, id, or marketer"
+            className="pl-9"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          aria-pressed={missingOn}
+          className={
+            missingOn
+              ? "inline-flex cursor-pointer items-center gap-2 rounded-full border border-amber bg-amber-bg px-3 py-1.5 text-[13px] font-semibold text-amber"
+              : "inline-flex cursor-pointer items-center gap-2 rounded-full border border-line-2 bg-paper px-3 py-1.5 text-[13px] font-semibold text-ink-2 hover:bg-wash-2"
+          }
+          onClick={() => choose("displayName", missingOn ? "" : "missing")}
+        >
+          <span aria-hidden className="size-1.5 rounded-full bg-amber" />
+          {`Missing display name (${missing})`}
+        </button>
+      </search>
+      <CatalogFilters kind={kind} filters={filters} onChoose={choose} onClear={clearAdvanced} />
+
       {list.status === "failed" ? (
         <Text className="text-[13.5px] font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load the catalog")}
@@ -207,40 +254,132 @@ export function CatalogPage() {
       {awaitingData(list) ? (
         <Text className="text-[13.5px] text-muted">Loading catalog</Text>
       ) : null}
+
       {!awaitingData(list) && list.status !== "failed" ? (
-        <Stack className="gap-4">
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <Section title="Drugs" empty="No drugs match." total={drugTotal}>
-              {drugs.map((row) => (
-                <ProductCard key={row.productId} kind="drug" row={row} />
-              ))}
-            </Section>
-            <Section title="FMCG" empty="No FMCG products match." total={fmcgTotal}>
-              {fmcg.map((row) => (
-                <ProductCard key={row.productId} kind="fmcg" row={row} />
-              ))}
-            </Section>
-          </div>
-          {Math.max(drugTotal, fmcgTotal) > 0 ? (
-            <div className="overflow-hidden rounded-xl border border-line bg-paper shadow-sm [&_[data-slot=box]]:border-t-0">
-              <PageBar
-                page={list.data?.drug.page ?? page}
-                size={list.data?.drug.size ?? 25}
-                total={Math.max(drugTotal, fmcgTotal)}
-                onPage={setPage}
-              />
-            </div>
-          ) : null}
-        </Stack>
-      ) : null}
-      {filtersOpen ? (
-        <FilterDialog
-          filters={filters}
-          onChoose={choose}
-          onClear={clearAdvanced}
-          onClose={() => setFiltersOpen(false)}
+        <DataTable
+          className="rounded-xl"
+          rows={rows}
+          rowKey={(row) => row.productId}
+          empty={kind === "drug" ? "No drugs match." : "No FMCG products match."}
+          onRowActivate={(row) => navigate(productPath(kind, row.productId))}
+          columns={[
+            {
+              key: "id",
+              header: "ID",
+              cellClassName: "whitespace-nowrap font-medium text-muted",
+              render: (row) => row.productId,
+            },
+            {
+              key: "product",
+              header: "Product & display name",
+              render: (row) => {
+                const name = row.productName || row.productId;
+                return (
+                  <Link
+                    to={productPath(kind, row.productId)}
+                    aria-label={name}
+                    className="block min-w-[180px] outline-none focus-visible:shadow-focus"
+                  >
+                    <span className="block text-[13.5px] font-bold text-dark">{name}</span>
+                    {row.displayName ? (
+                      <span className="mt-0.5 block text-[12px] text-muted">{row.displayName}</span>
+                    ) : (
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[12px] font-medium text-amber">
+                        <span aria-hidden className="size-1.5 rounded-full bg-amber" />
+                        Missing display name
+                      </span>
+                    )}
+                  </Link>
+                );
+              },
+            },
+            kind === "drug"
+              ? {
+                  key: "rx",
+                  header: "Rx & type",
+                  render: (row) => {
+                    const drug = row as DrugSummary;
+                    return (
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={
+                            drug.prescriptionRequired
+                              ? "rounded-full bg-blue-bg px-2 py-0.5 text-[11px] font-bold text-blue"
+                              : "rounded-full bg-wash px-2 py-0.5 text-[11px] font-bold text-mid"
+                          }
+                        >
+                          {drug.prescriptionRequired ? "Rx" : "OTC"}
+                        </span>
+                        <span className="text-[12.5px] text-muted">{drug.medicineType || "—"}</span>
+                      </span>
+                    );
+                  },
+                }
+              : {
+                  key: "type",
+                  header: "Type",
+                  render: (row) => (row as FmcgSummary).type || "—",
+                },
+            {
+              key: "pack",
+              header: "Form & pack",
+              render: (row) => (
+                <span className="block min-w-[110px]">
+                  <span className="block text-[13px] text-ink">{row.productForm || "—"}</span>
+                  <span className="mt-0.5 block text-[12px] text-muted">{packLine(row)}</span>
+                </span>
+              ),
+            },
+            {
+              key: "marketer",
+              header: "Marketer",
+              render: (row) => row.marketerName || "—",
+            },
+            {
+              key: "mrp",
+              header: "MRP",
+              align: "right",
+              render: (row) => {
+                const price = mrpText(row.mrp);
+                return price ? (
+                  <span className="font-bold tabular-nums text-dark">{price}</span>
+                ) : (
+                  <span className="font-semibold text-rose">Missing MRP</span>
+                );
+              },
+            },
+            {
+              key: "open",
+              header: "",
+              align: "right",
+              render: () => (
+                <span className="inline-flex text-faint">
+                  <IconChevronRight size={16} />
+                </span>
+              ),
+            },
+          ]}
+          footer={
+            total > 0 ? (
+              <tr>
+                <td colSpan={7} className="p-0">
+                  <CatalogPager
+                    page={pageData?.page ?? page}
+                    size={pageData?.size ?? size}
+                    total={total}
+                    noun={kind === "drug" ? "drugs" : "FMCG"}
+                    onPage={setPage}
+                    onSize={(next) => {
+                      setSize(next);
+                      setPage(1);
+                    }}
+                  />
+                </td>
+              </tr>
+            ) : null
+          }
         />
       ) : null}
-    </Stack>
+    </Box>
   );
 }

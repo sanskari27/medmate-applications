@@ -12,7 +12,7 @@ export type CatalogFilters = {
 };
 
 export const emptyFilters: CatalogFilters = {
-  kind: "",
+  kind: "drug",
   q: "",
   displayName: "",
   prescription: "",
@@ -27,6 +27,13 @@ export type DrugSummary = {
   productName: string;
   displayName: string | null;
   marketerName: string | null;
+  medicineType?: string | null;
+  productForm?: string | null;
+  mrp?: string | number | null;
+  prescriptionRequired?: boolean;
+  package?: string | null;
+  qtyAmount?: number | string | null;
+  qtyUnit?: string | null;
 };
 
 export type FmcgSummary = {
@@ -34,6 +41,12 @@ export type FmcgSummary = {
   productName: string;
   displayName: string | null;
   marketerName: string | null;
+  type?: string | null;
+  productForm?: string | null;
+  mrp?: string | number | null;
+  package?: string | null;
+  qtyAmount?: number | string | null;
+  qtyUnit?: string | null;
 };
 
 export type SummaryPage<T> = {
@@ -41,6 +54,7 @@ export type SummaryPage<T> = {
   page: number;
   size: number;
   total: number;
+  missingDisplayName?: number;
 };
 
 export type CatalogList = {

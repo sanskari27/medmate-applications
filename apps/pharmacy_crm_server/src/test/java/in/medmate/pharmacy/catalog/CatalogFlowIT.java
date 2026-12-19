@@ -164,6 +164,7 @@ class CatalogFlowIT {
                 .param("size", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug.total").value(2))
+        .andExpect(jsonPath("$.data.drug.missingDisplayName").isNumber())
         .andExpect(jsonPath("$.data.drug.items[0].productId").value(aaa))
         .andExpect(jsonPath("$.data.fmcg.total").value(0));
     mvc.perform(get("/api/v1/catalog/categories").header("Authorization", "Bearer " + admin))

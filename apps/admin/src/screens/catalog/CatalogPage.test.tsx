@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,7 @@ function renderPage() {
         <Routes>
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/drugs/:productId" element={<Opened />} />
+          <Route path="/catalog/fmcg/:productId" element={<Opened />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -89,43 +90,42 @@ describe("CatalogPage", () => {
         if (!url.includes("/api/v1/catalog")) return json({ detail: "Not found" }, 404);
         if (url.includes("page=2")) {
           return json({
-            drug: { items: [crocin], page: 2, size: 25, total: 30 },
-            fmcg: { items: [], page: 2, size: 25, total: 0 },
+            drug: { items: [crocin], page: 2, size: 25, total: 30, missingDisplayName: 4 },
+            fmcg: { items: [], page: 2, size: 25, total: 0, missingDisplayName: 0 },
           });
         }
-        if (url.includes("kind=drug")) {
+        if (url.includes("displayName=missing")) {
           return json({
-            drug: { items: [crocin], page: 1, size: 25, total: 1 },
-            fmcg: { items: [], page: 1, size: 25, total: 0 },
+            drug: { items: [crocin], page: 1, size: 25, total: 1, missingDisplayName: 1 },
+            fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
           });
         }
         return json({
-          drug: { items: [crocin], page: 1, size: 25, total: 30 },
-          fmcg: { items: [], page: 1, size: 25, total: 0 },
+          drug: { items: [crocin], page: 1, size: 25, total: 30, missingDisplayName: 4 },
+          fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
         });
       }),
     );
 
     renderPage();
     expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
-    expect(screen.getByText("No display name")).toBeTruthy();
-    expect(screen.getByText("No FMCG products match.")).toBeTruthy();
-    expect(screen.getByText("Drugs · 30")).toBeTruthy();
-    expect(screen.getByText("page 1 of 2")).toBeTruthy();
+    expect(screen.getByText("Missing display name")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Drugs/ })).toBeTruthy();
+    expect(screen.getByText("30")).toBeTruthy();
+    expect(screen.getByText("Showing 1-25 of 30 drugs · Page 1 of 2")).toBeTruthy();
     expect(urls.some((url) => url.includes("/api/v1/catalog") && url.includes("size=25"))).toBe(
       true,
     );
+    expect(urls.some((url) => url.includes("kind=drug"))).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => {
       expect(urls.some((url) => url.includes("page=2"))).toBe(true);
     });
 
-    expect(screen.queryByLabelText("Display name")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "drug" } });
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const filters = await screen.findByRole("dialog", { name: "Filters" });
-    fireEvent.change(within(filters).getByLabelText("Display name"), {
+    expect(screen.queryByRole("dialog", { name: "Filters" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
+    fireEvent.change(screen.getByLabelText("Display name"), {
       target: { value: "missing" },
     });
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "crocin" } });
@@ -153,8 +153,8 @@ describe("CatalogPage", () => {
         const url = requestUrl(input);
         urls.push(url);
         return json({
-          drug: { items: [crocin], page: 1, size: 25, total: 1 },
-          fmcg: { items: [], page: 1, size: 25, total: 0 },
+          drug: { items: [crocin], page: 1, size: 25, total: 1, missingDisplayName: 1 },
+          fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
         });
       }),
     );
@@ -166,37 +166,168 @@ describe("CatalogPage", () => {
     await waitFor(() => {
       expect(urls.map(queryValue).filter((value) => value != null)).toEqual(["crocin"]);
     });
+    fireEvent.click(screen.getByText("GSK"));
+    expect(await screen.findByText("Opened DR100")).toBeTruthy();
   });
 
-  it("shows an unnamed drug, an FMCG card, and the default page size", async () => {
+  it("shows an unnamed drug, an FMCG row, and the default page size", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        json({
+      vi.fn(async (input: RequestInfo) => {
+        const url = requestUrl(input);
+        if (url.includes("kind=fmcg")) {
+          return json({
+            drug: { items: [], page: 1, size: 25, total: 1, missingDisplayName: 1 },
+            fmcg: {
+              items: [
+                {
+                  productId: "FM 1",
+                  productName: "Soap",
+                  displayName: "Soap bar",
+                  marketerName: null,
+                  type: "Soap",
+                  productForm: "Bar",
+                  mrp: "45.00",
+                  package: "Pack",
+                },
+              ],
+              page: 1,
+              size: 25,
+              total: 1,
+              missingDisplayName: 0,
+            },
+          });
+        }
+        return json({
           drug: {
             items: [{ ...crocin, productName: "" }],
+            page: 1,
+            size: 25,
             total: 1,
+            missingDisplayName: 1,
           },
-          fmcg: {
-            items: [
-              {
-                productId: "FM 1",
-                productName: "Soap",
-                displayName: "Soap bar",
-                marketerName: null,
-              },
-            ],
-            total: 1,
-          },
-        }),
-      ),
+          fmcg: { items: [], page: 1, size: 25, total: 1, missingDisplayName: 0 },
+        });
+      }),
     );
     renderPage();
     expect(await screen.findByRole("link", { name: "DR100" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Soap" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
+    expect(await screen.findByRole("link", { name: "Soap" })).toBeTruthy();
     expect(screen.getByText("Soap bar")).toBeTruthy();
-    expect(screen.getByText("page 1 of 1")).toBeTruthy();
+    expect(screen.getByText("Showing 1-1 of 1 FMCG · Page 1 of 1")).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 350));
+  });
+
+  it("covers pack, price, paging, and row-size branches", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        const url = requestUrl(input);
+        urls.push(url);
+        if (url.includes("kind=fmcg")) {
+          return json({
+            drug: { items: [], total: 0 },
+            fmcg: {
+              items: [
+                {
+                  productId: "FM2",
+                  productName: "Wash",
+                  displayName: "Face wash",
+                  marketerName: "Himalaya",
+                  type: null,
+                  productForm: null,
+                  mrp: "n/a",
+                  package: null,
+                  qtyAmount: "abc",
+                  qtyUnit: "ml",
+                },
+              ],
+              total: 1,
+            },
+          });
+        }
+        if (url.includes("size=50")) {
+          return json({
+            drug: { items: [crocin], page: 1, size: 50, total: 1, missingDisplayName: 1 },
+            fmcg: { items: [], page: 1, size: 50, total: 0, missingDisplayName: 0 },
+          });
+        }
+        if (url.includes("page=2")) {
+          return json({
+            drug: {
+              items: [
+                {
+                  ...crocin,
+                  displayName: "Crocin Advance",
+                  prescriptionRequired: true,
+                  medicineType: null,
+                  productForm: null,
+                  mrp: null,
+                  package: "Strip",
+                  qtyAmount: 15,
+                  qtyUnit: "count",
+                },
+              ],
+              page: 2,
+              size: 25,
+              total: 30,
+              missingDisplayName: 4,
+            },
+            fmcg: { items: [], page: 2, size: 25, total: 0, missingDisplayName: 0 },
+          });
+        }
+        return json({
+          drug: {
+            items: [
+              {
+                ...crocin,
+                package: null,
+                qtyAmount: 10,
+                qtyUnit: "count",
+              },
+              {
+                ...crocin,
+                productId: "DR101",
+                productName: "Dolo",
+                displayName: "Dolo 650",
+                package: null,
+                qtyAmount: null,
+                qtyUnit: null,
+                mrp: "",
+              },
+            ],
+            page: 1,
+            size: 25,
+            total: 30,
+            missingDisplayName: 4,
+          },
+          fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
+        });
+      }),
+    );
+
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
+    expect(screen.getByText("10 count")).toBeTruthy();
+    expect(screen.getByText("Missing MRP")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Crocin Advance")).toBeTruthy();
+    expect(screen.getByText("Rx")).toBeTruthy();
+    expect(screen.getByText("Strip · 15 count")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Rows"), { target: { value: "50" } });
+    await waitFor(() => {
+      expect(urls.some((url) => url.includes("size=50"))).toBe(true);
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
+    expect(await screen.findByRole("link", { name: "Wash" })).toBeTruthy();
+    expect(screen.getByText("n/a")).toBeTruthy();
+    expect(screen.getByText("abc ml")).toBeTruthy();
   });
 
   it("clears the advanced filters and reports a failed catalog", async () => {
@@ -206,20 +337,17 @@ describe("CatalogPage", () => {
       vi.fn(async () => {
         if (fail) return json({ detail: "Could not load the catalog" }, 500);
         return json({
-          drug: { items: [crocin], page: 1, size: 25, total: 1 },
-          fmcg: { items: [], page: 1, size: 25, total: 0 },
+          drug: { items: [crocin], page: 1, size: 25, total: 1, missingDisplayName: 1 },
+          fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
         });
       }),
     );
     renderPage();
     expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const filters = await screen.findByRole("dialog", { name: "Filters" });
-    fireEvent.change(within(filters).getByLabelText("Form"), { target: { value: "Tablet" } });
-    fireEvent.click(within(filters).getByRole("button", { name: "Clear filters" }));
-    fireEvent.click(within(filters).getByRole("button", { name: "Done" }));
+    fireEvent.change(screen.getByLabelText("Form"), { target: { value: "Tablet" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     fail = true;
-    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "drug" } });
+    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 });

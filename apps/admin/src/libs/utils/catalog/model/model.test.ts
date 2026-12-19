@@ -3,7 +3,7 @@ import { draftFrom, emptyDraft, emptyFilters, productBody, rowMeta, type Draft }
 
 describe("catalog drafts", () => {
   it("starts a drug draft with no filters", () => {
-    expect(emptyFilters.kind).toBe("");
+    expect(emptyFilters.kind).toBe("drug");
     expect(emptyDraft("drug").prescriptionRequired).toBe(false);
     expect(emptyDraft("drug").looselySellable).toBe(false);
     expect(emptyDraft("drug").fields.qtyUnit).toBe("count");
