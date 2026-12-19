@@ -3,6 +3,7 @@ import { Box, Button, FilterField, Heading, Input, Select, Stack, Text, Toggle }
 
 import { IconOffer, IconPlus, IconTag } from "@/components/atoms/Icon";
 
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -41,7 +42,7 @@ export function OffersPage() {
   }, [dispatch]);
   const [dialog, setDialog] = useState<Offer | "create" | null>(null);
   const [removing, setRemoving] = useState<Offer | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useTableQuery("offers");
   const [status, setStatus] = useState<"all" | "active" | "paused">("all");
   const offers = list.data?.offers ?? [];
   const needle = query.trim().toLowerCase();

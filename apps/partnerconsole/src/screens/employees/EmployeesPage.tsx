@@ -12,6 +12,7 @@ import {
   Text,
 } from "@medmate/ui";
 
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -55,7 +56,7 @@ export function EmployeesPage() {
   useEffect(() => {
     void dispatch(loadEmployees());
   }, [dispatch]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useTableQuery("employees");
   const [position, setPosition] = useState("all");
   const [status, setStatus] = useState("all");
   const [editing, setEditing] = useState<Employee | "new" | null>(null);

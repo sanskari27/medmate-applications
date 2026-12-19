@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { Box, FilterChip, Input, Text } from "@medmate/ui";
 
 import {
@@ -31,7 +32,7 @@ const COLUMN_ICON: Record<ReportCat, ReactNode> = {
 };
 
 export function ReportsPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useTableQuery("reports");
   const [filter, setFilter] = useState<ReportFilter | null>(null);
   const shown = matchingReports(query, filter);
   const searching = query.trim().length > 0;

@@ -66,14 +66,11 @@ class BillRulesTest {
                 100,
                 MONTH));
     Shelf script = shelf("10.00", 5, 12, "2027-06", true, null);
-    invalid(
-        BillRules.DOCTOR,
-        () ->
-            BillRules.priceHospital(
-                BillRules.hospital(body, "City Hospital", "9999999999"),
-                List.of(script),
-                100,
-                MONTH));
+    Priced blankScript =
+        BillRules.priceHospital(
+            BillRules.hospital(body, "City Hospital", "9999999999"), List.of(script), 100, MONTH);
+    assertThat(blankScript.prescribedBy()).isNull();
+    assertThat(blankScript.prescriptionNumber()).isNull();
     Map<String, Object> written = new HashMap<>(body);
     written.put("prescribedBy", "Dr Rao");
     written.put("prescriptionNumber", "RX1");
@@ -83,6 +80,8 @@ class BillRulesTest {
             List.of(script),
             100,
             MONTH);
+    assertThat(scripted.prescribedBy()).isEqualTo("Dr Rao");
+    assertThat(scripted.prescriptionNumber()).isEqualTo("RX1");
     assertThat(scripted.lines().get(0).offerId()).isNull();
     Map<String, Object> wiped = new HashMap<>();
     wiped.put("lines", List.of(line(1, discount("percent", "100"))));
@@ -555,13 +554,18 @@ class BillRulesTest {
     assertThat(plain.prescribedBy()).isNull();
     assertThat(plain.prescriptionNumber()).isNull();
     Shelf rx = shelf("10.00", 5, 12, "2027-06", true, "28.00");
-    invalid(DOCTOR(), () -> price(request("Ada", "cash", List.of(line(1, null)), null), rx, 100));
+    Priced missing = price(request("Ada", "cash", List.of(line(1, null)), null), rx, 100);
+    assertThat(missing.prescribedBy()).isNull();
+    assertThat(missing.prescriptionNumber()).isNull();
     Map<String, Object> blank = body("Ada", 1, Map.of());
     blank.put("prescribedBy", "  ");
-    invalid(DOCTOR(), () -> price(BillRules.counter(blank), rx, 100));
+    Priced blanked = price(BillRules.counter(blank), rx, 100);
+    assertThat(blanked.prescribedBy()).isNull();
     Map<String, Object> number = body("Ada", 1, Map.of());
     number.put("prescribedBy", "Dr Ada");
-    invalid(RX(), () -> price(BillRules.counter(number), rx, 100));
+    Priced partial = price(BillRules.counter(number), rx, 100);
+    assertThat(partial.prescribedBy()).isEqualTo("Dr Ada");
+    assertThat(partial.prescriptionNumber()).isNull();
     Map<String, Object> ready = body("Ada", 1, Map.of());
     ready.put("prescribedBy", " Dr Ada ");
     ready.put("prescriptionNumber", " RX-9 ");
@@ -1367,14 +1371,6 @@ class BillRulesTest {
 
   private static String PRESCRIPTION() {
     return BillRules.PRESCRIPTION_UNKNOWN;
-  }
-
-  private static String DOCTOR() {
-    return BillRules.DOCTOR;
-  }
-
-  private static String RX() {
-    return BillRules.RX;
   }
 
   private static String DUPLICATE() {

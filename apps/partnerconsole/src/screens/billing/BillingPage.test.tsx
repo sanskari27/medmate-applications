@@ -1,12 +1,12 @@
+import type { Session } from "@/libs/types";
+import { writeSession } from "@/services/storage";
+import { createAppStore } from "@/store";
+import { linesReplaced, saleCleared } from "@/store/slices/billing";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { writeSession } from "@/services/storage";
-import type { Session } from "@/libs/types";
 import { canOpenBilling } from ".";
-import { linesReplaced, saleCleared } from "@/store/slices/billing";
 import { BillingPage } from "./BillingPage";
 
 const session: Session = {
@@ -204,6 +204,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  localStorage.clear();
   requested.length = 0;
   postedBills.length = 0;
 });
@@ -331,6 +332,72 @@ describe("BillingPage", () => {
     );
   });
 
+  it("restores an in-progress sale after a refresh", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    localStorage.setItem(
+      "medmate.dispensary.billing",
+      JSON.stringify({
+        accountId: session.account.id,
+        draft: {
+          lines: [
+            {
+              key: "med-a",
+              productId: "med-a",
+              batchNo: "B1",
+              qty: 1,
+              discountType: "none",
+              discountValue: 0,
+            },
+          ],
+          patientName: "Ada",
+          patientPhone: "9886012345",
+          walkIn: false,
+          prescribedBy: "",
+          prescriptionNumber: "",
+          discountType: "none",
+          discountValue: 0,
+        },
+      }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        if (url.includes("/pharmacy/bills/customer")) {
+          return json({
+            customer: {
+              known: false,
+              phone: "9886012345",
+              name: null,
+              creditLimit: "0.00",
+              outstanding: "0.00",
+            },
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByLabelText("Batch for Crocin Advance")).toBeTruthy();
+    expect((screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement).value).toBe(
+      "1",
+    );
+    expect((screen.getByLabelText("Customer name") as HTMLInputElement).value).toBe("Ada");
+    expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("9886012345");
+  });
+
   it("restores the draft line after leaving billing", async () => {
     writeSession({
       ...session,
@@ -412,12 +479,12 @@ describe("BillingPage", () => {
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
     typeQty("Crocin Advance");
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "100" } });
-    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("100");
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "100" } });
+    expect((screen.getByLabelText("Amount Received") as HTMLInputElement).value).toBe("100");
     store.dispatch(saleCleared());
     expect(await screen.findByLabelText("Scan or search")).toBeTruthy();
     expect((screen.getByLabelText("Scan or search") as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Amount Received") as HTMLInputElement).value).toBe("");
     expect(screen.queryByLabelText("Batch for Crocin Advance")).toBeNull();
   });
 
@@ -546,10 +613,10 @@ describe("BillingPage", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).checked).toBe(true);
     expect(await screen.findByText(/Credit limit ₹0.00/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    expect(screen.getByText("Udhaar is above the credit limit")).toBeTruthy();
+    expect(screen.queryByText("Udhaar is above the credit limit")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
+    expect(postedBills.some((body) => body.includes('"tender":"udhaar"'))).toBe(true);
   });
 
   it("fills a known customer from the phone and posts udhaar within the limit", async () => {
@@ -860,8 +927,8 @@ describe("BillingPage", () => {
     ).toBe("true");
     fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "..." } });
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "1000" } });
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "..." } });
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "1000" } });
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
     expect(screen.queryByRole("dialog", { name: "Invoice" })).toBeNull();
   });
@@ -1250,12 +1317,12 @@ describe("BillingPage", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Walk In" }));
     expect(screen.queryByLabelText("Phone")).toBeNull();
     expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "10" } });
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     expect(screen.getAllByText("Walk-in bills must be paid in full.").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(postedBills.some((body) => body.includes('"patientName":"Walk - In"'))).toBe(true);
@@ -1314,7 +1381,7 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect(await screen.findByText(/Credit limit ₹500.00/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();
     expect(postedBills.some((body) => body.includes('"paid":"10.00"'))).toBe(true);

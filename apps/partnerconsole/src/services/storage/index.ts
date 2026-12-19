@@ -1,3 +1,5 @@
+export { persistBillingDraft, readPersistedBilling } from "./billingStorage.service";
+export type { BillingDraft } from "./billingStorage.service";
 export {
   clearSession,
   readPersistedAuth,

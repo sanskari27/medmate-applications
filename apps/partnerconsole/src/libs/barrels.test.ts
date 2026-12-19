@@ -12,6 +12,7 @@ describe("barrel exports", () => {
   it("re-exports the public modules", () => {
     expect(apiConstants.API_PRODUCTION_ORIGIN).toContain("medmate.in");
     expect(appConstants.SESSION_STORAGE_KEY).toBe("medmate.dispensary.session");
+    expect(appConstants.BILLING_STORAGE_KEY).toBe("medmate.dispensary.billing");
     expect(authConstants.AUTH_SESSION_STARTED).toBe("auth/sessionStarted");
     expect(apiTypes).toBeTypeOf("object");
     expect(commonTypes).toBeTypeOf("object");

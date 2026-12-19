@@ -67,6 +67,7 @@ function renderSection(handler: (url: string, method: string) => Response | Prom
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 describe("OnlineOffersSection", () => {

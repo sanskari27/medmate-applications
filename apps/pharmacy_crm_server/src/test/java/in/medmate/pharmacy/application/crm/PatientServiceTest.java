@@ -278,13 +278,6 @@ class PatientServiceTest {
     assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("0.00");
     assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("150.00");
     assertThat(udhaarRows).isEmpty();
-    assertStatus(
-        () ->
-            service.recordSale(
-                pharmacyId, "INV-4", "Ada", PHONE, null, "udhaar", money("60.00"), 2, NOW),
-        HttpStatus.BAD_REQUEST,
-        PatientRules.LIMIT);
-    limit(patientRows.get(0), "500.00");
     service.recordSale(pharmacyId, "INV-4", "Ada", PHONE, null, "udhaar", money("60.00"), 2, NOW);
     assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("60.00");
     service.recordSale(
@@ -298,7 +291,7 @@ class PatientServiceTest {
     var known = service.counterCustomer(pharmacyId, PHONE);
     assertThat(known.known()).isTrue();
     assertThat(known.name()).isEqualTo("Ada");
-    assertThat(known.creditLimit()).isEqualTo("500.00");
+    assertThat(known.creditLimit()).isEqualTo("0.00");
     assertThat(known.outstanding()).isEqualTo("60.00");
     var unknown = service.counterCustomer(pharmacyId, "9000000000");
     assertThat(unknown.known()).isFalse();
@@ -325,8 +318,8 @@ class PatientServiceTest {
     assertThat(detail.patient().outstanding()).isEqualTo("40.00");
     assertThat(detail.patient().purchases()).hasSize(4);
     assertThat(detail.patient().purchases().get(0).tender()).isEqualTo("cash");
-    assertThat(detail.patient().creditLimit()).isEqualTo("500.00");
-    assertThat(detail.patient().profile().creditLimit()).isEqualTo("500.00");
+    assertThat(detail.patient().creditLimit()).isEqualTo("0.00");
+    assertThat(detail.patient().profile().creditLimit()).isEqualTo("0.00");
     assertThat(detail.patient().rx()).isTrue();
     assertThat(detail.patient().profile().consent()).isFalse();
 

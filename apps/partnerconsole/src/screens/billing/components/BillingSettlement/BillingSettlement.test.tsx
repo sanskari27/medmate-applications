@@ -1,11 +1,11 @@
+import type { DiscountKind } from "@/libs/utils/billingUtils/model";
+import type { Tender } from "@/services/billing";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DiscountKind } from "@/libs/utils/billingUtils/model";
-import type { Tender } from "@/services/billing";
-import type { BillTotals } from "../../billingView";
 import { BillingSettlement } from ".";
+import type { BillTotals } from "../../billingView";
 
 const totals: BillTotals = {
   lines: 1,
@@ -144,8 +144,8 @@ describe("BillingSettlement", () => {
     fireEvent.change(screen.getByLabelText("Percent"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("Extra discount"), { target: { value: "flat" } });
     fireEvent.change(screen.getByLabelText("Rupees"), { target: { value: "2" } });
-    fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "60a.50" } });
-    expect((screen.getByLabelText("Cash received") as HTMLInputElement).value).toBe("60.50");
+    fireEvent.change(screen.getByLabelText("Amount Received"), { target: { value: "60a.50" } });
+    expect((screen.getByLabelText("Amount Received") as HTMLInputElement).value).toBe("60.50");
     expect(screen.getByText("Enter the customer's name.")).toBeTruthy();
     expect(screen.getByText("-₹6.00")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));

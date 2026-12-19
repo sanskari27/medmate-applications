@@ -57,7 +57,6 @@ public class PatientService {
 
   // shortcut: nothing sends reminders or campaigns, a worker sends these when a sender exists
   private static final String PENDING = "pending";
-  private static final BigDecimal ZERO = new BigDecimal("0.00");
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
@@ -648,13 +647,6 @@ public class PatientService {
     }
     Optional<Patient> existing = patients.findByPharmacyIdAndPhone(pharmacyId, patientPhone);
     Split split = PatientRules.split(tender, payable, paid);
-    if (split.udhaar().signum() > 0) {
-      PatientRules.allowUdhaar(
-          "udhaar",
-          existing.map(Patient::outstanding).orElse(ZERO),
-          existing.map(Patient::getCreditLimit).orElse(ZERO),
-          split.udhaar());
-    }
     Patient patient =
         existing.orElseGet(
             () -> Patient.open(pharmacyId, patientPhone, patientName, number, soldAt));

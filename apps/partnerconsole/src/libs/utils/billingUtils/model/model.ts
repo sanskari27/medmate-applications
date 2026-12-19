@@ -441,8 +441,6 @@ export function chargeBlockReason(input: {
   products: InventoryProduct[];
   patientName: string;
   patientPhone: string;
-  prescribedBy: string;
-  prescriptionNumber: string;
   today?: Date;
   basis?: "mrp" | "cost";
 }): string | null {
@@ -453,7 +451,6 @@ export function chargeBlockReason(input: {
       : "Enter the customer's name.";
   }
   if (!phoneReady(input.patientPhone)) return "Enter a 10-digit phone number.";
-  let prescription = false;
   for (const line of input.lines) {
     const product = input.products.find((item) => item.productId === line.productId);
     if (!product || !line.batchNo) return "Choose a batch for every item.";
@@ -474,14 +471,6 @@ export function chargeBlockReason(input: {
       }
       return "Quantity is more than stock for this batch. Enter a lower quantity or split across batches.";
     }
-    if (product.prescriptionRequired) prescription = true;
-  }
-  if (!prescription) return null;
-  if (!input.prescribedBy.trim()) {
-    return "This bill includes a prescription medicine. Enter the prescribing doctor.";
-  }
-  if (!input.prescriptionNumber.trim()) {
-    return "This bill includes a prescription medicine. Enter the prescription number.";
   }
   return null;
 }
@@ -491,8 +480,6 @@ export function chargeReady(input: {
   products: InventoryProduct[];
   patientName: string;
   patientPhone: string;
-  prescribedBy: string;
-  prescriptionNumber: string;
   today?: Date;
   basis?: "mrp" | "cost";
 }): boolean {
