@@ -403,13 +403,7 @@ public class StockService {
     int number = check(() -> StockRules.nextNumber(returns.codeNumbers(pharmacyId)));
     PurchaseReturn row =
         PurchaseReturn.create(
-            pharmacyId,
-            number,
-            purchase,
-            plan.bill(),
-            actor.accountId(),
-            clock.instant(),
-            reason);
+            pharmacyId, number, purchase, plan.bill(), actor.accountId(), clock.instant(), reason);
     returns.saveAndFlush(row);
     for (Asked item : plan.lines()) {
       String lineReason = item.reason().isBlank() ? reason : item.reason();

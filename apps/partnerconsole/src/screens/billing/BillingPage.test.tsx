@@ -1118,7 +1118,7 @@ describe("BillingPage", () => {
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
     typeQty("Crocin Advance");
-    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
