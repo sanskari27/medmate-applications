@@ -73,6 +73,45 @@ class StockModelTest {
     product.hsn("3004");
     product.online(new BigDecimal("18.00"), new BigDecimal("16.00"));
     product.locate("A1", null);
+    product.catalog("Strip", new BigDecimal("10"), "count", true, true, false);
+    assertThat(product.isSellLoose()).isTrue();
+    assertThat(product.getUnitsPerPack()).isEqualTo(10);
+    product.sellLoose(false);
+    assertThat(product.isSellLoose()).isFalse();
+    product.sellLoose(true);
+    product.catalog("Strip", new BigDecimal("8"), "count", true, false, true);
+    assertThat(product.getUnitsPerPack()).isEqualTo(10);
+    product.catalog("Strip", new BigDecimal("8"), "count", true, false, false);
+    assertThat(product.getUnitsPerPack()).isEqualTo(8);
+    assertThat(product.isSellLoose()).isTrue();
+    InventoryProduct sealed =
+        InventoryProduct.create(
+            pharmacyId,
+            "DR2",
+            "Para",
+            "GSK",
+            "Paracetamol",
+            "Tablet",
+            "Strip",
+            "Medicine",
+            true,
+            20);
+    sealed.catalog("Strip", new BigDecimal("10"), "count", false, true, false);
+    assertThatThrownBy(() -> sealed.sellLoose(true)).isInstanceOf(StockRules.Invalid.class);
+    InventoryProduct unpacked =
+        InventoryProduct.create(
+            pharmacyId,
+            "DR3",
+            "Para",
+            "GSK",
+            "Paracetamol",
+            "Tablet",
+            "Strip",
+            "Medicine",
+            true,
+            20);
+    unpacked.catalog("Strip", new BigDecimal("1"), "count", true, true, false);
+    assertThatThrownBy(() -> unpacked.sellLoose(true)).isInstanceOf(StockRules.Invalid.class);
     InventoryBatch batch = InventoryBatch.open(pharmacyId, draft.lines().get(0));
     batch.add(1, 0);
     InventoryMovement movement =
@@ -227,22 +266,24 @@ class StockModelTest {
                 new BigDecimal("20.00"),
                 true,
                 10));
-    assertThat(batch.sellParts(1, 3)).containsExactly(1, 0, 3, 0);
+    assertThat(batch.sellParts(1, 3, true, 10)).containsExactly(1, 0, 3, 0);
     assertThat(batch.getQty()).isZero();
     assertThat(batch.getPaidQty()).isZero();
     assertThat(batch.getLooseQty()).isEqualTo(7);
     assertThat(batch.isLoosePaid()).isTrue();
-    assertThat(batch.sellParts(0, 2)).containsExactly(0, 0, 2, 0);
+    assertThat(batch.sellParts(0, 2, true, 10)).containsExactly(0, 0, 2, 0);
     assertThat(batch.getLooseQty()).isEqualTo(5);
-    assertThatThrownBy(() -> batch.restoreLoose(0, 1)).isInstanceOf(IllegalStateException.class);
-    batch.restoreLoose(1, 0);
+    assertThatThrownBy(() -> batch.restoreLoose(0, 1, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    batch.restoreLoose(1, 0, true, 10);
     assertThat(batch.getLooseQty()).isEqualTo(6);
     assertThat(batch.getQty()).isZero();
-    batch.restoreLoose(4, 0);
+    batch.restoreLoose(4, 0, true, 10);
     assertThat(batch.getLooseQty()).isZero();
     assertThat(batch.getQty()).isEqualTo(1);
     assertThat(batch.getPaidQty()).isEqualTo(1);
-    assertThatThrownBy(() -> batch.sellParts(0, 10)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.sellParts(0, 10, true, 10))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -262,22 +303,25 @@ class StockModelTest {
                 new BigDecimal("0.00"),
                 true,
                 10));
-    assertThat(batch.sellParts(0, 3)).containsExactly(0, 0, 0, 3);
+    assertThat(batch.sellParts(0, 3, true, 10)).containsExactly(0, 0, 0, 3);
     assertThat(batch.getLooseQty()).isEqualTo(7);
     assertThat(batch.isLoosePaid()).isFalse();
-    assertThat(batch.sellParts(0, 7)).containsExactly(0, 0, 0, 7);
+    assertThat(batch.sellParts(0, 7, true, 10)).containsExactly(0, 0, 0, 7);
     assertThat(batch.getLooseQty()).isZero();
     assertThat(batch.isLoosePaid()).isFalse();
-    batch.restoreLoose(0, 4);
+    batch.restoreLoose(0, 4, true, 10);
     assertThat(batch.getLooseQty()).isEqualTo(4);
     assertThat(batch.getQty()).isEqualTo(1);
-    batch.restoreLoose(0, 6);
+    batch.restoreLoose(0, 6, true, 10);
     assertThat(batch.getQty()).isEqualTo(2);
     assertThat(batch.getLooseQty()).isZero();
-    assertThatThrownBy(() -> batch.sellParts(0, 0)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> batch.sellParts(-1, 1)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> batch.restoreLoose(-1, 0)).isInstanceOf(IllegalStateException.class);
-    batch.restoreLoose(0, 0);
+    assertThatThrownBy(() -> batch.sellParts(0, 0, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.sellParts(-1, 1, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.restoreLoose(-1, 0, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    batch.restoreLoose(0, 0, true, 10);
     InventoryBatch sealed =
         InventoryBatch.open(
             UUID.randomUUID(),
@@ -291,9 +335,12 @@ class StockModelTest {
                 new BigDecimal("20.00"),
                 12,
                 new BigDecimal("10.00")));
-    assertThatThrownBy(() -> sealed.sellParts(0, 1)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> sealed.restoreLoose(1, 0)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> batch.sellParts(3, 0)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> sealed.sellParts(0, 1, false, null))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> sealed.restoreLoose(1, 0, false, null))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> batch.sellParts(3, 0, true, 10))
+        .isInstanceOf(IllegalStateException.class);
     InventoryBatch one =
         InventoryBatch.open(
             UUID.randomUUID(),
@@ -309,9 +356,12 @@ class StockModelTest {
                 new BigDecimal("10.00"),
                 true,
                 10));
-    assertThatThrownBy(() -> one.sellParts(1, 1)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> one.sellParts(0, -1)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> one.restoreLoose(0, -1)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> one.sellParts(1, 1, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> one.sellParts(0, -1, true, 10))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> one.restoreLoose(0, -1, true, 10))
+        .isInstanceOf(IllegalStateException.class);
     InventoryBatch bare =
         InventoryBatch.open(
             UUID.randomUUID(),
@@ -327,7 +377,9 @@ class StockModelTest {
                 new BigDecimal("10.00"),
                 true,
                 null));
-    assertThatThrownBy(() -> bare.sellParts(0, 1)).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> bare.restoreLoose(1, 0)).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> bare.sellParts(0, 1, true, null))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> bare.restoreLoose(1, 0, true, null))
+        .isInstanceOf(IllegalStateException.class);
   }
 }

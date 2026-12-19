@@ -304,8 +304,8 @@ class PrepServiceTest {
         .isEqualTo(
             """
             # This file is not a goods receipt.
-            product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
-            DR100,"Crocin, 500 mg",B1,2027-01,10,0,12.50,25.00,,false,
+            product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst
+            DR100,"Crocin, 500 mg",B1,2027-01,10,0,12.50,25.00,
             """);
     verify(catalogProducts).many("DR100");
     verify(lists, never()).saveAndFlush(any());
@@ -337,9 +337,9 @@ class PrepServiceTest {
             new PublicProducts(
                 List.of(drug("DR100", "Crocin, 500 mg", null, "25.00")), List.of(), List.of()));
     when(batches.gstFor("DR100", "B1")).thenReturn(List.of(5));
-    assertThat(service.export(sheet.getId()).body()).contains(",25.00,5,false,\n");
+    assertThat(service.export(sheet.getId()).body()).contains(",25.00,5\n");
     when(batches.gstFor("DR100", "B1")).thenReturn(List.of());
-    assertThat(service.export(sheet.getId()).body()).contains(",25.00,,false,\n");
+    assertThat(service.export(sheet.getId()).body()).contains(",25.00,\n");
   }
 
   @Test
@@ -391,7 +391,7 @@ class PrepServiceTest {
             new PublicProducts(List.of(drug("DR100", " ", " Shown ", null)), List.of(), List.of()));
     ExportFile shown = service.export(sheet.getId());
     assertThat(shown.fileName()).isEqualTo("inventory.csv");
-    assertThat(shown.body()).contains("Shown,B1,2027-01,10,0,12.50,,,false,\n");
+    assertThat(shown.body()).contains("Shown,B1,2027-01,10,0,12.50,,\n");
     assertThat(shown.body()).doesNotContain("1.00");
 
     when(catalogProducts.many("DR100"))

@@ -31,8 +31,6 @@ type DraftLine = {
   rate: string;
   mrp: string;
   gst: string;
-  sellLoose: boolean;
-  unitsPerPack: string;
 };
 
 type Baseline = { name: string; lines: LineBody[] };
@@ -155,8 +153,6 @@ export function PrepSheetPage() {
         rate: "",
         mrp: hit.mrp == null ? "" : String(hit.mrp),
         gst: "",
-        sellLoose: false,
-        unitsPerPack: "",
       },
     ]);
     setQuery("");
@@ -519,18 +515,6 @@ export function PrepSheetPage() {
                   >
                     GST %
                   </th>
-                  <th
-                    scope="col"
-                    className="border-b border-line bg-wash-2 px-2 py-2 text-[11px] font-bold tracking-wide text-muted uppercase"
-                  >
-                    Loose
-                  </th>
-                  <th
-                    scope="col"
-                    className="border-b border-line bg-wash-2 px-2 py-2 text-right text-[11px] font-bold tracking-wide text-muted uppercase"
-                  >
-                    Per strip
-                  </th>
                   <th scope="col" className="border-b border-line bg-wash-2 px-2 py-2">
                     <span className="sr-only">Delete</span>
                   </th>
@@ -623,45 +607,6 @@ export function PrepSheetPage() {
                           <option value="18">18</option>
                         </select>
                       </td>
-                      <td className="border-b border-line px-2 text-center">
-                        <input
-                          aria-label={`Sell loose for ${line.productName}`}
-                          type="checkbox"
-                          className="size-4"
-                          checked={line.sellLoose}
-                          onChange={(event) =>
-                            setLines((rows) =>
-                              rows.map((row) =>
-                                row.key === line.key
-                                  ? {
-                                      ...row,
-                                      sellLoose: event.target.checked,
-                                      unitsPerPack: event.target.checked ? row.unitsPerPack : "",
-                                    }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
-                      <td className="border-b border-line p-1">
-                        <Input
-                          aria-label={`Tablets per strip for ${line.productName}`}
-                          className={cn(sheetField, "w-full text-right tabular-nums")}
-                          inputMode="numeric"
-                          disabled={!line.sellLoose}
-                          value={line.unitsPerPack}
-                          onChange={(event) =>
-                            setLines((rows) =>
-                              rows.map((row) =>
-                                row.key === line.key
-                                  ? { ...row, unitsPerPack: event.target.value }
-                                  : row,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
                       <td className="border-b border-line px-2">
                         <Button
                           type="button"
@@ -734,8 +679,6 @@ function fromServer(line: PrepLine): DraftLine {
     rate: line.rate == null ? "" : String(line.rate),
     mrp: line.mrp == null ? "" : String(line.mrp),
     gst: line.gst == null ? "" : String(line.gst),
-    sellLoose: line.sellLoose === true,
-    unitsPerPack: line.unitsPerPack == null ? "" : String(line.unitsPerPack),
   };
 }
 
@@ -750,8 +693,6 @@ function bodyOf(lines: DraftLine[]): LineBody[] {
     rate: moneyText(line.rate),
     mrp: moneyText(line.mrp),
     gst: line.gst === "" ? null : Number(line.gst),
-    sellLoose: line.sellLoose,
-    unitsPerPack: line.sellLoose && line.unitsPerPack !== "" ? Number(line.unitsPerPack) : null,
   }));
 }
 
@@ -771,12 +712,6 @@ function validate(lines: DraftLine[]): string | null {
     if (line.mrp && !/^(?:\d+|\d+\.\d{1,2})$/.test(line.mrp)) return `Row ${row}: MRP is not valid`;
     if (line.gst && !["0", "5", "12", "18"].includes(line.gst)) {
       return `Row ${row}: GST percent is not recognised`;
-    }
-    if (line.sellLoose) {
-      if (!/^\d+$/.test(line.unitsPerPack))
-        return `Row ${row}: Tablets per strip must be from 2 to 999`;
-      const pack = Number(line.unitsPerPack);
-      if (pack < 2 || pack > 999) return `Row ${row}: Tablets per strip must be from 2 to 999`;
     }
     const key = `${line.productId}\n${batch}`;
     if (seen.has(key)) return "This product and batch is already on the list";

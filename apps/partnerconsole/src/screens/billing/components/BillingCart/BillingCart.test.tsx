@@ -170,7 +170,9 @@ describe("BillingCart", () => {
     cleanup();
     const loose: InventoryProduct = {
       ...product,
-      batches: [{ ...product.batches[0]!, sellLoose: true, unitsPerPack: 10, looseQty: 2 }],
+      sellLoose: true,
+      unitsPerPack: 10,
+      batches: [{ ...product.batches[0]!, looseQty: 2 }],
     };
     renderCart({ products: [loose] });
     expect((screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement).value).toBe("");

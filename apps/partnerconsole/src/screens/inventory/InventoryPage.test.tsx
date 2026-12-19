@@ -43,6 +43,12 @@ const inventory: { products: InventoryProduct[] } = {
       reorderLevel: 20,
       rack: "A3-12",
       rackAlt: "C2",
+      looselySellable: true,
+      sellLoose: true,
+      unitsPerPack: 10,
+      packagingType: "Strip",
+      qtyAmount: "10",
+      qtyUnit: "count",
       batches: [
         { batchNo: "B1", expiry: "2027-03", qty: 5, rate: "10.00", mrp: "18.00" },
         { batchNo: "OLD", expiry: "2026-01", qty: 0, rate: "10.00", mrp: "18.00" },
@@ -234,6 +240,11 @@ describe("InventoryPage", () => {
     expect(screen.getByText("Retail value at MRP")).toBeTruthy();
     expect(screen.getByText("Low and out of stock")).toBeTruthy();
     expect(screen.getByText("Expiring within 4 months")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Sell loose" })).toBeTruthy();
+    expect(
+      (screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
     expect(screen.getByRole("button", { name: "All" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Low stock" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Out of stock" })).toBeTruthy();
@@ -284,9 +295,21 @@ describe("InventoryPage", () => {
     renderPage(["inventory:read", "inventory:update", "inventory:export"]);
     await screen.findByText("Total SKUs");
     expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
     fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.queryByLabelText("Reorder level")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save reorder level" })).toBeNull();
+  });
+
+  it("shows a sell loose save failure", async () => {
+    renderPage(["inventory:read", "inventory:update"]);
+    await screen.findByText("Total SKUs");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "Could not update sell loose" }, 500)),
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
+    expect(await screen.findByText("Could not update sell loose")).toBeTruthy();
   });
 
   it("shows the location and saves it with racks:update", async () => {

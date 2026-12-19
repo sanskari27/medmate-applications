@@ -692,16 +692,7 @@ describe("remaining model branches", () => {
     expect(moneyTone(-1)).toBe("text-green");
     expect(moneyTone(0)).toBe("text-dark");
     expect(purchaseWhen("nope")).toBe("—");
-    expect(lineComplete(draftLine({ sellLoose: true, unitsPerPack: "10" }))).toBe(true);
-    expect(lineComplete(draftLine({ sellLoose: true, unitsPerPack: "1" }))).toBe(false);
-    expect(
-      purchasePayload({
-        distributorId: "d",
-        invoiceNo: "INV",
-        invoiceDate: "2026-01-15",
-        lines: [draftLine({ sellLoose: true, unitsPerPack: "10" })],
-      }).lines[0]?.unitsPerPack,
-    ).toBe(10);
+    expect(lineComplete(draftLine())).toBe(true);
     expect(lineComplete(draftLine({ rate: "nope" }))).toBe(false);
     expect(
       purchasePayload({

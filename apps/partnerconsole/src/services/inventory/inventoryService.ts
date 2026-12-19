@@ -21,6 +21,13 @@ export function setInventoryLocation(productId: string, body: { rack?: string; r
   );
 }
 
+export function setSellLoose(productId: string, sellLoose: boolean) {
+  return request<{ product: InventoryProduct }>(
+    `/pharmacy/inventory/${encodeURIComponent(productId)}/sell-loose`,
+    { method: "PUT", body: { sellLoose } },
+  );
+}
+
 export function setHsn(productId: string, hsn: string) {
   return request<{ product: InventoryProduct }>(
     `/pharmacy/inventory/${encodeURIComponent(productId)}/hsn`,

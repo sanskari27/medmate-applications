@@ -254,85 +254,10 @@ class PrepRulesTest {
     assertInvalid(
         () -> PrepRules.ready(List.of(saved, blankBatch(saved))),
         "Row 2: Batch number is required");
-    assertInvalid(
-        () ->
-            PrepRules.ready(
-                List.of(
-                    new Line(
-                        "A",
-                        "B",
-                        "B1",
-                        "2027-01",
-                        1,
-                        0,
-                        saved.rate(),
-                        saved.mrp(),
-                        12,
-                        true,
-                        null))),
-        "Row 1: " + PrepRules.PACK);
-    assertInvalid(
-        () ->
-            PrepRules.ready(
-                List.of(
-                    new Line(
-                        "A", "B", "B1", "2027-01", 1, 0, saved.rate(), saved.mrp(), 12, true, 1))),
-        "Row 1: " + PrepRules.PACK);
-    assertInvalid(
-        () ->
-            PrepRules.ready(
-                List.of(
-                    new Line(
-                        "A",
-                        "B",
-                        "B1",
-                        "2027-01",
-                        1,
-                        0,
-                        saved.rate(),
-                        saved.mrp(),
-                        12,
-                        false,
-                        10))),
-        "Row 1: " + PrepRules.PACK);
-    PrepRules.ready(
-        List.of(
-            new Line("A", "B", "B1", "2027-01", 1, 0, saved.rate(), saved.mrp(), 12, true, 10)));
-    assertInvalid(
-        () ->
-            PrepRules.ready(
-                List.of(
-                    new Line(
-                        "A",
-                        "B",
-                        "B1",
-                        "2027-01",
-                        1,
-                        0,
-                        saved.rate(),
-                        saved.mrp(),
-                        12,
-                        true,
-                        1000))),
-        "Row 1: " + PrepRules.PACK);
-
     Map<String, Object> loose = fullRow();
     loose.put("sellLoose", true);
     loose.put("unitsPerPack", 10);
-    assertThat(PrepRules.lines(List.of(loose)).get(0).unitsPerPack()).isEqualTo(10);
-    loose.put("unitsPerPack", 1);
-    assertInvalid(() -> PrepRules.lines(List.of(loose)), "Row 1: " + PrepRules.PACK);
-    loose.put("unitsPerPack", 1000);
-    assertInvalid(() -> PrepRules.lines(List.of(loose)), "Row 1: " + PrepRules.PACK);
-    loose.put("sellLoose", "yes");
-    assertInvalid(() -> PrepRules.lines(List.of(loose)), "Row 1: " + PrepRules.PACK);
-    loose.put("sellLoose", false);
-    loose.put("unitsPerPack", 10);
-    assertInvalid(() -> PrepRules.lines(List.of(loose)), "Row 1: " + PrepRules.PACK);
-    loose.remove("unitsPerPack");
-    assertThat(PrepRules.lines(List.of(loose)).get(0).sellLoose()).isFalse();
-    loose.put("sellLoose", true);
-    assertThat(PrepRules.lines(List.of(loose)).get(0).unitsPerPack()).isNull();
+    assertThat(PrepRules.lines(List.of(loose)).get(0).productId()).isEqualTo("DR100");
 
     String csv =
         PrepRules.csv(
@@ -346,9 +271,7 @@ class PrepRulesTest {
                     0,
                     new BigDecimal("12.50"),
                     "25.00",
-                    null,
-                    true,
-                    10),
+                    null),
                 new CsvRow("F1", "Soap", "B2", "2027-02", 1, 1, new BigDecimal("3.00"), null, null),
                 new CsvRow(
                     "Q1", "Say \"hi\"", "B3", "2027-03", 1, 0, new BigDecimal("1.00"), "2.00", 5),
@@ -360,13 +283,13 @@ class PrepRulesTest {
         .isEqualTo(
             """
             # This file is not a goods receipt.
-            product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack
-            DR100,"Crocin, 500 mg",B1,2027-01,10,0,12.50,25.00,,true,10
-            F1,Soap,B2,2027-02,1,1,3.00,,,false,
+            product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst
+            DR100,"Crocin, 500 mg",B1,2027-01,10,0,12.50,25.00,
+            F1,Soap,B2,2027-02,1,1,3.00,,
             """
-                + "Q1,\"Say \"\"hi\"\"\",B3,2027-03,1,0,1.00,2.00,5,false,\n"
-                + "N1,\"a\nb\",B4,2027-04,1,0,1.00,2.00,,false,\n"
-                + "R1,\"a\rb\",B5,2027-05,1,0,1.00,2.00,,false,\n");
+                + "Q1,\"Say \"\"hi\"\"\",B3,2027-03,1,0,1.00,2.00,5\n"
+                + "N1,\"a\nb\",B4,2027-04,1,0,1.00,2.00,\n"
+                + "R1,\"a\rb\",B5,2027-05,1,0,1.00,2.00,\n");
     assertThat(csv).contains(PrepRules.NOT_RECEIPT);
     assertThat(csv).doesNotContain(",12\n");
   }

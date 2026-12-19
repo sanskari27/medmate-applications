@@ -67,8 +67,6 @@ public class InventoryBatch {
     row.rate = line.rate();
     row.mrp = line.mrp();
     row.gst = line.gst();
-    row.sellLoose = line.sellLoose();
-    row.unitsPerPack = line.unitsPerPack();
     return row;
   }
 
@@ -97,12 +95,11 @@ public class InventoryBatch {
     return new int[] {paidTake, freeTake};
   }
 
-  public int[] sellParts(int strips, int tablets) {
+  public int[] sellParts(int strips, int tablets, boolean sellLoose, Integer unitsPerPack) {
     if (strips < 0 || tablets < 0 || strips + tablets < 1) {
       throw new IllegalStateException("negative stock");
     }
-    if (tablets > 0
-        && (!this.sellLoose || this.unitsPerPack == null || tablets >= this.unitsPerPack)) {
+    if (tablets > 0 && (!sellLoose || unitsPerPack == null || tablets >= unitsPerPack)) {
       throw new IllegalStateException("negative stock");
     }
     boolean open = tablets > this.looseQty;
@@ -135,43 +132,44 @@ public class InventoryBatch {
       } else {
         freeTablets += still;
       }
-      this.looseQty = this.unitsPerPack - still;
+      this.looseQty = unitsPerPack - still;
       this.loosePaid = opened[0] == 1;
     }
     return new int[] {stripsTaken[0], stripsTaken[1], paidTablets, freeTablets};
   }
 
-  public void restoreLoose(int paidTablets, int freeTablets) {
+  public void restoreLoose(
+      int paidTablets, int freeTablets, boolean sellLoose, Integer unitsPerPack) {
     if (paidTablets < 0 || freeTablets < 0) {
       throw new IllegalStateException("negative stock");
     }
     if (paidTablets == 0 && freeTablets == 0) {
       return;
     }
-    if (!this.sellLoose || this.unitsPerPack == null) {
+    if (!sellLoose || unitsPerPack == null) {
       throw new IllegalStateException("negative stock");
     }
     if (paidTablets > 0) {
-      putBack(paidTablets, true);
+      putBack(paidTablets, true, unitsPerPack);
     }
     if (freeTablets > 0) {
-      putBack(freeTablets, false);
+      putBack(freeTablets, false, unitsPerPack);
     }
   }
 
-  private void putBack(int tablets, boolean paid) {
+  private void putBack(int tablets, boolean paid, int unitsPerPack) {
     if (this.looseQty > 0 && this.loosePaid != paid) {
       throw new IllegalStateException("open strip");
     }
     int total = this.looseQty + tablets;
-    int packs = total / this.unitsPerPack;
+    int packs = total / unitsPerPack;
     if (packs > 0) {
       this.qty = Math.addExact(this.qty, packs);
       if (paid) {
         this.paidQty = Math.addExact(this.paidQty, packs);
       }
     }
-    this.looseQty = total % this.unitsPerPack;
+    this.looseQty = total % unitsPerPack;
     this.loosePaid = this.looseQty > 0 && paid;
   }
 
@@ -215,14 +213,6 @@ public class InventoryBatch {
 
   public int getGst() {
     return gst;
-  }
-
-  public boolean isSellLoose() {
-    return sellLoose;
-  }
-
-  public Integer getUnitsPerPack() {
-    return unitsPerPack;
   }
 
   public int getLooseQty() {

@@ -380,6 +380,8 @@ describe("loose cart", () => {
     expect(setPart([line], "line-1", 0, 0, 10)[0]).toMatchObject({ qty: 0, looseQty: 0 });
     expect(setPart([{ ...line, key: "other" }], "line-1", 1, 1, 10)[0]?.key).toBe("other");
     const loose = product({
+      sellLoose: true,
+      unitsPerPack: 10,
       batches: [
         {
           batchNo: "B1",
@@ -388,8 +390,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
           looseQty: 4,
         },
       ],
@@ -421,6 +421,7 @@ describe("loose cart", () => {
     expect(
       sellableBatches(
         product({
+          sellLoose: true,
           batches: [
             {
               batchNo: "Z",
@@ -437,14 +438,16 @@ describe("loose cart", () => {
               rate: "1",
               mrp: "1",
               gst: 12,
-              sellLoose: true,
+              looseQty: 2,
             },
           ],
         }),
         today,
-      ),
-    ).toEqual([]);
+      ).map((batch) => batch.batchNo),
+    ).toEqual(["B1"]);
     const full = product({
+      sellLoose: true,
+      unitsPerPack: 10,
       batches: [
         {
           batchNo: "B1",
@@ -453,8 +456,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
           looseQty: 0,
         },
       ],
@@ -464,6 +465,7 @@ describe("loose cart", () => {
         .error,
     ).toBe("Only 1 left");
     const unpacked = product({
+      sellLoose: true,
       batches: [
         {
           batchNo: "B1",
@@ -472,7 +474,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
         },
       ],
     });
@@ -484,6 +485,8 @@ describe("loose cart", () => {
       }),
     ).toBe("Enter a loose quantity below one strip, or sell full strips instead.");
     const tabletsOnly = product({
+      sellLoose: true,
+      unitsPerPack: 10,
       batches: [
         {
           batchNo: "B1",
@@ -492,14 +495,14 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
           looseQty: 4,
         },
       ],
     });
     expect(addProduct([], tabletsOnly, today).lines[0]).toMatchObject({ qty: 0 });
     const open = product({
+      sellLoose: true,
+      unitsPerPack: 10,
       batches: [
         {
           batchNo: "B1",
@@ -508,8 +511,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
           looseQty: 4,
         },
       ],
@@ -528,6 +529,8 @@ describe("loose cart", () => {
       looseQty: 2,
     });
     const bare = product({
+      sellLoose: true,
+      unitsPerPack: 10,
       batches: [
         {
           batchNo: "B1",
@@ -536,8 +539,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
-          unitsPerPack: 10,
         },
       ],
     });
@@ -546,6 +547,7 @@ describe("loose cart", () => {
         .error,
     ).toBe("Only 1 left");
     const unpackedFull = product({
+      sellLoose: true,
       batches: [
         {
           batchNo: "B1",
@@ -554,7 +556,6 @@ describe("loose cart", () => {
           rate: "10.00",
           mrp: "30.00",
           gst: 12,
-          sellLoose: true,
         },
       ],
     });

@@ -6,12 +6,14 @@ export {
   saveHsn,
   saveLocation,
   saveOnlinePrice,
+  saveSellLoose,
   searchInventory,
 } from "./inventoryThunks";
 export {
   selectInventory,
   selectInventoryHsn,
   selectInventoryLocation,
+  selectInventoryLoose,
   selectInventoryPrice,
   selectInventorySearch,
 } from "./inventorySelectors";

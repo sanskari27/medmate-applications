@@ -134,7 +134,7 @@ export function BillingCart({
                       aria-label={`Batch for ${name}`}
                       data-line-key={line.key}
                       data-col="batch"
-                      title={batch ? batchLabel(batch, cost) : undefined}
+                      title={batch ? batchLabel(batch, cost, product?.sellLoose) : undefined}
                       value={line.batchNo ?? ""}
                       onChange={(event) => onChooseBatch(line, event.target.value)}
                       className={smallCell}
@@ -144,9 +144,9 @@ export function BillingCart({
                         <option
                           key={item.batchNo}
                           value={item.batchNo}
-                          title={batchLabel(item, cost)}
+                          title={batchLabel(item, cost, product?.sellLoose)}
                         >
-                          {batchLabel(item, cost)}
+                          {batchLabel(item, cost, product?.sellLoose)}
                         </option>
                       ))}
                     </select>
@@ -166,7 +166,7 @@ export function BillingCart({
                     />
                   </td>
                   <td className={bodyCell}>
-                    {batch?.sellLoose ? (
+                    {product?.sellLoose ? (
                       <AmountInput
                         aria-label={`Loose for ${name}`}
                         inputMode="numeric"

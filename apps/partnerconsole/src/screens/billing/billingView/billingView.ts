@@ -15,9 +15,9 @@ export function rupee(value: number) {
   return inr(round2(value));
 }
 
-export function batchLabel(batch: InventoryBatch, cost = false) {
+export function batchLabel(batch: InventoryBatch, cost = false, sellLoose = false) {
   const open = batch.looseQty ?? 0;
-  const loose = batch.sellLoose && open > 0 ? ` + ${open}` : "";
+  const loose = sellLoose && open > 0 ? ` + ${open}` : "";
   return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ${inr(cost ? batch.rate : batch.mrp)}`;
 }
 
@@ -43,10 +43,10 @@ export function lineFigures(
     value: line.discountValue,
   });
   const loose = line.looseQty ?? 0;
-  const pack = batch.unitsPerPack ?? 0;
+  const pack = product.unitsPerPack ?? 0;
   const tabletPrice =
-    batch.sellLoose && loose > 0 && pack >= 2 ? round2(priced.unitPrice / pack) : 0;
-  const tabletMrp = batch.sellLoose && loose > 0 && pack >= 2 ? round2(priced.mrp / pack) : 0;
+    product.sellLoose && loose > 0 && pack >= 2 ? round2(priced.unitPrice / pack) : 0;
+  const tabletMrp = product.sellLoose && loose > 0 && pack >= 2 ? round2(priced.mrp / pack) : 0;
   const net = round2(priced.net + tabletPrice * loose);
   const tax = includedGst(net, batch.gst);
   return {
@@ -91,11 +91,11 @@ export function billTotals(
     gst += view.gst;
     units += line.qty + (line.looseQty ?? 0);
     const rate = Number(batch?.rate);
-    const pack = batch?.unitsPerPack ?? 0;
+    const pack = product?.unitsPerPack ?? 0;
     const loose = line.looseQty ?? 0;
     const stripCost = (Number.isFinite(rate) ? Math.max(0, rate) : 0) * line.qty;
     const tabletCost =
-      batch?.sellLoose && loose > 0 && pack >= 2 ? (Math.max(0, rate) / pack) * loose : 0;
+      product?.sellLoose && loose > 0 && pack >= 2 ? (Math.max(0, rate) / pack) * loose : 0;
     const cost = round2(stripCost + tabletCost);
     floor += Math.min(view.net, cost);
   }
