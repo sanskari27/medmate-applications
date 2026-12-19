@@ -53,7 +53,44 @@ export type CatalogProduct = Record<string, unknown> & {
   productName?: string | null;
   displayName?: string | null;
   prescriptionRequired?: boolean;
+  looselySellable?: boolean;
 };
+
+export const packagingTypes = [
+  "Strip",
+  "Bottle",
+  "Vial",
+  "Tube",
+  "Packet",
+  "Ampoule",
+  "Box",
+  "Prefilled syringe",
+  "Sachet",
+  "Prefilled pen",
+  "Jar",
+  "Cartridge",
+  "Other",
+  "Unknown",
+] as const;
+
+export const drugQuantityUnits = ["count", "ml", "gm", "MDI", "Ltr", "mg"] as const;
+
+export const fmcgQuantityUnits = [
+  "count",
+  "ml",
+  "gm",
+  "kg",
+  "lb",
+  "Ltr",
+  "MDI",
+  "mg",
+  "Pair",
+  "cm",
+  "units",
+  "Drop",
+  "IU",
+  "FCC",
+] as const;
 
 export type ProductsResponse = {
   drug: CatalogProduct[];
@@ -74,6 +111,7 @@ export type ParentField = {
   required?: boolean;
   numeric?: boolean;
   multiline?: boolean;
+  options?: readonly string[];
 };
 
 const drugParent: ParentField[] = [
@@ -89,8 +127,9 @@ const drugParent: ParentField[] = [
   { key: "ifMiss", label: "If a dose is missed", multiline: true },
   { key: "packagingDetail", label: "Packaging detail", multiline: true },
   { key: "package", label: "Package" },
+  { key: "packagingType", label: "Packaging type", options: packagingTypes },
   { key: "qtyAmount", label: "Quantity", numeric: true },
-  { key: "qtyUnit", label: "Quantity unit" },
+  { key: "qtyUnit", label: "Quantity unit", options: drugQuantityUnits },
   { key: "qtyRaw", label: "Quantity text" },
   { key: "productForm", label: "Product form" },
   { key: "mrp", label: "MRP", numeric: true },
@@ -109,7 +148,7 @@ const fmcgParent: ParentField[] = [
   { key: "packaging", label: "Packaging" },
   { key: "package", label: "Package" },
   { key: "qtyAmount", label: "Quantity", numeric: true },
-  { key: "qtyUnit", label: "Quantity unit" },
+  { key: "qtyUnit", label: "Quantity unit", options: fmcgQuantityUnits },
   { key: "qtyRaw", label: "Quantity text" },
   { key: "productForm", label: "Product form" },
   { key: "mrp", label: "MRP", numeric: true },
@@ -200,6 +239,7 @@ export function childLists(kind: CatalogKind): ChildList[] {
 export type Draft = {
   fields: Record<string, string>;
   prescriptionRequired: boolean;
+  looselySellable: boolean;
   texts: Record<string, string[]>;
   objects: Record<string, Record<string, string>[]>;
 };
@@ -207,13 +247,14 @@ export type Draft = {
 export function emptyDraft(kind: CatalogKind): Draft {
   const fields: Record<string, string> = {};
   for (const field of parentFields(kind)) fields[field.key] = "";
+  if (kind === "drug") fields.qtyUnit = "count";
   const texts: Record<string, string[]> = {};
   const objects: Record<string, Record<string, string>[]> = {};
   for (const list of childLists(kind)) {
     if (list.shape === "text") texts[list.key] = [];
     else objects[list.key] = [];
   }
-  return { fields, prescriptionRequired: false, texts, objects };
+  return { fields, prescriptionRequired: false, looselySellable: false, texts, objects };
 }
 
 function textOf(value: unknown): string {
@@ -227,6 +268,8 @@ export function draftFrom(kind: CatalogKind, product: CatalogProduct): Draft {
     draft.fields[field.key] = textOf(product[field.key]);
   }
   draft.prescriptionRequired = product.prescriptionRequired === true;
+  draft.looselySellable = product.looselySellable === true;
+  if (kind === "drug" && !draft.fields.qtyUnit.trim()) draft.fields.qtyUnit = "count";
   for (const list of childLists(kind)) {
     const value = product[list.key];
     if (!Array.isArray(value)) continue;
@@ -262,7 +305,10 @@ export function productBody(
     return { error: "Product is not valid" };
   }
   const body: Record<string, unknown> = { productId, productName };
-  if (kind === "drug") body.prescriptionRequired = draft.prescriptionRequired;
+  if (kind === "drug") {
+    body.prescriptionRequired = draft.prescriptionRequired;
+    body.looselySellable = draft.looselySellable;
+  }
   const displayName = draft.fields.displayName?.trim() ?? "";
   if (displayName) body.displayName = displayName;
   for (const field of parentFields(kind)) {

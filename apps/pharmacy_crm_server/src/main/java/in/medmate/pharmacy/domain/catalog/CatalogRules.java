@@ -233,8 +233,10 @@ public final class CatalogRules {
         optional(body, "ifMiss"),
         optional(body, "packagingDetail"),
         optional(body, "package"),
+        packagingType(body),
+        optionalBoolean(body, "looselySellable"),
         quantity(body, "qtyAmount"),
-        optional(body, "qtyUnit"),
+        drugUnit(body),
         optional(body, "qtyRaw"),
         optional(body, "productForm"),
         money(body, "mrp"),
@@ -267,7 +269,7 @@ public final class CatalogRules {
         optional(body, "packaging"),
         optional(body, "package"),
         quantity(body, "qtyAmount"),
-        optional(body, "qtyUnit"),
+        fmcgUnit(body),
         optional(body, "qtyRaw"),
         optional(body, "productForm"),
         money(body, "mrp"),
@@ -418,6 +420,52 @@ public final class CatalogRules {
       throw new Invalid(PRODUCT);
     }
     return value;
+  }
+
+  private static boolean optionalBoolean(Map<String, Object> body, String key) {
+    if (!body.containsKey(key) || body.get(key) == null) {
+      return false;
+    }
+    if (!(body.get(key) instanceof Boolean value)) {
+      throw new Invalid(PRODUCT);
+    }
+    return value;
+  }
+
+  private static PackagingType packagingType(Map<String, Object> body) {
+    String raw = optional(body, "packagingType");
+    if (raw == null) {
+      return null;
+    }
+    PackagingType value = PackagingType.parse(raw);
+    if (value == null) {
+      throw new Invalid(PRODUCT);
+    }
+    return value;
+  }
+
+  private static QuantityUnit drugUnit(Map<String, Object> body) {
+    QuantityUnit unit = unit(body);
+    if (unit != null && !unit.drug()) {
+      throw new Invalid(PRODUCT);
+    }
+    return unit;
+  }
+
+  private static QuantityUnit fmcgUnit(Map<String, Object> body) {
+    return unit(body);
+  }
+
+  private static QuantityUnit unit(Map<String, Object> body) {
+    String raw = optional(body, "qtyUnit");
+    if (raw == null) {
+      return null;
+    }
+    QuantityUnit unit = QuantityUnit.parse(raw);
+    if (unit == null) {
+      throw new Invalid(PRODUCT);
+    }
+    return unit;
   }
 
   private static BigDecimal money(Map<String, Object> body, String key) {

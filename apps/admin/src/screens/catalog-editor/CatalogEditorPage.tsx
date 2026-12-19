@@ -8,7 +8,7 @@ import {
   selectCatalogSave,
 } from "@/store/slices/catalog";
 import { Link, useParams } from "react-router-dom";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
+import { Button, Field, Heading, Input, Select, Stack, Switch, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import {
   childLists,
@@ -43,6 +43,9 @@ const identityKeys = new Set([
   "type",
   "productForm",
   "package",
+  "packagingType",
+  "qtyAmount",
+  "qtyUnit",
   "mrp",
 ]);
 
@@ -211,23 +214,33 @@ export function CatalogEditorPage({ kind }: { kind: CatalogKind }) {
               {identity.map((field) => control(field))}
             </div>
             {kind === "drug" ? (
-              <fieldset className="grid gap-2 border-t border-line pt-4">
-                <legend className="text-[13px] font-bold text-dark">Prescription required</legend>
-                <div className="inline-flex w-fit rounded-sm border border-line-2 bg-canvas p-0.5">
-                  <PrescriptionChoice
-                    formName={formName}
-                    checked={draft.prescriptionRequired}
-                    label="Yes"
-                    onChange={() => update({ ...draft, prescriptionRequired: true })}
+              <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                <fieldset className="grid gap-2">
+                  <legend className="text-[13px] font-bold text-dark">Prescription required</legend>
+                  <div className="inline-flex w-fit rounded-sm border border-line-2 bg-canvas p-0.5">
+                    <PrescriptionChoice
+                      formName={formName}
+                      checked={draft.prescriptionRequired}
+                      label="Yes"
+                      onChange={() => update({ ...draft, prescriptionRequired: true })}
+                    />
+                    <PrescriptionChoice
+                      formName={formName}
+                      checked={!draft.prescriptionRequired}
+                      label="No"
+                      onChange={() => update({ ...draft, prescriptionRequired: false })}
+                    />
+                  </div>
+                </fieldset>
+                <Stack direction="row" align="center" className="gap-3">
+                  <Switch
+                    checked={draft.looselySellable}
+                    label="Sell loose"
+                    onClick={() => update({ ...draft, looselySellable: !draft.looselySellable })}
                   />
-                  <PrescriptionChoice
-                    formName={formName}
-                    checked={!draft.prescriptionRequired}
-                    label="No"
-                    onChange={() => update({ ...draft, prescriptionRequired: false })}
-                  />
-                </div>
-              </fieldset>
+                  <Text className="text-[13px] font-bold text-dark">Sell loose</Text>
+                </Stack>
+              </div>
             ) : null}
           </section>
           <article
@@ -238,7 +251,7 @@ export function CatalogEditorPage({ kind }: { kind: CatalogKind }) {
                 Label
               </Text>
               <Heading level={3}>Product details</Heading>
-              <Text variant="muted">Quantity, storage, origin, and the longer descriptions.</Text>
+              <Text variant="muted">Storage, origin, and the longer descriptions.</Text>
             </Stack>
             <Stack className="gap-3">
               <Text className="text-[13.5px] font-bold text-dark">
@@ -351,6 +364,22 @@ function ParentControl({
           aria-invalid={invalid || undefined}
           onChange={(event) => onChange(event.target.value)}
         />
+      ) : field.options ? (
+        <Select
+          id={id}
+          name={field.key}
+          value={value}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Select</option>
+          {field.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+          {value && !field.options.includes(value) ? <option value={value}>{value}</option> : null}
+        </Select>
       ) : (
         <Input
           id={id}

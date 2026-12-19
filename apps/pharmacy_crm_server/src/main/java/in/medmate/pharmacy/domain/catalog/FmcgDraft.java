@@ -12,7 +12,7 @@ public record FmcgDraft(
     String packaging,
     String pack,
     BigDecimal qtyAmount,
-    String qtyUnit,
+    QuantityUnit qtyUnit,
     String qtyRaw,
     String productForm,
     BigDecimal mrp,

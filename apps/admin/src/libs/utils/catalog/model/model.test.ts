@@ -5,6 +5,8 @@ describe("catalog drafts", () => {
   it("starts a drug draft with no filters", () => {
     expect(emptyFilters.kind).toBe("");
     expect(emptyDraft("drug").prescriptionRequired).toBe(false);
+    expect(emptyDraft("drug").looselySellable).toBe(false);
+    expect(emptyDraft("drug").fields.qtyUnit).toBe("count");
     expect(emptyDraft("fmcg").fields.productId).toBe("");
   });
 
@@ -24,6 +26,11 @@ describe("catalog drafts", () => {
     expect(drug.texts.categories).toEqual(["pain", ""]);
     expect(drug.objects.ingredients?.[1]?.name).toBe("Para");
     expect(draftFrom("drug", { prescriptionRequired: false }).prescriptionRequired).toBe(false);
+    expect(
+      draftFrom("drug", { looselySellable: true, packagingType: "Strip" }).looselySellable,
+    ).toBe(true);
+    expect(draftFrom("drug", { qtyUnit: null }).fields.qtyUnit).toBe("count");
+    expect(draftFrom("drug", { qtyUnit: "ml" }).fields.qtyUnit).toBe("ml");
     expect(draftFrom("fmcg", { highlights: ["soft"] }).texts.highlights).toEqual(["soft"]);
   });
 
@@ -58,6 +65,8 @@ describe("catalog drafts", () => {
       productName: "Name",
       displayName: "Shown",
       prescriptionRequired: false,
+      looselySellable: false,
+      qtyUnit: "count",
       mrp: 12,
       marketerName: "Ada",
       categories: ["pain"],

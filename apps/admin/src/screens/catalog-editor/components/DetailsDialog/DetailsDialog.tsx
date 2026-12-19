@@ -7,7 +7,7 @@ function DetailsBody({ children }: { children: ReactNode }) {
   const close = useDialogClose();
   return (
     <>
-      <Text variant="muted">Quantity, storage, origin, and the longer descriptions.</Text>
+      <Text variant="muted">Storage, origin, and the longer descriptions.</Text>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
       <Stack direction="row" justify="end">
         <Button type="button" onClick={close}>

@@ -7,6 +7,7 @@ import in.medmate.pharmacy.domain.catalog.DrugParts.Question;
 import in.medmate.pharmacy.domain.catalog.DrugParts.Safety;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -60,11 +61,19 @@ public class Drug {
   @Column(name = "package", columnDefinition = "text")
   private String pack;
 
+  @Convert(converter = PackagingTypeConverter.class)
+  @Column(name = "packaging_type", columnDefinition = "text")
+  private PackagingType packagingType;
+
+  @Column(name = "loosely_sellable", nullable = false)
+  private boolean looselySellable;
+
   @Column(name = "qty_amount")
   private BigDecimal qtyAmount;
 
+  @Convert(converter = DrugQuantityUnitConverter.class)
   @Column(name = "qty_unit", columnDefinition = "text")
-  private String qtyUnit;
+  private QuantityUnit qtyUnit;
 
   @Column(name = "qty_raw", columnDefinition = "text")
   private String qtyRaw;
@@ -178,6 +187,8 @@ public class Drug {
     this.ifMiss = draft.ifMiss();
     this.packagingDetail = draft.packagingDetail();
     this.pack = draft.pack();
+    this.packagingType = draft.packagingType();
+    this.looselySellable = draft.looselySellable();
     this.qtyAmount = draft.qtyAmount();
     this.qtyUnit = draft.qtyUnit();
     this.qtyRaw = draft.qtyRaw();
@@ -259,11 +270,19 @@ public class Drug {
     return pack;
   }
 
+  public PackagingType getPackagingType() {
+    return packagingType;
+  }
+
+  public boolean isLooselySellable() {
+    return looselySellable;
+  }
+
   public BigDecimal getQtyAmount() {
     return qtyAmount;
   }
 
-  public String getQtyUnit() {
+  public QuantityUnit getQtyUnit() {
     return qtyUnit;
   }
 

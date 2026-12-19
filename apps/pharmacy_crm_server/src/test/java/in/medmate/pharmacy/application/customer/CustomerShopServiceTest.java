@@ -227,6 +227,8 @@ class CustomerShopServiceTest {
         null,
         null,
         null,
+        null,
+        false,
         List.of(),
         List.of(),
         List.of(),

@@ -293,7 +293,8 @@ class CartQuoteTest {
   private static DrugPublic drug(String id, String display, boolean rx, List<String> images) {
     return new DrugPublic(
         id, "Product", display, null, null, null, null, null, null, null, null, null, null, null,
-        null, null, rx, null, null, null, null, null, null, images, null, null, null, null, null);
+        null, null, rx, null, null, null, null, false, null, null, null, images, null, null, null,
+        null, null);
   }
 
   private static FmcgPublic fmcg(String id, String name) {

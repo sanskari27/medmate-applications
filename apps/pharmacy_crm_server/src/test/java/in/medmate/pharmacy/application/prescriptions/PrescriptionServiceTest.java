@@ -534,8 +534,8 @@ class PrescriptionServiceTest {
   private static DrugPublic drug(String id, String display, String name) {
     return new DrugPublic(
         id, name, display, null, null, null, null, null, null, null, null, null, null, null, null,
-        null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of());
+        null, false, null, null, null, null, false, List.of(), List.of(), List.of(), List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of());
   }
 
   private static FmcgPublic fmcg(String id, String display, String name) {

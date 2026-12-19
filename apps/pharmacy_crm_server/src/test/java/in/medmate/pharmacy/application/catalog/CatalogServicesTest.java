@@ -326,7 +326,13 @@ class CatalogServicesTest {
     assertThat(CatalogViews.publicDrug(drug).interactions()).hasSize(1);
     assertThat(CatalogViews.publicFmcg(row).categories()).containsExactly("Skin");
     assertThat(json.writeValueAsString(CatalogViews.staffDrug(drug)))
-        .contains("marketerAddress", "sourceFile");
+        .contains(
+            "marketerAddress",
+            "sourceFile",
+            "\"packagingType\":\"Strip\"",
+            "\"looselySellable\":true");
+    assertThat(json.writeValueAsString(CatalogViews.publicDrug(drug)))
+        .contains("\"packagingType\":\"Strip\"", "\"qtyUnit\":\"count\"");
     assertThat(json.writeValueAsString(page.fmcg().get(0)))
         .doesNotContain("marketerAddress", "sourceFile");
     assertThat(json.writeValueAsString(CatalogViews.staffFmcg(row))).contains("marketerAddress");
@@ -477,6 +483,9 @@ class CatalogServicesTest {
     Map<String, Object> body =
         new java.util.LinkedHashMap<>(minimalDrug("DR100", "Crocin Advance"));
     body.put("mrp", 25.5);
+    body.put("packagingType", "Strip");
+    body.put("looselySellable", true);
+    body.put("qtyUnit", "count");
     body.put("marketerAddress", "Mumbai");
     body.put("sourceFile", "sheet.csv");
     body.put("categories", List.of("Pain"));

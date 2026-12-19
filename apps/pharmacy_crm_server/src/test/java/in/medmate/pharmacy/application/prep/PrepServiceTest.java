@@ -565,8 +565,8 @@ class PrepServiceTest {
   private static DrugPublic drug(String id, String name, String display, String mrp) {
     return new DrugPublic(
         id, name, display, null, null, null, null, null, null, null, null, null, null, null, null,
-        mrp, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of(), List.of());
+        mrp, false, null, null, null, null, false, List.of(), List.of(), List.of(), List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of());
   }
 
   private static FmcgPublic fmcg(String id, String name, String display, String mrp) {
