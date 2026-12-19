@@ -2,6 +2,7 @@ package in.medmate.pharmacy.domain.catalog;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -43,8 +44,9 @@ public class Fmcg {
   @Column(name = "qty_amount")
   private BigDecimal qtyAmount;
 
+  @Convert(converter = FmcgQuantityUnitConverter.class)
   @Column(name = "qty_unit", columnDefinition = "text")
-  private String qtyUnit;
+  private QuantityUnit qtyUnit;
 
   @Column(name = "qty_raw", columnDefinition = "text")
   private String qtyRaw;
@@ -201,7 +203,7 @@ public class Fmcg {
     return qtyAmount;
   }
 
-  public String getQtyUnit() {
+  public QuantityUnit getQtyUnit() {
     return qtyUnit;
   }
 

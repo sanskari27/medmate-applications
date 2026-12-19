@@ -116,14 +116,21 @@ describe("CatalogEditorPage", () => {
 
     renderAt("/catalog/drugs/new");
     expect(screen.queryByLabelText("Introduction")).toBeNull();
+    expect(screen.getByLabelText("Quantity")).toBeTruthy();
+    expect(screen.getByLabelText("Quantity unit")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
     expect(await screen.findByLabelText("Introduction")).toBeTruthy();
+    expect(screen.queryByLabelText("Quantity")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     fireEvent.change(screen.getByLabelText("Product id *"), { target: { value: "DR200" } });
     fireEvent.change(screen.getByLabelText("Product name *"), { target: { value: "Zinc" } });
+    fireEvent.change(screen.getByLabelText("Packaging type"), { target: { value: "Strip" } });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Quantity unit"), { target: { value: "count" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
     const category = screen.getByRole("textbox", { name: "Add category" });
     fireEvent.change(category, { target: { value: "Pain" } });
     fireEvent.keyDown(category, { key: "Enter" });
@@ -134,6 +141,10 @@ describe("CatalogEditorPage", () => {
     expect(bodies[0]?.productName).toBe("Zinc");
     expect(bodies[0]?.categories).toEqual(["Pain"]);
     expect(bodies[0]?.prescriptionRequired).toBe(false);
+    expect(bodies[0]?.packagingType).toBe("Strip");
+    expect(bodies[0]?.qtyAmount).toBe(10);
+    expect(bodies[0]?.qtyUnit).toBe("count");
+    expect(bodies[0]?.looselySellable).toBe(true);
     expect(bodies[0]?.displayName).toBeUndefined();
     expect(await screen.findByText("Saved.")).toBeTruthy();
   });
@@ -295,6 +306,27 @@ describe("CatalogEditorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add fact" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel", hidden: true } as never));
     expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("keeps an unknown packaging type in the dropdown", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/api/products/DR100")) {
+          return json({
+            drug: [{ ...stored, packagingType: "Crate", qtyUnit: "stone" }],
+            fmcg: [],
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    renderAt("/catalog/drugs/DR100");
+    expect(((await screen.findByLabelText("Packaging type")) as HTMLSelectElement).value).toBe(
+      "Crate",
+    );
+    expect((screen.getByLabelText("Quantity unit") as HTMLSelectElement).value).toBe("stone");
   });
 
   it("loads an fmcg product with no name and reports a missing product", async () => {

@@ -14,6 +14,8 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.Safety;
 import in.medmate.pharmacy.domain.catalog.Drug;
 import in.medmate.pharmacy.domain.catalog.Fmcg;
 import in.medmate.pharmacy.domain.catalog.MoneyText;
+import in.medmate.pharmacy.domain.catalog.PackagingType;
+import in.medmate.pharmacy.domain.catalog.QuantityUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +35,7 @@ public final class CatalogViews {
         drug.isPrescriptionRequired(),
         drug.getPack(),
         drug.getQtyAmount(),
-        drug.getQtyUnit());
+        wire(drug.getQtyUnit()));
   }
 
   public static FmcgSummary fmcgSummary(Fmcg row) {
@@ -48,7 +50,7 @@ public final class CatalogViews {
         MoneyText.scale2(row.getMrp()),
         row.getPack(),
         row.getQtyAmount(),
-        row.getQtyUnit());
+        wire(row.getQtyUnit()));
   }
 
   public static DrugPublic publicDrug(Drug drug) {
@@ -65,7 +67,7 @@ public final class CatalogViews {
         drug.getPackagingDetail(),
         drug.getPack(),
         drug.getQtyAmount(),
-        drug.getQtyUnit(),
+        wire(drug.getQtyUnit()),
         drug.getQtyRaw(),
         drug.getProductForm(),
         MoneyText.scale2(drug.getMrp()),
@@ -73,6 +75,8 @@ public final class CatalogViews {
         drug.getStorage(),
         drug.getHowItWorks(),
         drug.getCountryOfOrigin(),
+        wire(drug.getPackagingType()),
+        drug.isLooselySellable(),
         texts(drug.getCategories()),
         texts(drug.getUses()),
         texts(drug.getSideEffects()),
@@ -99,7 +103,7 @@ public final class CatalogViews {
         drug.getPackagingDetail(),
         drug.getPack(),
         drug.getQtyAmount(),
-        drug.getQtyUnit(),
+        wire(drug.getQtyUnit()),
         drug.getQtyRaw(),
         drug.getProductForm(),
         MoneyText.scale2(drug.getMrp()),
@@ -108,6 +112,8 @@ public final class CatalogViews {
         drug.getHowItWorks(),
         drug.getCountryOfOrigin(),
         drug.getSourceFile(),
+        wire(drug.getPackagingType()),
+        drug.isLooselySellable(),
         texts(drug.getCategories()),
         texts(drug.getUses()),
         texts(drug.getSideEffects()),
@@ -129,7 +135,7 @@ public final class CatalogViews {
         row.getPackaging(),
         row.getPack(),
         row.getQtyAmount(),
-        row.getQtyUnit(),
+        wire(row.getQtyUnit()),
         row.getQtyRaw(),
         row.getProductForm(),
         MoneyText.scale2(row.getMrp()),
@@ -155,7 +161,7 @@ public final class CatalogViews {
         row.getPackaging(),
         row.getPack(),
         row.getQtyAmount(),
-        row.getQtyUnit(),
+        wire(row.getQtyUnit()),
         row.getQtyRaw(),
         row.getProductForm(),
         MoneyText.scale2(row.getMrp()),
@@ -171,6 +177,14 @@ public final class CatalogViews {
         texts(row.getBenefits()),
         texts(row.getSafety()),
         texts(row.getImages()));
+  }
+
+  private static String wire(PackagingType value) {
+    return value == null ? null : value.wire();
+  }
+
+  private static String wire(QuantityUnit value) {
+    return value == null ? null : value.wire();
   }
 
   // A missing @OrderColumn slot is null. List.copyOf rejects that null.
