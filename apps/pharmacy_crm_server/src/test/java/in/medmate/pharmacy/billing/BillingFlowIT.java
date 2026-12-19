@@ -233,6 +233,42 @@ class BillingFlowIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("Return is more than the quantity sold"));
     assertThat(qty(owner, productId)).isEqualTo(4);
+
+    MvcResult createdHospital =
+        mvc.perform(
+                post("/pharmacy/hospitals")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"name\":\"City Hospital\",\"phone\":\"9886012345\",\"contactName\":\"Ada\"}"))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String hospitalId = body(createdHospital).path("hospital").path("id").asText();
+    mvc.perform(
+            post("/pharmacy/hospitals/" + hospitalId + "/bills")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .header("Idempotency-Key", "hosp-bill-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"lines\":[{\"productId\":\""
+                        + productId
+                        + "\",\"batchNo\":\"B1\",\"qty\":1}]}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.bill.channel").value("hospital"))
+        .andExpect(jsonPath("$.data.bill.payable").value("10.00"));
+    mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(3))
+        .andExpect(jsonPath("$.data.bills[0].channel").value("hospital"))
+        .andExpect(jsonPath("$.data.bills[0].payable").value("10.00"))
+        .andExpect(jsonPath("$.data.salesThisMonth").value("70.00"))
+        .andExpect(jsonPath("$.data.netThisMonth").value("40.00"));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("channel", "hospital")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1));
   }
 
   private int qty(SignedIn owner, String productId) {

@@ -983,13 +983,13 @@ class BillingServiceTest {
   }
 
   @Test
-  void listAsksForOnePageAndLeavesHospitalOffTheMainRegister() {
+  void listAsksForOnePageAndIncludesEveryChannel() {
     owner();
     service.list("2", "1000", "Udhaar", "2026-12-18", "2026-12-18", null, null, null);
     verify(bills)
         .papers(
             eq(pharmacyId),
-            eq(List.of("counter", "online")),
+            eq(List.of("counter", "online", "hospital")),
             eq(0),
             eq(Instant.parse("2026-12-17T18:30:00Z")),
             eq(0),

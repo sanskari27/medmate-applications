@@ -1252,8 +1252,8 @@ class BillRulesTest {
     assertThat(window.to()).isEqualTo(Instant.parse("2026-12-18T18:30:00Z"));
     assertThat(BillRules.window(BillRules.dates(null, null), ZoneId.of("Asia/Kolkata")).from())
         .isNull();
-    assertThat(BillRules.channels(null)).containsExactly("counter", "online");
-    assertThat(BillRules.channels(" ")).containsExactly("counter", "online");
+    assertThat(BillRules.channels(null)).containsExactly("counter", "online", "hospital");
+    assertThat(BillRules.channels(" ")).containsExactly("counter", "online", "hospital");
     assertThat(BillRules.channels("hospital")).containsExactly("hospital");
     assertThat(BillRules.channels("counter")).containsExactly("counter");
     assertThat(BillRules.channels("online")).containsExactly("online");

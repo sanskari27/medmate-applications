@@ -276,9 +276,12 @@ describe("sale search", () => {
       "SRT-001",
     ]);
     const hospital = { ...rows[0]!, number: "INV-H", channel: "hospital" as const };
-    expect(
-      visibleBills([...rows, hospital], "", "", "", "").map((row) => row.number),
-    ).not.toContain("INV-H");
+    expect(visibleBills([...rows, hospital], "", "", "", "").map((row) => row.number)).toEqual([
+      "INV-0001",
+      "INV-0002",
+      "SRT-001",
+      "INV-H",
+    ]);
     expect(
       visibleBills([...rows, hospital], "", "hospital", "", "").map((row) => row.number),
     ).toEqual(["INV-H"]);
