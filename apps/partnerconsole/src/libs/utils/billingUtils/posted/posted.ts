@@ -23,6 +23,7 @@ export type PostedBill = {
   prescribedBy: string | null;
   prescriptionNumber: string | null;
   tender: string;
+  billedBy?: string | null;
   soldAt: string;
   subtotal: string;
   discount: string;

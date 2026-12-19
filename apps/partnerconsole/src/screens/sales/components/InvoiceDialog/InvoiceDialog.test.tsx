@@ -61,6 +61,7 @@ function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
     prescribedBy: "Rao",
     prescriptionNumber: "RX-1",
     tender: "cash",
+    billedBy: "Neha Shah",
     channel: "counter",
     soldAt: "2026-11-12T05:00:00Z",
     subtotal: "90.00",
@@ -110,6 +111,8 @@ describe("InvoiceDialog", () => {
       </MemoryRouter>,
     );
     expect(document.querySelector(".invoice-a4-frame")).toBeTruthy();
+    expect(screen.getByText("Neha Shah")).toBeTruthy();
+    expect(screen.queryByText("Asha")).toBeNull();
     expect(screen.getByRole("link", { name: "Crocin" }).getAttribute("href")).toBe(
       "/inventory?q=med-a",
     );

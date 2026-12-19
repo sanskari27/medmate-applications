@@ -12,6 +12,7 @@ const posted: PostedBill = {
   prescribedBy: null,
   prescriptionNumber: null,
   tender: "cash",
+  billedBy: "Neha Shah",
   soldAt: "2026-11-12T05:00:00Z",
   subtotal: "30.00",
   discount: "0.00",
@@ -103,6 +104,9 @@ describe("PostedInvoice", () => {
     );
     expect(screen.getByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
     expect(screen.getByText("1 + 3")).toBeTruthy();
+    expect(screen.getByText("Neha Shah")).toBeTruthy();
+    expect(screen.queryByText("Authorised signatory")).toBeNull();
+    expect(screen.queryByText("Asha Rao")).toBeNull();
     expect(document.querySelector(".print-area")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(print).toHaveBeenCalled();

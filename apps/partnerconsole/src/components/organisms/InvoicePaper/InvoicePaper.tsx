@@ -51,6 +51,7 @@ export type InvoiceSale = {
   patientPhone: string;
   prescribedBy: string | null;
   tender?: string | null;
+  billedBy?: string | null;
   billDiscount?: number;
   charges?: number;
   payable?: number;
@@ -262,12 +263,14 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
           className="mt-4 border-t border-[#e4e4e4] pt-4"
         >
           <Stack gap={1} className="max-w-[56%]">
-            <Text as="span">
-              <Text as="span" className="font-bold text-dark">
-                You saved {formatInr(totals.savings)}
-              </Text>{" "}
-              on MRP.
-            </Text>
+            {totals.savings > 0 ? (
+              <Text as="span">
+                <Text as="span" className="font-bold text-dark">
+                  You saved {formatInr(totals.savings)}
+                </Text>{" "}
+                on MRP.
+              </Text>
+            ) : null}
             {props.terms ? <Text variant="caption">{props.terms}</Text> : null}
             {props.showBank && props.bankLine ? (
               <Text variant="caption">{props.bankLine}</Text>
@@ -282,8 +285,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
               </Text>
             </Text>
             {stamp ? <SafeImg src={stamp} alt="" className="h-10 w-auto" /> : null}
-            <Text variant="caption">{props.signatory}</Text>
-            <Text variant="caption">{props.pharmacy.pharmacistName}</Text>
+            <Text variant="caption">{signerName(props)}</Text>
           </Stack>
         </Stack>
       </Box>
@@ -364,15 +366,24 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
           {payableText(totals)}
         </Text>
       </Stack>
-      <Text variant="caption">You saved {formatInr(totals.savings)} on MRP</Text>
+      {totals.savings > 0 ? (
+        <Text variant="caption">You saved {formatInr(totals.savings)} on MRP</Text>
+      ) : null}
       {props.terms ? <Text variant="caption">{props.terms}</Text> : null}
       {props.showBank && props.bankLine ? <Text variant="caption">{props.bankLine}</Text> : null}
       <Text variant="caption">{FOOTER_NOTE}</Text>
       {stamp ? <SafeImg src={stamp} alt="" className="mx-auto h-10 w-auto" /> : null}
-      <Text variant="caption">{props.signatory}</Text>
-      <Text variant="caption">{props.pharmacy.pharmacistName}</Text>
+      <Text variant="caption">{signerName(props)}</Text>
     </Stack>
   );
+}
+
+function signerName(props: InvoicePaperProps) {
+  const billed = props.bill?.billedBy?.trim();
+  if (billed) return billed;
+  const pharmacist = props.pharmacy.pharmacistName.trim();
+  if (pharmacist) return pharmacist;
+  return props.signatory;
 }
 
 function invoiceTotals(sale: PaperSale) {
