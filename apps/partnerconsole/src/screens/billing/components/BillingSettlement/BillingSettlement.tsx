@@ -17,7 +17,7 @@ import { Link } from "react-router-dom";
 import type { DiscountKind } from "@/libs/utils/billingUtils/model";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
-import type { Tender } from "@/services/billing";
+import type { CounterCustomer, Tender } from "@/services/billing";
 import { rupee, type BillTotals } from "../../billingView";
 
 export function BillingSettlement({
@@ -53,6 +53,7 @@ export function BillingSettlement({
   hospitals = [],
   hospitalId = "",
   onHospital,
+  customer = null,
 }: {
   patientName: string;
   patientPhone: string;
@@ -86,6 +87,7 @@ export function BillingSettlement({
   hospitals: { id: string; name: string; phone: string }[];
   hospitalId: string;
   onHospital: (id: string) => void;
+  customer?: CounterCustomer | null;
 }) {
   return (
     <Box className="shrink-0 rounded-md border border-line bg-paper p-3 shadow-sm">
@@ -156,6 +158,8 @@ export function BillingSettlement({
             <Text as="span" className="text-13 text-muted sm:col-span-2">
               {patientPhone.length}/10 digits
               {patientName.trim() ? ` · ${patientName.trim()}` : " · Name required"}
+              {customer?.known && customer.name ? ` · Known customer` : null}
+              {customer && !customer.known ? " · New customer" : null}
               {patientPhone.length === 10 ? (
                 <>
                   {" · "}
@@ -167,6 +171,12 @@ export function BillingSettlement({
                   </Link>
                 </>
               ) : null}
+            </Text>
+          )}
+          {cost || !customer ? null : (
+            <Text as="span" className="text-13 text-muted sm:col-span-2">
+              Credit limit {rupee(Number(customer.creditLimit))} · Outstanding{" "}
+              {rupee(Number(customer.outstanding))}
             </Text>
           )}
           {needsRx ? (

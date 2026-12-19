@@ -13,10 +13,12 @@ import in.medmate.pharmacy.application.billing.BillingService.BillBody;
 import in.medmate.pharmacy.application.billing.BillingService.BillList;
 import in.medmate.pharmacy.application.billing.BillingService.BillSummary;
 import in.medmate.pharmacy.application.billing.BillingService.BillView;
+import in.medmate.pharmacy.application.billing.BillingService.CustomerBody;
 import in.medmate.pharmacy.application.billing.BillingService.LineView;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnLineView;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnView;
+import in.medmate.pharmacy.application.crm.PatientService.CounterCustomer;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -75,6 +77,9 @@ class BillingControllerTest {
     JsonNode node = new ObjectMapper().readTree("{\"tender\":\"cash\"}");
     when(billing.list(null, null, null, null, null, null, null, null))
         .thenReturn(new BillList(List.of(summary), "60.00", "0.00", "60.00", 1, 25, 1));
+    when(billing.customer("9999999999"))
+        .thenReturn(
+            new CustomerBody(new CounterCustomer(true, "9999999999", "Ada", "500.00", "60.00")));
     when(billing.get("INV-0001")).thenReturn(new BillBody(bill));
     when(billing.create("bill-1", node)).thenReturn(new BillBody(bill));
     when(billing.refund("INV-0001", node)).thenReturn(new ReturnBody(saleReturn));
@@ -90,6 +95,9 @@ class BillingControllerTest {
                 .data()
                 .bills())
         .containsExactly(summary);
+    assertThat(controller.customer("9999999999").getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(controller.customer("9999999999").getBody().data().customer().creditLimit())
+        .isEqualTo("500.00");
     assertThat(controller.get("INV-0001").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.get("INV-0001").getBody().data().bill().payable()).isEqualTo("60.00");
     assertThat(controller.create("bill-1", node).getStatusCode()).isEqualTo(HttpStatus.CREATED);

@@ -177,6 +177,17 @@ function renderPage(
       if (url.includes("/pharmacy/inventory")) return json(stock);
       if (url.includes("/pharmacy/offers")) return json(offers);
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+      if (url.includes("/pharmacy/bills/customer")) {
+        return json({
+          customer: {
+            known: false,
+            phone: "9886012345",
+            name: null,
+            creditLimit: "0.00",
+            outstanding: "0.00",
+          },
+        });
+      }
       return json({ detail: "Not found" }, 404);
     }),
   );
@@ -534,6 +545,90 @@ describe("BillingPage", () => {
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     expect((screen.getByRole("radio", { name: "Udhaar" }) as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText(/Credit limit ₹0.00/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.getByText("Udhaar is above the credit limit")).toBeTruthy();
+  });
+
+  it("fills a known customer from the phone and posts udhaar within the limit", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+        if (url.includes("/pharmacy/bills") && method === "POST") {
+          return json({ bill: { ...posted.bill, tender: "udhaar" } }, 201);
+        }
+        if (url.includes("/pharmacy/bills/customer")) {
+          if (url.includes("9000000000")) {
+            return json({
+              customer: {
+                known: false,
+                phone: "9000000000",
+                name: null,
+                creditLimit: "0.00",
+                outstanding: "0.00",
+              },
+            });
+          }
+          if (url.includes("9111111111")) return json({ detail: "down" }, 500);
+          return json({
+            customer: {
+              known: true,
+              phone: "9886012345",
+              name: "Ada",
+              creditLimit: "500.00",
+              outstanding: "0.00",
+            },
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B1" },
+    });
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Walk-in Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect(await screen.findByText(/Known customer/)).toBeTruthy();
+    expect((screen.getByLabelText("Patient name") as HTMLInputElement).value).toBe("Walk-in Ada");
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9000000000" } });
+    expect(await screen.findByText(/New customer/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect(await screen.findByDisplayValue("Ada")).toBeTruthy();
+    expect(screen.getByText(/Credit limit ₹500.00/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9000000000" } });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Patient name") as HTMLInputElement).value).toBe(""),
+    );
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9111111111" } });
+    await waitFor(() => expect(screen.queryByText(/Credit limit/)).toBeNull());
+    fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect(await screen.findByText(/Known customer/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Udhaar" }));
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
     expect(document.querySelector(".print-area")?.textContent).toContain("Udhaar");
@@ -542,6 +637,62 @@ describe("BillingPage", () => {
     expect(screen.getByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Print" }));
     print.mockRestore();
+  });
+
+  it("ignores a customer lookup that finishes after the phone changes", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    let release: ((value: Response) => void) | undefined;
+    let fail: ((reason?: unknown) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/bills/customer") && url.includes("9886012345")) {
+          return new Promise<Response>((resolve) => {
+            release = resolve;
+          });
+        }
+        if (url.includes("/pharmacy/bills/customer") && url.includes("9000000000")) {
+          return new Promise<Response>((_resolve, reject) => {
+            fail = reject;
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const view = render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    fireEvent.change(await screen.findByLabelText("Phone"), { target: { value: "9886012345" } });
+    await waitFor(() => expect(release).toBeTypeOf("function"));
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9000000000" } });
+    release?.(
+      json({
+        customer: {
+          known: true,
+          phone: "9886012345",
+          name: "Ada",
+          creditLimit: "500.00",
+          outstanding: "0.00",
+        },
+      }),
+    );
+    await waitFor(() => expect(fail).toBeTypeOf("function"));
+    view.unmount();
+    fail?.(new Error("down"));
+    await act(async () => {
+      await Promise.resolve();
+    });
   });
 
   it("hides charge when nobody is signed in", async () => {
@@ -1112,7 +1263,49 @@ describe("BillingPage", () => {
   });
 
   it("posts a partial cash amount so the balance can go to udhaar", async () => {
-    renderPage(["billing:read", "billing:create"]);
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["billing:read", "billing:create"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+        if (url.includes("/pharmacy/bills") && method === "POST") {
+          const raw =
+            input instanceof Request
+              ? await input.clone().text()
+              : typeof init?.body === "string"
+                ? init.body
+                : "";
+          postedBills.push(raw);
+          return json({ bill: { ...posted.bill, tender: "cash" } }, 201);
+        }
+        if (url.includes("/pharmacy/bills/customer")) {
+          return json({
+            customer: {
+              known: true,
+              phone: "9886012345",
+              name: "Ada",
+              creditLimit: "500.00",
+              outstanding: "0.00",
+            },
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/offers")) return json(offers);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </Provider>,
+    );
     const scan = await screen.findByLabelText("Scan or search");
     fireEvent.change(scan, { target: { value: "med-a" } });
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
@@ -1120,6 +1313,7 @@ describe("BillingPage", () => {
     typeQty("Crocin Advance");
     fireEvent.change(screen.getByLabelText("Patient name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
+    expect(await screen.findByText(/Credit limit ₹500.00/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Cash received"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice" })).toBeTruthy();

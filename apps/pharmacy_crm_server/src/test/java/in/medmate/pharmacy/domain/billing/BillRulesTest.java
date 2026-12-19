@@ -950,6 +950,8 @@ class BillRulesTest {
                     "lines",
                     List.of(line(1, null)))));
     invalid(PHONE(), () -> counter(body("Ada", 1, Map.of("patientPhone", 9999999999L))));
+    assertThat(BillRules.customerPhone(" 9999999999 ")).isEqualTo("9999999999");
+    invalid(PHONE(), () -> BillRules.customerPhone("999"));
     Priced trimmed =
         price(
             BillRules.counter(body(" Ada ", 1, Map.of("patientPhone", " 9999999999 "))),

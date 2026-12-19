@@ -192,6 +192,14 @@ public class BillingService {
   }
 
   @Transactional(readOnly = true)
+  public CustomerBody customer(String phone) {
+    UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
+    pharmacy(pharmacyId, false);
+    String national = check(() -> BillRules.customerPhone(phone));
+    return new CustomerBody(patients.counterCustomer(pharmacyId, national));
+  }
+
+  @Transactional(readOnly = true)
   public BillBody get(String number) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
@@ -555,6 +563,8 @@ public class BillingService {
       int total) {}
 
   public record BillBody(BillView bill) {}
+
+  public record CustomerBody(PatientService.CounterCustomer customer) {}
 
   public record ReturnLineView(
       int position,

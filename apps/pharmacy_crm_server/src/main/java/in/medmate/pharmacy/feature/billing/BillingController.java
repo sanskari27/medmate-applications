@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.billing.BillingService;
 import in.medmate.pharmacy.application.billing.BillingService.BillBody;
 import in.medmate.pharmacy.application.billing.BillingService.BillList;
+import in.medmate.pharmacy.application.billing.BillingService.CustomerBody;
 import in.medmate.pharmacy.application.billing.BillingService.ReturnBody;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.HttpStatus;
@@ -39,6 +40,12 @@ public class BillingController {
       @RequestParam(required = false) String paid) {
     return ResponseEntity.ok(
         ApiResponse.ok(billing.list(page, size, q, from, to, channel, tender, paid)));
+  }
+
+  @GetMapping("/pharmacy/bills/customer")
+  public ResponseEntity<ApiResponse<CustomerBody>> customer(
+      @RequestParam(required = false) String phone) {
+    return ResponseEntity.ok(ApiResponse.ok(billing.customer(phone)));
   }
 
   @GetMapping("/pharmacy/bills/{number}")

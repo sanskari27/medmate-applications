@@ -173,6 +173,52 @@ describe("BillingSettlement", () => {
     expect(screen.getByText("₹10.00")).toBeTruthy();
   });
 
+  it("shows a known customer and the credit limit before Charge", () => {
+    render(
+      <MemoryRouter>
+        <BillingSettlement
+          patientName="Ada"
+          patientPhone="9886012345"
+          prescribedBy=""
+          prescriptionNumber=""
+          needsRx={false}
+          discountType="none"
+          discountValue={0}
+          cashReceived=""
+          totals={totals}
+          change={0}
+          balance={50}
+          chargeAllowed
+          ready
+          chargeHint={null}
+          charging={false}
+          error={null}
+          onPatient={() => undefined}
+          onPrescription={() => undefined}
+          onDiscountType={() => undefined}
+          onDiscountValue={() => undefined}
+          onCash={() => undefined}
+          onCharge={() => undefined}
+          tender="udhaar"
+          onTender={() => undefined}
+          hospitals={[]}
+          hospitalId=""
+          onHospital={() => undefined}
+          customer={{
+            known: true,
+            phone: "9886012345",
+            name: "Ada",
+            creditLimit: "500.00",
+            outstanding: "24.00",
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Known customer/)).toBeTruthy();
+    expect(screen.getByText(/Credit limit ₹500.00/)).toBeTruthy();
+    expect(screen.getByText(/Outstanding ₹24.00/)).toBeTruthy();
+  });
+
   it("bills a hospital on account and keeps the bill discount", () => {
     render(<Harness cost />);
     expect(

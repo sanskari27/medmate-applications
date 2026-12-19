@@ -295,6 +295,15 @@ class PatientServiceTest {
     service.recordReturn(pharmacyId, "Ada", PHONE, "cash", "INV-P", money("10.00"));
     assertThat(patientRows.get(0).outstanding()).isEqualByComparingTo("60.00");
     assertThat(patientRows.get(0).getPaidSpend()).isEqualByComparingTo("160.00");
+    var known = service.counterCustomer(pharmacyId, PHONE);
+    assertThat(known.known()).isTrue();
+    assertThat(known.name()).isEqualTo("Ada");
+    assertThat(known.creditLimit()).isEqualTo("500.00");
+    assertThat(known.outstanding()).isEqualTo("60.00");
+    var unknown = service.counterCustomer(pharmacyId, "9000000000");
+    assertThat(unknown.known()).isFalse();
+    assertThat(unknown.creditLimit()).isEqualTo("0.00");
+    assertThat(unknown.outstanding()).isEqualTo("0.00");
     service.recordReturn(pharmacyId, "Walk-in", PHONE, "udhaar", "INV-4", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", PHONE, "cash", "INV-3", money("10.00"));
     service.recordReturn(pharmacyId, "Ada", PHONE, "udhaar", "MISSING", money("10.00"));

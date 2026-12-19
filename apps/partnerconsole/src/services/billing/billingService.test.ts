@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { createBill } from "./billingService";
+import { createBill, readBillCustomer } from "./billingService";
 
 function keyOf(input: RequestInfo | URL, init?: RequestInit) {
   return new Headers(input instanceof Request ? input.headers : init?.headers).get(
@@ -83,5 +83,36 @@ describe("createBill", () => {
         lines: [],
       }),
     ).rejects.toMatchObject({ detail: "The pharmacy server rejected this request. Try again." });
+  });
+});
+describe("readBillCustomer", () => {
+  it("asks the counter lookup for that phone", async () => {
+    authed();
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input instanceof Request ? input.url : input));
+        return json({
+          customer: {
+            known: true,
+            phone: "9886012345",
+            name: "Ada",
+            creditLimit: "500.00",
+            outstanding: "24.00",
+          },
+        });
+      }),
+    );
+    await expect(readBillCustomer("9886012345")).resolves.toEqual({
+      customer: {
+        known: true,
+        phone: "9886012345",
+        name: "Ada",
+        creditLimit: "500.00",
+        outstanding: "24.00",
+      },
+    });
+    expect(urls[0]).toContain("/pharmacy/bills/customer?phone=9886012345");
   });
 });

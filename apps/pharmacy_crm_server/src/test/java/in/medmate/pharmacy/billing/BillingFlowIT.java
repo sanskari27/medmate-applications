@@ -97,6 +97,22 @@ class BillingFlowIT {
         .andExpect(jsonPath("$.data.bill.lines[0].rate").value("10.00"))
         .andExpect(jsonPath("$.data.bill.lines[0].unitPrice").value("30.00"))
         .andExpect(jsonPath("$.data.bill.lines[0].qty").value(2));
+    mvc.perform(
+            get("/pharmacy/bills/customer")
+                .param("phone", "9999999999")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.customer.known").value(true))
+        .andExpect(jsonPath("$.data.customer.name").value("Ada"))
+        .andExpect(jsonPath("$.data.customer.creditLimit").value("0.00"))
+        .andExpect(jsonPath("$.data.customer.outstanding").value("0.00"));
+    mvc.perform(
+            get("/pharmacy/bills/customer")
+                .param("phone", "9000000000")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.customer.known").value(false))
+        .andExpect(jsonPath("$.data.customer.creditLimit").value("0.00"));
     assertThat(qty(owner, productId)).isEqualTo(3);
     assertThat(movements(owner, "sale")).isEqualTo(1L);
 

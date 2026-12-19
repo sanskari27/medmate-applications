@@ -140,6 +140,21 @@ public class PatientService {
   }
 
   @Transactional(readOnly = true)
+  public CounterCustomer counterCustomer(UUID pharmacyId, String phone) {
+    return patients
+        .findByPharmacyIdAndPhone(pharmacyId, phone)
+        .map(
+            patient ->
+                new CounterCustomer(
+                    true,
+                    patient.getPhone(),
+                    patient.getName(),
+                    PatientRules.money(patient.getCreditLimit()),
+                    PatientRules.money(patient.outstanding())))
+        .orElse(new CounterCustomer(false, phone, null, "0.00", "0.00"));
+  }
+
+  @Transactional(readOnly = true)
   public PatientBody get(String phone) {
     UUID pharmacyId = open(PatientRules.READ, PatientRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
@@ -561,6 +576,9 @@ public class PatientService {
       List<RedemptionView> redemptions) {}
 
   public record PatientBody(Detail patient) {}
+
+  public record CounterCustomer(
+      boolean known, String phone, String name, String creditLimit, String outstanding) {}
 
   public record RepaymentView(
       String code, String phone, String amount, String mode, String note, Instant at) {}
