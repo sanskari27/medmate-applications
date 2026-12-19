@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import {
-  auditCsv,
   canOpenRacks,
   composeRack,
   groupByLocation,
@@ -46,27 +45,6 @@ describe("rack placement", () => {
     ]);
     expect(groupByLocation([placed, loose], ["B2"])[0]?.items).toEqual([placed]);
     expect(unassignedProducts([placed, loose])).toEqual([loose]);
-  });
-
-  it("writes one audit row per batch and marks an empty primary code", () => {
-    const csv = auditCsv(
-      [
-        product({
-          productId: "DR100",
-          name: "Crocin",
-          rack: "b1",
-          rackAlt: "c2",
-          composition: "Paracetamol",
-          batches: [{ batchNo: "B1", expiry: "2027-03", qty: 2, rate: "10.00", mrp: "18.00" }],
-        }),
-        product({ productId: "DR0", name: "Loose" }),
-      ],
-      new Date("2026-11-12T08:00:00+05:30"),
-    );
-    expect(csv.split("\n")[0]).toContain("Rack");
-    expect(csv).toContain('"B1","C2","Crocin"');
-    expect(csv).toContain('"Expiring (4mo)"');
-    expect(csv).toContain('"UNASSIGNED","","Loose"');
   });
 
   it("opens racks for an owner or a read key, and builds access from missing keys", () => {
@@ -115,30 +93,5 @@ describe("rack placement", () => {
       "A1",
       "C9",
     ]);
-  });
-
-  it("marks expired, healthy, and unreadable batches, and sorts tied racks", () => {
-    const today = new Date("2026-11-12T08:00:00+05:30");
-    const row = (name: string, rack: string, batch: string, expiry: string, rate = "10.00") =>
-      product({
-        productId: name + batch,
-        name,
-        rack,
-        batches: [{ batchNo: batch, expiry, qty: 1, rate, mrp: "2.00" }],
-      });
-    const csv = auditCsv(
-      [
-        row('Say "Hi"', "A1", "B2", "2026-01"),
-        row("Alpha", "A1", "B2", "2027-06"),
-        row("Alpha", "A1", "B1", "bad"),
-        row("Beta", "B1", "B1", "2027-06", "nope"),
-      ],
-      today,
-    );
-    expect(csv).toContain('"Expired"');
-    expect(csv).toContain('"OK"');
-    expect(csv).toContain('"Say ""Hi"""');
-    expect(csv.indexOf('"Alpha"')).toBeLessThan(csv.indexOf('"Beta"'));
-    expect(csv.indexOf('"B1"')).toBeGreaterThan(csv.indexOf('"A1"'));
   });
 });

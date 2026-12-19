@@ -1458,4 +1458,18 @@ class IdentityRulesTest {
           showStamp, logo, signature);
     }
   }
+
+  @Test
+  void staffCsvQuotesNames() {
+    assertThat(StaffRules.csv(List.of())).isEqualTo("name,phone,access,status,pin\n");
+    assertThat(
+            StaffRules.csv(
+                List.of(
+                    new StaffRules.StaffCsvRow("A\"da", "9876543210", "2 permissions", false, true),
+                    new StaffRules.StaffCsvRow(null, null, null, true, false))))
+        .contains("\"A\"\"da\"")
+        .contains("active")
+        .contains("disabled")
+        .contains("missing");
+  }
 }

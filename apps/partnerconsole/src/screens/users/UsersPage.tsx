@@ -14,6 +14,8 @@ import {
 } from "@medmate/ui";
 
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   createStaff,
@@ -44,6 +46,9 @@ export function UsersPage() {
   const rows = staff.data ?? [];
   const active = rows.filter((member) => !member.disabled).length;
   const withPin = rows.filter((member) => member.pinSet).length;
+  usePageExport({
+    run: () => saveServerCsv("users.csv", "/pharmacy/staff/export"),
+  });
 
   function closeDialog() {
     setEditing(null);

@@ -68,6 +68,35 @@ public class OfferService {
     return new OfferList(views);
   }
 
+  @Transactional(readOnly = true)
+  public String export(String q, String status) {
+    String needle = q == null ? "" : q.trim().toLowerCase();
+    String chosen = status == null || status.isBlank() ? "all" : status.trim();
+    List<OfferRules.OfferCsvRow> rows = new ArrayList<>();
+    for (OfferView offer : list().offers()) {
+      if ("active".equals(chosen) && !offer.active()) {
+        continue;
+      }
+      if ("paused".equals(chosen) && offer.active()) {
+        continue;
+      }
+      if (!needle.isEmpty()
+          && !(offer.title() + " " + offer.code()).toLowerCase().contains(needle)) {
+        continue;
+      }
+      rows.add(
+          new OfferRules.OfferCsvRow(
+              offer.title(),
+              offer.code(),
+              offer.type(),
+              offer.value(),
+              offer.scope(),
+              offer.target(),
+              offer.active()));
+    }
+    return OfferRules.csv(rows);
+  }
+
   @Transactional
   public OfferBody create(JsonNode body) {
     Principal actor = open(OfferRules.CREATE, OfferRules.CANNOT_CREATE);

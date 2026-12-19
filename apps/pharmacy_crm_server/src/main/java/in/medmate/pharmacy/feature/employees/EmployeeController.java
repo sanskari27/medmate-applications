@@ -37,6 +37,16 @@ public class EmployeeController {
     return ResponseEntity.ok(ApiResponse.ok(employees.list()));
   }
 
+  @GetMapping(value = "/pharmacy/employees/export", produces = "text/csv")
+  public ResponseEntity<String> export(
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String position,
+      @RequestParam(required = false) String status) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(employees.export(q, position, status));
+  }
+
   @GetMapping("/pharmacy/employees/{code}")
   public ResponseEntity<ApiResponse<EmployeeBody>> one(@PathVariable String code) {
     return ResponseEntity.ok(ApiResponse.ok(employees.get(code)));

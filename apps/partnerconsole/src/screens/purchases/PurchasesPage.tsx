@@ -20,6 +20,9 @@ import { displayDate } from "@/libs/utils/dateUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { PurchaseForm } from "./components/PurchaseForm";
@@ -89,6 +92,23 @@ export function PurchasesPage() {
   const documents = (list.data ? purchaseRows : shown?.purchases) ?? [];
   const stats = shown?.stats;
   const selectedId = params.id || register.get("id") || opened;
+  usePageExport(
+    selectedId
+      ? null
+      : {
+          run: () =>
+            saveServerCsv(
+              "purchases.csv",
+              withQuery("/pharmacy/purchases/export", {
+                q: needle || undefined,
+                from: register.from || undefined,
+                to: register.to || undefined,
+                distributorId,
+                productId,
+              }),
+            ),
+        },
+  );
   useEffect(() => {
     if (!selectedId) return;
     void dispatch(readPurchaseDetail(selectedId));

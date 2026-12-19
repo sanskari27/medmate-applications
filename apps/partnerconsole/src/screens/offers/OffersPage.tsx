@@ -6,6 +6,9 @@ import { IconOffer, IconPlus, IconTag } from "@/components/atoms/Icon";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { cn } from "@/libs/utils/className";
@@ -51,6 +54,16 @@ export function OffersPage() {
     if (status === "paused" && offer.active) return false;
     if (!needle) return true;
     return `${offer.title} ${offer.code}`.toLowerCase().includes(needle);
+  });
+  usePageExport({
+    run: () =>
+      saveServerCsv(
+        "offers.csv",
+        withQuery("/pharmacy/offers/export", {
+          q: query.trim() || undefined,
+          status: status === "all" ? undefined : status,
+        }),
+      ),
   });
   const saving = createState.isLoading || updateState.isLoading;
   const saveError = dialog === "create" ? createState : updateState;

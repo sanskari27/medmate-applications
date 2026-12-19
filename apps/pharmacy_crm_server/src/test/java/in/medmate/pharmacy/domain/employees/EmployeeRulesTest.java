@@ -346,6 +346,36 @@ class EmployeeRulesTest {
         .hasMessage(message);
   }
 
+  @Test
+  void csvQuotesEmployeeRows() {
+    assertThat(EmployeeRules.csv(List.of())).startsWith("Code,Name,Position");
+    assertThat(
+            EmployeeRules.csv(
+                List.of(
+                    new EmployeeRules.EmployeeCsvRow(
+                        "EMP-1",
+                        "Ada \"Boss\"",
+                        "Pharmacist",
+                        "Front",
+                        "Full-time",
+                        "active",
+                        "9876543210",
+                        "",
+                        "",
+                        "",
+                        25000,
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        ""))))
+        .contains("\"Ada \"\"Boss\"\"\"");
+  }
+
   private static void assertBrokenSignature(byte[] valid, int index) {
     if (valid.length <= index) {
       assertFile(new Upload("a", valid), null, null, EmployeeRules.FILE_TYPE);

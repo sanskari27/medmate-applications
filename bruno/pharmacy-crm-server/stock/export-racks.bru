@@ -1,0 +1,28 @@
+meta {
+  name: Export racks
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/racks/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  racks:export. Batch-level audit CSV. Optional q matches medicine or rack code.
+}

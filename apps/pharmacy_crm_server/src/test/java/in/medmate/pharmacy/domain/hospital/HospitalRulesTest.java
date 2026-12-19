@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -127,5 +128,16 @@ class HospitalRulesTest {
 
   private static BigDecimal money(String value) {
     return new BigDecimal(value);
+  }
+
+  @Test
+  void csvQuotesHospitalRows() {
+    assertThat(HospitalRules.csv(List.of())).isEqualTo("name,phone,contactName,outstanding\n");
+    assertThat(
+            HospitalRules.csv(
+                List.of(
+                    new HospitalRules.HospitalCsvRow("City \"Care\"", "9886012345", "Ada", "10.00"),
+                    new HospitalRules.HospitalCsvRow(null, null, null, null))))
+        .contains("\"City \"\"Care\"\"\"");
   }
 }

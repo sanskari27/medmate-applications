@@ -6,6 +6,8 @@ import type { Session } from "@/libs/types";
 import { writeSession } from "@/services/storage";
 import { createAppStore } from "@/store";
 import { HospitalsPage } from "./HospitalsPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -91,6 +93,12 @@ function renderPage(permissions: string[] | null) {
       const method = input instanceof Request ? input.method : (init?.method ?? "GET");
       if (mode === "hang") return new Promise(() => undefined);
       if (mode === "error") return json({ detail: "Hospitals down" }, 500);
+      if (url.includes("/export")) {
+        return new Response("name\nCity Hospital\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (url.includes("/repayments") && method === "POST") {
         if (repayFails) return json({ detail: "Too much" }, 400);
         return json({ repayment: { code: "HR-001", outstanding: "0.00" } }, 201);
@@ -110,7 +118,16 @@ function renderPage(permissions: string[] | null) {
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter>
-        <HospitalsPage />
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <HospitalsPage />
+        </PageChromeProvider>
         <Where />
       </MemoryRouter>
     </Provider>,
@@ -140,6 +157,11 @@ describe("HospitalsPage", () => {
   it("adds a hospital, settles the ledger, and edits the account", async () => {
     renderPage(["hospitals:read", "hospitals:create", "hospitals:update"]);
     expect(await screen.findByRole("button", { name: "Credit for City Hospital" })).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:hospitals");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "nobody" } });
     expect(await screen.findByText("No hospitals match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search hospitals"), { target: { value: "" } });

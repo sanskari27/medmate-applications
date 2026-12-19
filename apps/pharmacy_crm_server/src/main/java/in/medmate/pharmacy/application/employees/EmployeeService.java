@@ -126,6 +126,67 @@ public class EmployeeService {
     return new EmployeeList(workplace, people);
   }
 
+  public String export(String q, String position, String status) {
+    Principal actor = require(EmployeeRules.READ, EmployeeRules.CANNOT_READ);
+    UUID pharmacyId = actor.pharmacyId();
+    String needle = q == null ? "" : q.trim().toLowerCase();
+    String chosenPosition = position == null || position.isBlank() ? "all" : position;
+    String chosenStatus = status == null || status.isBlank() ? "all" : status;
+    List<Employee> rows = new ArrayList<>(employees.findByPharmacyId(pharmacyId));
+    rows.sort(Comparator.comparingInt(row -> EmployeeRules.sequence(row.getCode())));
+    List<EmployeeRules.EmployeeCsvRow> csv = new ArrayList<>();
+    for (Employee row : rows) {
+      if (!"all".equals(chosenPosition) && !chosenPosition.equals(row.getPosition())) {
+        continue;
+      }
+      if (!"all".equals(chosenStatus) && !chosenStatus.equals(row.getStatus())) {
+        continue;
+      }
+      String haystack =
+          (row.getCode()
+                  + " "
+                  + row.getName()
+                  + " "
+                  + row.getPosition()
+                  + " "
+                  + row.getPhone()
+                  + " "
+                  + (row.getDepartment() == null ? "" : row.getDepartment()))
+              .toLowerCase();
+      if (!needle.isEmpty() && !haystack.contains(needle)) {
+        continue;
+      }
+      String emergency =
+          row.getEmergencyName() == null
+              ? ""
+              : row.getEmergencyName()
+                  + (row.getEmergencyPhone() == null ? "" : " " + row.getEmergencyPhone());
+      csv.add(
+          new EmployeeRules.EmployeeCsvRow(
+              row.getCode(),
+              row.getName(),
+              row.getPosition(),
+              row.getDepartment(),
+              row.getEmployment(),
+              row.getStatus(),
+              row.getPhone(),
+              row.getEmail(),
+              day(row.getDob()),
+              day(row.getJoinedOn()),
+              row.getSalary(),
+              row.getPan(),
+              row.getAadhaar(),
+              row.getBankName(),
+              row.getAccountName(),
+              row.getAccountNumber(),
+              row.getIfsc(),
+              row.getUpi(),
+              emergency,
+              row.getAddress()));
+    }
+    return EmployeeRules.csv(csv);
+  }
+
   public EmployeeBody get(String code) {
     Principal actor = require(EmployeeRules.READ, EmployeeRules.CANNOT_READ);
     return one(actor, find(actor.pharmacyId(), code));

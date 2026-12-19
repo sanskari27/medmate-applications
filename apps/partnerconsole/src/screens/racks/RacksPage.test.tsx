@@ -6,6 +6,8 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { RacksPage } from "./RacksPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -64,6 +66,12 @@ function renderPage(permissions: string[] = ["racks:read"]) {
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/export")) {
+        return new Response("Rack,Medicine\nA1,Crocin Advance\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       const body = url.includes("/pharmacy/inventory")
         ? { total: racks.products.length, products: racks.products }
         : {
@@ -83,7 +91,16 @@ function renderPage(permissions: string[] = ["racks:read"]) {
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter>
-        <RacksPage />
+        <PageChromeProvider>
+          <Header
+            title="Racks"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <RacksPage />
+        </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -106,7 +123,7 @@ describe("RacksPage", () => {
     expect(screen.getByRole("button", { name: /Assign locations/ })).toBeTruthy();
     expect(screen.getByText("B2")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Add rack/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Audit Excel/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     expect(screen.getByRole("button", { name: /Print rack labels/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Crocin Advance/ }));
     expect(screen.getByRole("dialog", { name: "Crocin Advance" })).toBeTruthy();
@@ -136,7 +153,16 @@ describe("RacksPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <RacksPage />
+          <PageChromeProvider>
+            <Header
+              title="Racks"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <RacksPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
@@ -187,13 +213,28 @@ describe("RacksPage", () => {
         if (url.includes("/pharmacy/racks") && method === "POST") {
           return failCreate ? body("rack nope") : ok(racks);
         }
+        if (url.includes("/export")) {
+          return new Response("Rack,Medicine\nA1,Crocin Advance\n", {
+            status: 200,
+            headers: { "content-type": "text/csv" },
+          });
+        }
         return ok(racks);
       }),
     );
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <RacksPage />
+          <PageChromeProvider>
+            <Header
+              title="Racks"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <RacksPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
@@ -202,8 +243,8 @@ describe("RacksPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /Rack map/ }));
     fireEvent.change(screen.getByLabelText("Search racks"), { target: { value: "crocin" } });
     fireEvent.change(screen.getByLabelText("Search racks"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /Audit Excel/ }));
-    expect(click).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:audit");
 
     const code = screen.getByLabelText("Rack code");
@@ -252,7 +293,7 @@ describe("RacksPage", () => {
     click.mockRestore();
   });
 
-  it("uses the plural banner and disables export when nothing is stocked", async () => {
+  it("uses the plural banner when nothing is stocked", async () => {
     writeSession({
       ...session,
       account: { ...session.account, permissions: ["racks:read", "racks:export", "racks:create"] },
@@ -277,20 +318,26 @@ describe("RacksPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <RacksPage />
+          <PageChromeProvider>
+            <Header
+              title="Racks"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <RacksPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
     expect(await screen.findByText("2 medicines have no rack location yet")).toBeTruthy();
     expect(
-      (screen.getByRole("button", { name: /Audit Excel/ }) as HTMLButtonElement).disabled,
-    ).toBe(false);
-    expect(
       (screen.getByRole("button", { name: /Print rack labels/ }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 
-  it("disables the audit export when the catalog is empty", async () => {
+  it("shows an empty catalog", async () => {
     writeSession({
       ...session,
       account: { ...session.account, permissions: ["racks:read", "racks:export"] },
@@ -308,13 +355,19 @@ describe("RacksPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <RacksPage />
+          <PageChromeProvider>
+            <Header
+              title="Racks"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <RacksPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
     expect(await screen.findByText("No racks yet — create one above.")).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: /Audit Excel/ }) as HTMLButtonElement).disabled,
-    ).toBe(true);
   });
 });

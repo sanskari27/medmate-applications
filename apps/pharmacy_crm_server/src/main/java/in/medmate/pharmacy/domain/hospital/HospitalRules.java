@@ -141,4 +141,25 @@ public final class HospitalRules {
     }
     return parsed.setScale(2, RoundingMode.UNNECESSARY);
   }
+
+  public record HospitalCsvRow(String name, String phone, String contactName, String outstanding) {}
+
+  public static String csv(List<HospitalCsvRow> rows) {
+    StringBuilder out = new StringBuilder("name,phone,contactName,outstanding\n");
+    for (HospitalCsvRow row : rows) {
+      out.append(cell(row.name()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.contactName()))
+          .append(',')
+          .append(cell(row.outstanding()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }

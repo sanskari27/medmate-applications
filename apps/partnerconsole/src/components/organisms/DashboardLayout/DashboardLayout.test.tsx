@@ -47,6 +47,7 @@ describe("DashboardLayout", () => {
     expect(screen.getByText("Child")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
     expect(screen.getByText("Today")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Close menu" }));
     fireEvent.click(screen.getByRole("link", { name: /Home/ }));

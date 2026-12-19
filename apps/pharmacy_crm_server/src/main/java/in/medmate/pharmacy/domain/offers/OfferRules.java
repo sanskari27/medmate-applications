@@ -2,6 +2,7 @@ package in.medmate.pharmacy.domain.offers;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -216,5 +217,39 @@ public final class OfferRules {
       return active;
     }
     throw new Invalid(STATUS);
+  }
+
+  public record OfferCsvRow(
+      String title,
+      String code,
+      String type,
+      String value,
+      String scope,
+      String target,
+      boolean active) {}
+
+  public static String csv(List<OfferCsvRow> rows) {
+    StringBuilder out = new StringBuilder("title,code,type,value,scope,target,status\n");
+    for (OfferCsvRow row : rows) {
+      out.append(cell(row.title()))
+          .append(',')
+          .append(cell(row.code()))
+          .append(',')
+          .append(cell(row.type()))
+          .append(',')
+          .append(cell(row.value()))
+          .append(',')
+          .append(cell(row.scope()))
+          .append(',')
+          .append(cell(row.target()))
+          .append(',')
+          .append(cell(row.active() ? "active" : "paused"))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
   }
 }

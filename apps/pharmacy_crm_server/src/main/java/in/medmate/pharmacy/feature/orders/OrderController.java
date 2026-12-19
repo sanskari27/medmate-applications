@@ -105,6 +105,13 @@ public class OrderController {
     return ResponseEntity.ok(ApiResponse.ok(pharmacy.list()));
   }
 
+  @GetMapping(value = "/api/v1/pharmacy/online-orders/export", produces = "text/csv")
+  public ResponseEntity<String> pharmacyOrdersExport() {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(pharmacy.export());
+  }
+
   @GetMapping("/api/v1/pharmacy/online-orders/{orderId}")
   public ResponseEntity<ApiResponse<OrderView>> pharmacyOrder(@PathVariable UUID orderId) {
     return ResponseEntity.ok(ApiResponse.ok(pharmacy.get(orderId)));

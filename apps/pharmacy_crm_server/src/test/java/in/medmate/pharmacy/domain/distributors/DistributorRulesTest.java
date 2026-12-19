@@ -554,4 +554,28 @@ class DistributorRulesTest {
     constructor.setAccessible(true);
     constructor.newInstance();
   }
+
+  @Test
+  void csvQuotesDistributorRows() {
+    assertThat(DistributorRules.csv(List.of()))
+        .startsWith(
+            "name,contactPerson,phone,gstin,drugLicenceNumber,paymentTerms,outstanding,status\n");
+    assertThat(
+            DistributorRules.csv(
+                List.of(
+                    new DistributorRules.DistributorCsvRow(
+                        "North \"Wind\"",
+                        "Ada",
+                        "9000000000",
+                        "29ABCDE1234F1Z5",
+                        "DL1",
+                        "cash",
+                        100,
+                        true),
+                    new DistributorRules.DistributorCsvRow(
+                        "South", null, null, null, null, null, 0, false))))
+        .contains("\"North \"\"Wind\"\"\"")
+        .contains("active")
+        .contains("inactive");
+  }
 }

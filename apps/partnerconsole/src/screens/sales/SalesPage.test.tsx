@@ -9,6 +9,8 @@ import { kolkataDay } from "@/libs/utils/dateUtils";
 import { filterSales, type SaleRow } from "@/libs/utils/salesUtils/model";
 import { canOpenSales } from ".";
 import { SalesPage } from "./SalesPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -224,6 +226,12 @@ function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital
       }
       if (url.includes("/pharmacy/bills/SRT-001")) return json(saleReturn);
       if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
+      if (url.includes("/pharmacy/bills/export")) {
+        return new Response("channel,number\ncounter,INV-0001\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (url.includes("/pharmacy/bills")) return json(billsFor(url));
       if (url.includes("/pharmacy/invoice-settings")) return json(settings);
       return json({ detail: "Not found" }, 404);
@@ -393,8 +401,49 @@ describe("SalesPage", () => {
   });
 
   it("locks the register to hospital sales", async () => {
-    renderPage(["sales:read"], "/", "hospital");
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:hospital-sales");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["sales:read"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        requested.push(url);
+        if (url.includes("/pharmacy/bills/export")) {
+          return new Response("channel,number\nhospital,INV-H\n", {
+            status: 200,
+            headers: { "content-type": "text/csv" },
+          });
+        }
+        if (url.includes("/pharmacy/bills")) return json(billsFor(url));
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/"]}>
+          <PageChromeProvider>
+            <Header
+              title="Export"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <SalesPage lockedChannel="hospital" />
+          </PageChromeProvider>
+        </MemoryRouter>
+      </Provider>,
+    );
     expect(await screen.findByRole("button", { name: "INV-H" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() =>
+      expect(requested.some((url) => url.includes("/pharmacy/bills/export"))).toBe(true),
+    );
     expect(screen.getAllByText("Hospital").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Sale channel")).toBeNull();
     expect(screen.queryByText(/Sales this month/)).toBeNull();
@@ -497,5 +546,92 @@ describe("SalesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByRole("button", { name: "INV-0002" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("exports the current sales filters from the header", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:sales");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["sales:read"] },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        requested.push(url);
+        if (url.includes("/pharmacy/bills/export")) {
+          return new Response("channel,number\ncounter,INV-0001\n", {
+            status: 200,
+            headers: { "content-type": "text/csv" },
+          });
+        }
+        if (url.includes("/pharmacy/bills")) return json(billsFor(url));
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const day = kolkataDay();
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter
+          initialEntries={[
+            `/sales?q=Ada&from=${day}&to=${day}&channel=counter&tender=cash&paid=paid`,
+          ]}
+        >
+          <PageChromeProvider>
+            <Header
+              title="Sales"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <SalesPage />
+          </PageChromeProvider>
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() =>
+      expect(
+        requested.some(
+          (url) =>
+            url.includes("/pharmacy/bills/export") &&
+            url.includes("q=Ada") &&
+            url.includes(`from=${day}`) &&
+            url.includes("channel=counter") &&
+            url.includes("tender=cash") &&
+            url.includes("paid=paid"),
+        ),
+      ).toBe(true),
+    );
+    cleanup();
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={[`/sales?from=${day}&to=${day}`]}>
+          <PageChromeProvider>
+            <Header
+              title="Sales"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <SalesPage />
+          </PageChromeProvider>
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() =>
+      expect(
+        requested.some(
+          (url) => url.includes("/pharmacy/bills/export") && !url.includes("channel="),
+        ),
+      ).toBe(true),
+    );
   });
 });

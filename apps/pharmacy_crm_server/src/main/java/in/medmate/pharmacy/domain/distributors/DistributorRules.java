@@ -493,4 +493,43 @@ public final class DistributorRules {
     }
     return (int) total;
   }
+
+  public record DistributorCsvRow(
+      String name,
+      String contactPerson,
+      String phone,
+      String gstin,
+      String drugLicenceNumber,
+      String paymentTerms,
+      int outstandingRupees,
+      boolean active) {}
+
+  public static String csv(List<DistributorCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder(
+            "name,contactPerson,phone,gstin,drugLicenceNumber,paymentTerms,outstanding,status\n");
+    for (DistributorCsvRow row : rows) {
+      out.append(cell(row.name()))
+          .append(',')
+          .append(cell(row.contactPerson()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.gstin()))
+          .append(',')
+          .append(cell(row.drugLicenceNumber()))
+          .append(',')
+          .append(cell(row.paymentTerms()))
+          .append(',')
+          .append(row.outstandingRupees())
+          .append(',')
+          .append(cell(row.active() ? "active" : "inactive"))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }

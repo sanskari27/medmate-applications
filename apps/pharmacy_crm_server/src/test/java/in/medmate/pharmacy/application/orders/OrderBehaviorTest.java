@@ -302,6 +302,9 @@ class OrderBehaviorTest {
     verify(book).move(waiting, OrderRules.CONFIRMATION_PENDING, null);
     when(orders.findById(orderId)).thenReturn(Optional.of(waiting));
     customers.get(orderId);
+    when(orders.findById(orderId)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> customers.get(orderId)).isInstanceOf(ApiException.class);
+    when(orders.findById(orderId)).thenReturn(Optional.of(waiting));
     when(orders.lock(orderId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> customers.cancel(orderId)).isInstanceOf(ApiException.class);
     when(orders.findById(orderId)).thenReturn(Optional.empty());
@@ -484,6 +487,7 @@ class OrderBehaviorTest {
         .isInstanceOf(ApiException.class);
     when(orders.lock(orderId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> trips.claim(orderId)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> trips.onTheWay(orderId)).isInstanceOf(ApiException.class);
     when(orders.lock(orderId)).thenReturn(Optional.of(assigning));
     when(orders.findById(orderId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> trips.get(orderId)).isInstanceOf(ApiException.class);

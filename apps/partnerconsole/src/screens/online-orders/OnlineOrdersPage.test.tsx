@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
@@ -8,6 +8,8 @@ import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import type { OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 import { OnlineOrdersPage } from "./OnlineOrdersPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -85,18 +87,33 @@ function renderPage(body: unknown, status = 200) {
   writeSession(session);
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify(payload), {
-          status,
-          headers: { "content-type": "application/json" },
-        }),
-    ),
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.includes("/export")) {
+        return new Response("id\n1\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
+      return new Response(JSON.stringify(payload), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+    }),
   );
   render(
     <Provider store={createAppStore()}>
       <MemoryRouter>
-        <OnlineOrdersPage />
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <OnlineOrdersPage />
+        </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -123,6 +140,11 @@ describe("OnlineOrdersPage", () => {
       }),
     ]);
     expect(await screen.findByText("Ada")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:orders");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(screen.getByText("+91 99999 99999")).toBeTruthy();
     expect(screen.getByText("Bea")).toBeTruthy();
     expect(screen.getByText("Unknown customer")).toBeTruthy();

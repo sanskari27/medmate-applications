@@ -113,6 +113,105 @@ class EmployeeFlowIT {
             .andReturn()
             .getResponse()
             .getContentAsString();
+    String employeeCsv =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(employeeCsv).contains("EMP-001");
+    jdbc.update(
+        "update employee set department = null, emergency_name = 'Bea', emergency_phone = null where code = 'EMP-001'");
+    mvc.perform(
+            multipart("/pharmacy/employees")
+                .param("name", "Kiran Shah")
+                .param("phone", "9886012347")
+                .param("position", "Cashier")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.employee.id").value("EMP-002"));
+    mvc.perform(
+            patch("/pharmacy/employees/EMP-002")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"inactive\"}"))
+        .andExpect(status().isOk());
+    String filteredEmployees =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("q", "Anjali")
+                    .param("position", "Pharmacist")
+                    .param("status", "active")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(filteredEmployees).contains("EMP-001").contains("Bea").doesNotContain("EMP-002");
+    String activeEmployees =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("status", "active")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(activeEmployees).contains("EMP-001").doesNotContain("EMP-002");
+    String missedEmployees =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("q", "zzz")
+                    .param("position", "Cashier")
+                    .param("status", "inactive")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(missedEmployees).doesNotContain("EMP-002");
+    String blankFilters =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("position", "")
+                    .param("status", "")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(blankFilters).contains("EMP-001").contains("EMP-002");
+    jdbc.update("update employee set emergency_phone = '9886012399' where code = 'EMP-001'");
+    String emergencyCsv =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("q", "Anjali")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(emergencyCsv).contains("Bea 9886012399");
+    String nightCsv =
+        mvc.perform(
+                get("/pharmacy/employees/export")
+                    .param("q", "Night")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(nightCsv).doesNotContain("EMP-001");
+    jdbc.update("update employee set department = 'Night counter' where code = 'EMP-001'");
     assertThat(list).doesNotContain("ABCDE1234F");
     assertThat(list).doesNotContain("234567890123");
     assertThat(list).doesNotContain("0011223344");

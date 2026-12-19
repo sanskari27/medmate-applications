@@ -178,6 +178,31 @@ class OrderFlowIT {
                   accountId))
           .isZero();
 
+      String orderCsv =
+          mvc.perform(
+                  get("/api/v1/pharmacy/online-orders/export")
+                      .header(HttpHeaders.AUTHORIZATION, bearer(pharmacy.token()))
+                      .accept(MediaType.parseMediaType("text/csv")))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(orderCsv)
+          .startsWith("id,customer,phone,delivery,payment,items,payable,status,placed\n");
+      assertThat(orderCsv).contains(orderId);
+      jdbc.update(
+          "update customer_order set address_id = null where id = ?", UUID.fromString(orderId));
+      String bareOrderCsv =
+          mvc.perform(
+                  get("/api/v1/pharmacy/online-orders/export")
+                      .header(HttpHeaders.AUTHORIZATION, bearer(pharmacy.token()))
+                      .accept(MediaType.parseMediaType("text/csv")))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+      assertThat(bareOrderCsv).contains(orderId).doesNotContain("Asha");
+
       mvc.perform(
               post("/api/v1/pharmacy/online-orders/" + orderId + "/decision")
                   .header(HttpHeaders.AUTHORIZATION, bearer(pharmacy.token()))

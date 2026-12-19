@@ -7,6 +7,8 @@ import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import type { ExpenseList } from "@/libs/utils/expensesUtils/model";
 import { ExpensesPage } from "./ExpensesPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -95,7 +97,16 @@ function renderPage(permissions: string[], body: ExpenseList = empty) {
   render(
     <Provider store={createAppStore()}>
       <MemoryRouter>
-        <ExpensesPage />
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <ExpensesPage />
+        </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -126,7 +137,7 @@ describe("ExpensesPage", () => {
     expect(await screen.findByText("EXP-1001")).toBeTruthy();
     expect(screen.getAllByText("₹118.00").length).toBeGreaterThan(0);
     expect(screen.getByText("Total · 1 expenses")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Excel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() =>
       expect(
         requested.some(
@@ -186,12 +197,23 @@ describe("ExpensesPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <ExpensesPage />
+          <PageChromeProvider>
+            <Header
+              title="Export"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <ExpensesPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
     expect(await screen.findByText("EXP-1001")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Excel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect((await screen.findAllByText("Nope")).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
     expect((await screen.findAllByText("Nope")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Create expense" }));
     fireEvent.change(screen.getByLabelText("Paid to (party)"), { target: { value: "Landlord" } });
@@ -212,7 +234,16 @@ describe("ExpensesPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <ExpensesPage />
+          <PageChromeProvider>
+            <Header
+              title="Export"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <ExpensesPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );
@@ -233,7 +264,16 @@ describe("ExpensesPage", () => {
     render(
       <Provider store={createAppStore()}>
         <MemoryRouter>
-          <ExpensesPage />
+          <PageChromeProvider>
+            <Header
+              title="Export"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <ExpensesPage />
+          </PageChromeProvider>
         </MemoryRouter>
       </Provider>,
     );

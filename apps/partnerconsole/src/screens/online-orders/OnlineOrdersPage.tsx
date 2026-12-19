@@ -15,6 +15,8 @@ import {
 } from "@/libs/utils/onlineOrdersUtils/model";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   loadOnlineOrders,
@@ -56,6 +58,9 @@ export function OnlineOrdersPage() {
     return () => window.clearInterval(timer);
   }, [dispatch]);
   const orders = useAppSelector(selectOnlineOrderRows);
+  usePageExport({
+    run: () => saveServerCsv("online-orders.csv", "/api/v1/pharmacy/online-orders/export"),
+  });
 
   if (list.isLoading && !list.data) {
     return <Text className="text-sm text-muted">Loading online orders</Text>;

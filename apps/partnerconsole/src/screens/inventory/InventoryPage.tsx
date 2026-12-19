@@ -23,8 +23,10 @@ import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAuthState } from "@/store/slices/auth";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import {
-  findInventory,
   loadInventory,
   saveSellLoose,
   selectInventory,
@@ -39,7 +41,6 @@ import {
   expiryTone,
   inr,
   inventoryAccess,
-  inventoryCsv,
   isExpiring,
   isLow,
   isOut,
@@ -84,7 +85,6 @@ export function InventoryPage() {
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectInventory));
   const looseState = asyncView(useAppSelector(selectInventoryLoose));
-  const [exporting, setExporting] = useState(false);
   useEffect(() => {
     void dispatch(
       loadInventory({
@@ -117,32 +117,20 @@ export function InventoryPage() {
   const expiringValue = summary
     ? money(summary.expiringCost)
     : products.reduce((sum, product) => sum + expiringCost(product), 0);
-
-  async function exportFiltered() {
-    const collected: InventoryProduct[] = [];
-    let pageNo = 1;
-    let total = Number.POSITIVE_INFINITY;
-    setExporting(true);
-    try {
-      while (collected.length < total) {
-        const page = await dispatch(
-          findInventory({
-            page: pageNo,
-            size: 100,
-            q: needle || undefined,
-            filter: filter === "all" ? undefined : filter,
-          }),
-        ).unwrap();
-        collected.push(...page.products);
-        total = page.total ?? collected.length;
-        if (page.products.length === 0) break;
-        pageNo += 1;
-      }
-      download(inventoryCsv(collected));
-    } finally {
-      setExporting(false);
-    }
-  }
+  usePageExport(
+    access.export
+      ? {
+          run: () =>
+            saveServerCsv(
+              "inventory.csv",
+              withQuery("/pharmacy/inventory/export", {
+                q: needle || undefined,
+                filter: filter === "all" ? undefined : filter,
+              }),
+            ),
+        }
+      : null,
+  );
 
   if (list.isLoading && !list.data && productCache.current.length === 0) {
     return <Text className="text-sm text-muted">Loading inventory</Text>;
@@ -162,16 +150,6 @@ export function InventoryPage() {
       ) : null}
       <Box className="mb-4 flex items-center justify-end gap-2">
         <Box className="flex gap-2">
-          {access.export ? (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={exporting}
-              onClick={() => void exportFiltered()}
-            >
-              Export
-            </Button>
-          ) : null}
           {access.purchase ? (
             <Button type="button" onClick={() => navigate("/purchases?new=1")}>
               Purchase
@@ -370,16 +348,6 @@ function ExpiryPill({ expiry }: { expiry: string }) {
       {expiryLabel(expiry)}
     </span>
   );
-}
-
-function download(csv: string) {
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "inventory.csv";
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 function Stat({

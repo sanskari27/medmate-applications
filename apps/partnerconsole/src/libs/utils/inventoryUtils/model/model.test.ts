@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   canSellLoose,
-  inventoryCsv,
   isLow,
   isOut,
   hsnProblem,
@@ -78,12 +77,6 @@ describe("inventory stock rules", () => {
       "Online price cannot be higher than online MRP. Enter MRP or less.",
     );
     expect(onlinePriceProblem("", "10")).toBe("Enter a valid online MRP in rupees.");
-    const row = inventoryCsv([
-      product([{ batchNo: "B", expiry: "2027-03", qty: 1, rate: "10.00", mrp: "18.00" }], 20),
-    ]);
-    expect(row.split("\n")[0]).toBe(
-      "Product,Type,Batches,Expiry,Stock,MRP,Online MRP,Online price,Value",
-    );
   });
 
   it("allows sell loose only when the catalog pack size is set", () => {

@@ -11,6 +11,7 @@ import in.medmate.pharmacy.application.stock.StockService.RackPage;
 import in.medmate.pharmacy.application.stock.StockService.Validation;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +45,18 @@ public class StockController {
         ApiResponse.ok(stock.listPurchases(page, size, q, from, to, productId, distributorId)));
   }
 
+  @GetMapping(value = "/pharmacy/purchases/export", produces = "text/csv")
+  public ResponseEntity<String> exportPurchases(
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String productId,
+      @RequestParam(required = false) String distributorId) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(stock.exportPurchases(q, from, to, productId, distributorId));
+  }
+
   @GetMapping("/pharmacy/purchases/{id}")
   public ResponseEntity<ApiResponse<PurchaseBody>> getPurchase(@PathVariable String id) {
     return ResponseEntity.ok(ApiResponse.ok(stock.getPurchase(id)));
@@ -70,6 +83,14 @@ public class StockController {
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String filter) {
     return ResponseEntity.ok(ApiResponse.ok(stock.listInventory(page, size, q, filter)));
+  }
+
+  @GetMapping(value = "/pharmacy/inventory/export", produces = "text/csv")
+  public ResponseEntity<String> exportInventory(
+      @RequestParam(required = false) String q, @RequestParam(required = false) String filter) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(stock.exportInventory(q, filter));
   }
 
   @GetMapping("/pharmacy/inventory/{productId}")
@@ -111,6 +132,13 @@ public class StockController {
   public ResponseEntity<ApiResponse<RackPage>> listRacks(
       @RequestParam(required = false) String page, @RequestParam(required = false) String size) {
     return ResponseEntity.ok(ApiResponse.ok(stock.listRacks(page, size)));
+  }
+
+  @GetMapping(value = "/pharmacy/racks/export", produces = "text/csv")
+  public ResponseEntity<String> exportRacks(@RequestParam(required = false) String q) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(stock.exportRacks(q));
   }
 
   @PostMapping("/pharmacy/racks")

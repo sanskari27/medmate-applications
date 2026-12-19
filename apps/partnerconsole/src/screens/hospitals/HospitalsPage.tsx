@@ -13,6 +13,9 @@ import {
 import { inr } from "@/libs/utils/moneyUtils";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import {
@@ -61,6 +64,13 @@ export function HospitalsPage() {
   useEffect(() => {
     void dispatch(loadHospitals(needle));
   }, [dispatch, needle]);
+  usePageExport({
+    run: () =>
+      saveServerCsv(
+        "hospitals.csv",
+        withQuery("/pharmacy/hospitals/export", { q: needle || undefined }),
+      ),
+  });
 
   return (
     <Stack gap={3}>

@@ -233,29 +233,6 @@ function moneyAmount(raw: string): number | null {
   return Number(text);
 }
 
-export function inventoryCsv(products: InventoryProduct[]): string {
-  const rows = ["Product,Type,Batches,Expiry,Stock,MRP,Online MRP,Online price,Value"];
-  for (const product of products) {
-    const visible = product.batches.filter(held);
-    rows.push(
-      [
-        product.name,
-        product.type ?? "",
-        String(visible.length),
-        nearestExpiry(product) ?? "",
-        String(units(product)),
-        visible[0]?.mrp ?? "",
-        product.onlineMrp ?? "",
-        product.onlinePrice ?? "",
-        cost(product).toFixed(2),
-      ]
-        .map((cell) => `"${cell.replaceAll('"', '""')}"`)
-        .join(","),
-    );
-  }
-  return rows.join("\n");
-}
-
 function held(batch: InventoryBatch): boolean {
   return batch.qty > 0 || (batch.looseQty ?? 0) > 0;
 }

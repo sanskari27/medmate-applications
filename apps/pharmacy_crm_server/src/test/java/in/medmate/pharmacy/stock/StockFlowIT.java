@@ -2,6 +2,7 @@ package in.medmate.pharmacy.stock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -102,6 +103,36 @@ class StockFlowIT {
         .andExpect(jsonPath("$.data.product.reorderLevel").value(20))
         .andExpect(jsonPath("$.data.product.sellLoose").value(false))
         .andExpect(jsonPath("$.data.product.batches[0].looseQty").value(0));
+    String inventoryCsv =
+        mvc.perform(
+                get("/pharmacy/inventory/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(inventoryCsv).contains("Para").contains("Product,Type,Batches");
+    String purchaseCsv =
+        mvc.perform(
+                get("/pharmacy/purchases/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(purchaseCsv).contains("PUR-001");
+    String rackCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(rackCsv).contains("Rack,2nd slot,Medicine");
 
     mvc.perform(
             post("/pharmacy/purchases")
@@ -135,6 +166,235 @@ class StockFlowIT {
                 Long.class,
                 owner.pharmacyId()))
         .isEqualTo(1L);
+
+    mvc.perform(
+            post("/pharmacy/purchases/PUR-001/returns")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}"))
+        .andExpect(status().isCreated());
+    String returnedCsv =
+        mvc.perform(
+                get("/pharmacy/purchases/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(returnedCsv).contains("PUR-001").contains("return");
+    String missedPurchases =
+        mvc.perform(
+                get("/pharmacy/purchases/export")
+                    .param("q", "zzz")
+                    .param("from", "2000-01-01")
+                    .param("to", "2000-01-01")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(missedPurchases).doesNotContain("PUR-001");
+    String datedPurchases =
+        mvc.perform(
+                get("/pharmacy/purchases/export")
+                    .param("from", "2000-01-01")
+                    .param("to", "2000-01-01")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(datedPurchases).doesNotContain("PUR-001");
+
+    String otherId = "stk" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    mvc.perform(
+            post("/api/v1/catalog/drugs")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(drug(otherId).replace("Para", "Crocin")))
+        .andExpect(status().isCreated());
+    jdbc.update(
+        """
+        insert into inventory_product (
+            id, pharmacy_id, product_id, name, reorder_level, prescription_required,
+            loosely_sellable, sell_loose)
+        values (?, ?, ?, 'Crocin', 0, false, false, false)
+        """,
+        UUID.randomUUID(),
+        owner.pharmacyId(),
+        otherId);
+    mvc.perform(
+            post("/pharmacy/purchases")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    purchase(productId, today.toString(), expiry, "10.50", 1, 0, 0)
+                        .replace("INV-10.50", "INV-B2")
+                        .replace("\"batchNo\":\"B1\"", "\"batchNo\":\"B2\"")
+                        .replace(
+                            "\"expiry\":\"" + expiry + "\"",
+                            "\"expiry\":\""
+                                + YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1)
+                                + "\"")))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/racks")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rack\":\"A1\"}"))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            patch("/pharmacy/inventory/" + productId + "/location")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rack\":\"A1\",\"rackAlt\":\"B2\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(
+            get("/pharmacy/inventory/export")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isOk());
+    String outInventory =
+        mvc.perform(
+                get("/pharmacy/inventory/export")
+                    .param("filter", "out")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(outInventory).contains("Crocin").doesNotContain("Para");
+    String filteredInventory =
+        mvc.perform(
+                get("/pharmacy/inventory/export")
+                    .param("q", productId)
+                    .param("filter", "all")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(filteredInventory).contains("Para").doesNotContain("Crocin");
+    jdbc.update(
+        "update inventory_product set name = ? where pharmacy_id = ? and product_id = ?",
+        "Crocin " + productId,
+        owner.pharmacyId(),
+        otherId);
+    String exactInventory =
+        mvc.perform(
+                get("/pharmacy/inventory/export")
+                    .param("q", productId)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(exactInventory).contains("Para").contains("Crocin " + productId);
+    String missedInventory =
+        mvc.perform(
+                get("/pharmacy/inventory/export")
+                    .param("q", "zzz")
+                    .param("filter", "out")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(missedInventory).doesNotContain("Para");
+    jdbc.update(
+        "update inventory_batch set qty = 0, paid_qty = 0 where pharmacy_id = ? and product_id = ? and batch_no = 'B1'",
+        owner.pharmacyId(),
+        productId);
+    mvc.perform(
+            get("/pharmacy/inventory/export")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isOk());
+    String rackHitCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .param("q", "A1")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(rackHitCsv).contains("Para").contains("A1");
+    String rackNameCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .param("q", "para")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(rackNameCsv).contains("Para");
+    String rackAltCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .param("q", "b2")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(rackAltCsv).contains("Para").contains("B2");
+    String rackMissCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .param("q", "zzz")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(rackMissCsv).doesNotContain("Para");
+    jdbc.update(
+        "update inventory_batch set expiry = ? where pharmacy_id = ? and product_id = ? and batch_no = 'B1'",
+        YearMonth.now(ZoneId.of("Asia/Kolkata")).minusYears(1).toString(),
+        owner.pharmacyId(),
+        productId);
+    jdbc.update(
+        "update inventory_batch set expiry = ? where pharmacy_id = ? and product_id = ? and batch_no = 'B2'",
+        YearMonth.now(ZoneId.of("Asia/Kolkata")).plusMonths(6).toString(),
+        owner.pharmacyId(),
+        productId);
+    String agedRackCsv =
+        mvc.perform(
+                get("/pharmacy/racks/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(agedRackCsv).contains("Expired").contains("OK").contains("UNASSIGNED");
+    jdbc.update(
+        "update inventory_batch set expiry = '2027' where pharmacy_id = ? and product_id = ? and batch_no = 'B1'",
+        owner.pharmacyId(),
+        productId);
+    jdbc.update(
+        "update inventory_batch set expiry = 'aa-bb' where pharmacy_id = ? and product_id = ? and batch_no = 'B2'",
+        owner.pharmacyId(),
+        productId);
+    mvc.perform(
+            get("/pharmacy/racks/export")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -189,6 +449,15 @@ class StockFlowIT {
                         + "\",\"batchNo\":\"B1\",\"qty\":1,\"looseQty\":1}]}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("This batch is not sold loose"));
+    jdbc.update(
+        "update inventory_batch set qty = 0, paid_qty = 0, loose_qty = 1 where pharmacy_id = ? and product_id = ?",
+        owner.pharmacyId(),
+        productId);
+    mvc.perform(
+            get("/pharmacy/inventory/export")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .accept(MediaType.parseMediaType("text/csv")))
+        .andExpect(status().isOk());
   }
 
   private int batchQty(SignedIn owner, String productId) {

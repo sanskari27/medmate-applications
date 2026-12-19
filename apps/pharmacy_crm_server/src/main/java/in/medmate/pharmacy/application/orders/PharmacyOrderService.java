@@ -87,6 +87,32 @@ public class PharmacyOrderService {
     return views.desk(orders.forPharmacy(pharmacyId, OrderRules.CONFIRMATION_PENDING), false);
   }
 
+  @Transactional
+  public String export() {
+    OrderList listed = list();
+    List<OrderRules.OrderCsvRow> rows = new ArrayList<>();
+    for (OrderView order : listed.orders()) {
+      int items = 0;
+      for (var line : order.lines()) {
+        items += line.qty();
+      }
+      String customer = order.address() == null ? "" : order.address().receiverName();
+      String phone = order.address() == null ? "" : order.address().receiverPhone();
+      rows.add(
+          new OrderRules.OrderCsvRow(
+              order.id().toString(),
+              customer,
+              phone,
+              order.deliveryType(),
+              order.paymentMethod(),
+              items,
+              order.payable(),
+              order.status(),
+              order.createdAt().toString()));
+    }
+    return OrderRules.csv(rows);
+  }
+
   @Transactional(readOnly = true)
   public OrderView get(UUID orderId) {
     UUID pharmacyId = pharmacy("online-orders:read");

@@ -19,7 +19,9 @@ import { displayPhone } from "@/libs/utils/phoneUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
-import { usePageChrome } from "@/components/organisms/PageChrome/PageChromeContext";
+import { usePageChrome, usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
@@ -107,6 +109,24 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   usePageChrome(
     saleReturn ? `Return ${saleReturn.number}` : sale ? `Invoice ${sale.number}` : undefined,
     saleReturn || sale ? "Sale detail" : undefined,
+  );
+  usePageExport(
+    selectedId
+      ? null
+      : {
+          run: () =>
+            saveServerCsv(
+              lockedChannel ? "hospital-sales.csv" : "sales.csv",
+              withQuery("/pharmacy/bills/export", {
+                q: needle || undefined,
+                from: register.from,
+                to: register.to,
+                channel: channel || undefined,
+                tender: tender || undefined,
+                paid: paid || undefined,
+              }),
+            ),
+        },
   );
 
   function close() {

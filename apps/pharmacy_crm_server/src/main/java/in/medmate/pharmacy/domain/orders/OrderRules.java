@@ -751,4 +751,45 @@ public final class OrderRules {
       Instant from,
       Instant to,
       String sort) {}
+
+  public record OrderCsvRow(
+      String id,
+      String customer,
+      String phone,
+      String delivery,
+      String payment,
+      int items,
+      String payable,
+      String status,
+      String placed) {}
+
+  public static String csv(List<OrderCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder("id,customer,phone,delivery,payment,items,payable,status,placed\n");
+    for (OrderCsvRow row : rows) {
+      out.append(cell(row.id()))
+          .append(',')
+          .append(cell(row.customer()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.delivery()))
+          .append(',')
+          .append(cell(row.payment()))
+          .append(',')
+          .append(row.items())
+          .append(',')
+          .append(cell(row.payable()))
+          .append(',')
+          .append(cell(row.status()))
+          .append(',')
+          .append(cell(row.placed()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }

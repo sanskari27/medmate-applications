@@ -76,6 +76,17 @@ public class HospitalService {
     return new HospitalList(rows);
   }
 
+  @Transactional(readOnly = true)
+  public String export(String query) {
+    List<HospitalRules.HospitalCsvRow> rows = new ArrayList<>();
+    for (HospitalRow row : list(query).hospitals()) {
+      rows.add(
+          new HospitalRules.HospitalCsvRow(
+              row.name(), row.phone(), row.contactName(), row.outstanding()));
+    }
+    return HospitalRules.csv(rows);
+  }
+
   @Transactional
   public HospitalBody create(JsonNode body) {
     UUID pharmacyId = open(HospitalRules.CREATE, HospitalRules.CANNOT_CREATE).pharmacyId();

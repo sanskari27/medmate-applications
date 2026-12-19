@@ -26,11 +26,7 @@ import {
   payLabel,
   type ExpensePreset,
 } from "@/libs/utils/expensesUtils/model";
-import {
-  inventoryAccess,
-  inventoryCsv,
-  type InventoryProduct,
-} from "@/libs/utils/inventoryUtils/model";
+import { inventoryAccess, type InventoryProduct } from "@/libs/utils/inventoryUtils/model";
 import { offerAccess } from "@/libs/utils/offersUtils/model";
 import { blankOnlineDraft, onlineProblem } from "@/libs/utils/offersUtils/online";
 import {
@@ -298,12 +294,6 @@ describe("access and leftover branches", () => {
     expect(
       parsePurchaseCsv("product_id,batch_no,expiry,qty,free,rate,mrp,gst\nP").issues[0]?.message,
     ).toBeTruthy();
-    expect(
-      inventoryCsv([
-        { ...product, batches: [{ batchNo: "B", expiry: "2027-06", qty: 0, rate: "1", mrp: "" }] },
-      ]),
-    ).toContain("Crocin");
-
     const application: ProfileApplication = {
       name: "Care",
       tagline: "Hi",

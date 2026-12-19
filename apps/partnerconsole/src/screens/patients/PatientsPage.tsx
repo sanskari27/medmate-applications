@@ -35,14 +35,16 @@ import {
   type PatientSort,
 } from "@/libs/utils/patientsUtils/model";
 import {
-  exportPatientsRequest,
   loadPatients,
   readPatientDetail,
   selectPatientDetail,
   selectPatientRows,
   selectPatients,
 } from "@/store/slices/patients";
-import { download, rupee, segmentLabel, visitDate } from "@/screens/patients/model/patientsView";
+import { rupee, segmentLabel, visitDate } from "@/screens/patients/model/patientsView";
+import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { withQuery } from "@/services/http";
+import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 
 export function PatientsPage() {
   const { session } = useAuthState();
@@ -72,6 +74,21 @@ export function PatientsPage() {
   }, [dispatch, phone]);
   const summary = list.data?.summary;
   const rows = useAppSelector(selectPatientRows);
+  usePageExport(
+    canUpdate
+      ? {
+          run: () =>
+            saveServerCsv(
+              "customers.csv",
+              withQuery("/pharmacy/patients/export", {
+                q: needle || undefined,
+                sort,
+                segment: segment !== "all" ? segment : undefined,
+              }),
+            ),
+        }
+      : null,
+  );
 
   function openHistory(row: PatientRow) {
     navigate(`/sales?q=${encodeURIComponent(row.phone)}`);
@@ -85,11 +102,6 @@ export function PatientsPage() {
   function openCredit(row: PatientRow) {
     setPhone(row.phone);
     setCreditOpen(true);
-  }
-
-  async function downloadExport() {
-    const csv = await dispatch(exportPatientsRequest({ q: needle, sort, segment })).unwrap();
-    download("customers.csv", csv, "text/csv");
   }
 
   return (
@@ -162,13 +174,6 @@ export function PatientsPage() {
             <option value="regular">Regular</option>
           </Select>
         </FilterField>
-        {canUpdate ? (
-          <>
-            <Button type="button" variant="secondary" onClick={() => void downloadExport()}>
-              CSV
-            </Button>
-          </>
-        ) : null}
       </Stack>
       {list.isError ? (
         <Text className="text-13 font-bold text-rose" role="alert">

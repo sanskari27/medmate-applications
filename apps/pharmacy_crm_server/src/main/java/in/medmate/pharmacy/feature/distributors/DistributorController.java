@@ -7,6 +7,7 @@ import in.medmate.pharmacy.application.distributors.DistributorService.Distribut
 import in.medmate.pharmacy.application.distributors.DistributorService.Statement;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -31,6 +32,13 @@ public class DistributorController {
   @GetMapping("/pharmacy/distributors")
   public ResponseEntity<ApiResponse<DistributorList>> list() {
     return ResponseEntity.ok(ApiResponse.ok(distributors.list()));
+  }
+
+  @GetMapping(value = "/pharmacy/distributors/export", produces = "text/csv")
+  public ResponseEntity<String> export(@RequestParam(required = false) String q) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.parseMediaType("text/csv"))
+        .body(distributors.export(q));
   }
 
   @GetMapping("/pharmacy/distributors/{code}")

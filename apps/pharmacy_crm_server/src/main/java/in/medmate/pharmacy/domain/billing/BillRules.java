@@ -1320,4 +1320,42 @@ public final class BillRules {
   private static boolean contains(String needle, String value) {
     return value != null && value.toLowerCase(Locale.ROOT).contains(needle);
   }
+
+  public record SaleCsvRow(
+      String channel,
+      String number,
+      String customer,
+      String phone,
+      String tender,
+      String soldAt,
+      int items,
+      String payable) {}
+
+  public static String csv(List<SaleCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder("channel,number,customer,phone,tender,soldAt,items,payable\n");
+    for (SaleCsvRow row : rows) {
+      out.append(cell(row.channel()))
+          .append(',')
+          .append(cell(row.number()))
+          .append(',')
+          .append(cell(row.customer()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.tender()))
+          .append(',')
+          .append(cell(row.soldAt()))
+          .append(',')
+          .append(row.items())
+          .append(',')
+          .append(cell(row.payable()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }

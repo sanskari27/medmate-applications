@@ -150,6 +150,41 @@ public class DistributorService {
   }
 
   @Transactional(readOnly = true)
+  public String export(String q) {
+    String needle = q == null ? "" : q.trim().toLowerCase();
+    List<DistributorRules.DistributorCsvRow> rows = new ArrayList<>();
+    for (DistributorCard card : list().distributors()) {
+      if (!needle.isEmpty() && !distributorHit(card, needle)) {
+        continue;
+      }
+      rows.add(
+          new DistributorRules.DistributorCsvRow(
+              card.name(),
+              card.contactPerson(),
+              card.phone(),
+              card.gstin(),
+              card.drugLicenceNumber(),
+              card.paymentTerms(),
+              card.outstandingRupees(),
+              card.active()));
+    }
+    return DistributorRules.csv(rows);
+  }
+
+  private static boolean distributorHit(DistributorCard card, String needle) {
+    return contains(card.name(), needle)
+        || contains(card.gstin(), needle)
+        || contains(card.phone(), needle)
+        || contains(card.contactPerson(), needle)
+        || contains(card.city(), needle)
+        || contains(card.email(), needle);
+  }
+
+  private static boolean contains(String value, String needle) {
+    return value != null && value.toLowerCase().contains(needle);
+  }
+
+  @Transactional(readOnly = true)
   public DistributorBody get(String code) {
     Principal actor = open(DistributorRules.READ, DistributorRules.CANNOT_READ);
     UUID pharmacyId = actor.pharmacyId();

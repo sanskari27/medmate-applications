@@ -175,6 +175,46 @@ class BillingFlowIT {
         .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"))
         .andExpect(jsonPath("$.data.salesThisMonth").value("60.00"))
         .andExpect(jsonPath("$.data.returnsThisMonth").value("30.00"));
+    String salesCsv =
+        mvc.perform(
+                get("/pharmacy/bills/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(salesCsv).startsWith("channel,number,customer,phone,tender,soldAt,items,payable\n");
+    assertThat(salesCsv).contains("INV-0001");
+    jdbc.update(
+        "update bill set tender = 'upi', tender_reference = 'UTR-9' where pharmacy_id = ?",
+        owner.pharmacyId());
+    String referencedCsv =
+        mvc.perform(
+                get("/pharmacy/bills/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(referencedCsv).contains("upi UTR-9");
+    jdbc.update(
+        "update bill set tender = 'cash', tender_reference = null where pharmacy_id = ?",
+        owner.pharmacyId());
+    String emptySalesCsv =
+        mvc.perform(
+                get("/pharmacy/bills/export")
+                    .param("from", "2000-01-01")
+                    .param("to", "2000-01-01")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(emptySalesCsv)
+        .isEqualTo("channel,number,customer,phone,tender,soldAt,items,payable\n");
     mvc.perform(get("/pharmacy/bills").param("size", "1").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.bills.length()").value(1))
@@ -245,6 +285,16 @@ class BillingFlowIT {
             .andExpect(status().isCreated())
             .andReturn();
     String hospitalId = body(createdHospital).path("hospital").path("id").asText();
+    String hospitalCsv =
+        mvc.perform(
+                get("/pharmacy/hospitals/export")
+                    .header(HttpHeaders.AUTHORIZATION, bearer)
+                    .accept(MediaType.parseMediaType("text/csv")))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(hospitalCsv).contains("City Hospital");
     mvc.perform(
             post("/pharmacy/hospitals/" + hospitalId + "/bills")
                 .header(HttpHeaders.AUTHORIZATION, bearer)

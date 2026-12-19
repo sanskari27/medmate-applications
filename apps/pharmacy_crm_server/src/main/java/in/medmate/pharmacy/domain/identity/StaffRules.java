@@ -54,4 +54,28 @@ public final class StaffRules {
     }
     return List.copyOf(unique);
   }
+
+  public record StaffCsvRow(
+      String displayName, String phone, String access, boolean disabled, boolean pinSet) {}
+
+  public static String csv(List<StaffCsvRow> rows) {
+    StringBuilder out = new StringBuilder("name,phone,access,status,pin\n");
+    for (StaffCsvRow row : rows) {
+      out.append(cell(row.displayName()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.access()))
+          .append(',')
+          .append(cell(row.disabled() ? "disabled" : "active"))
+          .append(',')
+          .append(cell(row.pinSet() ? "set" : "missing"))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }

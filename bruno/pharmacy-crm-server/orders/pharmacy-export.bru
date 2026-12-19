@@ -1,0 +1,28 @@
+meta {
+  name: Export pharmacy online orders
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/pharmacy/online-orders/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  online-orders:read. Waiting orders on the pharmacy desk.
+}

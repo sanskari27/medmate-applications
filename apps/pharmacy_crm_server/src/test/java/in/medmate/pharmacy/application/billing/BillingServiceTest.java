@@ -1096,6 +1096,8 @@ class BillingServiceTest {
     BillingService.BillList list = service.list(null, null, null, null, null, null, null, null);
     assertThat(list.bills()).isEmpty();
     assertThat(list.total()).isEqualTo(Integer.MAX_VALUE);
+    assertThat(service.export(null, null, null, null, null, null))
+        .startsWith("channel,number,customer,phone,tender,soldAt,items,payable\n");
   }
 
   @Test

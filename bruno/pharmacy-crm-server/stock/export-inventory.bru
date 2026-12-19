@@ -1,0 +1,28 @@
+meta {
+  name: Export inventory
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/inventory/export
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+assert {
+  res.status: eq 200
+  res.headers.content-type: contains text/csv
+}
+
+docs {
+  inventory:export. Same filters as the inventory list: q, filter. Product-level rows. No pagination.
+}

@@ -7,6 +7,8 @@ import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { canOpenPurchases } from ".";
 import { PurchasesPage } from "./PurchasesPage";
+import { Header } from "@/components/organisms/Header/Header";
+import { PageChromeProvider } from "@/components/organisms/PageChrome/PageChromeContext";
 
 const session: Session = {
   accessToken: "access",
@@ -97,6 +99,12 @@ function renderPage(
       const url = input instanceof Request ? input.url : String(input);
       const method = input instanceof Request ? input.method : init?.method;
       requested.push(`${method ?? "GET"} ${url}`);
+      if (url.includes("/export")) {
+        return new Response("type,id\npurchase,PUR-001\n", {
+          status: 200,
+          headers: { "content-type": "text/csv" },
+        });
+      }
       if (purchaseMode === "hang" && url.includes("/pharmacy/purchases") && method !== "POST") {
         return new Promise(() => undefined);
       }
@@ -194,7 +202,16 @@ function renderPage(
   return render(
     <Provider store={createAppStore()}>
       <MemoryRouter initialEntries={[path]}>
-        <PurchasesPage />
+        <PageChromeProvider>
+          <Header
+            title="Export"
+            sub=""
+            rail
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+          <PurchasesPage />
+        </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
   );
@@ -214,6 +231,11 @@ describe("PurchasesPage", () => {
   it("shows the month cards and the entry actions", async () => {
     renderPage();
     expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:purchases");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(screen.getByText("Total outstanding payable")).toBeTruthy();
     expect(screen.getByText("Returns this month")).toBeTruthy();
     expect(screen.getAllByText("₹21.00").length).toBeGreaterThan(0);

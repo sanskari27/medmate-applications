@@ -871,4 +871,31 @@ class StockRulesTest {
     row.put(key, value);
     return row;
   }
+
+  @Test
+  void csvQuotesStockExports() {
+    assertThat(StockRules.purchaseCsv(java.util.List.of()))
+        .startsWith("type,id,distributor,invoiceNo,invoiceDate,items,taxable,gst,total\n");
+    assertThat(
+            StockRules.inventoryCsv(
+                java.util.List.of(
+                    new StockRules.InventoryCsvRow(
+                        "Crocin \"Advance\"",
+                        "Tablet",
+                        1,
+                        "2027-03",
+                        5,
+                        "18.00",
+                        "",
+                        "",
+                        "50.00"))))
+        .contains("\"Crocin \"\"Advance\"\"\"");
+    assertThat(StockRules.rackCsv(java.util.List.of())).contains("Rack,2nd slot,Medicine");
+    assertThat(
+            StockRules.purchaseCsv(
+                java.util.List.of(
+                    new StockRules.PurchaseCsvRow(
+                        "purchase", "PUR-1", null, null, null, 1, "10.00", "0.00", "10.00"))))
+        .contains("PUR-1");
+  }
 }

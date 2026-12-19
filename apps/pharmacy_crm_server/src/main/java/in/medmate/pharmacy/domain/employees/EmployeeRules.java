@@ -550,4 +550,79 @@ public final class EmployeeRules {
   private static boolean pdf(byte[] body) {
     return body.length >= 4 && body[0] == '%' && body[1] == 'P' && body[2] == 'D' && body[3] == 'F';
   }
+
+  public record EmployeeCsvRow(
+      String code,
+      String name,
+      String position,
+      String department,
+      String employment,
+      String status,
+      String phone,
+      String email,
+      String dob,
+      String joinedOn,
+      int salary,
+      String pan,
+      String aadhaar,
+      String bankName,
+      String accountName,
+      String accountNumber,
+      String ifsc,
+      String upi,
+      String emergency,
+      String address) {}
+
+  public static String csv(List<EmployeeCsvRow> rows) {
+    StringBuilder out =
+        new StringBuilder(
+            "Code,Name,Position,Department,Employment,Status,Phone,Email,DOB,Joined,Monthly salary,PAN,Aadhaar,Bank,Account name,Account no,IFSC,UPI,Emergency contact,Address\n");
+    for (EmployeeCsvRow row : rows) {
+      out.append(cell(row.code()))
+          .append(',')
+          .append(cell(row.name()))
+          .append(',')
+          .append(cell(row.position()))
+          .append(',')
+          .append(cell(row.department()))
+          .append(',')
+          .append(cell(row.employment()))
+          .append(',')
+          .append(cell(row.status()))
+          .append(',')
+          .append(cell(row.phone()))
+          .append(',')
+          .append(cell(row.email()))
+          .append(',')
+          .append(cell(row.dob()))
+          .append(',')
+          .append(cell(row.joinedOn()))
+          .append(',')
+          .append(row.salary())
+          .append(',')
+          .append(cell(row.pan()))
+          .append(',')
+          .append(cell(row.aadhaar()))
+          .append(',')
+          .append(cell(row.bankName()))
+          .append(',')
+          .append(cell(row.accountName()))
+          .append(',')
+          .append(cell(row.accountNumber()))
+          .append(',')
+          .append(cell(row.ifsc()))
+          .append(',')
+          .append(cell(row.upi()))
+          .append(',')
+          .append(cell(row.emergency()))
+          .append(',')
+          .append(cell(row.address()))
+          .append('\n');
+    }
+    return out.toString();
+  }
+
+  private static String cell(String value) {
+    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+  }
 }
