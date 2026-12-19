@@ -572,6 +572,6 @@ class PrepServiceTest {
   private static FmcgPublic fmcg(String id, String name, String display, String mrp) {
     return new FmcgPublic(
         id, name, display, null, null, null, null, null, null, null, null, mrp, null, null, null,
-        null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        null, null, false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
   }
 }

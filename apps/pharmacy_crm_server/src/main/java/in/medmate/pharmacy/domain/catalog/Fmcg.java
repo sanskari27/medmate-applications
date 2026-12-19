@@ -41,6 +41,13 @@ public class Fmcg {
   @Column(name = "package", columnDefinition = "text")
   private String pack;
 
+  @Convert(converter = PackagingTypeConverter.class)
+  @Column(name = "packaging_type", columnDefinition = "text")
+  private PackagingType packagingType;
+
+  @Column(name = "loosely_sellable", nullable = false)
+  private boolean looselySellable;
+
   @Column(name = "qty_amount")
   private BigDecimal qtyAmount;
 
@@ -145,6 +152,8 @@ public class Fmcg {
     this.type = draft.type();
     this.packaging = draft.packaging();
     this.pack = draft.pack();
+    this.packagingType = draft.packagingType();
+    this.looselySellable = draft.looselySellable();
     this.qtyAmount = draft.qtyAmount();
     this.qtyUnit = draft.qtyUnit();
     this.qtyRaw = draft.qtyRaw();
@@ -197,6 +206,14 @@ public class Fmcg {
 
   public String getPack() {
     return pack;
+  }
+
+  public PackagingType getPackagingType() {
+    return packagingType;
+  }
+
+  public boolean isLooselySellable() {
+    return looselySellable;
   }
 
   public BigDecimal getQtyAmount() {

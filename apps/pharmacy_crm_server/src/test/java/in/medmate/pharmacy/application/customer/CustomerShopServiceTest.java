@@ -243,7 +243,7 @@ class CustomerShopServiceTest {
   private static FmcgPublic fmcg(String id) {
     return new FmcgPublic(
         id, "Goods", null, null, null, null, "bottle", null, null, null, null, null, null, null,
-        null, null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        null, null, null, false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
   }
 
   private static Map<String, Object> pin() {

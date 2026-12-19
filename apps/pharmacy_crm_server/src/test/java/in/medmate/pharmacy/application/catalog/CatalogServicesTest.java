@@ -335,7 +335,8 @@ class CatalogServicesTest {
         .contains("\"packagingType\":\"Strip\"", "\"qtyUnit\":\"count\"");
     assertThat(json.writeValueAsString(page.fmcg().get(0)))
         .doesNotContain("marketerAddress", "sourceFile");
-    assertThat(json.writeValueAsString(CatalogViews.staffFmcg(row))).contains("marketerAddress");
+    assertThat(json.writeValueAsString(CatalogViews.staffFmcg(row)))
+        .contains("marketerAddress", "\"packagingType\":\"Bottle\"", "\"looselySellable\":false");
     when(drugs.findByProductIdIn(any())).thenReturn(List.of());
     when(fmcg.findByProductIdIn(any())).thenReturn(List.of());
     assertThat(reads.many("gone").missing()).containsExactly("gone");
@@ -528,6 +529,9 @@ class CatalogServicesTest {
     body.put("safety", List.of("External"));
     body.put("images", List.of("https://img"));
     body.put("mrp", 10);
+    body.put("packagingType", "Bottle");
+    body.put("looselySellable", false);
+    body.put("qtyUnit", "ml");
     return body;
   }
 }

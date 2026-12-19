@@ -13,6 +13,7 @@ class CatalogEnumsTest {
     assertThat(PackagingType.parse(" Strip ")).isEqualTo(PackagingType.STRIP);
     assertThat(PackagingType.parse("Crate")).isNull();
     assertThat(PackagingType.STRIP.wire()).isEqualTo("Strip");
+    assertThat(PackagingType.parse("Canister")).isEqualTo(PackagingType.CANISTER);
 
     assertThat(QuantityUnit.parse(null)).isNull();
     assertThat(QuantityUnit.parse("")).isNull();

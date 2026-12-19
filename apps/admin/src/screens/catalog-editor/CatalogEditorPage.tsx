@@ -213,8 +213,8 @@ export function CatalogEditorPage({ kind }: { kind: CatalogKind }) {
             <div className="grid gap-3 sm:grid-cols-2">
               {identity.map((field) => control(field))}
             </div>
-            {kind === "drug" ? (
-              <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+            <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+              {kind === "drug" ? (
                 <fieldset className="grid gap-2">
                   <legend className="text-[13px] font-bold text-dark">Prescription required</legend>
                   <div className="inline-flex w-fit rounded-sm border border-line-2 bg-canvas p-0.5">
@@ -232,16 +232,16 @@ export function CatalogEditorPage({ kind }: { kind: CatalogKind }) {
                     />
                   </div>
                 </fieldset>
-                <Stack direction="row" align="center" className="gap-3">
-                  <Switch
-                    checked={draft.looselySellable}
-                    label="Sell loose"
-                    onClick={() => update({ ...draft, looselySellable: !draft.looselySellable })}
-                  />
-                  <Text className="text-[13px] font-bold text-dark">Sell loose</Text>
-                </Stack>
-              </div>
-            ) : null}
+              ) : null}
+              <Stack direction="row" align="center" className="gap-3">
+                <Switch
+                  checked={draft.looselySellable}
+                  label="Sell loose"
+                  onClick={() => update({ ...draft, looselySellable: !draft.looselySellable })}
+                />
+                <Text className="text-[13px] font-bold text-dark">Sell loose</Text>
+              </Stack>
+            </div>
           </section>
           <article
             className={cn(cardClass, "flex h-full flex-col justify-between gap-4 p-4 sm:p-5")}

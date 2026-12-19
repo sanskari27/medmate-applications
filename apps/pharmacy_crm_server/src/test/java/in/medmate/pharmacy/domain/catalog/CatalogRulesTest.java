@@ -214,6 +214,8 @@ class CatalogRulesTest {
     assertThat(fmcg.type()).isEqualTo("Soap");
     assertThat(fmcg.categories()).containsExactly("Skin");
     assertThat(fmcg.mrp()).isEqualByComparingTo(new BigDecimal("10.00"));
+    assertThat(fmcg.packagingType()).isEqualTo(PackagingType.BOTTLE);
+    assertThat(fmcg.looselySellable()).isFalse();
 
     invalid(() -> CatalogRules.drug(null), CatalogRules.PRODUCT);
     invalid(() -> CatalogRules.fmcg(null), CatalogRules.PRODUCT);
@@ -277,6 +279,15 @@ class CatalogRulesTest {
     Map<String, Object> fmcgKg = new LinkedHashMap<>(fullFmcg());
     fmcgKg.put("qtyUnit", "kg");
     assertThat(CatalogRules.fmcg(fmcgKg).qtyUnit()).isEqualTo(QuantityUnit.KG);
+    Map<String, Object> fmcgPack = new LinkedHashMap<>(fullFmcg());
+    fmcgPack.put("packagingType", "Crate");
+    invalid(() -> CatalogRules.fmcg(fmcgPack), CatalogRules.PRODUCT);
+    Map<String, Object> fmcgLoose = new LinkedHashMap<>(fullFmcg());
+    fmcgLoose.put("looselySellable", "yes");
+    invalid(() -> CatalogRules.fmcg(fmcgLoose), CatalogRules.PRODUCT);
+    Map<String, Object> fmcgLooseNull = new LinkedHashMap<>(fullFmcg());
+    fmcgLooseNull.put("looselySellable", null);
+    assertThat(CatalogRules.fmcg(fmcgLooseNull).looselySellable()).isFalse();
     Map<String, Object> badList = new LinkedHashMap<>(minimal);
     badList.put("uses", "pain");
     invalid(() -> CatalogRules.drug(badList), CatalogRules.PRODUCT);
@@ -434,6 +445,8 @@ class CatalogRulesTest {
     body.put("type", "Soap");
     body.put("packaging", "Bottle");
     body.put("package", "Bottle");
+    body.put("packagingType", "Bottle");
+    body.put("looselySellable", false);
     body.put("qtyAmount", new BigDecimal("1.5"));
     body.put("qtyUnit", "count");
     body.put("qtyRaw", "1");

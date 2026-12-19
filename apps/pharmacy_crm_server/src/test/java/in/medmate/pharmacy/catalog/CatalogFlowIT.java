@@ -127,6 +127,8 @@ class CatalogFlowIT {
                 .content(fmcg(fmcgId, "Soap " + token)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.data.fmcg[0].type").value("Soap"))
+        .andExpect(jsonPath("$.data.fmcg[0].packagingType").value("Bottle"))
+        .andExpect(jsonPath("$.data.fmcg[0].looselySellable").value(false))
         .andExpect(jsonPath("$.data.drug").isEmpty());
     mvc.perform(
             post("/api/v1/catalog/drugs")
@@ -211,6 +213,9 @@ class CatalogFlowIT {
           "type": "Soap",
           "marketingCompany": "%s",
           "package": "Bottle",
+          "packagingType": "Bottle",
+          "looselySellable": false,
+          "qtyUnit": "ml",
           "categories": ["Skin"]
         }
         """

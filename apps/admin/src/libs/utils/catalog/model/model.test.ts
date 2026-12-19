@@ -32,6 +32,11 @@ describe("catalog drafts", () => {
     expect(draftFrom("drug", { qtyUnit: null }).fields.qtyUnit).toBe("count");
     expect(draftFrom("drug", { qtyUnit: "ml" }).fields.qtyUnit).toBe("ml");
     expect(draftFrom("fmcg", { highlights: ["soft"] }).texts.highlights).toEqual(["soft"]);
+    expect(
+      draftFrom("fmcg", { looselySellable: true, packagingType: "Bottle", qtyUnit: "ml" })
+        .looselySellable,
+    ).toBe(true);
+    expect(draftFrom("fmcg", { qtyUnit: "kg" }).fields.qtyUnit).toBe("kg");
   });
 
   it("rejects an invalid product and keeps a valid one", () => {
@@ -92,7 +97,15 @@ describe("catalog drafts", () => {
 
     const fmcg = filled("fmcg");
     fmcg.fields.displayName = "";
+    fmcg.fields.packagingType = "Bottle";
+    fmcg.fields.qtyUnit = "ml";
+    fmcg.looselySellable = true;
     expect(productBody("fmcg", fmcg).body?.prescriptionRequired).toBeUndefined();
+    expect(productBody("fmcg", fmcg).body).toMatchObject({
+      packagingType: "Bottle",
+      qtyUnit: "ml",
+      looselySellable: true,
+    });
     expect(rowMeta("d1", "Ada")).toBe("d1 · Ada");
     expect(rowMeta("d1", null)).toBe("d1");
   });

@@ -971,6 +971,8 @@ class StockServiceTest {
         null,
         null,
         null,
+        null,
+        false,
         List.of(),
         List.of(),
         List.of("Glycerin"),

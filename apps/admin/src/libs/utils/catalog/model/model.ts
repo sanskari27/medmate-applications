@@ -69,6 +69,7 @@ export const packagingTypes = [
   "Prefilled pen",
   "Jar",
   "Cartridge",
+  "Canister",
   "Other",
   "Unknown",
 ] as const;
@@ -147,6 +148,7 @@ const fmcgParent: ParentField[] = [
   { key: "type", label: "Type" },
   { key: "packaging", label: "Packaging" },
   { key: "package", label: "Package" },
+  { key: "packagingType", label: "Packaging type", options: packagingTypes },
   { key: "qtyAmount", label: "Quantity", numeric: true },
   { key: "qtyUnit", label: "Quantity unit", options: fmcgQuantityUnits },
   { key: "qtyRaw", label: "Quantity text" },
@@ -307,8 +309,8 @@ export function productBody(
   const body: Record<string, unknown> = { productId, productName };
   if (kind === "drug") {
     body.prescriptionRequired = draft.prescriptionRequired;
-    body.looselySellable = draft.looselySellable;
   }
+  body.looselySellable = draft.looselySellable;
   const displayName = draft.fields.displayName?.trim() ?? "";
   if (displayName) body.displayName = displayName;
   for (const field of parentFields(kind)) {
