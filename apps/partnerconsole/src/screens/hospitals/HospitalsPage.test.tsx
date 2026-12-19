@@ -203,6 +203,26 @@ describe("HospitalsPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("refuses a settlement above the outstanding balance", async () => {
+    renderPage(["hospitals:read", "hospitals:update"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
+    expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockClear();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40.01" } });
+    expect(screen.getByRole("alert").textContent).toBe("Repayment is more than the balance");
+    expect(
+      (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40.00" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it("hides create and settle when the staff member cannot change hospitals", async () => {
     mode = "empty";
     renderPage(["hospitals:read"]);

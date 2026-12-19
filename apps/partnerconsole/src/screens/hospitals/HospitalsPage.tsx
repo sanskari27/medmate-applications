@@ -301,6 +301,9 @@ function Ledger({
   }, [dispatch, id]);
 
   const hospital = detail.data?.hospital;
+  const outstanding = Number(hospital?.outstanding ?? "0.00");
+  const entered = Math.round(Number(amount) * 100);
+  const over = entered > Math.round(outstanding * 100);
 
   async function settle() {
     const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
@@ -362,14 +365,18 @@ function Ledger({
                 </Select>
               </Label>
               <Field label="Note" value={note} onChange={setNote} />
-              {save.isError ? (
+              {over ? (
+                <Text className="text-13 font-bold text-rose" role="alert">
+                  Repayment is more than the balance
+                </Text>
+              ) : save.isError ? (
                 <Text className="text-13 font-bold text-rose" role="alert">
                   {problemMessage(save.error, "Could not record this payment")}
                 </Text>
               ) : null}
               <Button
                 type="button"
-                disabled={save.isLoading || !amount}
+                disabled={save.isLoading || !amount || over}
                 onClick={() => void settle()}
               >
                 Record payment
