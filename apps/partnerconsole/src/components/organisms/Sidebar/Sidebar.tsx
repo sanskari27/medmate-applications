@@ -71,7 +71,7 @@ export function Sidebar({
           rail && "min-[1100px]:justify-center min-[1100px]:px-2",
         )}
       >
-        <BrandLogo className={cn("h-12", rail && "min-[1100px]:hidden")} />
+        <BrandLogo className={cn("h-12 self-center", rail && "min-[1100px]:hidden")} />
         {rail ? <BrandLogo compact className="hidden min-[1100px]:block" /> : null}
       </Stack>
       <Stack
