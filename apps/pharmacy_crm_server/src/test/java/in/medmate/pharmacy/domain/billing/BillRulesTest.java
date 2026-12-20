@@ -732,10 +732,10 @@ class BillRulesTest {
             BillRules.quote(
                 Map.of("lines", List.of(Map.of("position", 0, "qty", 4))), List.of(sold)));
     assertThat(BillRules.nextReturn(List.of())).isEqualTo(1);
-    assertThat(BillRules.nextReturn(List.of("SRT-004", "SRT-001"))).isEqualTo(5);
-    assertThat(BillRules.returnCode(1)).isEqualTo("SRT-001");
-    assertThat(BillRules.returnCode(999)).isEqualTo("SRT-999");
-    assertThat(BillRules.returnCode(1000)).isEqualTo("SRT-1000");
+    assertThat(BillRules.nextReturn(List.of("RET-004", "RET-001"))).isEqualTo(5);
+    assertThat(BillRules.returnCode(1)).isEqualTo("RET-001");
+    assertThat(BillRules.returnCode(999)).isEqualTo("RET-999");
+    assertThat(BillRules.returnCode(1000)).isEqualTo("RET-1000");
     assertThat(BillRules.returnSplit(1, 2, 0, 1)).containsExactly(0, 1);
     assertThat(BillRules.returnSplit(1, 2, 1, 2)).containsExactly(1, 1);
     assertThat(BillRules.returnSplit(3, 2, 0, 5)).containsExactly(3, 2);
@@ -1287,7 +1287,7 @@ class BillRulesTest {
     assertThat(BillRules.hit("nobody", "INV-0001", "Ada", "9999999999", null)).isFalse();
     assertThat(BillRules.hit("zzz", "INV-0001", null, "9999999999", "cash")).isFalse();
     assertThat(BillRules.hit(null, "INV-0001", "Ada", "9999999999", "cash")).isTrue();
-    assertThat(BillRules.hit("srt", "SRT-001", "Ada", "9999999999", null)).isTrue();
+    assertThat(BillRules.hit("ret", "RET-001", "Ada", "9999999999", null)).isTrue();
   }
 
   private static Shelf shelf(
@@ -1443,7 +1443,7 @@ class BillRulesTest {
                     "60.00"),
                 new BillRules.SaleCsvRow(
                     "counter",
-                    "SRT-1",
+                    "RET-1",
                     "Ada",
                     "9886012345",
                     null,

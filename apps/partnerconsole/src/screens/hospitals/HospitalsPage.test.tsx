@@ -50,7 +50,7 @@ const detail = {
     },
     {
       kind: "return",
-      number: "SRT-1",
+      number: "RET-1",
       billNumber: "INV-1",
       amount: "10.00",
       mode: null,
@@ -200,7 +200,7 @@ describe("HospitalsPage", () => {
 
     fireEvent.click(screen.getByText("City Hospital"));
     expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
-    expect(screen.getByText(/Return SRT-1 · short/)).toBeTruthy();
+    expect(screen.getByText(/Return RET-1 · short/)).toBeTruthy();
     expect(screen.getByText(/Payment HR-001/)).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,

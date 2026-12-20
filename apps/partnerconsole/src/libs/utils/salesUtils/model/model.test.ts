@@ -239,7 +239,7 @@ const rows: SaleRow[] = [
   },
   {
     type: "return",
-    number: "SRT-001",
+    number: "RET-001",
     patientName: "Ada",
     patientPhone: "",
     tender: null,
@@ -255,9 +255,9 @@ describe("sale search", () => {
     expect(filterSales(rows, "  ").map((row) => row.number)).toEqual([
       "INV-0001",
       "INV-0002",
-      "SRT-001",
+      "RET-001",
     ]);
-    expect(filterSales(rows, "srt").map((row) => row.number)).toEqual(["SRT-001"]);
+    expect(filterSales(rows, "ret").map((row) => row.number)).toEqual(["RET-001"]);
     expect(filterSales(rows, "inv-0001").map((row) => row.number)).toEqual(["INV-0001"]);
     expect(filterSales(rows, "INV 0001").map((row) => row.number)).toEqual(["INV-0001"]);
     expect(filterSales(rows, "inv0001").map((row) => row.number)).toEqual(["INV-0001"]);
@@ -273,13 +273,13 @@ describe("sale search", () => {
     expect(filterSales(rows, "nobody")).toEqual([]);
     expect(visibleBills(rows, "", "counter", "", "").map((row) => row.number)).toEqual([
       "INV-0001",
-      "SRT-001",
+      "RET-001",
     ]);
     const hospital = { ...rows[0]!, number: "INV-H", channel: "hospital" as const };
     expect(visibleBills([...rows, hospital], "", "", "", "").map((row) => row.number)).toEqual([
       "INV-0001",
       "INV-0002",
-      "SRT-001",
+      "RET-001",
       "INV-H",
     ]);
     expect(
@@ -288,7 +288,7 @@ describe("sale search", () => {
     expect(visibleBills(rows, "", "", "2026-11-13", "").map((row) => row.number)).toEqual([]);
     expect(visibleBills(rows, "", "", "", "2026-11-01").map((row) => row.number)).toEqual([]);
     expect(visibleBills(rows, "", "", "2026-11-01", "2026-11-30").map((row) => row.number)).toEqual(
-      ["INV-0001", "INV-0002", "SRT-001"],
+      ["INV-0001", "INV-0002", "RET-001"],
     );
     expect(
       filterSales([{ ...rows[0], patientPhone: "9886012345" }], "9886012345").map(

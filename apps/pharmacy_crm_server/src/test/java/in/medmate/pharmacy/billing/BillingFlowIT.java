@@ -137,7 +137,7 @@ class BillingFlowIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"lines\":[{\"position\":0,\"qty\":1}]}"))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.data.saleReturn.number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.saleReturn.number").value("RET-001"))
         .andExpect(jsonPath("$.data.saleReturn.amount").value("30.00"))
         .andExpect(jsonPath("$.data.saleReturn.lines[0].billPosition").value(0))
         .andExpect(jsonPath("$.data.saleReturn.lines[0].qty").value(1));
@@ -158,10 +158,10 @@ class BillingFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.bill.lines[0].returnedQty").value(1))
         .andExpect(jsonPath("$.data.bill.tender").value("cash"));
-    mvc.perform(get("/pharmacy/bills/SRT-001").header(HttpHeaders.AUTHORIZATION, bearer))
+    mvc.perform(get("/pharmacy/bills/RET-001").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.bill").value(nullValue()))
-        .andExpect(jsonPath("$.data.saleReturn.number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.saleReturn.number").value("RET-001"))
         .andExpect(jsonPath("$.data.saleReturn.billNumber").value("INV-0001"))
         .andExpect(jsonPath("$.data.saleReturn.lines[0].qty").value(1));
     mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
@@ -169,7 +169,7 @@ class BillingFlowIT {
         .andExpect(jsonPath("$.data.page").value(1))
         .andExpect(jsonPath("$.data.size").value(25))
         .andExpect(jsonPath("$.data.total").value(2))
-        .andExpect(jsonPath("$.data.bills[0].number").value("SRT-001"))
+        .andExpect(jsonPath("$.data.bills[0].number").value("RET-001"))
         .andExpect(jsonPath("$.data.bills[0].payable").value("30.00"))
         .andExpect(jsonPath("$.data.bills[1].number").value("INV-0001"))
         .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"))
@@ -219,7 +219,7 @@ class BillingFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.bills.length()").value(1))
         .andExpect(jsonPath("$.data.total").value(2))
-        .andExpect(jsonPath("$.data.bills[0].number").value("SRT-001"));
+        .andExpect(jsonPath("$.data.bills[0].number").value("RET-001"));
     mvc.perform(
             get("/pharmacy/bills")
                 .param("from", "2000-01-01")

@@ -61,7 +61,7 @@ const list = {
     },
     {
       type: "return",
-      number: "SRT-001",
+      number: "RET-001",
       patientName: "Ada",
       patientPhone: "9886012345",
       tender: null,
@@ -88,7 +88,7 @@ const list = {
 
 const saleReturn = {
   saleReturn: {
-    number: "SRT-001",
+    number: "RET-001",
     billNumber: "INV-0001",
     patientName: "Ada",
     patientPhone: "9886012345",
@@ -222,9 +222,9 @@ function renderPage(permissions: string[], path = "/", lockedChannel?: "hospital
         return json({ detail: "Return refused" }, 400);
       }
       if (url.includes("/pharmacy/bills/INV-0001/returns") && !url.endsWith("/returns")) {
-        return json({ saleReturn: { number: "SRT-001" } }, 201);
+        return json({ saleReturn: { number: "RET-001" } }, 201);
       }
-      if (url.includes("/pharmacy/bills/SRT-001")) return json(saleReturn);
+      if (url.includes("/pharmacy/bills/RET-001")) return json(saleReturn);
       if (url.includes("/pharmacy/bills/INV-0001")) return json(sale);
       if (url.includes("/pharmacy/bills/export")) {
         return new Response("channel,number\ncounter,INV-0001\n", {
@@ -265,7 +265,7 @@ describe("SalesPage", () => {
           url.includes("size=25") && url.includes(`from=${day}`) && url.includes(`to=${day}`),
       ),
     ).toBe(true);
-    expect(screen.getByRole("button", { name: "SRT-001" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RET-001" })).toBeTruthy();
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText(/Returns this month/)).toBeTruthy();
     expect(screen.getByText(/Net this month/)).toBeTruthy();
@@ -279,10 +279,10 @@ describe("SalesPage", () => {
     expect(screen.getByRole("button", { name: "Return" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "SRT-001" }));
+    fireEvent.click(screen.getByRole("button", { name: "RET-001" }));
     expect(await screen.findByRole("dialog", { name: "Return summary" })).toBeTruthy();
     expect(screen.getByText("Ada · INV-0001")).toBeTruthy();
-    expect(requested.some((url) => url.includes("/pharmacy/bills/SRT-001"))).toBe(true);
+    expect(requested.some((url) => url.includes("/pharmacy/bills/RET-001"))).toBe(true);
   });
 
   it("opens with the patient number already in the search", async () => {

@@ -38,7 +38,7 @@ class HospitalSalesQueryTest {
     when(bill.getSoldAt()).thenReturn(soldAt);
     SaleReturn matched = mock(SaleReturn.class);
     when(matched.getBillId()).thenReturn(billId);
-    when(matched.getCode()).thenReturn("SRT-001");
+    when(matched.getCode()).thenReturn("RET-001");
     when(matched.getAmount()).thenReturn(new BigDecimal("9.00"));
     when(matched.getRecordedAt()).thenReturn(soldAt);
     SaleReturn orphan = mock(SaleReturn.class);

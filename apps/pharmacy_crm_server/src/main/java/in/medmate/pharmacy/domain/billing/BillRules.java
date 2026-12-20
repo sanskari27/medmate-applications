@@ -361,9 +361,9 @@ public final class BillRules {
 
   public static String returnCode(int seq) {
     if (seq < 1000) {
-      return "SRT-%03d".formatted(seq);
+      return "RET-%03d".formatted(seq);
     }
-    return "SRT-" + seq;
+    return "RET-" + seq;
   }
 
   public static int nextReturn(List<String> codes) {

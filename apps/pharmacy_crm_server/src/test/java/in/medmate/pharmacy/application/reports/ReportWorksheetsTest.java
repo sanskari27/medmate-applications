@@ -654,7 +654,7 @@ class ReportWorksheetsTest {
         List.of(
             new ReportBooks.SaleReturn(
                 odd,
-                "SRT-O",
+                "RET-O",
                 "INV-O",
                 "Ada",
                 "9886000102",
@@ -665,7 +665,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("4.00")))),
             new ReportBooks.SaleReturn(
                 wipe,
-                "SRT-W",
+                "RET-W",
                 "INV-W",
                 "Ada",
                 "9886000103",
@@ -676,7 +676,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("10.00")))),
             new ReportBooks.SaleReturn(
                 UUID.randomUUID(),
-                "SRT-X",
+                "RET-X",
                 "NONE",
                 "Stranger",
                 "9886000199",
@@ -827,7 +827,7 @@ class ReportWorksheetsTest {
         List.of(
             new ReportBooks.SaleReturn(
                 id,
-                "SRT-C",
+                "RET-C",
                 "INV-C",
                 "Ada",
                 "9886000099",
@@ -838,7 +838,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("10.00")))),
             new ReportBooks.SaleReturn(
                 id,
-                "SRT-H",
+                "RET-H",
                 "HDR",
                 "",
                 "",
@@ -886,7 +886,7 @@ class ReportWorksheetsTest {
         List.of(
             new ReportBooks.SaleReturn(
                 BILL_H,
-                "SRT-H",
+                "RET-H",
                 "INV-H",
                 "City Hospital",
                 "9886098765",
@@ -897,7 +897,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("30.00")))),
             new ReportBooks.SaleReturn(
                 BILL_H,
-                "SRT-H2",
+                "RET-H2",
                 "INV-H",
                 "City Hospital",
                 "9886098765",
@@ -959,7 +959,7 @@ class ReportWorksheetsTest {
         List.of(
             new ReportBooks.SaleReturn(
                 BILL_1,
-                "SRT-001",
+                "RET-001",
                 "INV-1",
                 "Ada",
                 "9886012345",
@@ -1167,7 +1167,7 @@ class ReportWorksheetsTest {
         List.of(
             new ReportBooks.SaleReturn(
                 same,
-                "SRT-H",
+                "RET-H",
                 "HDR",
                 "",
                 "",
@@ -1178,7 +1178,7 @@ class ReportWorksheetsTest {
                 List.of()),
             new ReportBooks.SaleReturn(
                 same,
-                "SRT-Z",
+                "RET-Z",
                 "INV-A",
                 "Ada",
                 "9886000001",
@@ -1189,7 +1189,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(9, 1, new BigDecimal("118.00")))),
             new ReportBooks.SaleReturn(
                 UUID.randomUUID(),
-                "SRT-M",
+                "RET-M",
                 "",
                 "",
                 "",
@@ -1200,7 +1200,7 @@ class ReportWorksheetsTest {
                 List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("1.00")))),
             new ReportBooks.SaleReturn(
                 ghost,
-                "SRT-C",
+                "RET-C",
                 "INV-G",
                 "Ghost",
                 "9886000003",
