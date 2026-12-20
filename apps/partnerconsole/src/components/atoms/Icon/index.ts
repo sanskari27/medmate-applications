@@ -1,5 +1,6 @@
 export {
   IconArrowRight,
+  IconBell,
   IconBox,
   IconCash,
   IconChart,

@@ -155,7 +155,7 @@ async function readSuccess<T>(response: Response, responseType: "json" | "text" 
   return unwrapData(parsed) as T;
 }
 
-async function refreshSession() {
+async function refreshSessionNow() {
   const store = injected;
   const refreshToken = store?.getState().auth?.session?.refreshToken;
   if (!store || !refreshToken) {
@@ -195,11 +195,19 @@ async function refreshSession() {
 function refreshOnce() {
   const current = refreshing;
   if (current) return current;
-  const next = refreshSession().finally(() => {
+  const next = refreshSessionNow().finally(() => {
     refreshing = null;
   });
   refreshing = next;
   return next;
+}
+
+export function refreshSession() {
+  return refreshOnce();
+}
+
+export function accessToken() {
+  return injected?.getState().auth?.session?.accessToken;
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {

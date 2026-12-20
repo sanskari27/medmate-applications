@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.orders;
 
 import in.medmate.pharmacy.application.notifications.Notice;
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
 import in.medmate.pharmacy.domain.notifications.Audience;
@@ -21,18 +22,21 @@ public class OrderBook {
   private final Notices notices;
   private final RiderBusy duty;
   private final AppClock clock;
+  private final PharmacyNotice pharmacy;
 
   public OrderBook(
       CustomerOrderRepository orders,
       CustomerOrderEventRepository events,
       Notices notices,
       RiderBusy duty,
-      AppClock clock) {
+      AppClock clock,
+      PharmacyNotice pharmacy) {
     this.orders = orders;
     this.events = events;
     this.notices = notices;
     this.duty = duty;
     this.clock = clock;
+    this.pharmacy = pharmacy;
   }
 
   public void move(CustomerOrder order, String status, String note) {
@@ -50,6 +54,7 @@ public class OrderBook {
             "Order update",
             status,
             order.getId().toString()));
+    pharmacy.orderMoved(order, status);
     if (rider != null && !OrderRules.carrying(status)) {
       duty.setBusy(rider, false);
     }

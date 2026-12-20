@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
@@ -57,6 +58,7 @@ class OfferDispatchTest {
   private final RiderWorkRatesRepository rates = mock(RiderWorkRatesRepository.class);
   private final RiderBusy duty = mock(RiderBusy.class);
   private final Notices notices = mock(Notices.class);
+  private final PharmacyNotice pharmacy = mock(PharmacyNotice.class);
   private final RiderTripService trips = mock(RiderTripService.class);
   private final OrderViews views = mock(OrderViews.class);
   private final OfferDispatch dispatch =
@@ -70,6 +72,7 @@ class OfferDispatchTest {
           rates,
           duty,
           notices,
+          pharmacy,
           trips,
           views,
           new DispatchSettings(8, 15, 45, 1),
@@ -152,6 +155,7 @@ class OfferDispatchTest {
     when(rates.findById((short) 1)).thenReturn(Optional.of(rate), Optional.empty());
     dispatch.run(NOW);
     verify(notices, org.mockito.Mockito.atLeastOnce()).send(any());
+    verify(pharmacy).stillLooking(order);
     assertThat(near.getWave()).isEqualTo(OrderRules.WIDE);
     assertThat(near.getRadiusKm()).isNotNull();
     assertThat(near.getNextWaveAt()).isAfter(NOW);

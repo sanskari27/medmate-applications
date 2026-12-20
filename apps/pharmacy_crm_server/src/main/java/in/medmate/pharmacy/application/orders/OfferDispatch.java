@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.orders;
 
 import in.medmate.pharmacy.application.notifications.Notice;
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
@@ -46,6 +47,7 @@ public class OfferDispatch {
   private final RiderWorkRatesRepository rates;
   private final RiderBusy duty;
   private final Notices notices;
+  private final PharmacyNotice pharmacy;
   private final RiderTripService trips;
   private final OrderViews views;
   private final DispatchSettings settings;
@@ -61,6 +63,7 @@ public class OfferDispatch {
       RiderWorkRatesRepository rates,
       RiderBusy duty,
       Notices notices,
+      PharmacyNotice pharmacy,
       RiderTripService trips,
       OrderViews views,
       DispatchSettings settings,
@@ -74,6 +77,7 @@ public class OfferDispatch {
     this.rates = rates;
     this.duty = duty;
     this.notices = notices;
+    this.pharmacy = pharmacy;
     this.trips = trips;
     this.views = views;
     this.settings = settings;
@@ -159,6 +163,7 @@ public class OfferDispatch {
               "Still looking",
               "We are still looking for a rider",
               order.getId().toString()));
+      pharmacy.stillLooking(order);
     }
     String next = OrderRules.nextWave(offer.getWave());
     offer.advance(

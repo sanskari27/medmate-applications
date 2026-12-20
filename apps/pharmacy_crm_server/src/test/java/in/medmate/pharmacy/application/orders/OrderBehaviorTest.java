@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.billing.BillingService;
 import in.medmate.pharmacy.application.cart.ports.PrescriptionStatus;
 import in.medmate.pharmacy.application.customer.ports.CustomerWallet;
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.orders.ports.Payments;
 import in.medmate.pharmacy.application.orders.ports.Payments.Session;
@@ -123,7 +124,8 @@ class OrderBehaviorTest {
     CustomerOrderEventRepository events = mock(CustomerOrderEventRepository.class);
     Notices notices = mock(Notices.class);
     RiderBusy duty = mock(RiderBusy.class);
-    OrderBook book = new OrderBook(orders, events, notices, duty, clock);
+    OrderBook book =
+        new OrderBook(orders, events, notices, duty, clock, mock(PharmacyNotice.class));
     CustomerOrder order = order(OrderRules.RIDER_ASSIGNED);
     order.setRiderAccountId(riderId);
     book.move(order, OrderRules.RIDER_ASSIGNED, null);

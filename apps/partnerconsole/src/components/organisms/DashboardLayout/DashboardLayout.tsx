@@ -1,4 +1,6 @@
 import { cn } from "@/libs/utils/className";
+import { unlockNoticeSound } from "@/libs/utils/notificationUtils/sound";
+import { useNotificationStream } from "@/hooks/useNotificationStream";
 import { Box, Button, Stack } from "@medmate/ui";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
@@ -22,6 +24,7 @@ export function DashboardLayout({
   const [rail, setRail] = useState(false);
   const location = useLocation();
   const current = activeNavItem(items, location.pathname) ?? items[0];
+  useNotificationStream();
 
   useEffect(() => {
     const item = activeNavItem(items, location.pathname);
@@ -29,6 +32,16 @@ export function DashboardLayout({
       document.title = `${item.title} · Medmate Partner Console`;
     }
   }, [items, location.pathname]);
+
+  useEffect(() => {
+    const unlock = () => unlockNoticeSound();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   if (!current) return null;
 

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.application.support.SupportService.CaseDetail;
 import in.medmate.pharmacy.application.support.SupportService.CasePage;
 import in.medmate.pharmacy.application.support.SupportService.FaqView;
@@ -63,6 +64,7 @@ class SupportServiceTest {
   private final AccountRepository accounts = mock(AccountRepository.class);
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
   private final SupportEvents events = mock(SupportEvents.class);
+  private final PharmacyNotice pharmacy = mock(PharmacyNotice.class);
   private final SupportService service =
       new SupportService(
           faqs,
@@ -71,7 +73,8 @@ class SupportServiceTest {
           accounts,
           pharmacies,
           new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)),
-          events);
+          events,
+          pharmacy);
 
   private UUID accountId;
 
@@ -361,7 +364,16 @@ class SupportServiceTest {
     assertThat(text.hasImage()).isFalse();
     assertThat(text.imageUrl()).isNull();
     assertThat(text.body()).isEqualTo("Plain");
+    verify(pharmacy).supportReply(pharmacyId, waiting.getId(), text.id(), "GST");
 
+    SupportCase deskCase =
+        SupportCase.open(pharmacyId, UUID.randomUUID(), "GST", "Billing", 3, null, null, NOW);
+    when(cases.lockById(deskCase.getId())).thenReturn(Optional.of(deskCase));
+    CaseDetail deskResolved = service.resolve(deskCase.getId());
+    assertThat(deskResolved.status()).isEqualTo("resolved");
+    verify(pharmacy).supportResolved(pharmacyId, deskCase.getId(), "GST");
+
+    when(cases.lockById(waiting.getId())).thenReturn(Optional.of(waiting));
     signIn(AccountKind.PHARMACY_OWNER, pharmacyId, "approved", List.of(), List.of());
     CaseDetail resolved = service.resolve(waiting.getId());
     assertThat(resolved.status()).isEqualTo("resolved");
