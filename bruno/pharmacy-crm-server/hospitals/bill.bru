@@ -33,6 +33,8 @@ body:json {
 }
 
 docs {
-  The unit price is the batch purchase rate. Discounts stay. Offers do not.
+  Each line may set rate to purchase or mrp. Missing rate sells at the purchase rate
+  and rejects a discount. MRP uses the batch MRP, allows a discount, and still skips offers.
+  A purchase-rate line also rejects a bill discount.
   Tender is udhaar. The payable is added to that hospital's outstanding.
 }

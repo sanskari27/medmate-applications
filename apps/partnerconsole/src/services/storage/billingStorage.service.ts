@@ -36,6 +36,7 @@ function isCartLine(value: unknown): value is CartLine {
     return false;
   }
   if (!isDiscountKind(value.discountType)) return false;
+  if (value.rate !== undefined && value.rate !== "purchase" && value.rate !== "mrp") return false;
   return typeof value.discountValue === "number" && Number.isFinite(value.discountValue);
 }
 

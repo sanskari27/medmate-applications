@@ -13,8 +13,10 @@ import {
   priceAfterOffer,
   round2,
   phoneReady,
+  purchaseLine,
   sellableBatches,
   setLineDiscount,
+  setLineRate,
   setPart,
   setQuantity,
   settleBlockReason,
@@ -74,6 +76,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const [params] = useSearchParams();
   const [hospitalId, setHospitalId] = useState(params.get("hospital") ?? "");
   const cost = mode === "hospital";
+  const hideDiscount =
+    cost && (cart.lines.length === 0 || cart.lines.some((line) => line.rate !== "mrp"));
   const hospitalRows = useAppSelector(selectHospitalRows);
   const [tender, setTender] = useState<Tender>("cash");
   const [customer, setCustomer] = useState<CounterCustomer | null>(null);
@@ -108,10 +112,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     products,
     activeOffers,
     {
-      type: cart.discountType,
-      value: cart.discountValue,
+      type: hideDiscount ? "none" : cart.discountType,
+      value: hideDiscount ? 0 : cart.discountValue,
     },
     cost ? "cost" : "mrp",
+    cost,
   );
   const blockReason = chargeBlockReason({
     lines: cart.lines,
@@ -148,16 +153,15 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       product && line.batchNo
         ? sellableBatches(product).find((item) => item.batchNo === line.batchNo)
         : null;
+    if (purchaseLine(line, cost)) return false;
     const mrp = Number(batch?.mrp);
     const rate = Number(batch?.rate);
-    const base = cost ? rate : mrp;
     const problem = lineDiscountProblem(
       role,
       type,
       value,
-      priceAfterOffer(activeOffers, line.productId, Number.isFinite(base) ? base : 0),
+      priceAfterOffer(activeOffers, line.productId, Number.isFinite(mrp) ? mrp : 0),
       Number.isFinite(rate) ? rate : 0,
-      cost,
     );
     if (!problem) return false;
     setNotice(problem);
@@ -172,7 +176,6 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       value,
       round2(totals.payable + totals.billOff),
       totals.costFloor,
-      cost,
     );
     if (!problem) return false;
     setNotice(problem);
@@ -405,7 +408,10 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         const key =
           document.activeElement?.closest("tr")?.getAttribute("data-line-key") ??
           linesRef.current.at(-1)?.key;
-        if (key) focusCellRef.current(key, "special");
+        if (key) {
+          const line = linesRef.current.find((item) => item.key === key);
+          focusCellRef.current(key, cost && line?.rate !== "mrp" ? "rate" : "special");
+        }
         return;
       }
       if (event.key === "F3") {
@@ -421,14 +427,20 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [cost]);
 
   function add(product: InventoryProduct) {
     const next = addProduct(cart.lines, product);
     setDiscountFault(null);
     setNotice(next.error);
     if (next.lines !== cart.lines) {
-      dispatch(linesReplaced(next.lines));
+      dispatch(
+        linesReplaced(
+          cost
+            ? next.lines.map((line) => (line.rate ? line : { ...line, rate: "purchase" }))
+            : next.lines,
+        ),
+      );
       const touched = next.lines.find((line) => {
         const prev = cart.lines.find((item) => item.key === line.key);
         return !prev || prev.qty !== line.qty;
@@ -530,7 +542,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
     for (const line of cart.lines) {
       if (refuseLineDiscount(line, line.discountType, line.discountValue)) return;
     }
-    if (refuseBillDiscount(cart.discountType, cart.discountValue)) return;
+    if (!hideDiscount && refuseBillDiscount(cart.discountType, cart.discountValue)) return;
     try {
       const response = await dispatch(
         postBill({
@@ -543,13 +555,18 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
             ? { paid: collectedAmount(cashReceived, totals.payable).toFixed(2) }
             : {}),
           ...(cost ? { hospitalId } : {}),
-          discount: { type: cart.discountType, value: scale2(cart.discountValue) },
+          discount: hideDiscount
+            ? { type: "none", value: "0.00" }
+            : { type: cart.discountType, value: scale2(cart.discountValue) },
           lines: cart.lines.map((line) => ({
             productId: line.productId,
             batchNo: line.batchNo!,
             qty: line.qty,
             ...(line.looseQty ? { looseQty: line.looseQty } : {}),
-            discount: { type: line.discountType, value: scale2(line.discountValue) },
+            ...(cost ? { rate: line.rate === "mrp" ? "mrp" : "purchase" } : {}),
+            discount: purchaseLine(line, cost)
+              ? { type: "none", value: "0.00" }
+              : { type: line.discountType, value: scale2(line.discountValue) },
           })),
         }),
       ).unwrap();
@@ -627,6 +644,10 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
           setDiscountFault(null);
           dispatch(linesReplaced(setLineDiscount(cart.lines, line.key, line.discountType, value)));
         }}
+        onRate={(line, rate) => {
+          dispatch(linesReplaced(setLineRate(cart.lines, line.key, rate)));
+          if (rate === "purchase") dispatch(discountSet({ type: "none", value: 0 }));
+        }}
         onRemove={removeLine}
         cost={cost}
       />
@@ -673,6 +694,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         onTender={setTender}
         onCharge={() => void charge()}
         cost={cost}
+        hideDiscount={hideDiscount}
+        purchaseSummary={cost && cart.lines.every((line) => line.rate !== "mrp")}
         hospitals={hospitalRows}
         hospitalId={hospitalId}
         onHospital={setHospitalId}

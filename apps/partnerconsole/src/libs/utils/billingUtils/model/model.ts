@@ -3,6 +3,8 @@ import type { Offer } from "@/libs/utils/offersUtils/model";
 
 export type DiscountKind = "none" | "percent" | "flat";
 
+export type RateKind = "purchase" | "mrp";
+
 export type Discount = {
   type: DiscountKind;
   value: number;
@@ -16,7 +18,20 @@ export type CartLine = {
   looseQty?: number;
   discountType: DiscountKind;
   discountValue: number;
+  rate?: RateKind;
 };
+
+export function hospitalRate(line: CartLine): RateKind {
+  return line.rate === "mrp" ? "mrp" : "purchase";
+}
+
+export function sellingBasis(line: CartLine, hospital: boolean): "mrp" | "cost" {
+  return hospital && hospitalRate(line) === "purchase" ? "cost" : "mrp";
+}
+
+export function purchaseLine(line: CartLine, hospital: boolean) {
+  return hospital && hospitalRate(line) === "purchase";
+}
 
 export type AddResult = {
   lines: CartLine[];
@@ -188,6 +203,18 @@ export function chooseBatch(
 
 function opening(): { qty: number } {
   return { qty: 0 };
+}
+
+export function setLineRate(lines: CartLine[], key: string, rate: RateKind): CartLine[] {
+  return lines.map((line) =>
+    line.key === key
+      ? {
+          ...line,
+          rate,
+          ...(rate === "purchase" ? NO_DISCOUNT_LINE : {}),
+        }
+      : line,
+  );
 }
 
 export function setLineDiscount(
@@ -463,7 +490,7 @@ export function chargeBlockReason(input: {
       (item) => item.batchNo === line.batchNo,
     );
     if (!batch) return "Enter a quantity of at least 1 that is still in stock.";
-    if (input.basis === "cost" && !(Number(batch.rate) > 0)) {
+    if (purchaseLine(line, input.basis === "cost") && !(Number(batch.rate) > 0)) {
       return "This batch has no purchase rate. Choose another batch or set the rate first.";
     }
     const tablets = line.looseQty ?? 0;

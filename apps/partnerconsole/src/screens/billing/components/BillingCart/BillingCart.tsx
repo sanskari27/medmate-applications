@@ -3,9 +3,12 @@ import { locationLabel, type InventoryProduct } from "@/libs/utils/inventoryUtil
 import type { Offer } from "@/libs/utils/offersUtils/model";
 import type { KeyboardEvent } from "react";
 import {
+  hospitalRate,
+  purchaseLine,
   sellableBatches,
   type CartLine,
   type DiscountKind,
+  type RateKind,
   type StockWarning,
 } from "@/libs/utils/billingUtils/model";
 import { batchLabel, lineFigures, rupee } from "../../billingView";
@@ -39,6 +42,7 @@ export function BillingCart({
   onLooseChange,
   onDiscountType,
   onDiscountValue,
+  onRate,
   onRemove,
   cost = false,
 }: {
@@ -59,6 +63,7 @@ export function BillingCart({
   onLooseChange?: (line: CartLine, raw: string) => void;
   onDiscountType: (line: CartLine, type: DiscountKind) => void;
   onDiscountValue: (line: CartLine, value: number) => void;
+  onRate?: (line: CartLine, rate: RateKind) => void;
   onRemove: (key: string) => void;
   cost?: boolean;
 }) {
@@ -96,7 +101,8 @@ export function BillingCart({
               const product = products.find((item) => item.productId === line.productId);
               const batches = product ? sellableBatches(product) : [];
               const batch = batches.find((item) => item.batchNo === line.batchNo) ?? null;
-              const view = lineFigures(line, product, batch, offers, cost ? "cost" : "mrp");
+              const purchase = purchaseLine(line, cost);
+              const view = lineFigures(line, product, batch, offers, purchase ? "cost" : "mrp");
               const name = product?.name ?? line.productId;
               const rack = product ? locationLabel(product) : "—";
               return (
@@ -134,7 +140,7 @@ export function BillingCart({
                       aria-label={`Batch for ${name}`}
                       data-line-key={line.key}
                       data-col="batch"
-                      title={batch ? batchLabel(batch, cost, product?.sellLoose) : undefined}
+                      title={batch ? batchLabel(batch, purchase, product?.sellLoose) : undefined}
                       value={line.batchNo ?? ""}
                       onChange={(event) => onChooseBatch(line, event.target.value)}
                       className={smallCell}
@@ -144,9 +150,9 @@ export function BillingCart({
                         <option
                           key={item.batchNo}
                           value={item.batchNo}
-                          title={batchLabel(item, cost, product?.sellLoose)}
+                          title={batchLabel(item, purchase, product?.sellLoose)}
                         >
-                          {batchLabel(item, cost, product?.sellLoose)}
+                          {batchLabel(item, purchase, product?.sellLoose)}
                         </option>
                       ))}
                     </select>
@@ -179,7 +185,30 @@ export function BillingCart({
                       <span className="text-muted">—</span>
                     )}
                   </td>
-                  <td className={moneyCell}>{view ? rupee(view.mrp) : "—"}</td>
+                  <td className={cost ? bodyCell : moneyCell}>
+                    {cost ? (
+                      <Stack direction="row" align="center" gap={1}>
+                        <select
+                          aria-label={`Rate for ${name}`}
+                          data-line-key={line.key}
+                          data-col="rate"
+                          value={hospitalRate(line)}
+                          onChange={(event) => onRate?.(line, event.target.value as RateKind)}
+                          className={cn(smallCell, "!w-28")}
+                        >
+                          <option value="purchase">Purchase Rate</option>
+                          <option value="mrp">MRP</option>
+                        </select>
+                        <span className="text-13 leading-4 whitespace-nowrap tabular-nums">
+                          {view ? rupee(view.mrp) : "—"}
+                        </span>
+                      </Stack>
+                    ) : view ? (
+                      rupee(view.mrp)
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   {cost ? null : (
                     <td className={`${moneyCell} text-dark`}>
                       {view?.offer ? (
@@ -197,42 +226,46 @@ export function BillingCart({
                     </td>
                   )}
                   <td className={bodyCell}>
-                    <Stack direction="row" align="center" gap={1}>
-                      <select
-                        aria-label={`Special discount for ${name}`}
-                        data-line-key={line.key}
-                        data-col="special"
-                        value={line.discountType}
-                        onChange={(event) =>
-                          onDiscountType(line, event.target.value as DiscountKind)
-                        }
-                        aria-invalid={discountFault?.source === line.key || undefined}
-                        className={cn(
-                          smallCell,
-                          "!w-20",
-                          amountShakeClass(
-                            discountFault?.source === line.key ? discountFault.tick : false,
-                          ),
-                        )}
-                      >
-                        <option value="none">None</option>
-                        <option value="percent">%</option>
-                        <option value="flat">₹</option>
-                      </select>
-                      <AmountInput
-                        aria-label={`Special value for ${name}`}
-                        data-line-key={line.key}
-                        data-col="special-value"
-                        variant="plain"
-                        value={line.discountValue}
-                        onChange={(event) => onDiscountValue(line, Number(event.target.value))}
-                        shakeOnError={
-                          discountFault?.source === line.key ? discountFault.tick : false
-                        }
-                        className={cn(smallCell, "!w-14 tabular-nums")}
-                        disabled={line.discountType === "none"}
-                      />
-                    </Stack>
+                    {purchase ? (
+                      <span className="text-muted">—</span>
+                    ) : (
+                      <Stack direction="row" align="center" gap={1}>
+                        <select
+                          aria-label={`Special discount for ${name}`}
+                          data-line-key={line.key}
+                          data-col="special"
+                          value={line.discountType}
+                          onChange={(event) =>
+                            onDiscountType(line, event.target.value as DiscountKind)
+                          }
+                          aria-invalid={discountFault?.source === line.key || undefined}
+                          className={cn(
+                            smallCell,
+                            "!w-20",
+                            amountShakeClass(
+                              discountFault?.source === line.key ? discountFault.tick : false,
+                            ),
+                          )}
+                        >
+                          <option value="none">None</option>
+                          <option value="percent">%</option>
+                          <option value="flat">₹</option>
+                        </select>
+                        <AmountInput
+                          aria-label={`Special value for ${name}`}
+                          data-line-key={line.key}
+                          data-col="special-value"
+                          variant="plain"
+                          value={line.discountValue}
+                          onChange={(event) => onDiscountValue(line, Number(event.target.value))}
+                          shakeOnError={
+                            discountFault?.source === line.key ? discountFault.tick : false
+                          }
+                          className={cn(smallCell, "!w-14 tabular-nums")}
+                          disabled={line.discountType === "none"}
+                        />
+                      </Stack>
+                    )}
                   </td>
                   <td className={moneyCell}>{view ? rupee(view.cgst) : "—"}</td>
                   <td className={moneyCell}>{view ? rupee(view.sgst) : "—"}</td>

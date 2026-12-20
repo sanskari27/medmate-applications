@@ -19,6 +19,7 @@ export type BillPayload = {
     batchNo: string;
     qty: number;
     discount: BillDiscount;
+    rate?: "purchase" | "mrp";
   }[];
 };
 

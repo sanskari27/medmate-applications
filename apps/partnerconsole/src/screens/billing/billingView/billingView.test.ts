@@ -110,5 +110,15 @@ describe("billing view", () => {
     expect(
       billTotals([line], [product()], [offer()], { type: "percent", value: 10 }, "cost").payable,
     ).toBe(9);
+    expect(
+      billTotals(
+        [{ ...line, rate: "mrp", discountType: "percent", discountValue: 10 }],
+        [product()],
+        [],
+        { type: "none", value: 0 },
+        "cost",
+        true,
+      ).payable,
+    ).toBe(27);
   });
 });

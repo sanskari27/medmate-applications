@@ -1294,12 +1294,89 @@ describe("BillingPage", () => {
     expect(screen.getAllByText("Choose a hospital").length).toBeGreaterThan(0);
     expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");
     expect(screen.queryByText("Ten percent")).toBeNull();
+    expect((screen.getByLabelText("Rate for Crocin Advance") as HTMLSelectElement).value).toBe(
+      "purchase",
+    );
+    expect(screen.queryByLabelText("Special discount for Crocin Advance")).toBeNull();
+    expect(screen.queryByLabelText("Extra discount")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Rate for Crocin Advance"), {
+      target: { value: "mrp" },
+    });
+    expect(screen.getByLabelText("Special discount for Crocin Advance")).toBeTruthy();
+    expect(screen.getByLabelText("Extra discount")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Rate for Crocin Advance"), {
+      target: { value: "purchase" },
+    });
+    expect(screen.queryByLabelText("Special discount for Crocin Advance")).toBeNull();
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    fireEvent.keyDown(scan, { key: "Enter" });
     expect(await screen.findByRole("option", { name: /City Hospital/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
     expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
     expect(posts.some((body) => body.includes('"tender":"udhaar"'))).toBe(true);
+    expect(posts.some((body) => body.includes('"rate":"purchase"'))).toBe(true);
     expect(posts.some((body) => body.includes("City Hospital"))).toBe(true);
+  });
+
+  it("charges a hospital line at MRP with a discount", async () => {
+    writeSession(session);
+    const posts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+        if (method === "POST") {
+          const raw = typeof init?.body === "string" ? init.body : "";
+          posts.push(`${url} ${raw}`);
+          return json({ bill: { ...posted.bill, tender: "udhaar" } }, 201);
+        }
+        if (url.includes("/pharmacy/hospitals")) {
+          return json({
+            hospitals: [
+              {
+                id: "h1",
+                name: "City Hospital",
+                phone: "9886012345",
+                contactName: "Neel",
+                outstanding: "0.00",
+              },
+            ],
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/hospital-billing?hospital=h1"]}>
+          <BillingPage mode="hospital" />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.change(screen.getByLabelText("Rate for Crocin Advance"), {
+      target: { value: "mrp" },
+    });
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.change(screen.getByLabelText("Special discount for Crocin Advance"), {
+      target: { value: "percent" },
+    });
+    fireEvent.change(screen.getByLabelText("Special value for Crocin Advance"), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    expect(await screen.findByRole("dialog", { name: "Invoice INV-0001 · on khata" })).toBeTruthy();
+    expect(posts.some((body) => body.includes('"rate":"mrp"'))).toBe(true);
   });
 
   it("bills a walk-in without a name and sends a partial cash remainder as paid", async () => {
