@@ -236,26 +236,39 @@ class PatientRulesTest {
         new UdhaarBill("9000000004", "B", NOW.minusMillis(10 * DAY), money("20.00"), money("0.00"));
     UdhaarBill other =
         new UdhaarBill("9999999999", "C", NOW.minusMillis(90 * DAY), money("5.00"), money("0.00"));
+    UdhaarBill lapsedBill =
+        new UdhaarBill("9000000002", "L", NOW.minusMillis(61 * DAY), money("20.00"), money("0.00"));
+    UdhaarBill overBill =
+        new UdhaarBill("9000000098", "X", NOW.minusMillis(5 * DAY), money("10.00"), money("12.00"));
+    UdhaarBill openBill =
+        new UdhaarBill("9000000098", "Y", NOW.minusMillis(4 * DAY), money("10.00"), money("0.00"));
     Derived owed =
         derive("9000000004", "Dee", 1, "10.00", "0.00", 0, "60.00", "0.00", "40.00", 10, false);
     Derived clearedBill =
         derive("9000000099", "Ned", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 10, false);
+    Derived over =
+        derive("9000000098", "Oli", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 5, false);
     var buckets =
         PatientRules.aging(
-            List.of(recent, owed, lapsed, clearedBill),
-            List.of(oldBill, newBill, other, overReturned()),
+            List.of(recent, owed, lapsed, clearedBill, over),
+            List.of(oldBill, newBill, other, overReturned(), lapsedBill, overBill, openBill),
             NOW);
     assertThat(buckets).hasSize(3);
     assertThat(buckets.get(0).key()).isEqualTo("cur");
     assertThat(buckets.get(0).label()).isEqualTo("0\u201330 days");
+    assertThat(buckets.get(0).amount()).isEqualByComparingTo("30.00");
+    assertThat(buckets.get(0).count()).isEqualTo(2);
     assertThat(buckets.get(1).key()).isEqualTo("d60");
+    assertThat(buckets.get(1).amount()).isEqualByComparingTo("0.00");
+    assertThat(buckets.get(1).count()).isZero();
     assertThat(buckets.get(2).key()).isEqualTo("d60p");
+    assertThat(buckets.get(2).amount()).isEqualByComparingTo("20.00");
     assertThat(buckets.get(2).count()).isEqualTo(1);
 
     Derived mid =
         derive("9000000011", "Kay", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 0, false);
     Derived edge =
-        derive("9000000012", "Lee", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 0, false);
+        derive("9000000012", "Lee", 1, "10.00", "0.00", 0, "20.00", "0.00", "0.00", 0, false);
     Derived far =
         derive("9000000013", "Mo", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 0, false);
     var spread =
@@ -267,9 +280,30 @@ class PatientRulesTest {
                 bill("9000000012", 60),
                 bill("9000000013", 61)),
             NOW);
+    assertThat(spread.get(0).amount()).isEqualByComparingTo("10.00");
     assertThat(spread.get(0).count()).isEqualTo(1);
-    assertThat(spread.get(1).count()).isEqualTo(1);
+    assertThat(spread.get(1).amount()).isEqualByComparingTo("20.00");
+    assertThat(spread.get(1).count()).isEqualTo(2);
+    assertThat(spread.get(2).amount()).isEqualByComparingTo("10.00");
     assertThat(spread.get(2).count()).isEqualTo(1);
+
+    Derived split =
+        derive("9000000015", "Asha", 2, "80.00", "0.00", 5, "80.00", "0.00", "10.00", 0, false);
+    var aged =
+        PatientRules.aging(
+            List.of(split),
+            List.of(
+                new UdhaarBill(
+                    "9000000015", "OLD", NOW.minusMillis(45 * DAY), money("40.00"), money("0.00")),
+                new UdhaarBill(
+                    "9000000015", "NEW", NOW.minusMillis(5 * DAY), money("40.00"), money("0.00"))),
+            NOW);
+    assertThat(aged.get(0).amount()).isEqualByComparingTo("40.00");
+    assertThat(aged.get(0).count()).isEqualTo(1);
+    assertThat(aged.get(1).amount()).isEqualByComparingTo("25.00");
+    assertThat(aged.get(1).count()).isEqualTo(1);
+    assertThat(aged.get(2).amount()).isEqualByComparingTo("0.00");
+    assertThat(aged.get(2).count()).isZero();
 
     Instant runAt = NOW;
     SaleHit before = sale("9000000001", "S1", NOW.minusMillis(DAY), "40.00");
