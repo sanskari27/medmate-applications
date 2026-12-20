@@ -17,6 +17,8 @@ public interface PharmacyRepository extends JpaRepository<Pharmacy, UUID> {
 
   Optional<Pharmacy> findByOwnerAccountId(UUID ownerAccountId);
 
+  List<Pharmacy> findByVerificationStatus(String verificationStatus);
+
   long countByIdIn(Collection<UUID> ids);
 
   Page<Pharmacy> findByVerificationStatusInOrderBySubmittedAtAscIdAsc(

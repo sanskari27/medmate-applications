@@ -2,6 +2,7 @@ import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconMenu } from "@/components/atoms/Icon";
 import { ExportCsvButton } from "./ExportCsvButton";
 import { NewSaleButton } from "./NewSaleButton";
+import { NotificationBell } from "./NotificationBell";
 
 export type HeaderProps = {
   title: string;
@@ -61,6 +62,7 @@ export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) 
         </Text>
       </Stack>
       <Stack direction="row" align="center" className="ml-auto shrink-0 gap-2">
+        <NotificationBell />
         <ExportCsvButton />
         <NewSaleButton />
       </Stack>

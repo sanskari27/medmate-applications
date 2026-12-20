@@ -66,6 +66,8 @@ describe("DashboardLayout", () => {
     );
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.queryByText("Child")).toBeNull();
+    fireEvent.pointerDown(window);
+    fireEvent.keyDown(window, { key: "a" });
   });
 
   it("replaces the bar title from the open screen", async () => {

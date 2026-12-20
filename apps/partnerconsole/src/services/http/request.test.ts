@@ -1,8 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/libs/types";
-import { request } from "@/services/http/index";
-import { injectStore } from "@/services/http/index";
+import { accessToken, injectStore, refreshSession, request } from "@/services/http/index";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 
 const session: Session = {
@@ -458,5 +457,23 @@ describe("request", () => {
     await expect(request<Blob>("/video").then((file) => file.text())).resolves.toBe("vid");
     await expect(request<Blob>("/bin").then((file) => file.text())).resolves.toBe("bin");
     await expect(request("/plain")).resolves.toEqual({ ok: true });
+  });
+
+  it("reads the access token and refreshes the session on demand", async () => {
+    injectStore(null as unknown as Parameters<typeof injectStore>[0]);
+    expect(accessToken()).toBeUndefined();
+    expect(await refreshSession()).toBe(false);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes("/auth/refresh")) return json(rotated);
+        return json({ ok: true });
+      }),
+    );
+    makeStore();
+    expect(accessToken()).toBe("access");
+    expect(await refreshSession()).toBe(true);
+    expect(accessToken()).toBe("next-access");
   });
 });

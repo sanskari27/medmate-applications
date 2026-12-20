@@ -9,6 +9,7 @@ import { expensesReducer } from "./slices/expenses/expensesSlice";
 import { hospitalsReducer } from "./slices/hospitals/hospitalsSlice";
 import { inventoryReducer } from "./slices/inventory/inventorySlice";
 import { invoiceSettingsReducer } from "./slices/invoiceSettings/invoiceSettingsSlice";
+import { notificationsReducer } from "./slices/notifications/notificationsSlice";
 import { offersReducer } from "./slices/offers/offersSlice";
 import { onlineOrdersReducer } from "./slices/onlineOrders/onlineOrdersSlice";
 import { patientsReducer } from "./slices/patients/patientsSlice";
@@ -34,6 +35,7 @@ export const rootReducer = combineReducers({
   racks: racksReducer,
   offers: offersReducer,
   invoiceSettings: invoiceSettingsReducer,
+  notifications: notificationsReducer,
   sales: salesReducer,
   patients: patientsReducer,
   expenses: expensesReducer,

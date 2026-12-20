@@ -306,7 +306,7 @@ public final class DashboardHome {
     return ReportMoney.text(total);
   }
 
-  private static Stock stock(ReportBooks books, YearMonth month) {
+  public static Stock stock(ReportBooks books, YearMonth month) {
     int low = 0;
     int out = 0;
     int expiring = 0;

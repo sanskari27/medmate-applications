@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.support;
 
+import in.medmate.pharmacy.application.notifications.PharmacyNotice;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.support.MessageRow;
@@ -46,6 +47,7 @@ public class SupportService {
   private final PharmacyRepository pharmacies;
   private final AppClock clock;
   private final SupportEvents events;
+  private final PharmacyNotice pharmacy;
 
   public SupportService(
       SupportFaqRepository faqs,
@@ -54,7 +56,8 @@ public class SupportService {
       AccountRepository accounts,
       PharmacyRepository pharmacies,
       AppClock clock,
-      SupportEvents events) {
+      SupportEvents events,
+      PharmacyNotice pharmacy) {
     this.faqs = faqs;
     this.cases = cases;
     this.messages = messages;
@@ -62,6 +65,7 @@ public class SupportService {
     this.pharmacies = pharmacies;
     this.clock = clock;
     this.events = events;
+    this.pharmacy = pharmacy;
   }
 
   public List<FaqView> faqs() {
@@ -225,6 +229,9 @@ public class SupportService {
     found.resolve(principal.accountId(), clock.instant());
     SupportCase saved = cases.save(found);
     events.caseUpdated(saved.getId(), saved.getPharmacyId(), saved.getOpenedBy());
+    if (SupportRules.desk(principal)) {
+      pharmacy.supportResolved(saved.getPharmacyId(), saved.getId(), saved.getSubject());
+    }
     return detail(saved);
   }
 
@@ -264,6 +271,10 @@ public class SupportService {
             SupportMessage.create(
                 found.getId(), principal.accountId(), text, clock.instant(), type, bytes));
     events.messageCreated(found.getId(), found.getPharmacyId(), found.getOpenedBy());
+    if (SupportRules.desk(principal)) {
+      pharmacy.supportReply(
+          found.getPharmacyId(), found.getId(), saved.getId(), found.getSubject());
+    }
     return messageView(saved, accountNames(List.of(saved.getAuthorId())));
   }
 

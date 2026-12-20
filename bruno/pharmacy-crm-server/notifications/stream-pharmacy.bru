@@ -1,0 +1,23 @@
+meta {
+  name: Stream pharmacy notifications
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/pharmacy/notifications/stream
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/event-stream
+}
+
+docs {
+  Server-sent events for the signed-in pharmacy. Each data line is JSON with type notification.created or notification.cleared.
+}
