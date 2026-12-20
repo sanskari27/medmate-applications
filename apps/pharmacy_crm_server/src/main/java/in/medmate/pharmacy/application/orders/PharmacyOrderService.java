@@ -84,7 +84,7 @@ public class PharmacyOrderService {
         book.move(waiting, OrderRules.CONFIRMATION_PENDING, null);
       }
     }
-    return views.desk(orders.forPharmacy(pharmacyId, OrderRules.CONFIRMATION_PENDING), false);
+    return views.desk(orders.forPharmacy(pharmacyId, OrderRules.pharmacyDesk()), false);
   }
 
   @Transactional

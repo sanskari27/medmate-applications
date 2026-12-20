@@ -1,29 +1,44 @@
-import { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
-import { IconTruck } from "@/components/atoms/Icon";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Box, Button, DataTable, FilterChip, Input, Stack, Text } from "@medmate/ui";
+import { IconPrint, IconRx, IconSearch, IconTruck } from "@/components/atoms/Icon";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import {
-  deliveryLabel,
-  formatWhen,
+  canDecideOnlineOrders,
+  itemSummary,
+  matchesQuery,
   money,
+  needsAction,
+  needsRx,
   paymentLabel,
+  relativeWhen,
   shortOrderId,
   statusLabel,
   statusTone,
+  unitCount,
+  unpaid,
 } from "@/libs/utils/onlineOrdersUtils/model";
 import { asyncView } from "@/libs/types/asyncState";
-import { problemMessage } from "@/libs/utils/problemMessage";
+import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
-import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
+import { usePageChrome, usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAuthState } from "@/store/slices/auth";
+import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import {
+  decideOrder,
+  loadOnlineOrder,
   loadOnlineOrders,
+  selectOnlineOrder,
   selectOnlineOrderRows,
+  selectOnlineOrderSave,
   selectOnlineOrders,
 } from "@/store/slices/onlineOrders";
 import type { OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
+import { OrderDialog } from "./OrderDialog";
+
+type DeskFilter = "all" | "action" | "unpaid";
 
 function StatusPill({ status }: { status: string }) {
   return (
@@ -40,27 +55,112 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-function customerLabel(row: OnlineOrder) {
-  return row.address?.receiverPhone ? displayPhone(row.address.receiverPhone) : "Unknown customer";
+function customerName(row: OnlineOrder) {
+  return row.address?.receiverName ?? "Unknown customer";
 }
 
-function customerName(row: OnlineOrder) {
-  return row.address?.receiverName ?? null;
+function customerPhone(row: OnlineOrder) {
+  return row.address?.receiverPhone ? displayPhone(row.address.receiverPhone) : null;
 }
 
 export function OnlineOrdersPage() {
+  const { orderId } = useParams();
   const navigate = useNavigate();
+  const { session } = useAuthState();
+  const canDecide = canDecideOnlineOrders(
+    session?.account.pharmacyRole,
+    session?.account.permissions,
+  );
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectOnlineOrders));
-  useEffect(() => {
-    void dispatch(loadOnlineOrders());
-    const timer = window.setInterval(() => void dispatch(loadOnlineOrders()), 10_000);
-    return () => window.clearInterval(timer);
-  }, [dispatch]);
-  const orders = useAppSelector(selectOnlineOrderRows);
+  const detail = asyncView(useAppSelector(selectOnlineOrder));
+  const decision = asyncView(useAppSelector(selectOnlineOrderSave));
+  const settings = asyncView(useAppSelector(selectInvoiceSettings));
+  const [filter, setFilter] = useState<DeskFilter>("all");
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"details" | "invoice">("details");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [openedId, setOpenedId] = useState<string | null>(orderId ?? null);
+
+  usePageChrome("Online Orders", "Online orders until the rider picks up");
   usePageExport({
     run: () => saveServerCsv("online-orders.csv", "/api/v1/pharmacy/online-orders/export"),
   });
+
+  useEffect(() => {
+    void dispatch(loadOnlineOrders());
+    void dispatch(loadInvoiceSettings());
+    const timer = window.setInterval(() => void dispatch(loadOnlineOrders()), 10_000);
+    return () => window.clearInterval(timer);
+  }, [dispatch]);
+
+  useEffect(() => {
+    setOpenedId(orderId ?? null);
+    setTab("details");
+    setReason("");
+    setError(null);
+  }, [orderId]);
+
+  useEffect(() => {
+    if (!openedId) return;
+    void dispatch(loadOnlineOrder(openedId));
+  }, [dispatch, openedId]);
+
+  const orders = useAppSelector(selectOnlineOrderRows);
+  const actionCount = orders.filter((row) => needsAction(row.status)).length;
+  const unpaidCount = orders.filter(unpaid).length;
+  const rows = useMemo(
+    () =>
+      orders.filter((row) => {
+        if (filter === "action" && !needsAction(row.status)) return false;
+        if (filter === "unpaid" && !unpaid(row)) return false;
+        return matchesQuery(row, query);
+      }),
+    [orders, filter, query],
+  );
+
+  const listed = openedId ? orders.find((row) => row.id === openedId) : undefined;
+  const order = detail.data?.id === openedId ? detail.data : listed;
+
+  function open(row: OnlineOrder, nextTab: "details" | "invoice" = "details") {
+    setTab(nextTab);
+    setOpenedId(row.id);
+    navigate(`/online-orders/${row.id}`);
+  }
+
+  function close() {
+    setOpenedId(null);
+    setReason("");
+    setError(null);
+    navigate("/online-orders");
+  }
+
+  async function accept(id: string) {
+    setError(null);
+    const result = await dispatch(
+      decideOrder({
+        id,
+        body: { decision: "accept" },
+        fallback: "Could not accept this order",
+      }),
+    );
+    const fault = actionError(result, "Could not accept this order");
+    if (fault) setError(fault);
+  }
+
+  async function reject(id: string) {
+    setError(null);
+    const result = await dispatch(
+      decideOrder({
+        id,
+        body: { decision: "reject", reason: reason.trim() },
+        fallback: "Could not reject this order",
+      }),
+    );
+    const fault = actionError(result, "Could not reject this order");
+    if (fault) setError(fault);
+  }
 
   if (list.isLoading && !list.data) {
     return <Text className="text-sm text-muted">Loading online orders</Text>;
@@ -74,6 +174,30 @@ export function OnlineOrdersPage() {
         </Text>
       ) : null}
 
+      <Stack direction="row" align="center" wrap className="mb-4 gap-2.5">
+        <FilterChip pressed={filter === "all"} onClick={() => setFilter("all")}>
+          All ({orders.length})
+        </FilterChip>
+        <FilterChip pressed={filter === "action"} onClick={() => setFilter("action")}>
+          Needs action ({actionCount})
+        </FilterChip>
+        <FilterChip pressed={filter === "unpaid"} onClick={() => setFilter("unpaid")}>
+          Unpaid ({unpaidCount})
+        </FilterChip>
+        <Box className="flex min-w-[240px] max-w-[360px] flex-1 items-center gap-2 rounded-[10px] border border-line-2 bg-paper px-3 py-2">
+          <Text as="span" className="text-mid">
+            <IconSearch size={17} />
+          </Text>
+          <Input
+            aria-label="Search invoice, customer, phone"
+            placeholder="Search invoice, customer, phone…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="border-0 bg-transparent px-0 shadow-none"
+          />
+        </Box>
+      </Stack>
+
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         {orders.length === 0 && !list.isError ? (
           <Box className="px-6 py-12 text-center">
@@ -82,26 +206,35 @@ export function OnlineOrdersPage() {
             </Box>
             <Text className="text-base font-bold text-dark">No online orders waiting</Text>
             <Text className="mt-1.5 text-13 text-muted">
-              Customer orders ready for accept or reject appear here.
+              Orders stay here from checkout until the rider picks them up.
             </Text>
           </Box>
         ) : (
           <DataTable
             className="rounded-none border-0 shadow-none"
-            rows={orders}
+            rows={rows}
             rowKey={(row) => row.id}
-            onRowActivate={(row) => navigate(`/online-orders/${row.id}`)}
+            empty="No orders match your search."
+            onRowActivate={(row) => open(row)}
             columns={[
               {
                 key: "order",
                 header: "Order",
                 cellClassName: "font-bold whitespace-nowrap text-ink",
                 render: (row) => (
-                  <Button variant="link" asChild>
-                    <Link to={`/online-orders/${row.id}`} title={row.id}>
+                  <Stack direction="row" align="center" className="gap-1.5">
+                    <Text as="span" title={row.id}>
                       {shortOrderId(row.id)}
-                    </Link>
-                  </Button>
+                    </Text>
+                    {needsRx(row) ? (
+                      <Text
+                        as="span"
+                        className="inline-flex items-center gap-1 rounded-md bg-rose-bg px-[7px] py-[2px] text-[10.5px] font-bold text-rose"
+                      >
+                        <IconRx size={11} /> Rx
+                      </Text>
+                    ) : null}
+                  </Stack>
                 ),
               },
               {
@@ -109,22 +242,25 @@ export function OnlineOrdersPage() {
                 header: "Customer",
                 render: (row) => (
                   <>
-                    <Button variant="link" asChild>
-                      <Link to={`/online-orders/${row.id}`}>{customerLabel(row)}</Link>
-                    </Button>
-                    {customerName(row) ? (
-                      <Text as="span" className="mt-0.5 block text-xs text-muted">
-                        {customerName(row)}
-                      </Text>
-                    ) : null}
+                    <Text className="font-semibold text-ink">{customerName(row)}</Text>
+                    <Text className="mt-0.5 text-[11.5px] text-muted">
+                      {relativeWhen(row.createdAt)}
+                      {customerPhone(row) ? ` · ${customerPhone(row)}` : ""}
+                    </Text>
                   </>
                 ),
               },
               {
-                key: "delivery",
-                header: "Delivery",
-                cellClassName: "text-ink-2",
-                render: (row) => deliveryLabel(row.deliveryType),
+                key: "items",
+                header: "Items",
+                render: (row) => (
+                  <>
+                    <Text className="text-ink">{unitCount(row)} units</Text>
+                    <Text className="mt-0.5 max-w-[200px] truncate text-[11.5px] text-muted">
+                      {itemSummary(row)}
+                    </Text>
+                  </>
+                ),
               },
               {
                 key: "payment",
@@ -133,41 +269,82 @@ export function OnlineOrdersPage() {
                 render: (row) => paymentLabel(row.paymentMethod),
               },
               {
-                key: "items",
-                header: "Items",
-                align: "right",
-                cellClassName: "tabular-nums text-ink-2",
-                render: (row) => row.lines.length,
-              },
-              {
-                key: "payable",
-                header: "Payable",
-                align: "right",
-                cellClassName: "font-bold whitespace-nowrap tabular-nums text-ink",
-                render: (row) => money(row.payable),
-              },
-              {
                 key: "status",
                 header: "Status",
                 render: (row) => <StatusPill status={row.status} />,
               },
               {
-                key: "placed",
-                header: "Placed",
-                cellClassName: "whitespace-nowrap text-muted",
-                render: (row) => <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>,
+                key: "amount",
+                header: "Amount",
+                align: "right",
+                cellClassName: "font-extrabold whitespace-nowrap tabular-nums text-ink",
+                render: (row) => money(row.payable),
+              },
+              {
+                key: "actions",
+                header: "",
+                align: "right",
+                render: (row) => (
+                  <Stack direction="row" align="center" justify="end" className="gap-1.5">
+                    {row.status === "CONFIRMATION_PENDING" && canDecide ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setReason("");
+                            void accept(row.id);
+                          }}
+                        >
+                          Accept
+                        </Button>
+                        <Button type="button" size="sm" variant="rose" onClick={() => open(row)}>
+                          Reject
+                        </Button>
+                      </>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label="View and print invoice"
+                      title="View & print invoice"
+                      onClick={() => open(row, "invoice")}
+                    >
+                      <IconPrint size={16} />
+                    </Button>
+                  </Stack>
+                ),
               },
             ]}
           />
         )}
       </Box>
 
-      {orders.length > 0 ? (
-        <Stack direction="row" align="center" className="mt-3 gap-2">
-          <Text className="text-13 text-muted">
-            {orders.length} order{orders.length === 1 ? "" : "s"} in queue
-          </Text>
-        </Stack>
+      {order ? (
+        <OrderDialog
+          order={order}
+          settings={settings.data}
+          tab={tab}
+          canDecide={canDecide}
+          saving={decision.isLoading}
+          error={
+            error ??
+            (detail.isError
+              ? problemMessage(detail.error, "Could not load this online order")
+              : null)
+          }
+          reason={reason}
+          onReason={setReason}
+          onTab={setTab}
+          onClose={close}
+          onAccept={() => void accept(order.id)}
+          onReject={() => void reject(order.id)}
+        />
+      ) : openedId && detail.isError ? (
+        <Text className="mt-3 text-13 font-bold text-rose">
+          {problemMessage(detail.error, "Could not load this online order")}
+        </Text>
       ) : null}
     </Box>
   );

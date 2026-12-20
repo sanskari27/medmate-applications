@@ -377,7 +377,7 @@ class OrderBehaviorTest {
             List.of(),
             List.of()));
     when(orders.findByStatus(OrderRules.PRESCRIPTION_PENDING)).thenReturn(List.of());
-    when(orders.forPharmacy(pharmacyId, OrderRules.CONFIRMATION_PENDING)).thenReturn(List.of());
+    when(orders.forPharmacy(pharmacyId, OrderRules.pharmacyDesk())).thenReturn(List.of());
     when(views.show(any(CustomerOrder.class), org.mockito.ArgumentMatchers.eq(false)))
         .thenReturn(null);
     when(views.showAll(any(), org.mockito.ArgumentMatchers.eq(false))).thenReturn(List.of());

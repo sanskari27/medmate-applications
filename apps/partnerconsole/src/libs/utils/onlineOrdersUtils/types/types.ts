@@ -25,7 +25,12 @@ export type OnlineOrder = {
   status: string;
   statusNote: string | null;
   paymentMethod: string;
+  paymentStatus?: string | null;
   deliveryType: string;
+  prescriptionUploadId?: string | null;
+  prescriptionFileName?: string | null;
+  deliveryInstructions?: string | null;
+  taxTotal?: string | null;
   lines: OrderLine[];
   address: OrderAddress | null;
   merchandise: string;
