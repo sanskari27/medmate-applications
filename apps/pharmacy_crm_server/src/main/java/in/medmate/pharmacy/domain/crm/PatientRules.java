@@ -368,18 +368,30 @@ public final class PatientRules {
           own.add(bill);
         }
       }
-      Long age = remainderAge(own, row.repaid().add(row.redeemed()), now);
-      long days = age == null ? row.daysSince() : age;
-      String key = bucket(days);
-      if ("cur".equals(key)) {
-        current = current.add(row.outstanding());
-        currentCount++;
-      } else if ("d60".equals(key)) {
-        middle = middle.add(row.outstanding());
-        middleCount++;
-      } else {
-        older = older.add(row.outstanding());
-        olderCount++;
+      own.sort(Comparator.comparing(UdhaarBill::soldAt).thenComparing(UdhaarBill::number));
+      BigDecimal pool = row.repaid().add(row.redeemed()).max(ZERO);
+      for (UdhaarBill bill : own) {
+        BigDecimal remain = bill.payable().subtract(bill.returned());
+        if (remain.signum() < 0) {
+          remain = ZERO;
+        }
+        if (pool.compareTo(remain) >= 0) {
+          pool = pool.subtract(remain);
+          continue;
+        }
+        BigDecimal left = remain.subtract(pool);
+        pool = ZERO;
+        String key = bucket(daysSince(bill.soldAt(), now));
+        if ("cur".equals(key)) {
+          current = current.add(left);
+          currentCount++;
+        } else if ("d60".equals(key)) {
+          middle = middle.add(left);
+          middleCount++;
+        } else {
+          older = older.add(left);
+          olderCount++;
+        }
       }
     }
     return List.of(
@@ -792,24 +804,6 @@ public final class PatientRules {
 
   private static boolean atLeast(BigDecimal spent, BigDecimal max, int percent) {
     return spent.multiply(HUNDRED).compareTo(max.multiply(BigDecimal.valueOf(percent))) >= 0;
-  }
-
-  private static Long remainderAge(List<UdhaarBill> bills, BigDecimal credits, Instant now) {
-    List<UdhaarBill> ordered = new ArrayList<>(bills);
-    ordered.sort(Comparator.comparing(UdhaarBill::soldAt).thenComparing(UdhaarBill::number));
-    BigDecimal pool = credits.max(ZERO);
-    for (UdhaarBill bill : ordered) {
-      BigDecimal remain = bill.payable().subtract(bill.returned());
-      if (remain.signum() < 0) {
-        remain = ZERO;
-      }
-      if (pool.compareTo(remain) >= 0) {
-        pool = pool.subtract(remain);
-        continue;
-      }
-      return daysSince(bill.soldAt(), now);
-    }
-    return null;
   }
 
   private static String bucket(long days) {

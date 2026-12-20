@@ -145,7 +145,7 @@ class PatientServiceTest {
                     .filter(row -> row.getPhone().equals(invocation.getArgument(1)))
                     .toList());
     when(sales.findByPharmacyId(any())).thenAnswer(invocation -> List.copyOf(saleRows));
-    when(udhaar.save(any())).thenAnswer(invocation -> add(udhaarRows, invocation.getArgument(0)));
+    when(udhaar.save(any())).thenAnswer(invocation -> keep(udhaarRows, invocation.getArgument(0)));
     when(udhaar.findByPharmacyIdAndNumber(any(), any()))
         .thenAnswer(
             invocation ->
@@ -312,6 +312,10 @@ class PatientServiceTest {
     assertThat(page.summary().avgRating()).isNull();
     assertThat(page.summary().chronic()).isZero();
     assertThat(page.aging()).hasSize(3);
+    assertThat(page.aging().get(0).amount()).isEqualTo("40.00");
+    assertThat(page.aging().get(0).count()).isEqualTo(1);
+    assertThat(page.aging().get(1).count()).isZero();
+    assertThat(page.aging().get(2).count()).isZero();
     assertThat(page.total()).isEqualTo(1);
 
     PatientBody detail = service.get(PHONE);
