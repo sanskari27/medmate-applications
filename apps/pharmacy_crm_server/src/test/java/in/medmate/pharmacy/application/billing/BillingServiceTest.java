@@ -346,16 +346,15 @@ class BillingServiceTest {
         service.chargeHospital(
             hospitalId,
             "hosp-1",
-            json(
-                "{\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":2,\"discount\":{\"type\":\"percent\",\"value\":\"10\"}}]}"));
+            json("{\"lines\":[{\"productId\":\"med-a\",\"batchNo\":\"B1\",\"qty\":2}]}"));
     assertThat(posted.bill().channel()).isEqualTo("hospital");
     assertThat(posted.bill().tender()).isEqualTo("udhaar");
     assertThat(posted.bill().patientName()).isEqualTo("City Hospital");
-    assertThat(posted.bill().payable()).isEqualTo("18.00");
+    assertThat(posted.bill().payable()).isEqualTo("20.00");
     ArgumentCaptor<Bill> saved = ArgumentCaptor.forClass(Bill.class);
     verify(bills).saveAndFlush(saved.capture());
     assertThat(saved.getValue().getHospitalId()).isEqualTo(hospitalId);
-    verify(hospitals).recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("18.00")));
+    verify(hospitals).recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("20.00")));
     verify(patients, never())
         .recordSale(any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), any());
 
@@ -364,7 +363,7 @@ class BillingServiceTest {
     assertThat(service.chargeHospital(hospitalId, "hosp-1", null).bill().number())
         .isEqualTo(posted.bill().number());
     verify(hospitals, times(1))
-        .recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("18.00")));
+        .recordSale(eq(pharmacyId), eq(hospitalId), eq(new BigDecimal("20.00")));
 
     when(bills.findByPharmacyIdAndNumber(pharmacyId, saved.getValue().getNumber()))
         .thenReturn(Optional.of(saved.getValue()));

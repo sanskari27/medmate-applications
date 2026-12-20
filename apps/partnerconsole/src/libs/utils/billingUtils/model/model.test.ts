@@ -15,6 +15,7 @@ import {
   priceLine,
   searchResults,
   sellableBatches,
+  setLineRate,
   setQuantity,
   setPart,
   stockWarning,
@@ -566,5 +567,26 @@ describe("loose cart", () => {
         today,
       ).error,
     ).toBe("Only 1 left");
+  });
+
+  it("clears a line discount when hospital rate switches to purchase", () => {
+    const lines: CartLine[] = [
+      {
+        key: "line-1",
+        productId: "med-a",
+        batchNo: "B1",
+        qty: 1,
+        discountType: "percent",
+        discountValue: 10,
+        rate: "mrp",
+      },
+    ];
+    expect(setLineRate(lines, "line-1", "purchase")[0]).toMatchObject({
+      rate: "purchase",
+      discountType: "none",
+      discountValue: 0,
+    });
+    expect(setLineRate(lines, "missing", "mrp")[0]?.discountType).toBe("percent");
+    expect(setLineRate(lines, "line-1", "mrp")[0]?.discountValue).toBe(10);
   });
 });

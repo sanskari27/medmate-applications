@@ -30,19 +30,148 @@ class BillRulesTest {
   private static final YearMonth MONTH = YearMonth.of(2026, 12);
 
   @Test
-  void hospitalPriceUsesPurchaseRateAndAllowsADiscountUnderCost() {
+  void hospitalPriceUsesPurchaseRateAndHidesDiscountUntilMrp() {
     Shelf batch = shelf("10.00", 5, 12, "2027-06", false, null);
     Map<String, Object> body = new HashMap<>();
-    body.put("lines", List.of(line(2, discount("percent", "10"))));
+    body.put("lines", List.of(line(2, null)));
     Priced priced =
         BillRules.priceHospital(
             BillRules.hospital(body, "City Hospital", "9999999999"), List.of(batch), 100, MONTH);
     assertThat(priced.tender()).isEqualTo("udhaar");
     assertThat(priced.subtotal()).isEqualByComparingTo("20.00");
-    assertThat(priced.payable()).isEqualByComparingTo("18.00");
+    assertThat(priced.payable()).isEqualByComparingTo("20.00");
     assertThat(priced.lines().get(0).mrp()).isEqualByComparingTo("30.00");
-    assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("9.00");
+    assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("10.00");
     assertThat(priced.lines().get(0).offerId()).isNull();
+    Map<String, Object> discounted = new HashMap<>();
+    discounted.put("lines", List.of(line(2, discount("percent", "10"))));
+    invalid(
+        BillRules.DISCOUNT,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(discounted, "City Hospital", "9999999999"),
+                List.of(batch),
+                100,
+                MONTH));
+    Map<String, Object> mrpLine = line(2, discount("percent", "10"));
+    mrpLine.put("rate", "mrp");
+    Map<String, Object> mrpBody = new HashMap<>();
+    mrpBody.put("lines", List.of(mrpLine));
+    Priced atMrp =
+        BillRules.priceHospital(
+            BillRules.hospital(mrpBody, "City Hospital", "9999999999"), List.of(batch), 100, MONTH);
+    assertThat(atMrp.subtotal()).isEqualByComparingTo("60.00");
+    assertThat(atMrp.payable()).isEqualByComparingTo("54.00");
+    assertThat(atMrp.lines().get(0).unitPrice()).isEqualByComparingTo("27.00");
+    Map<String, Object> below = line(1, discount("percent", "70"));
+    below.put("rate", "mrp");
+    invalid(
+        BillRules.UNIT,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(Map.of("lines", List.of(below)), "City Hospital", "9999999999"),
+                List.of(batch),
+                100,
+                MONTH));
+    Map<String, Object> badRate = line(1, null);
+    badRate.put("rate", "wholesale");
+    invalid(
+        BillRules.RATE_KIND,
+        () -> BillRules.hospital(Map.of("lines", List.of(badRate)), "City Hospital", "9999999999"));
+    Map<String, Object> numericRate = line(1, null);
+    numericRate.put("rate", 1);
+    invalid(
+        BillRules.RATE_KIND,
+        () ->
+            BillRules.hospital(
+                Map.of("lines", List.of(numericRate)), "City Hospital", "9999999999"));
+    Map<String, Object> blankRate = line(1, null);
+    blankRate.put("rate", " ");
+    assertThat(
+            BillRules.priceHospital(
+                    BillRules.hospital(
+                        Map.of("lines", List.of(blankRate)), "City Hospital", "9999999999"),
+                    List.of(batch),
+                    100,
+                    MONTH)
+                .payable())
+        .isEqualByComparingTo("10.00");
+    Map<String, Object> namedPurchase = line(1, null);
+    namedPurchase.put("rate", "purchase");
+    assertThat(
+            BillRules.priceHospital(
+                    BillRules.hospital(
+                        Map.of("lines", List.of(namedPurchase)), "City Hospital", "9999999999"),
+                    List.of(batch),
+                    100,
+                    MONTH)
+                .payable())
+        .isEqualByComparingTo("10.00");
+    Map<String, Object> billOff = new HashMap<>();
+    billOff.put("lines", List.of(line(1, null)));
+    billOff.put("discount", discount("percent", "10"));
+    invalid(
+        BillRules.DISCOUNT,
+        () ->
+            BillRules.priceHospital(
+                BillRules.hospital(billOff, "City Hospital", "9999999999"),
+                List.of(batch),
+                100,
+                MONTH));
+    Map<String, Object> atCost = line(1, discount("flat", "20.00"));
+    atCost.put("rate", "mrp");
+    assertThat(
+            BillRules.priceHospital(
+                    BillRules.hospital(
+                        Map.of("lines", List.of(atCost)), "City Hospital", "9999999999"),
+                    List.of(batch),
+                    100,
+                    MONTH)
+                .lines()
+                .get(0)
+                .unitPrice())
+        .isEqualByComparingTo("10.00");
+    Map<String, Object> freeMrp = line(1, null);
+    freeMrp.put("rate", "mrp");
+    assertThat(
+            BillRules.priceHospital(
+                    BillRules.hospital(
+                        Map.of("lines", List.of(freeMrp)), "City Hospital", "9999999999"),
+                    List.of(shelf("0.00", 5, 12, "2027-06", false, null)),
+                    100,
+                    MONTH)
+                .payable())
+        .isEqualByComparingTo("30.00");
+    Map<String, Object> other = line("med-a", "B2", 1, null);
+    other.put("rate", "mrp");
+    Shelf second =
+        new Shelf(
+            "med-a",
+            "Para",
+            "Paracetamol",
+            false,
+            "B2",
+            "2027-06",
+            5,
+            new BigDecimal("10.00"),
+            new BigDecimal("30.00"),
+            12,
+            null);
+    Priced mixed =
+        BillRules.priceHospital(
+            BillRules.hospital(
+                Map.of("lines", List.of(line(1, null), other)), "City Hospital", "9999999999"),
+            List.of(batch, second),
+            100,
+            MONTH);
+    assertThat(mixed.payable()).isEqualByComparingTo("40.00");
+    Map<String, Object> clash = line(1, null);
+    clash.put("rate", "mrp");
+    invalid(
+        BillRules.DUPLICATE,
+        () ->
+            BillRules.hospital(
+                Map.of("lines", List.of(line(1, null), clash)), "City Hospital", "9999999999"));
     Shelf free = shelf("0.00", 5, 12, "2027-06", false, null);
     assertThatThrownBy(
             () ->
@@ -83,8 +212,10 @@ class BillRulesTest {
     assertThat(scripted.prescribedBy()).isEqualTo("Dr Rao");
     assertThat(scripted.prescriptionNumber()).isEqualTo("RX1");
     assertThat(scripted.lines().get(0).offerId()).isNull();
+    Map<String, Object> wipedLine = line(1, discount("percent", "100"));
+    wipedLine.put("rate", "mrp");
     Map<String, Object> wiped = new HashMap<>();
-    wiped.put("lines", List.of(line(1, discount("percent", "100"))));
+    wiped.put("lines", List.of(wipedLine));
     invalid(
         BillRules.UNIT,
         () ->

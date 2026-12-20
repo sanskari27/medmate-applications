@@ -55,6 +55,7 @@ function renderCart(
     discountFault: { source: string; tick: number } | null;
     stock: StockWarning | null;
     cost: boolean;
+    onRate: (line: CartLine, rate: "purchase" | "mrp") => void;
   }> = {},
 ) {
   const onSplit = vi.fn();
@@ -65,6 +66,7 @@ function renderCart(
   const onLooseChange = vi.fn();
   const onDiscountType = vi.fn();
   const onDiscountValue = vi.fn();
+  const onRate = overrides.onRate ?? vi.fn();
   const onRemove = vi.fn();
   render(
     <BillingCart
@@ -85,6 +87,7 @@ function renderCart(
       onLooseChange={onLooseChange}
       onDiscountType={onDiscountType}
       onDiscountValue={onDiscountValue}
+      onRate={onRate}
       onRemove={onRemove}
       cost={overrides.cost}
     />,
@@ -97,6 +100,7 @@ function renderCart(
     onQtyKey,
     onDiscountType,
     onDiscountValue,
+    onRate,
     onRemove,
   };
 }
@@ -104,10 +108,34 @@ function renderCart(
 describe("BillingCart", () => {
   afterEach(() => cleanup());
   it("prices a hospital row from the purchase rate and hides offers", () => {
-    renderCart({ cost: true, offers: [] });
+    const onRate = vi.fn();
+    renderCart({ cost: true, offers: [], onRate });
     expect(screen.getByText("Rate")).toBeTruthy();
     expect(screen.queryByText("Offer")).toBeNull();
     expect(screen.queryByText("Ten percent")).toBeNull();
+    expect((screen.getByLabelText("Rate for Crocin Advance") as HTMLSelectElement).value).toBe(
+      "purchase",
+    );
+    expect(screen.queryByLabelText("Special discount for Crocin Advance")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Rate for Crocin Advance"), {
+      target: { value: "mrp" },
+    });
+    expect(onRate).toHaveBeenCalledWith(line, "mrp");
+    cleanup();
+    renderCart({
+      cost: true,
+      offers: [],
+      lines: [{ ...line, rate: "mrp", discountType: "none", discountValue: 0 }],
+    });
+    expect(screen.getByLabelText("Special discount for Crocin Advance")).toBeTruthy();
+    expect(screen.getByText("₹30.00")).toBeTruthy();
+    cleanup();
+    renderCart({
+      cost: true,
+      offers: [],
+      lines: [{ ...line, productId: "missing", rate: "purchase" }],
+    });
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
   });
   it("prices a chosen batch, edits the row, and removes it", () => {
     expect(smallCell.startsWith("h-8")).toBe(true);

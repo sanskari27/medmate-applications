@@ -50,6 +50,8 @@ export function BillingSettlement({
   tender,
   onTender,
   cost = false,
+  hideDiscount = false,
+  purchaseSummary = false,
   hospitals = [],
   hospitalId = "",
   onHospital,
@@ -84,6 +86,8 @@ export function BillingSettlement({
   tender: Tender;
   onTender: (tender: Tender) => void;
   cost?: boolean;
+  hideDiscount?: boolean;
+  purchaseSummary?: boolean;
   hospitals: { id: string; name: string; phone: string }[];
   hospitalId: string;
   onHospital: (id: string) => void;
@@ -250,37 +254,41 @@ export function BillingSettlement({
             </>
           )}
           <Box className="grid grid-cols-2 gap-2">
-            <Field id="bill-extra" label="Bill discount">
-              <Select
-                id="bill-extra"
-                aria-label="Extra discount"
-                value={discountType}
-                onChange={(event) => onDiscountType(event.target.value as DiscountKind)}
-                aria-invalid={discountFault ? true : undefined}
-                shakeOnError={discountFault ? discountFault.tick : false}
-                className="h-8 py-0 text-13"
-              >
-                <option value="none">None</option>
-                <option value="percent">Percent off the bill</option>
-                <option value="flat">Rupees off the bill</option>
-              </Select>
-            </Field>
-            {discountType === "none" ? (
-              <Readout label="Discount amount" value={rupee(0)} />
-            ) : (
-              <Field
-                id="bill-extra-value"
-                label={discountType === "percent" ? "Percent" : "Rupees"}
-                error={discountFault ? (discountError ?? undefined) : undefined}
-              >
-                <AmountInput
-                  id="bill-extra-value"
-                  value={discountValue}
-                  onChange={(event) => onDiscountValue(Number(event.target.value))}
-                  shakeOnError={discountFault ? discountFault.tick : false}
-                  controlSize="sm"
-                />
-              </Field>
+            {hideDiscount ? null : (
+              <>
+                <Field id="bill-extra" label="Bill discount">
+                  <Select
+                    id="bill-extra"
+                    aria-label="Extra discount"
+                    value={discountType}
+                    onChange={(event) => onDiscountType(event.target.value as DiscountKind)}
+                    aria-invalid={discountFault ? true : undefined}
+                    shakeOnError={discountFault ? discountFault.tick : false}
+                    className="h-8 py-0 text-13"
+                  >
+                    <option value="none">None</option>
+                    <option value="percent">Percent off the bill</option>
+                    <option value="flat">Rupees off the bill</option>
+                  </Select>
+                </Field>
+                {discountType === "none" ? (
+                  <Readout label="Discount amount" value={rupee(0)} />
+                ) : (
+                  <Field
+                    id="bill-extra-value"
+                    label={discountType === "percent" ? "Percent" : "Rupees"}
+                    error={discountFault ? (discountError ?? undefined) : undefined}
+                  >
+                    <AmountInput
+                      id="bill-extra-value"
+                      value={discountValue}
+                      onChange={(event) => onDiscountValue(Number(event.target.value))}
+                      shakeOnError={discountFault ? discountFault.tick : false}
+                      controlSize="sm"
+                    />
+                  </Field>
+                )}
+              </>
             )}
             {cost ? null : (
               <>
@@ -311,11 +319,14 @@ export function BillingSettlement({
             </Text>
           </Box>
           <Box className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-            <Money label={cost ? "Purchase value" : "Gross MRP"} value={totals.subtotal} />
+            <Money
+              label={purchaseSummary ? "Purchase value" : "Gross MRP"}
+              value={totals.subtotal}
+            />
             {cost ? null : <Money label="Offer discount" value={totals.offers} signed />}
-            <Money label="Row special" value={totals.lineExtra} signed />
-            <Money label="Bill discount" value={totals.billOff} signed />
-            <Money label="Total discount" value={totals.savings} signed />
+            {hideDiscount ? null : <Money label="Row special" value={totals.lineExtra} signed />}
+            {hideDiscount ? null : <Money label="Bill discount" value={totals.billOff} signed />}
+            {hideDiscount ? null : <Money label="Total discount" value={totals.savings} signed />}
             <Money label="Taxable value" value={totals.taxable} muted />
             <Money label="CGST" value={totals.cgst} muted />
             <Money label="SGST" value={totals.sgst} muted />

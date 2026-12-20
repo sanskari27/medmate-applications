@@ -51,6 +51,7 @@ public final class BillRules {
   public static final String LOOSE_PART = "Loose quantity must be less than one strip";
   public static final String UNIT = "Unit price is below cost";
   public static final String RATE = "Purchase rate is not set";
+  public static final String RATE_KIND = "Rate is not valid";
   public static final String FLOOR = "Discount is below cost";
   public static final String DUPLICATE = "Line discount does not match";
   public static final String KEY_REQUIRED = "Idempotency key is required";
@@ -114,9 +115,14 @@ public final class BillRules {
   }
 
   public record RequestLine(
-      String productId, String batchNo, int qty, int looseQty, Adjustment discount) {
+      String productId,
+      String batchNo,
+      int qty,
+      int looseQty,
+      Adjustment discount,
+      String rateBasis) {
     public RequestLine(String productId, String batchNo, int qty, Adjustment discount) {
-      this(productId, batchNo, qty, 0, discount);
+      this(productId, batchNo, qty, 0, discount, "purchase");
     }
 
     private RequestLine add(int moreStrips, int moreTablets) {
@@ -125,7 +131,7 @@ public final class BillRules {
       if (strips > Integer.MAX_VALUE || tablets > Integer.MAX_VALUE) {
         throw new Invalid(QTY);
       }
-      return new RequestLine(productId, batchNo, (int) strips, (int) tablets, discount);
+      return new RequestLine(productId, batchNo, (int) strips, (int) tablets, discount, rateBasis);
     }
   }
 
@@ -315,7 +321,8 @@ public final class BillRules {
   private enum Base {
     NET,
     MRP,
-    RATE
+    RATE,
+    HOSPITAL
   }
 
   private record BatchKey(String productId, String batchNo) {}
@@ -336,7 +343,8 @@ public final class BillRules {
       int gst,
       BigDecimal lineDiscount,
       String offerId,
-      String offerTitle) {}
+      String offerTitle,
+      boolean atMrp) {}
 
   BillRules() {}
 
@@ -608,7 +616,8 @@ public final class BillRules {
               gst,
               lineDiscount,
               offerId,
-              offerTitle));
+              offerTitle,
+              true));
     }
     String doctor = prescription ? request.prescribedBy() : null;
     String rx = prescription ? request.prescriptionNumber() : null;
@@ -642,17 +651,27 @@ public final class BillRules {
     Map<BatchKey, Shelf> stock = index(shelf);
     List<Raw> raw = new ArrayList<>();
     boolean prescription = false;
+    boolean purchase = false;
     for (RequestLine line : request.lines()) {
       Shelf batch = located(stock, line);
       if (batch.prescriptionRequired() == null) {
         throw new Invalid(PRESCRIPTION_UNKNOWN);
       }
-      if (batch.rate().signum() <= 0) {
-        throw new Invalid(RATE);
+      boolean atMrp = "mrp".equals(line.rateBasis());
+      if (!atMrp) {
+        purchase = true;
+        if (!"none".equals(line.discount().type())) {
+          throw new Invalid(DISCOUNT);
+        }
+        if (batch.rate().signum() <= 0) {
+          throw new Invalid(RATE);
+        }
       }
       int gst = sellable(batch, line.qty(), line.looseQty(), month);
-      BigDecimal unit = afterLineDiscount(batch.rate(), line.discount(), capPercent);
-      if (unit.signum() <= 0) {
+      BigDecimal selling = atMrp ? batch.mrp() : batch.rate();
+      BigDecimal unit = afterLineDiscount(selling, line.discount(), capPercent);
+      if (unit.signum() <= 0
+          || (atMrp && batch.rate().signum() > 0 && unit.compareTo(batch.rate()) < 0)) {
         throw new Invalid(UNIT);
       }
       BigDecimal looseUnit = line.looseQty() > 0 ? looseUnit(batch, unit) : ZERO;
@@ -660,16 +679,15 @@ public final class BillRules {
         prescription = true;
       }
       BigDecimal lineDiscount =
-          batch
-              .rate()
+          selling
               .subtract(unit)
               .multiply(BigDecimal.valueOf(line.qty()))
               .setScale(2, RoundingMode.HALF_UP);
       if (line.looseQty() > 0) {
-        BigDecimal tabletRate = perTablet(batch.rate(), batch.unitsPerPack());
+        BigDecimal tabletSelling = perTablet(selling, batch.unitsPerPack());
         lineDiscount =
             lineDiscount.add(
-                tabletRate
+                tabletSelling
                     .subtract(looseUnit)
                     .multiply(BigDecimal.valueOf(line.looseQty()))
                     .setScale(2, RoundingMode.HALF_UP));
@@ -691,7 +709,11 @@ public final class BillRules {
               gst,
               lineDiscount,
               null,
-              null));
+              null,
+              atMrp));
+    }
+    if (purchase && !"none".equals(request.discount().type())) {
+      throw new Invalid(DISCOUNT);
     }
     String doctor = prescription ? request.prescribedBy() : null;
     String rx = prescription ? request.prescriptionNumber() : null;
@@ -704,7 +726,7 @@ public final class BillRules {
         request.discount(),
         ZERO,
         raw,
-        Base.RATE);
+        raw.stream().anyMatch(Raw::atMrp) ? Base.HOSPITAL : Base.RATE);
   }
 
   // shortcut: online orders already checked the prescription, upgrade if an order can skip it
@@ -741,7 +763,8 @@ public final class BillRules {
               gst,
               ZERO,
               null,
-              null));
+              null,
+              false));
     }
     Adjustment extra =
         discount.signum() == 0 ? new Adjustment("none", ZERO) : new Adjustment("flat", discount);
@@ -881,7 +904,12 @@ public final class BillRules {
             mrpAmount.add(
                 perTablet(line.mrp(), line.pack()).multiply(BigDecimal.valueOf(line.looseQty())));
       }
-      BigDecimal gross = base == Base.NET ? net : base == Base.RATE ? rateAmount(line) : mrpAmount;
+      BigDecimal gross =
+          base == Base.NET
+              ? net
+              : base == Base.RATE || (base == Base.HOSPITAL && !line.atMrp())
+                  ? rateAmount(line)
+                  : mrpAmount;
       subtotal = subtotal.add(gross);
       lineDiscounts = lineDiscounts.add(line.lineDiscount());
       nets = nets.add(net);
@@ -899,7 +927,8 @@ public final class BillRules {
     BigDecimal extraAmount = take(nets, extra);
     BigDecimal discount = lineDiscounts.add(extraAmount).setScale(2, RoundingMode.HALF_UP);
     BigDecimal payable = subtotal.subtract(discount).add(fee).setScale(2, RoundingMode.HALF_UP);
-    if (base == Base.MRP) {
+    boolean floorCheck = base == Base.MRP || base == Base.HOSPITAL;
+    if (floorCheck) {
       if (payable.compareTo(floor) < 0) {
         throw new Invalid(FLOOR);
       }
@@ -1095,7 +1124,8 @@ public final class BillRules {
         merged.put(key, line);
         continue;
       }
-      if (!prior.discount().matches(line.discount())) {
+      if (!prior.discount().matches(line.discount())
+          || !prior.rateBasis().equals(line.rateBasis())) {
         throw new Invalid(DUPLICATE);
       }
       merged.put(key, prior.add(line.qty(), line.looseQty()));
@@ -1117,7 +1147,25 @@ public final class BillRules {
         requiredText(fields.get("batchNo"), BATCH),
         strips,
         tablets,
-        adjustment(fields.get("discount")));
+        adjustment(fields.get("discount")),
+        rateBasis(fields.get("rate")));
+  }
+
+  private static String rateBasis(Object value) {
+    if (value == null) {
+      return "purchase";
+    }
+    if (!(value instanceof String raw)) {
+      throw new Invalid(RATE_KIND);
+    }
+    String kind = raw.trim().toLowerCase(Locale.ROOT);
+    if (kind.isEmpty() || "purchase".equals(kind)) {
+      return "purchase";
+    }
+    if ("mrp".equals(kind)) {
+      return "mrp";
+    }
+    throw new Invalid(RATE_KIND);
   }
 
   private static boolean blocked(String name) {

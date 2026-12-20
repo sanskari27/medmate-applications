@@ -33,6 +33,8 @@ function Harness({
   change = 0,
   balance = 50,
   cost = false,
+  hideDiscount = false,
+  purchaseSummary = false,
   startDiscount = "none" as DiscountKind,
   discountFault = null as { source: string; tick: number } | null,
   discountError = null as string | null,
@@ -46,6 +48,8 @@ function Harness({
   change?: number;
   balance?: number;
   cost?: boolean;
+  hideDiscount?: boolean;
+  purchaseSummary?: boolean;
   startDiscount?: DiscountKind;
   discountFault?: { source: string; tick: number } | null;
   discountError?: string | null;
@@ -98,6 +102,8 @@ function Harness({
       walkIn={walkIn}
       onWalkIn={setWalkIn}
       cost={cost}
+      hideDiscount={hideDiscount}
+      purchaseSummary={purchaseSummary}
       hospitals={[{ id: "h1", name: "City Hospital", phone: "9886012345" }]}
       hospitalId={hospitalId}
       onHospital={setHospitalId}
@@ -219,13 +225,14 @@ describe("BillingSettlement", () => {
     expect(screen.getByText(/Outstanding ₹24.00/)).toBeTruthy();
   });
 
-  it("bills a hospital on account and keeps the bill discount", () => {
-    render(<Harness cost />);
+  it("bills a hospital on account and hides discount on purchase rate", () => {
+    render(<Harness cost hideDiscount purchaseSummary />);
     expect(
       screen.getByText("Added to this hospital's outstanding. Settle it from Hospitals."),
     ).toBeTruthy();
     expect(screen.getByText("Purchase value")).toBeTruthy();
     expect(screen.queryByText("Offer discount")).toBeNull();
+    expect(screen.queryByLabelText("Extra discount")).toBeNull();
     expect(screen.queryByRole("radio", { name: "Cash" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
     expect((screen.getByLabelText("Hospital") as HTMLSelectElement).value).toBe("h1");

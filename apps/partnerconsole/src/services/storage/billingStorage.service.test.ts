@@ -67,6 +67,7 @@ describe("billing draft storage", () => {
       { ...draft, lines: [{ ...draft.lines[0], discountType: "half" }] },
       { ...draft, lines: [{ ...draft.lines[0], discountValue: "0" }] },
       { ...draft, lines: [{ ...draft.lines[0], discountValue: Number.NaN }] },
+      { ...draft, lines: [{ ...draft.lines[0], rate: "wholesale" }] },
       { ...draft, patientName: 1 },
       { ...draft, patientPhone: 1 },
       { ...draft, walkIn: "no" },

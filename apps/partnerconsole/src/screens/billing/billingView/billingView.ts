@@ -7,6 +7,7 @@ import {
   priceLine,
   round2,
   sellableBatches,
+  sellingBasis,
   type CartLine,
   type DiscountKind,
 } from "@/libs/utils/billingUtils/model";
@@ -39,8 +40,8 @@ export function lineFigures(
   const selling = basis === "cost" ? Number(batch.rate) : Number(batch.mrp);
   if (basis === "cost" && !(selling > 0)) return null;
   const priced = priceLine(basis === "cost" ? [] : offers, line.productId, selling, line.qty, {
-    type: line.discountType,
-    value: line.discountValue,
+    type: basis === "cost" ? "none" : line.discountType,
+    value: basis === "cost" ? 0 : line.discountValue,
   });
   const loose = line.looseQty ?? 0;
   const pack = product.unitsPerPack ?? 0;
@@ -64,6 +65,7 @@ export function billTotals(
   offers: Offer[],
   billDiscount: { type: DiscountKind; value: number },
   basis: "mrp" | "cost" = "mrp",
+  hospital = false,
 ) {
   let subtotal = 0;
   let offerSum = 0;
@@ -80,7 +82,13 @@ export function billTotals(
       product && line.batchNo
         ? sellableBatches(product).find((item) => item.batchNo === line.batchNo)
         : null;
-    const view = lineFigures(line, product, batch ?? null, offers, basis);
+    const view = lineFigures(
+      line,
+      product,
+      batch ?? null,
+      offers,
+      hospital ? sellingBasis(line, true) : basis,
+    );
     if (!view) continue;
     subtotal += view.gross;
     offerSum += view.offerDiscount;
