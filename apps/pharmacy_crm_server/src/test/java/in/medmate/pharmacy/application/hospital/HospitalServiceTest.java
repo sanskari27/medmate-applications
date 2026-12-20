@@ -204,11 +204,11 @@ class HospitalServiceTest {
         .thenReturn(
             List.of(
                 new Movement("sale", "AAA", "AAA", new BigDecimal("40.00"), NOW.plusSeconds(1)),
-                new Movement("return", "SRT-1", "AAA", new BigDecimal("10.00"), NOW)));
+                new Movement("return", "RET-1", "AAA", new BigDecimal("10.00"), NOW)));
     service.repay(id, "pay-1", JSON.readTree("{\"amount\":10.5,\"mode\":\"cash\"}"));
     assertThat(service.get(id).transactions())
         .extracting(txn -> txn.number())
-        .containsExactly("AAA", "SRT-1", "HR-001");
+        .containsExactly("AAA", "RET-1", "HR-001");
     assertThat(service.buyer(pharmacyId, id).name()).isEqualTo("City");
   }
 

@@ -309,31 +309,31 @@ class BillingServiceTest {
     BillLine line = BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00"));
     SaleReturn saleReturn =
         SaleReturn.create(
-            pharmacyId, bill.getId(), "SRT-001", new BigDecimal("3.34"), accountId, NOW);
+            pharmacyId, bill.getId(), "RET-001", new BigDecimal("3.34"), accountId, NOW);
     SaleReturnLine returned =
         SaleReturnLine.create(
             pharmacyId,
             saleReturn.getId(),
             new BillRules.Take(0, 0, "med-a", "Para", "B1", 1, new BigDecimal("3.34")));
-    when(returns.findByPharmacyIdAndCode(pharmacyId, "SRT-001"))
+    when(returns.findByPharmacyIdAndCode(pharmacyId, "RET-001"))
         .thenReturn(Optional.of(saleReturn));
     when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.of(bill));
     when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
     when(returnLines.findByPharmacyIdAndReturnIdOrderByPositionAsc(pharmacyId, saleReturn.getId()))
         .thenReturn(List.of(returned));
-    BillBody body = service.get("SRT-001");
+    BillBody body = service.get("RET-001");
     assertThat(body.bill()).isNull();
-    assertThat(body.saleReturn().number()).isEqualTo("SRT-001");
+    assertThat(body.saleReturn().number()).isEqualTo("RET-001");
     assertThat(body.saleReturn().billNumber()).isEqualTo("INV-0001");
     assertThat(body.saleReturn().patientName()).isEqualTo("Ada");
     assertThat(body.saleReturn().amount()).isEqualTo("3.34");
     assertThat(body.saleReturn().lines().get(0).name()).isEqualTo("Para");
     assertThat(body.saleReturn().lines().get(0).qty()).isEqualTo(1);
     when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.empty());
-    assertStatus(() -> service.get("SRT-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
+    assertStatus(() -> service.get("RET-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
     when(bills.findByPharmacyIdAndId(pharmacyId, bill.getId())).thenReturn(Optional.of(bill));
     when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of());
-    assertStatus(() -> service.get("SRT-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
+    assertStatus(() -> service.get("RET-001"), HttpStatus.NOT_FOUND, BillRules.BILL_MISSING);
   }
 
   @Test
@@ -777,7 +777,7 @@ class BillingServiceTest {
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
     ReturnBody body = service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":1}]}"));
-    assertThat(body.saleReturn().number()).isEqualTo("SRT-001");
+    assertThat(body.saleReturn().number()).isEqualTo("RET-001");
     assertThat(body.saleReturn().billNumber()).isEqualTo("INV-0001");
     assertThat(body.saleReturn().amount()).isEqualTo("3.34");
     assertThat(body.saleReturn().patientName()).isEqualTo("Ada");
@@ -785,12 +785,12 @@ class BillingServiceTest {
     assertThat(body.saleReturn().lines().get(0).position()).isZero();
     assertThat(body.saleReturn().lines().get(0).qty()).isEqualTo(1);
     assertThat(line.getReturnedQty()).isEqualTo(1);
-    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 1, 0, "SRT-001", accountId, NOW);
+    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 1, 0, "RET-001", accountId, NOW);
     ArgumentCaptor<SaleReturn> saleReturn = ArgumentCaptor.forClass(SaleReturn.class);
     verify(returns).saveAndFlush(saleReturn.capture());
     assertThat(saleReturn.getValue().getBillId()).isEqualTo(bill.getId());
     assertThat(saleReturn.getValue().getActorAccountId()).isEqualTo(accountId);
-    assertThat(saleReturn.getValue().getCode()).isEqualTo("SRT-001");
+    assertThat(saleReturn.getValue().getCode()).isEqualTo("RET-001");
     assertThat(saleReturn.getValue().getAmount()).isEqualByComparingTo("3.34");
     assertThat(saleReturn.getValue().getRecordedAt()).isEqualTo(NOW);
     assertThat(saleReturn.getValue().getId()).isNotNull();
@@ -876,7 +876,7 @@ class BillingServiceTest {
     verify(moves)
         .move(pharmacyId, "med-a", "B1", 1, 2, false, 0, 0, 0, 0, "INV-0001", accountId, NOW);
     verify(moves)
-        .move(pharmacyId, "med-a", "B1", 0, 1, true, 0, 0, 1, 0, "SRT-001", accountId, NOW);
+        .move(pharmacyId, "med-a", "B1", 0, 1, true, 0, 0, 1, 0, "RET-001", accountId, NOW);
   }
 
   @Test
@@ -938,17 +938,17 @@ class BillingServiceTest {
         Bill.create(pharmacyId, "INV-0002", "online", null, priced, "b", accountId, november, null);
     SaleReturn inMonth =
         SaleReturn.create(
-            pharmacyId, current.getId(), "SRT-001", new BigDecimal("70.00"), accountId, NOW);
+            pharmacyId, current.getId(), "RET-001", new BigDecimal("70.00"), accountId, NOW);
     SaleReturn oldReturn =
         SaleReturn.create(
-            pharmacyId, older.getId(), "SRT-002", new BigDecimal("5.00"), accountId, november);
+            pharmacyId, older.getId(), "RET-002", new BigDecimal("5.00"), accountId, november);
     Instant nextYear = Instant.parse("2027-01-01T00:00:00Z");
     Bill future =
         Bill.create(
             pharmacyId, "INV-0003", "counter", null, priced, "c", accountId, nextYear, null);
     SaleReturn later =
         SaleReturn.create(
-            pharmacyId, current.getId(), "SRT-010", new BigDecimal("1.00"), accountId, nextYear);
+            pharmacyId, current.getId(), "RET-010", new BigDecimal("1.00"), accountId, nextYear);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
             anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
@@ -974,7 +974,7 @@ class BillingServiceTest {
     when(returns.monthAmount(eq(pharmacyId), any(), any())).thenReturn(new BigDecimal("71.00"));
     BillingService.BillList list = service.list(null, null, null, null, null, null, null, null);
     assertThat(list.bills()).hasSize(6);
-    assertThat(list.bills().get(0).number()).isEqualTo("SRT-010");
+    assertThat(list.bills().get(0).number()).isEqualTo("RET-010");
     assertThat(list.bills().get(0).type()).isEqualTo("return");
     assertThat(list.bills().get(0).tender()).isNull();
     assertThat(list.bills().get(0).items()).isZero();
@@ -1077,7 +1077,7 @@ class BillingServiceTest {
     UUID missingReturn = UUID.randomUUID();
     SaleReturn orphan =
         SaleReturn.create(
-            pharmacyId, UUID.randomUUID(), "SRT-009", new BigDecimal("1.00"), accountId, NOW);
+            pharmacyId, UUID.randomUUID(), "RET-009", new BigDecimal("1.00"), accountId, NOW);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
             anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
@@ -1139,11 +1139,11 @@ class BillingServiceTest {
         BillLine.create(pharmacyId, bill.getId(), pricedLine, new BigDecimal("10.00"), null, 1, 2);
     when(bills.findByPharmacyIdAndNumber(pharmacyId, "INV-0001")).thenReturn(Optional.of(bill));
     when(billLines.findByBillIdOrderByPositionAsc(bill.getId())).thenReturn(List.of(line));
-    when(returns.codes(any())).thenReturn(List.of()).thenReturn(List.of("SRT-001"));
+    when(returns.codes(any())).thenReturn(List.of()).thenReturn(List.of("RET-001"));
     service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":1}]}"));
     service.refund("INV-0001", json("{\"lines\":[{\"position\":0,\"qty\":2}]}"));
-    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "SRT-001", accountId, NOW);
-    verify(moves).move(pharmacyId, "med-a", "B1", 2, true, 1, 1, "SRT-002", accountId, NOW);
+    verify(moves).move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "RET-001", accountId, NOW);
+    verify(moves).move(pharmacyId, "med-a", "B1", 2, true, 1, 1, "RET-002", accountId, NOW);
   }
 
   private Bill savedBill() {

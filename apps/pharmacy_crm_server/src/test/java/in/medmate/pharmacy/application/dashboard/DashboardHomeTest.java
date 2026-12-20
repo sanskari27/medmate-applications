@@ -321,7 +321,7 @@ class DashboardHomeTest {
     SaleReturn returned =
         new SaleReturn(
             UUID.randomUUID(),
-            "SRT-1",
+            "RET-1",
             "INV-0",
             "Ada",
             "1",
@@ -333,7 +333,7 @@ class DashboardHomeTest {
     SaleReturn older =
         new SaleReturn(
             UUID.randomUUID(),
-            "SRT-OLD",
+            "RET-OLD",
             "INV-0",
             "Ada",
             "1",

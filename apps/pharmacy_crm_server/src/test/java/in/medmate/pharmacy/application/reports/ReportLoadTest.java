@@ -114,10 +114,10 @@ class ReportLoadTest {
     BillLine line = BillLine.create(pharmacyId, bill.getId(), priced, new BigDecimal("50.00"));
     SaleReturn returned =
         SaleReturn.create(
-            pharmacyId, bill.getId(), "SRT-001", new BigDecimal("118.00"), actor, NOW);
+            pharmacyId, bill.getId(), "RET-001", new BigDecimal("118.00"), actor, NOW);
     SaleReturn header =
         SaleReturn.create(
-            pharmacyId, UUID.randomUUID(), "SRT-002", new BigDecimal("1.00"), actor, NOW);
+            pharmacyId, UUID.randomUUID(), "RET-002", new BigDecimal("1.00"), actor, NOW);
     SaleReturnLine returnLine =
         SaleReturnLine.create(
             pharmacyId,

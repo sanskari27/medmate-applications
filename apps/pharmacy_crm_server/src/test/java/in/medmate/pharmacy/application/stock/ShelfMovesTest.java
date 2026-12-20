@@ -111,12 +111,12 @@ class ShelfMovesTest {
     verify(batches).saveAndFlush(batch);
 
     assertThatThrownBy(
-            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, -1, 2, "SRT-000", actorId, now))
+            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, -1, 2, "RET-000", actorId, now))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(
-            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, 1, -1, "SRT-000", actorId, now))
+            () -> moves.move(pharmacyId, "med-a", "B1", 1, true, 1, -1, "RET-000", actorId, now))
         .isInstanceOf(IllegalStateException.class);
-    moves.move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "SRT-001", actorId, now);
+    moves.move(pharmacyId, "med-a", "B1", 1, true, 0, 1, "RET-001", actorId, now);
     assertThat(batch.getQty()).isEqualTo(5);
     verify(movements, org.mockito.Mockito.times(2)).save(saved.capture());
     assertThat(saved.getValue().getKind()).isEqualTo(StockRules.SALE_RETURN_KIND);
@@ -127,9 +127,9 @@ class ShelfMovesTest {
     assertThatThrownBy(() -> batch.restore(-1, 1)).isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> batch.restore(1, -1)).isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(
-            () -> moves.move(pharmacyId, "med-a", "B1", 2, true, 0, 1, "SRT-002", actorId, now))
+            () -> moves.move(pharmacyId, "med-a", "B1", 2, true, 0, 1, "RET-002", actorId, now))
         .isInstanceOf(IllegalStateException.class);
-    assertThat(saved.getValue().getDocumentCode()).isEqualTo("SRT-001");
+    assertThat(saved.getValue().getDocumentCode()).isEqualTo("RET-001");
   }
 
   @Test
@@ -210,13 +210,13 @@ class ShelfMovesTest {
                     0,
                     0,
                     1,
-                    "SRT-001",
+                    "RET-001",
                     UUID.randomUUID(),
                     now))
         .isInstanceOf(ApiException.class)
         .hasMessage(ShelfMoves.OPEN_STRIP);
     moves.move(
-        pharmacyId, "med-a", "B1", 0, 3, true, 0, 0, 3, 0, "SRT-001", UUID.randomUUID(), now);
+        pharmacyId, "med-a", "B1", 0, 3, true, 0, 0, 3, 0, "RET-001", UUID.randomUUID(), now);
     assertThat(batch.getLooseQty()).isZero();
     assertThat(batch.getQty()).isEqualTo(2);
     assertThatThrownBy(
@@ -250,7 +250,7 @@ class ShelfMovesTest {
                     0,
                     0,
                     0,
-                    "SRT-002",
+                    "RET-002",
                     UUID.randomUUID(),
                     now))
         .isInstanceOf(IllegalStateException.class);
@@ -267,7 +267,7 @@ class ShelfMovesTest {
                     0,
                     0,
                     0,
-                    "SRT-003",
+                    "RET-003",
                     UUID.randomUUID(),
                     now))
         .isInstanceOf(IllegalStateException.class);
@@ -300,7 +300,7 @@ class ShelfMovesTest {
                     0,
                     1,
                     0,
-                    "SRT-004",
+                    "RET-004",
                     UUID.randomUUID(),
                     now))
         .isInstanceOf(ApiException.class)
