@@ -27,13 +27,41 @@ const session: Session = {
   },
 };
 
+const settings = {
+  template: "classic",
+  accent: "#1B3D29",
+  title: "TAX INVOICE",
+  prefix: "INV-",
+  signatory: "Asha Rao",
+  bankLine: "",
+  showBank: false,
+  terms: "",
+  showLogo: false,
+  showStamp: false,
+  logo: null,
+  signature: null,
+  pharmacy: {
+    name: "Care Pharmacy",
+    address: "12 Market Road",
+    phone: "+919876543210",
+    email: "owner@example.com",
+    gstin: "29ABCDE1234F1Z5",
+    drugLicenceNo: "DL-1",
+    pharmacistName: "Asha Rao",
+  },
+};
+
 function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   return {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     status: "CONFIRMATION_PENDING",
     statusNote: "Out of one pack",
     paymentMethod: "CASH_ON_DELIVERY",
+    paymentStatus: "PENDING",
     deliveryType: "HOME_DELIVERY",
+    taxTotal: "1.00",
+    prescriptionFileName: "rx.pdf",
+    deliveryInstructions: "Leave at the door",
     lines: [
       {
         pharmacyId: "pharmacy-1",
@@ -76,6 +104,13 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   };
 }
 
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 function renderAt(
   path: string,
   body: unknown,
@@ -94,18 +129,21 @@ function renderAt(
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? "GET";
+      if (url.includes("/pharmacy/invoice-settings")) {
+        return json({ success: true, data: settings });
+      }
       if (method === "POST" && url.includes("/decision")) {
-        if (options?.status === 400)
-          return new Response(JSON.stringify({ detail: "Declined" }), { status: 400 });
-        return new Response(JSON.stringify(body), {
-          status: 200,
-          headers: { "content-type": "application/json" },
+        if (options?.status === 400) return json({ detail: "Declined" }, 400);
+        return json({ success: true, data: body });
+      }
+      if (options?.status === 500) return json(body, 500);
+      if (url.endsWith("/online-orders") || url.includes("/online-orders?")) {
+        return json({
+          success: true,
+          data: { orders: [body], stats: { orders: 1, active: 1, spentOnDelivered: "0.00" } },
         });
       }
-      return new Response(JSON.stringify(body), {
-        status: options?.status === 500 ? 500 : 200,
-        headers: { "content-type": "application/json" },
-      });
+      return json({ success: true, data: body });
     }),
   );
   render(
@@ -132,11 +170,12 @@ describe("OnlineOrderDetailPage", () => {
     renderAt("/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", order());
     expect((await screen.findAllByText(/Ada/)).length).toBeGreaterThan(0);
     expect(screen.getByText("Rx required")).toBeTruthy();
-    expect(screen.getByText("Home")).toBeTruthy();
     expect(screen.getByText("Out of one pack")).toBeTruthy();
-    expect(screen.getByText(/Discount/)).toBeTruthy();
+    expect(screen.getByText("Leave at the door")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.queryByText("Status history")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Accept order" }));
-    expect(await screen.findByRole("link", { name: "← Online orders" })).toBeTruthy();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
     cleanup();
     renderAt("/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", order(), { status: 400 });
     fireEvent.click(await screen.findByRole("button", { name: "Accept order" }));
@@ -147,32 +186,32 @@ describe("OnlineOrderDetailPage", () => {
     fireEvent.change(await screen.findByLabelText("Rejection reason"), {
       target: { value: "  No stock  " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reject order" }));
     expect(await screen.findByText("Declined")).toBeTruthy();
     cleanup();
     renderAt("/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", order());
     fireEvent.change(await screen.findByLabelText("Rejection reason"), {
       target: { value: "No stock" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByRole("link", { name: "← Online orders" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reject order" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("hides the decision when the order is not pending or the user cannot decide", async () => {
     renderAt("/plain", order());
-    expect(screen.getByText("Loading online order")).toBeTruthy();
+    expect(screen.getByText("Loading online orders")).toBeTruthy();
     cleanup();
     renderAt(
       "/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       { detail: "Missing" },
       { status: 500 },
     );
-    expect(await screen.findByText("Missing")).toBeTruthy();
+    expect((await screen.findAllByText("Missing")).length).toBeGreaterThan(0);
     cleanup();
     renderAt(
       "/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
       order({
-        status: "DELIVERED",
+        status: "ASSIGNING_RIDER",
         statusNote: null,
         discount: "0",
         address: {
@@ -188,9 +227,10 @@ describe("OnlineOrderDetailPage", () => {
       }),
       { role: "staff", permissions: [] },
     );
-    expect((await screen.findAllByText("+91 99999 99999")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/\+91 99999 99999/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Accept order" })).toBeNull();
-    expect(screen.queryByText("Discount")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Invoice" }));
+    expect(await screen.findByText("TAX INVOICE")).toBeTruthy();
     cleanup();
     renderAt(
       "/online-orders/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
@@ -200,10 +240,10 @@ describe("OnlineOrderDetailPage", () => {
       }),
       { role: "staff", permissions: ["online-orders:decide"] },
     );
-    expect(await screen.findByText("Unknown")).toBeTruthy();
+    expect((await screen.findAllByText(/Unknown customer/)).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Accept order" })).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Reject" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByRole("button", { name: "Reject order" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 });

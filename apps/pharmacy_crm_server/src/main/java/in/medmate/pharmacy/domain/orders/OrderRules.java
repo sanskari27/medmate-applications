@@ -127,6 +127,17 @@ public final class OrderRules {
         || CONFIRMATION_PENDING.equals(status);
   }
 
+  /** Pharmacy desk keeps an order until the rider leaves with the parcel. */
+  public static List<String> pharmacyDesk() {
+    return List.of(
+        PAYMENT_PENDING,
+        PRESCRIPTION_PENDING,
+        CONFIRMATION_PENDING,
+        ASSIGNING_RIDER,
+        RIDER_ASSIGNED,
+        RIDER_ARRIVED_PHARMACY);
+  }
+
   /** COD stays at the door until payment_status is PAID. NOT_REQUIRED is still unpaid. */
   public static boolean unpaidCod(String method, String paymentStatus) {
     return "COD".equals(method) && !PAID.equals(paymentStatus);

@@ -174,5 +174,12 @@ describe("InvoicePaper", () => {
       }),
     );
     expect(screen.getByText("Owner")).toBeTruthy();
+    view.rerender(
+      paper("classic", {
+        pharmacy: { ...pharmacy, pharmacistName: null },
+        bill: bill({ billedBy: null }),
+      }),
+    );
+    expect(screen.getByText("Owner")).toBeTruthy();
   });
 });

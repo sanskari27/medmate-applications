@@ -40,7 +40,7 @@ export type InvoicePharmacy = {
   email: string;
   gstin: string;
   drugLicenceNo: string;
-  pharmacistName: string;
+  pharmacistName: string | null;
 };
 
 export type InvoiceSettingsView = InvoicePrintSettings & {

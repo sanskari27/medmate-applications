@@ -33,6 +33,14 @@ class OrderRulesTest {
     assertThat(OrderRules.cancellable(OrderRules.PRESCRIPTION_PENDING)).isTrue();
     assertThat(OrderRules.cancellable(OrderRules.CONFIRMATION_PENDING)).isTrue();
     assertThat(OrderRules.cancellable(OrderRules.ASSIGNING_RIDER)).isFalse();
+    assertThat(OrderRules.pharmacyDesk())
+        .containsExactly(
+            OrderRules.PAYMENT_PENDING,
+            OrderRules.PRESCRIPTION_PENDING,
+            OrderRules.CONFIRMATION_PENDING,
+            OrderRules.ASSIGNING_RIDER,
+            OrderRules.RIDER_ASSIGNED,
+            OrderRules.RIDER_ARRIVED_PHARMACY);
   }
 
   @Test

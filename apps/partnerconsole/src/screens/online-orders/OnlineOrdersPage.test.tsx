@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
@@ -30,12 +30,37 @@ const session: Session = {
   },
 };
 
+const settings = {
+  template: "classic",
+  accent: "#1B3D29",
+  title: "TAX INVOICE",
+  prefix: "INV-",
+  signatory: "Asha Rao",
+  bankLine: "",
+  showBank: false,
+  terms: "",
+  showLogo: true,
+  showStamp: true,
+  logo: { contentType: "image/png", url: "/logo" },
+  signature: { contentType: "image/png", url: "/signature" },
+  pharmacy: {
+    name: "Care Pharmacy",
+    address: "12 Market Road",
+    phone: "+919876543210",
+    email: "owner@example.com",
+    gstin: "29ABCDE1234F1Z5",
+    drugLicenceNo: "DL-1",
+    pharmacistName: "Asha Rao",
+  },
+};
+
 function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   return {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     status: "CONFIRMATION_PENDING",
     statusNote: null,
     paymentMethod: "CASH",
+    paymentStatus: "PENDING",
     deliveryType: "HOME_DELIVERY",
     lines: [
       {
@@ -69,21 +94,15 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   };
 }
 
-function renderPage(body: unknown, status = 200) {
-  const payload =
-    status < 400 && Array.isArray(body)
-      ? {
-          success: true,
-          data: {
-            orders: body,
-            stats: {
-              orders: body.length,
-              active: body.length,
-              spentOnDelivered: "0.00",
-            },
-          },
-        }
-      : body;
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function renderPage(body: unknown, status = 200, path = "/online-orders") {
+  const orders = Array.isArray(body) ? body : [];
   writeSession(session);
   vi.stubGlobal(
     "fetch",
@@ -95,15 +114,30 @@ function renderPage(body: unknown, status = 200) {
           headers: { "content-type": "text/csv" },
         });
       }
-      return new Response(JSON.stringify(payload), {
-        status,
-        headers: { "content-type": "application/json" },
+      if (url.includes("/pharmacy/invoice-settings")) {
+        return json({ success: true, data: settings });
+      }
+      if (url.includes("/decision")) {
+        return json({ success: true, data: orders[0] ?? order({ status: "ASSIGNING_RIDER" }) });
+      }
+      if (status >= 400) return json(body, status);
+      if (url.includes("/online-orders/") && !url.endsWith("/online-orders")) {
+        const id = url.split("/online-orders/")[1]?.split("?")[0];
+        const found = orders.find((row) => row.id === id) ?? orders[0] ?? order();
+        return json({ success: true, data: found });
+      }
+      return json({
+        success: true,
+        data: {
+          orders,
+          stats: { orders: orders.length, active: orders.length, spentOnDelivered: "0.00" },
+        },
       });
     }),
   );
   render(
     <Provider store={createAppStore()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <PageChromeProvider>
           <Header
             title="Export"
@@ -112,7 +146,10 @@ function renderPage(body: unknown, status = 200) {
             onMenu={() => undefined}
             onToggleRail={() => undefined}
           />
-          <OnlineOrdersPage />
+          <Routes>
+            <Route path="/online-orders" element={<OnlineOrdersPage />} />
+            <Route path="/online-orders/:orderId" element={<OnlineOrdersPage />} />
+          </Routes>
         </PageChromeProvider>
       </MemoryRouter>
     </Provider>,
@@ -145,22 +182,125 @@ describe("OnlineOrdersPage", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
-    expect(screen.getByText("+91 99999 99999")).toBeTruthy();
+    expect(screen.getByText(/\+91 99999 99999/)).toBeTruthy();
     expect(screen.getByText("Bea")).toBeTruthy();
     expect(screen.getByText("Unknown customer")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
-    fireEvent.click(screen.getAllByText("Home Delivery")[0]!);
+    fireEvent.click(screen.getAllByText("Crocin")[0]!);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText("Status history")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Pack/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Details" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: "Invoice" }));
+    expect(screen.getByRole("tab", { name: "Invoice" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    vi.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Print / PDF" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Accept" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[0]!);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getAllByRole("button", { name: "View and print invoice" })[0]!);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getByRole("button", { name: "All (3)" }));
+  });
+
+  it("filters needs action and unpaid rows", async () => {
+    renderPage([
+      order(),
+      order({
+        id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "ASSIGNING_RIDER",
+        paymentMethod: "UPI",
+        paymentStatus: "PAID",
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Bea",
+          receiverPhone: "9999999999",
+        },
+      }),
+    ]);
+    expect(await screen.findByText("Ada")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Needs action (1)" }));
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.queryByText("Bea")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Unpaid (1)" }));
+    expect(screen.getByText("Ada")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search invoice, customer, phone"), {
+      target: { value: "nobody" },
+    });
+    expect(screen.getByText("No orders match your search.")).toBeTruthy();
   });
 
   it("shows the empty queue and a load error", async () => {
     renderPage([order()]);
-    expect(await screen.findByText("1 order in queue")).toBeTruthy();
+    expect(await screen.findByText("Ada")).toBeTruthy();
     cleanup();
     renderPage([]);
     expect(await screen.findByText("No online orders waiting")).toBeTruthy();
     cleanup();
     renderPage({ detail: "Down" }, 500);
     expect(await screen.findByText("Down")).toBeTruthy();
+  });
+
+  it("shows invoice fallback and a detail load error", async () => {
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.includes("/pharmacy/invoice-settings")) return json({ detail: "no settings" }, 500);
+        if (url.includes("/online-orders/") && !url.endsWith("/online-orders")) {
+          return json({ detail: "Missing detail" }, 500);
+        }
+        return json({
+          success: true,
+          data: {
+            orders: [
+              order({
+                paymentMethod: "COD",
+                prescriptionUploadId: "rx-1",
+                lines: [
+                  {
+                    pharmacyId: "pharmacy-1",
+                    productId: "p1",
+                    name: "Crocin",
+                    image: null,
+                    qty: 1,
+                    unitPrice: "",
+                    lineTotal: "10.00",
+                    requiresPrescription: true,
+                  },
+                ],
+              }),
+            ],
+            stats: { orders: 1, active: 1, spentOnDelivered: "0.00" },
+          },
+        });
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/online-orders"]}>
+          <OnlineOrdersPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText("Ada")).toBeTruthy();
+    fireEvent.click(screen.getByText("Crocin"));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByText("Prescription attached")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Invoice" }));
+    expect(screen.getByText("Invoice settings are not loaded yet.")).toBeTruthy();
   });
 
   it("reloads the queue on a timer", async () => {

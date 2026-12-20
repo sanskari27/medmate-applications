@@ -190,6 +190,11 @@ class OrderFlowIT {
       assertThat(orderCsv)
           .startsWith("id,customer,phone,delivery,payment,items,payable,status,placed\n");
       assertThat(orderCsv).contains(orderId);
+      mvc.perform(
+              get("/api/v1/pharmacy/online-orders")
+                  .header(HttpHeaders.AUTHORIZATION, bearer(pharmacy.token())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.orders[0].id").value(orderId));
       jdbc.update(
           "update customer_order set address_id = null where id = ?", UUID.fromString(orderId));
       String bareOrderCsv =
@@ -210,6 +215,12 @@ class OrderFlowIT {
                   .content("{\"decision\":\"accept\"}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.status").value("ASSIGNING_RIDER"));
+      mvc.perform(
+              get("/api/v1/pharmacy/online-orders")
+                  .header(HttpHeaders.AUTHORIZATION, bearer(pharmacy.token())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.orders[0].id").value(orderId))
+          .andExpect(jsonPath("$.data.orders[0].status").value("ASSIGNING_RIDER"));
       mvc.perform(
               get("/api/v1/admin/orders")
                   .header(HttpHeaders.AUTHORIZATION, bearer(admin))

@@ -381,7 +381,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
 function signerName(props: InvoicePaperProps) {
   const billed = props.bill?.billedBy?.trim();
   if (billed) return billed;
-  const pharmacist = props.pharmacy.pharmacistName.trim();
+  const pharmacist = props.pharmacy.pharmacistName?.trim() ?? "";
   if (pharmacist) return pharmacist;
   return props.signatory;
 }

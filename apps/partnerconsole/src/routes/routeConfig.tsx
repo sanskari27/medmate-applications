@@ -60,7 +60,7 @@ export const appRoutes: AppRoute[] = [
     path: "/online-orders",
     label: "Online Orders",
     title: "Online Orders",
-    sub: "Accept or reject customer orders",
+    sub: "Online orders until the rider picks up",
     icon: <IconTruck size={19} />,
     element: <OnlineOrdersPage />,
   },
