@@ -20,6 +20,14 @@ class HospitalRulesTest {
         .isEqualByComparingTo("25.00");
     assertThat(HospitalRules.outstanding(money("5.00"), money("10.00"), money("0.00")))
         .isEqualByComparingTo("0.00");
+    assertThat(HospitalRules.advance(money("0"), money("0"), money("0")))
+        .isEqualByComparingTo("0.00");
+    assertThat(HospitalRules.advance(money("40.00"), money("10.00"), money("5.00")))
+        .isEqualByComparingTo("0.00");
+    assertThat(HospitalRules.advance(money("40.00"), money("0.00"), money("50.00")))
+        .isEqualByComparingTo("10.00");
+    assertThat(HospitalRules.advance(money("5.00"), money("10.00"), money("0.00")))
+        .isEqualByComparingTo("5.00");
   }
 
   @Test
@@ -103,6 +111,10 @@ class HospitalRulesTest {
     assertThat(hospital.getContactName()).isEqualTo("Ada");
     assertThat(hospital.getCreatedAt()).isEqualTo(Instant.parse("2026-12-13T04:30:00Z"));
     assertThat(hospital.outstanding()).isEqualByComparingTo("0.00");
+    assertThat(hospital.advance()).isEqualByComparingTo("0.00");
+    hospital.addRepaid(new BigDecimal("4.00"));
+    assertThat(hospital.outstanding()).isEqualByComparingTo("0.00");
+    assertThat(hospital.advance()).isEqualByComparingTo("4.00");
     HospitalRepayment repayment =
         HospitalRepayment.create(
             UUID.randomUUID(),
@@ -132,12 +144,14 @@ class HospitalRulesTest {
 
   @Test
   void csvQuotesHospitalRows() {
-    assertThat(HospitalRules.csv(List.of())).isEqualTo("name,phone,contactName,outstanding\n");
+    assertThat(HospitalRules.csv(List.of()))
+        .isEqualTo("name,phone,contactName,outstanding,advance\n");
     assertThat(
             HospitalRules.csv(
                 List.of(
-                    new HospitalRules.HospitalCsvRow("City \"Care\"", "9886012345", "Ada", "10.00"),
-                    new HospitalRules.HospitalCsvRow(null, null, null, null))))
+                    new HospitalRules.HospitalCsvRow(
+                        "City \"Care\"", "9886012345", "Ada", "10.00", "0.00"),
+                    new HospitalRules.HospitalCsvRow(null, null, null, null, null))))
         .contains("\"City \"\"Care\"\"\"");
   }
 }

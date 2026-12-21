@@ -82,7 +82,7 @@ public class HospitalService {
     for (HospitalRow row : list(query).hospitals()) {
       rows.add(
           new HospitalRules.HospitalCsvRow(
-              row.name(), row.phone(), row.contactName(), row.outstanding()));
+              row.name(), row.phone(), row.contactName(), row.outstanding(), row.advance()));
     }
     return HospitalRules.csv(rows);
   }
@@ -165,9 +165,6 @@ public class HospitalService {
       return repaymentBody(existing.get(), hospital);
     }
     Repayment draft = check(() -> HospitalRules.repayment(repaymentFields(body)));
-    if (draft.amount().compareTo(hospital.outstanding()) > 0) {
-      throw ApiException.badRequest(HospitalRules.TOO_MUCH);
-    }
     HospitalRepaymentCounter counter =
         counters.lock(pharmacyId).orElseGet(() -> HospitalRepaymentCounter.open(pharmacyId));
     int seq = counter.issue();
@@ -216,7 +213,7 @@ public class HospitalService {
   public record Buyer(UUID id, String name, String phone) {}
 
   public record HospitalRow(
-      UUID id, String name, String phone, String contactName, String outstanding) {}
+      UUID id, String name, String phone, String contactName, String outstanding, String advance) {}
 
   public record HospitalList(List<HospitalRow> hospitals) {}
 
@@ -239,7 +236,8 @@ public class HospitalService {
       String mode,
       String note,
       Instant recordedAt,
-      String outstanding) {}
+      String outstanding,
+      String advance) {}
 
   public record RepaymentBody(RepaymentView repayment) {}
 
@@ -249,7 +247,8 @@ public class HospitalService {
         hospital.getName(),
         hospital.getPhone(),
         hospital.getContactName(),
-        HospitalRules.money(hospital.outstanding()));
+        HospitalRules.money(hospital.outstanding()),
+        HospitalRules.money(hospital.advance()));
   }
 
   private static RepaymentBody repaymentBody(HospitalRepayment repayment, Hospital hospital) {
@@ -260,7 +259,8 @@ public class HospitalService {
             repayment.getMode(),
             repayment.getNote(),
             repayment.getRecordedAt(),
-            HospitalRules.money(hospital.outstanding())));
+            HospitalRules.money(hospital.outstanding()),
+            HospitalRules.money(hospital.advance())));
   }
 
   private static boolean matches(Hospital hospital, String needle) {

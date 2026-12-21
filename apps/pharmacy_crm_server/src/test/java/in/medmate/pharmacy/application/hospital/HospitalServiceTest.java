@@ -135,30 +135,29 @@ class HospitalServiceTest {
         service.create(
             JSON.readTree("{\"name\":\"City\",\"phone\":\"9999999999\",\"contactName\":\"Ada\"}"));
     assertThat(created.hospital().outstanding()).isEqualTo("0.00");
+    assertThat(created.hospital().advance()).isEqualTo("0.00");
     UUID id = created.hospital().id();
     service.recordSale(pharmacyId, id, new BigDecimal("40.00"));
     assertThat(service.get(id).hospital().outstanding()).isEqualTo("40.00");
     service.recordReturn(pharmacyId, id, new BigDecimal("10.00"));
     assertThat(service.get(id).hospital().outstanding()).isEqualTo("30.00");
-    assertThatThrownBy(
-            () ->
-                service.repay(
-                    id, "pay-1", JSON.readTree("{\"amount\":\"40.00\",\"mode\":\"cash\"}")))
-        .isInstanceOf(ApiException.class)
-        .hasMessage(HospitalRules.TOO_MUCH);
     RepaymentBody paid =
         service.repay(
-            id, "pay-1", JSON.readTree("{\"amount\":\"30.00\",\"mode\":\"upi\",\"note\":\"ref\"}"));
+            id, "pay-1", JSON.readTree("{\"amount\":\"40.00\",\"mode\":\"upi\",\"note\":\"ref\"}"));
     assertThat(paid.repayment().code()).isEqualTo("HR-001");
     assertThat(paid.repayment().outstanding()).isEqualTo("0.00");
+    assertThat(paid.repayment().advance()).isEqualTo("10.00");
     RepaymentBody retry =
-        service.repay(id, "pay-1", JSON.readTree("{\"amount\":\"30.00\",\"mode\":\"upi\"}"));
+        service.repay(id, "pay-1", JSON.readTree("{\"amount\":\"40.00\",\"mode\":\"upi\"}"));
     assertThat(retry.repayment().code()).isEqualTo("HR-001");
     assertThat(service.get(id).hospital().outstanding()).isEqualTo("0.00");
-    service.recordSale(pharmacyId, id, new BigDecimal("10.00"));
+    assertThat(service.get(id).hospital().advance()).isEqualTo("10.00");
+    service.recordSale(pharmacyId, id, new BigDecimal("25.00"));
+    assertThat(service.get(id).hospital().outstanding()).isEqualTo("15.00");
+    assertThat(service.get(id).hospital().advance()).isEqualTo("0.00");
     assertThat(
             service
-                .repay(id, "pay-2", JSON.readTree("{\"amount\":\"10.00\",\"mode\":\"cash\"}"))
+                .repay(id, "pay-2", JSON.readTree("{\"amount\":\"15.00\",\"mode\":\"cash\"}"))
                 .repayment()
                 .code())
         .isEqualTo("HR-002");

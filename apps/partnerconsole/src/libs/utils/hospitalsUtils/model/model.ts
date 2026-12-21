@@ -4,6 +4,7 @@ export type HospitalRow = {
   phone: string;
   contactName: string;
   outstanding: string;
+  advance: string;
 };
 
 export type HospitalTxn = {
