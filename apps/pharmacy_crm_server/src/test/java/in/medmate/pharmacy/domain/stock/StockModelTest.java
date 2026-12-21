@@ -79,6 +79,9 @@ class StockModelTest {
     product.sellLoose(false);
     assertThat(product.isSellLoose()).isFalse();
     product.sellLoose(true);
+    assertThat(product.isOnlineSellable()).isTrue();
+    product.onlineSellable(false);
+    assertThat(product.isOnlineSellable()).isFalse();
     product.catalog("Strip", new BigDecimal("8"), "count", true, false, true);
     assertThat(product.getUnitsPerPack()).isEqualTo(10);
     product.catalog("Strip", new BigDecimal("8"), "count", true, false, false);

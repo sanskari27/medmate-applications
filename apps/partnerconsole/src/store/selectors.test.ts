@@ -19,6 +19,7 @@ import {
   selectInventoryHsn,
   selectInventoryLocation,
   selectInventoryLoose,
+  selectInventoryOnlineSellable,
   selectInventoryPrice,
   selectInventoryReorder,
   selectInventorySearch,
@@ -54,6 +55,7 @@ describe("slice selectors", () => {
     expect(selectInventoryHsn(inventory.getState()).status).toBe("idle");
     expect(selectInventoryReorder(inventory.getState()).status).toBe("idle");
     expect(selectInventoryLoose(inventory.getState()).status).toBe("idle");
+    expect(selectInventoryOnlineSellable(inventory.getState()).status).toBe("idle");
     expect(selectInventoryPrice(inventory.getState()).status).toBe("idle");
 
     const patients = configureStore({ reducer: { patients: patientsReducer } });

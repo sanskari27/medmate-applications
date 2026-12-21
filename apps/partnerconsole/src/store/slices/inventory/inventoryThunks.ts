@@ -16,6 +16,7 @@ import {
   setInventoryLocation,
   setOnlinePrice,
   setReorderLevel,
+  setOnlineSellable,
   setSellLoose,
   type InventoryQuery,
 } from "@/services/inventory";
@@ -94,6 +95,16 @@ export const saveSellLoose = createAsyncThunk<
   ),
 );
 
+export const saveOnlineSellable = createAsyncThunk<
+  InventoryList | null,
+  { productId: string; onlineSellable: boolean },
+  { rejectValue: string }
+>("inventory/onlineSellable", (input, thunkApi) =>
+  reload(thunkApi, "Could not update online sellable", () =>
+    setOnlineSellable(input.productId, input.onlineSellable),
+  ),
+);
+
 export const saveHsn = createAsyncThunk<
   InventoryList | null,
   { productId: string; hsn: string },
@@ -164,6 +175,14 @@ export function bindInventory(builder: ActionReducerMapBuilder<InventoryState>) 
     })
     .addCase(saveSellLoose.rejected, (state, action) => {
       fail(state.loose, rejectedText(action.payload, "Could not update sell loose"));
+    })
+    .addCase(saveOnlineSellable.pending, (state) => beginTask(state.onlineSellable))
+    .addCase(saveOnlineSellable.fulfilled, (state, action) => {
+      succeedTask(state.onlineSellable);
+      if (action.payload) succeed(state.list, action.payload);
+    })
+    .addCase(saveOnlineSellable.rejected, (state, action) => {
+      fail(state.onlineSellable, rejectedText(action.payload, "Could not update online sellable"));
     })
     .addCase(saveHsn.pending, (state) => beginTask(state.hsn))
     .addCase(saveHsn.fulfilled, (state, action) => {

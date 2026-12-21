@@ -102,7 +102,15 @@ class StockFlowIT {
         .andExpect(jsonPath("$.data.product.batches[0].rate").value("10.50"))
         .andExpect(jsonPath("$.data.product.reorderLevel").value(20))
         .andExpect(jsonPath("$.data.product.sellLoose").value(false))
+        .andExpect(jsonPath("$.data.product.onlineSellable").value(true))
         .andExpect(jsonPath("$.data.product.batches[0].looseQty").value(0));
+    mvc.perform(
+            put("/pharmacy/inventory/" + productId + "/online-sellable")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"onlineSellable\":false}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.onlineSellable").value(false));
     String inventoryCsv =
         mvc.perform(
                 get("/pharmacy/inventory/export")

@@ -802,6 +802,13 @@ class StockServiceTest {
                 .product()
                 .onlinePrice())
         .isEqualTo("99.00");
+    assertThat(service.getInventory("DR100").product().onlineSellable()).isTrue();
+    assertThat(
+            service
+                .onlineSellable("DR100", JSON.readTree("{\"onlineSellable\":false}"))
+                .product()
+                .onlineSellable())
+        .isFalse();
     assertThat(service.clearOnlinePrice("DR100").product().onlineMrp()).isNull();
     assertThatThrownBy(() -> service.getInventory("missing")).hasMessage("Product was not found");
     assertThatThrownBy(() -> service.returnPurchase("missing", JSON.readTree("{\"lines\":[]}")))

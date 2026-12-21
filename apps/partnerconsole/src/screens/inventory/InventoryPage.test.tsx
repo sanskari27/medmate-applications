@@ -258,6 +258,14 @@ describe("InventoryPage", () => {
     expect(screen.getByText("Low and out of stock")).toBeTruthy();
     expect(screen.getByText("Expiring within 4 months")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Sell loose" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Online Sellable" })).toBeTruthy();
+    expect(
+      (
+        screen.getByRole("switch", {
+          name: "Online Sellable for Crocin Advance",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
     expect(
       (screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }) as HTMLButtonElement)
         .disabled,
@@ -314,6 +322,10 @@ describe("InventoryPage", () => {
     await screen.findByText("Total SKUs");
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Online Sellable for Crocin Advance" }));
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("/online-sellable"))).toBe(true);
+    });
     fireEvent.click(screen.getByText("Crocin Advance"));
     expect(screen.getByLabelText("Reorder level")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
@@ -332,6 +344,17 @@ describe("InventoryPage", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose for Crocin Advance" }));
     expect(await screen.findByText("Could not update sell loose")).toBeTruthy();
+  });
+
+  it("shows an online sellable save failure", async () => {
+    renderPage(["inventory:read", "inventory:update"]);
+    await screen.findByText("Total SKUs");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "Could not update online sellable" }, 500)),
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Online Sellable for Crocin Advance" }));
+    expect(await screen.findByText("Could not update online sellable")).toBeTruthy();
   });
 
   it("shows the location and saves it with racks:update", async () => {

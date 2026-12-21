@@ -23,11 +23,13 @@ import {
   saveHsn,
   saveLocation,
   saveOnlinePrice,
+  saveOnlineSellable,
   saveReorder,
   saveSellLoose,
   selectInventoryHsn,
   selectInventoryLocation,
   selectInventoryLoose,
+  selectInventoryOnlineSellable,
   selectInventoryPrice,
   selectInventoryReorder,
 } from "@/store/slices/inventory";
@@ -100,6 +102,7 @@ export function ProductDialog({
   const reorderState = asyncView(useAppSelector(selectInventoryReorder));
   const onlineState = asyncView(useAppSelector(selectInventoryPrice));
   const looseState = asyncView(useAppSelector(selectInventoryLoose));
+  const onlineSellableState = asyncView(useAppSelector(selectInventoryOnlineSellable));
   const clearState = onlineState;
   const history = asyncView(useAppSelector(selectPurchases));
   useEffect(() => {
@@ -137,6 +140,7 @@ export function ProductDialog({
     rack.trim().toUpperCase() !== (product.rack ?? "").trim().toUpperCase() ||
     alt.trim().toUpperCase() !== (product.rackAlt ?? "").trim().toUpperCase();
   const looseOn = product.sellLoose === true;
+  const onlineOn = product.onlineSellable !== false;
   const looseLocked = !canPrice || (!canSellLoose(product) && !looseOn);
   const identity = [product.marketer, product.form, product.pack].filter(Boolean).join(" · ");
   const looseHint =
@@ -254,6 +258,34 @@ export function ProductDialog({
                 {looseState.isError ? (
                   <Text className="mt-2 text-13 text-rose">
                     {problemMessage(looseState.error, "Could not update sell loose")}
+                  </Text>
+                ) : null}
+                <Box className="mt-3 flex items-center justify-between gap-3">
+                  <Box className="min-w-0">
+                    <Text as="span" className="text-13 font-semibold">
+                      Online Sellable
+                    </Text>
+                    <Text className="mt-0.5 text-xs text-muted">
+                      When off, customers cannot buy this product from this pharmacy.
+                    </Text>
+                  </Box>
+                  <Toggle
+                    checked={onlineOn}
+                    disabled={!canPrice || onlineSellableState.isLoading}
+                    aria-label="Online Sellable"
+                    onChange={() => {
+                      void dispatch(
+                        saveOnlineSellable({
+                          productId: product.productId,
+                          onlineSellable: !onlineOn,
+                        }),
+                      ).catch(() => undefined);
+                    }}
+                  />
+                </Box>
+                {onlineSellableState.isError ? (
+                  <Text className="mt-2 text-13 text-rose">
+                    {problemMessage(onlineSellableState.error, "Could not update online sellable")}
                   </Text>
                 ) : null}
               </Box>

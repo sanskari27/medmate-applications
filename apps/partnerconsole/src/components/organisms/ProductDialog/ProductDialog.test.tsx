@@ -171,9 +171,11 @@ describe("ProductDialog", () => {
     expect(screen.getByText("GSK")).toBeTruthy();
     expect(screen.getByText("GSK · Tablet · 10s")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Sell loose" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Online Sellable" })).toBeTruthy();
     expect(screen.getByText("Packaging type")).toBeTruthy();
     expect(screen.getByText("Units per pack 10")).toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Online Sellable" }));
     fireEvent.click(screen.getByRole("dialog", { name: "Crocin" }));
     expect(onClose).not.toHaveBeenCalled();
 
@@ -296,6 +298,8 @@ describe("ProductDialog", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
     expect(await screen.findByText("Could not update sell loose")).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Online Sellable" }));
+    expect(await screen.findByText("Could not update online sellable")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("HSN"), { target: { value: "3004" } });
     fireEvent.click(screen.getByRole("button", { name: "Save HSN" }));
     expect(await screen.findByText("Could not save the HSN")).toBeTruthy();
@@ -338,6 +342,7 @@ describe("ProductDialog", () => {
     fireEvent.change(screen.getByLabelText("Reorder level"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Save reorder level" }));
     fireEvent.click(screen.getByRole("switch", { name: "Sell loose" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Online Sellable" }));
     fireEvent.submit(screen.getByRole("form", { name: "Set online price" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear online price" }));
     const save = screen.getByRole("button", { name: "Save HSN" });

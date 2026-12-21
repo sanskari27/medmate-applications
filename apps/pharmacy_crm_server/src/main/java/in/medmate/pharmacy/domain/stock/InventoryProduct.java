@@ -73,6 +73,9 @@ public class InventoryProduct {
   @Column(name = "sell_loose", nullable = false)
   private boolean sellLoose;
 
+  @Column(name = "online_sellable", nullable = false)
+  private boolean onlineSellable;
+
   @Column(name = "units_per_pack")
   private Integer unitsPerPack;
 
@@ -94,6 +97,7 @@ public class InventoryProduct {
     row.pharmacyId = pharmacyId;
     row.productId = productId;
     row.reorderLevel = reorderLevel;
+    row.onlineSellable = true;
     row.refresh(name, marketer, composition, form, pack, type, prescriptionRequired);
     return row;
   }
@@ -153,6 +157,10 @@ public class InventoryProduct {
   public void online(BigDecimal mrp, BigDecimal price) {
     this.onlineMrp = mrp;
     this.onlinePrice = price;
+  }
+
+  public void onlineSellable(boolean on) {
+    this.onlineSellable = on;
   }
 
   public void locate(String rack, String rackAlt) {
@@ -234,6 +242,10 @@ public class InventoryProduct {
 
   public boolean isSellLoose() {
     return sellLoose;
+  }
+
+  public boolean isOnlineSellable() {
+    return onlineSellable;
   }
 
   public Integer getUnitsPerPack() {

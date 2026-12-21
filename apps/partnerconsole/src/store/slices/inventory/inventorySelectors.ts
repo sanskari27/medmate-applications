@@ -10,3 +10,5 @@ export const selectInventoryReorder = (state: { inventory: InventoryState }) =>
   state.inventory.reorder;
 export const selectInventoryPrice = (state: { inventory: InventoryState }) => state.inventory.price;
 export const selectInventoryLoose = (state: { inventory: InventoryState }) => state.inventory.loose;
+export const selectInventoryOnlineSellable = (state: { inventory: InventoryState }) =>
+  state.inventory.onlineSellable;

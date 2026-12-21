@@ -606,6 +606,17 @@ public class StockService {
   }
 
   @Transactional
+  public InventoryBody onlineSellable(String productId, JsonNode body) {
+    UUID pharmacyId = open(StockRules.INVENTORY_UPDATE, StockRules.INVENTORY_LOCKED).pharmacyId();
+    pharmacy(pharmacyId, true);
+    InventoryProduct product = findProduct(pharmacyId, productId);
+    boolean on = check(() -> StockRules.onlineSellable(fields(body)));
+    product.onlineSellable(on);
+    products.saveAndFlush(product);
+    return new InventoryBody(one(pharmacyId, productId));
+  }
+
+  @Transactional
   public InventoryBody hsn(String productId, JsonNode body) {
     UUID pharmacyId = open(StockRules.INVENTORY_UPDATE, StockRules.INVENTORY_LOCKED).pharmacyId();
     pharmacy(pharmacyId, true);
@@ -853,6 +864,7 @@ public class StockService {
       String qtyUnit,
       boolean looselySellable,
       boolean sellLoose,
+      boolean onlineSellable,
       Integer unitsPerPack,
       List<BatchView> batches) {}
 
@@ -1311,6 +1323,7 @@ public class StockService {
         product.getQtyUnit(),
         product.isLooselySellable(),
         product.isSellLoose(),
+        product.isOnlineSellable(),
         product.getUnitsPerPack(),
         views);
   }

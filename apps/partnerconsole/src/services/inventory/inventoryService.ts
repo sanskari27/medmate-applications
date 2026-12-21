@@ -28,6 +28,13 @@ export function setSellLoose(productId: string, sellLoose: boolean) {
   );
 }
 
+export function setOnlineSellable(productId: string, onlineSellable: boolean) {
+  return request<{ product: InventoryProduct }>(
+    `/pharmacy/inventory/${encodeURIComponent(productId)}/online-sellable`,
+    { method: "PUT", body: { onlineSellable } },
+  );
+}
+
 export function setHsn(productId: string, hsn: string) {
   return request<{ product: InventoryProduct }>(
     `/pharmacy/inventory/${encodeURIComponent(productId)}/hsn`,

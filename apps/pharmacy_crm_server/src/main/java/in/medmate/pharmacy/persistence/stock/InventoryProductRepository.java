@@ -36,6 +36,7 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
       """
       select product from InventoryProduct product
       where product.pharmacyId = :pharmacyId and product.onlinePrice is not null
+        and product.onlineSellable = true
         and exists (
           select batch.id from InventoryBatch batch
           where batch.pharmacyId = product.pharmacyId
@@ -56,6 +57,7 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
         and product.pharmacyId = batch.pharmacyId
         and product.productId = batch.productId
         and product.onlinePrice is not null
+        and product.onlineSellable = true
         and pharmacy.id = product.pharmacyId
         and pharmacy.verificationStatus = 'approved'
         and pharmacy.acceptOnlineOrders = true
@@ -67,7 +69,9 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
       select new in.medmate.pharmacy.domain.stock.OnlineOffer(
           product.pharmacyId, product.productId, product.onlineMrp, product.onlinePrice)
       from InventoryProduct product
-      where product.productId in :productIds and product.onlinePrice is not null
+      where product.productId in :productIds
+        and product.onlinePrice is not null
+        and product.onlineSellable = true
       """)
   List<OnlineOffer> offersFor(@Param("productIds") Collection<String> productIds);
 
@@ -79,6 +83,7 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
       where product.pharmacyId in :pharmacyIds
         and product.productId in :productIds
         and product.onlinePrice is not null
+        and product.onlineSellable = true
       """)
   List<OnlineOffer> offersAt(
       @Param("pharmacyIds") Collection<UUID> pharmacyIds,
