@@ -10,6 +10,8 @@ const CADDY_SITES = '/opt/stack/caddy/sites';
 const CREATE_DB = '/opt/stack/postgres/create-app-db.sh';
 const DB_ENV_DIR = '/opt/stack/postgres/apps';
 const STORAGE_ENV_DIR = '/opt/stack/storage/apps';
+// Catalog V10 backfills pictured on the populated medicine_data database.
+const HEALTH_ATTEMPTS = 100;
 
 export function shouldTakeDeploy(incoming, desired) {
 	if (!/^[0-9]+$/.test(String(incoming ?? ''))) return false;
@@ -320,7 +322,7 @@ async function assertHealthy(config) {
 	if (!ip) throw new Error(`${config.name} has no address on the web network`);
 	const url = healthUrl(config.name, ip, config.port);
 	let last = new Error(`${url} did not become healthy`);
-	for (let attempt = 1; attempt <= 20; attempt += 1) {
+	for (let attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt += 1) {
 		try {
 			const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
 			if (response.ok) {
