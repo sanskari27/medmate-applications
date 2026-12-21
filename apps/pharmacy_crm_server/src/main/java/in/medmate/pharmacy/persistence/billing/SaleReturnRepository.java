@@ -18,6 +18,9 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, UUID> {
 
   List<SaleReturn> findByPharmacyId(UUID pharmacyId);
 
+  List<SaleReturn> findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+      UUID pharmacyId, Instant from, Instant to);
+
   Optional<SaleReturn> findByPharmacyIdAndCode(UUID pharmacyId, String code);
 
   List<SaleReturn> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);

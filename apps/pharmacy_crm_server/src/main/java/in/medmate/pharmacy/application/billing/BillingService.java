@@ -109,6 +109,20 @@ public class BillingService {
       String channel,
       String tender,
       String paid) {
+    return list(page, size, q, from, to, channel, tender, paid, null);
+  }
+
+  @Transactional(readOnly = true)
+  public BillList list(
+      String page,
+      String size,
+      String q,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String paid,
+      String cursor) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
     BillRules.PageQuery query = check(() -> BillRules.page(page, size));
@@ -120,9 +134,10 @@ public class BillingService {
     List<String> tenderHits = BillRules.tenderHits(q);
     BillRules.Window window = BillRules.window(dates, clock.zone());
     Bound bound = bind(channels, window, pattern, tenderHits, tenderFilter, settlement);
-    // shortcut: offset paging, switch to a cursor if a shop walks far past the first pages.
-    long offset = (long) (query.page() - 1) * query.size();
-    List<Paper> papers = readPapers(loadPapers(pharmacyId, bound, query.size(), offset));
+    Cursor seek = cursor(cursor);
+    long offset = seek.open() ? (long) (query.page() - 1) * query.size() : 0;
+    List<Object[]> raw = loadPapers(pharmacyId, bound, seek, query.size(), offset);
+    List<Paper> papers = readPapers(raw);
     long matched = countPapers(pharmacyId, bound);
     List<BillSummary> rows = summaries(pharmacyId, papers);
     YearMonth month = clock.month();
@@ -138,7 +153,8 @@ public class BillingService {
         BillRules.money(sales.subtract(refunded)),
         query.page(),
         query.size(),
-        total);
+        total,
+        nextCursor(raw));
   }
 
   @Transactional(readOnly = true)
@@ -159,7 +175,8 @@ public class BillingService {
     List<BillSummary> rows =
         limit < 1
             ? List.of()
-            : summaries(pharmacyId, readPapers(loadPapers(pharmacyId, bound, limit, 0)));
+            : summaries(
+                pharmacyId, readPapers(loadPapers(pharmacyId, bound, Cursor.openSeek(), limit, 0)));
     List<BillRules.SaleCsvRow> csv = new ArrayList<>();
     for (BillSummary row : rows) {
       String tenderLabel =
@@ -560,7 +577,8 @@ public class BillingService {
       String netThisMonth,
       int page,
       int size,
-      int total) {}
+      int total,
+      String nextCursor) {}
 
   public record BillBody(BillView bill, ReturnView saleReturn) {
     public BillBody(BillView bill) {
@@ -904,7 +922,8 @@ public class BillingService {
     return JSON.convertValue(body, MAP);
   }
 
-  private List<Object[]> loadPapers(UUID pharmacyId, Bound bound, int limit, long offset) {
+  private List<Object[]> loadPapers(
+      UUID pharmacyId, Bound bound, Cursor seek, int limit, long offset) {
     List<Object[]> rows =
         bills.papers(
             pharmacyId,
@@ -921,9 +940,44 @@ public class BillingService {
             bound.tender(),
             bound.paidOpen(),
             bound.paidStatus(),
+            seek.open() ? 1 : 0,
+            seek.at(),
+            seek.code(),
             limit,
             offset);
     return rows == null ? List.of() : rows;
+  }
+
+  private static Cursor cursor(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return Cursor.openSeek();
+    }
+    int split = raw.indexOf('|');
+    if (split <= 0 || split == raw.length() - 1) {
+      throw ApiException.badRequest(BillRules.PAGE);
+    }
+    try {
+      return new Cursor(false, Instant.parse(raw.substring(0, split)), raw.substring(split + 1));
+    } catch (RuntimeException ex) {
+      throw ApiException.badRequest(BillRules.PAGE);
+    }
+  }
+
+  private static String nextCursor(List<Object[]> rows) {
+    if (rows.isEmpty()) {
+      return null;
+    }
+    Object[] last = rows.get(rows.size() - 1);
+    if (last.length < 4 || last[2] == null || last[3] == null) {
+      return null;
+    }
+    return last[2] + "|" + last[3];
+  }
+
+  private record Cursor(boolean open, Instant at, String code) {
+    static Cursor openSeek() {
+      return new Cursor(true, Instant.EPOCH, "");
+    }
   }
 
   private long countPapers(UUID pharmacyId, Bound bound) {

@@ -2,6 +2,8 @@ package in.medmate.pharmacy.application.reports;
 
 import in.medmate.pharmacy.application.reports.ReportLoad.Rows;
 import in.medmate.pharmacy.application.reports.ReportWorksheets.View;
+import in.medmate.pharmacy.domain.billing.Bill;
+import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.expenses.ExpenseRules;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
@@ -30,6 +32,9 @@ import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
@@ -122,7 +127,8 @@ public class ReportService {
     if (pharmacies.findById(pharmacyId).isEmpty()) {
       throw ApiException.notFound(ReportMoney.PHARMACY_MISSING);
     }
-    Rows loaded = rows(pharmacyId);
+    LocalDate today = clock.today();
+    Rows loaded = rows(pharmacyId, today.minusMonths(12).withDayOfMonth(1), today, false);
     return new ReportHome(
         ReportLoad.books(loaded, clock),
         DistributorDues.owed(loaded.distributors(), loaded.transactions()));
@@ -141,7 +147,9 @@ public class ReportService {
       open(ExpenseRules.READ, ExpenseRules.CANNOT_READ);
     }
     Window window = check(() -> ReportMoney.window(from, to, clock.today()));
-    ReportBooks books = ReportLoad.books(rows(pharmacyId), clock);
+    boolean fullSales = meta.snapshot() || "party-ledger".equals(id);
+    ReportBooks books =
+        ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales), clock);
     View view =
         ReportWorksheets.build(id, books, window.from(), window.to(), clock.today(), clock.zone());
     return new ReportSheet(
@@ -160,17 +168,69 @@ public class ReportService {
         view.note());
   }
 
-  private Rows rows(UUID pharmacyId) {
+  private Rows rows(UUID pharmacyId, LocalDate from, LocalDate to, boolean fullSales) {
+    Instant start = from.atStartOfDay(clock.zone()).toInstant();
+    Instant end = to.plusDays(1).atStartOfDay(clock.zone()).toInstant();
+    List<Bill> saleRows =
+        fullSales
+            ? bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)
+            : bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
+                pharmacyId, start, end);
+    if (!fullSales) {
+      for (Bill recent : bills.findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)) {
+        boolean present = false;
+        for (Bill sale : saleRows) {
+          if (sale.getId().equals(recent.getId())) {
+            present = true;
+            break;
+          }
+        }
+        if (!present) {
+          saleRows = new java.util.ArrayList<>(saleRows);
+          saleRows.add(recent);
+        }
+      }
+    }
+    List<UUID> billIds = saleRows.stream().map(Bill::getId).toList();
+    List<SaleReturn> returned =
+        fullSales
+            ? saleReturns.findByPharmacyId(pharmacyId)
+            : saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                pharmacyId, start, end);
+    List<UUID> returnIds = returned.stream().map(SaleReturn::getId).toList();
+    List<in.medmate.pharmacy.domain.stock.Purchase> bought =
+        fullSales
+            ? purchases.findByPharmacyId(pharmacyId)
+            : purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                pharmacyId, start, end);
+    List<UUID> purchaseIds =
+        bought.stream().map(in.medmate.pharmacy.domain.stock.Purchase::getId).toList();
+    List<in.medmate.pharmacy.domain.stock.PurchaseReturn> purchaseReturned =
+        fullSales
+            ? purchaseReturns.findByPharmacyId(pharmacyId)
+            : purchaseReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                pharmacyId, start, end);
+    List<UUID> purchaseReturnIds =
+        purchaseReturned.stream()
+            .map(in.medmate.pharmacy.domain.stock.PurchaseReturn::getId)
+            .toList();
     return new Rows(
-        bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId),
-        billLines.findByPharmacyId(pharmacyId),
-        saleReturns.findByPharmacyId(pharmacyId),
-        saleReturnLines.findByPharmacyId(pharmacyId),
-        purchases.findByPharmacyId(pharmacyId),
-        purchaseLines.findByPharmacyId(pharmacyId),
-        purchaseReturns.findByPharmacyId(pharmacyId),
-        purchaseReturnLines.findByPharmacyId(pharmacyId),
-        expenses.findByPharmacyIdOrderBySpentOnDescSeqDesc(pharmacyId),
+        saleRows,
+        billIds.isEmpty() ? List.of() : billLines.findByPharmacyIdAndBillIdIn(pharmacyId, billIds),
+        returned,
+        returnIds.isEmpty()
+            ? List.of()
+            : saleReturnLines.findByPharmacyIdAndReturnIdIn(pharmacyId, returnIds),
+        bought,
+        purchaseIds.isEmpty() ? List.of() : purchaseLines.findByPurchaseIdIn(purchaseIds),
+        purchaseReturned,
+        purchaseReturnIds.isEmpty()
+            ? List.of()
+            : purchaseReturnLines.findByReturnIdIn(purchaseReturnIds),
+        fullSales
+            ? expenses.findByPharmacyIdOrderBySpentOnDescSeqDesc(pharmacyId)
+            : expenses.findByPharmacyIdAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
+                pharmacyId, from, to),
         repayments.findByPharmacyId(pharmacyId),
         distributors.findByPharmacyIdOrderByCodeNumberAsc(pharmacyId),
         transactions.findByPharmacyId(pharmacyId),

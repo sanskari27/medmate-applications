@@ -84,13 +84,12 @@ class OrderEdgesTest {
     CustomerOrder waiting = order(OrderRules.PRESCRIPTION_PENDING);
     CustomerOrderPharmacy mine = shop(pharmacyId);
     CustomerOrderPharmacy other = shop(UUID.randomUUID());
-    when(orders.findByStatus(OrderRules.PRESCRIPTION_PENDING)).thenReturn(List.of(waiting));
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId))
-        .thenReturn(List.of(other), List.of(mine));
     when(prescriptions.of(accountId, null)).thenReturn("approved");
     when(orders.forPharmacy(any(), any())).thenReturn(List.of());
     when(views.showAll(any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(List.of());
     pharmacy.list();
+    when(orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING)))
+        .thenReturn(List.of(waiting));
     pharmacy.list();
     verify(book).move(waiting, OrderRules.CONFIRMATION_PENDING, null);
     when(orders.lock(orderId)).thenReturn(Optional.empty());
@@ -128,7 +127,8 @@ class OrderEdgesTest {
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(other));
     assertThatThrownBy(() -> pharmacy.get(orderId)).isInstanceOf(ApiException.class);
     waiting.setStatus(OrderRules.PRESCRIPTION_PENDING);
-    when(orders.findByStatus(OrderRules.PRESCRIPTION_PENDING)).thenReturn(List.of(waiting));
+    when(orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING)))
+        .thenReturn(List.of(waiting));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(mine));
     when(prescriptions.of(accountId, null)).thenReturn("pending");
     pharmacy.list();

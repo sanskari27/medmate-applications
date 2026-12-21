@@ -79,8 +79,9 @@ public class PharmacyOrderService {
   @Transactional
   public OrderList list() {
     UUID pharmacyId = pharmacy("online-orders:read");
-    for (CustomerOrder waiting : orders.findByStatus(OrderRules.PRESCRIPTION_PENDING)) {
-      if (owns(waiting.getId(), pharmacyId) && covered(waiting)) {
+    for (CustomerOrder waiting :
+        orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING))) {
+      if (covered(waiting)) {
         book.move(waiting, OrderRules.CONFIRMATION_PENDING, null);
       }
     }
@@ -190,15 +191,6 @@ public class PharmacyOrderService {
   private boolean covered(CustomerOrder order) {
     return OrderRules.covered(
         prescriptions.of(order.getAccountId(), order.getPrescriptionUploadId()));
-  }
-
-  private boolean owns(UUID orderId, UUID pharmacyId) {
-    for (CustomerOrderPharmacy shop : shops.findByOrderIdOrderByPharmacyIdAsc(orderId)) {
-      if (pharmacyId.equals(shop.getPharmacyId())) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private CustomerOrder forPharmacy(UUID orderId, UUID pharmacyId) {

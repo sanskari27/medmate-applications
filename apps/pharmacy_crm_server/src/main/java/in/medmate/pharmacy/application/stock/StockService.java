@@ -154,41 +154,10 @@ public class StockService {
     Map<String, String> names = names(supplierRows);
     List<Purchase> bought = purchases.findByPharmacyId(pharmacyId);
     List<PurchaseReturn> sent = returns.findByPharmacyId(pharmacyId);
-    List<Paper> matched = new ArrayList<>();
-    for (Purchase purchase : bought) {
-      if (keeps(
-              purchase.getId(),
-              purchase.getDistributorCode(),
-              purchase.getCode(),
-              purchase.getInvoiceNo(),
-              names,
-              allowed,
-              distributor,
-              q)
-          && StockRules.inDates(purchase.getInvoiceDate(), dates.from(), dates.to())) {
-        matched.add(new Paper(purchase.getRecordedAt(), purchase.getCode(), purchase, null));
-      }
-    }
-    for (PurchaseReturn row : sent) {
-      LocalDate recorded = clock.date(row.getRecordedAt());
-      if (keeps(
-              row.getPurchaseId(),
-              row.getDistributorCode(),
-              row.getCode(),
-              row.getInvoiceNo(),
-              names,
-              allowed,
-              distributor,
-              q)
-          && StockRules.inDates(recorded, dates.from(), dates.to())) {
-        matched.add(new Paper(row.getRecordedAt(), row.getCode(), null, row));
-      }
-    }
-    matched.sort(
-        Comparator.comparing(Paper::recordedAt)
-            .reversed()
-            .thenComparing(Comparator.comparing(Paper::code).reversed()));
-    List<Paper> visible = StockRules.slice(matched, query.page(), query.size());
+    PaperBound bound = paperBound(dates, allowed, distributor, q);
+    long offset = (long) (query.page() - 1) * query.size();
+    List<Paper> visible = readPurchasePapers(pharmacyId, bound, query.size(), offset);
+    long matched = countPurchasePapers(pharmacyId, bound);
     List<Purchase> pagePurchases = new ArrayList<>();
     List<PurchaseReturn> pageReturns = new ArrayList<>();
     for (Paper paper : visible) {
@@ -205,12 +174,13 @@ public class StockService {
         Comparator.comparing(DocumentView::recordedAt)
             .reversed()
             .thenComparing(Comparator.comparing(DocumentView::id).reversed()));
+    int total = matched > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) matched;
     return new PurchasePage(
         documents,
         stats(pharmacyId, supplierRows, bought, sent),
         query.page(),
         query.size(),
-        matched.size());
+        total);
   }
 
   @Transactional(readOnly = true)
@@ -223,45 +193,13 @@ public class StockService {
     String distributor = blank(distributorId);
     List<Distributor> supplierRows = distributors.findByPharmacyIdOrderByCodeNumberAsc(pharmacyId);
     Map<String, String> names = names(supplierRows);
-    List<Purchase> bought = purchases.findByPharmacyId(pharmacyId);
-    List<PurchaseReturn> sent = returns.findByPharmacyId(pharmacyId);
-    List<Paper> matched = new ArrayList<>();
-    for (Purchase purchase : bought) {
-      if (keeps(
-              purchase.getId(),
-              purchase.getDistributorCode(),
-              purchase.getCode(),
-              purchase.getInvoiceNo(),
-              names,
-              allowed,
-              distributor,
-              q)
-          && StockRules.inDates(purchase.getInvoiceDate(), dates.from(), dates.to())) {
-        matched.add(new Paper(purchase.getRecordedAt(), purchase.getCode(), purchase, null));
-      }
-    }
-    for (PurchaseReturn row : sent) {
-      LocalDate recorded = clock.date(row.getRecordedAt());
-      if (keeps(
-              row.getPurchaseId(),
-              row.getDistributorCode(),
-              row.getCode(),
-              row.getInvoiceNo(),
-              names,
-              allowed,
-              distributor,
-              q)
-          && StockRules.inDates(recorded, dates.from(), dates.to())) {
-        matched.add(new Paper(row.getRecordedAt(), row.getCode(), null, row));
-      }
-    }
-    matched.sort(
-        Comparator.comparing(Paper::recordedAt)
-            .reversed()
-            .thenComparing(Comparator.comparing(Paper::code).reversed()));
+    PaperBound bound = paperBound(dates, allowed, distributor, q);
+    long matched = countPurchasePapers(pharmacyId, bound);
+    int limit = matched > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) matched;
+    List<Paper> papers = limit < 1 ? List.of() : readPurchasePapers(pharmacyId, bound, limit, 0);
     List<Purchase> pagePurchases = new ArrayList<>();
     List<PurchaseReturn> pageReturns = new ArrayList<>();
-    for (Paper paper : matched) {
+    for (Paper paper : papers) {
       if (paper.purchase() != null) {
         pagePurchases.add(paper.purchase());
       } else {
@@ -955,6 +893,107 @@ public class StockService {
 
   private record Paper(Instant recordedAt, String code, Purchase purchase, PurchaseReturn sent) {}
 
+  private record PaperBound(
+      int fromOpen,
+      LocalDate from,
+      int toOpen,
+      LocalDate to,
+      int distributorOpen,
+      String distributor,
+      int productOpen,
+      Collection<UUID> purchaseIds,
+      int textOpen,
+      String needle) {}
+
+  private PaperBound paperBound(Dates dates, Set<UUID> allowed, String distributor, String q) {
+    String needle = q == null || q.isBlank() ? "%" : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+    Collection<UUID> ids = allowed == null || allowed.isEmpty() ? List.of(new UUID(0, 0)) : allowed;
+    return new PaperBound(
+        dates.from() == null ? 1 : 0,
+        dates.from() == null ? LocalDate.EPOCH : dates.from(),
+        dates.to() == null ? 1 : 0,
+        dates.to() == null ? LocalDate.EPOCH : dates.to(),
+        distributor == null ? 1 : 0,
+        distributor == null ? "" : distributor,
+        allowed == null ? 1 : 0,
+        ids,
+        q == null || q.isBlank() ? 1 : 0,
+        needle);
+  }
+
+  private List<Paper> readPurchasePapers(
+      UUID pharmacyId, PaperBound bound, int limit, long offset) {
+    List<Object[]> rows =
+        purchases.papers(
+            pharmacyId,
+            bound.fromOpen(),
+            bound.from(),
+            bound.toOpen(),
+            bound.to(),
+            bound.distributorOpen(),
+            bound.distributor(),
+            bound.productOpen(),
+            bound.purchaseIds(),
+            bound.textOpen(),
+            bound.needle(),
+            limit,
+            offset);
+    List<Paper> papers = new ArrayList<>();
+    if (rows == null) {
+      return papers;
+    }
+    List<UUID> purchaseIds = new ArrayList<>();
+    List<UUID> returnIds = new ArrayList<>();
+    for (Object[] row : rows) {
+      UUID id = row[1] instanceof UUID value ? value : UUID.fromString(String.valueOf(row[1]));
+      if ("purchase".equals(String.valueOf(row[0]))) {
+        purchaseIds.add(id);
+      } else {
+        returnIds.add(id);
+      }
+    }
+    Map<UUID, Purchase> bought = new HashMap<>();
+    for (Purchase purchase : purchases.findByPharmacyIdAndIdIn(pharmacyId, purchaseIds)) {
+      bought.put(purchase.getId(), purchase);
+    }
+    Map<UUID, PurchaseReturn> sent = new HashMap<>();
+    if (!returnIds.isEmpty()) {
+      for (PurchaseReturn row : returns.findByPharmacyIdAndIdIn(pharmacyId, returnIds)) {
+        sent.put(row.getId(), row);
+      }
+    }
+    for (Object[] row : rows) {
+      UUID id = row[1] instanceof UUID value ? value : UUID.fromString(String.valueOf(row[1]));
+      if ("purchase".equals(String.valueOf(row[0]))) {
+        Purchase purchase = bought.get(id);
+        if (purchase != null) {
+          papers.add(new Paper(purchase.getRecordedAt(), purchase.getCode(), purchase, null));
+        }
+      } else {
+        PurchaseReturn returned = sent.get(id);
+        if (returned != null) {
+          papers.add(new Paper(returned.getRecordedAt(), returned.getCode(), null, returned));
+        }
+      }
+    }
+    return papers;
+  }
+
+  private long countPurchasePapers(UUID pharmacyId, PaperBound bound) {
+    return purchases.countPapers(
+        pharmacyId,
+        bound.fromOpen(),
+        bound.from(),
+        bound.toOpen(),
+        bound.to(),
+        bound.distributorOpen(),
+        bound.distributor(),
+        bound.productOpen(),
+        bound.purchaseIds(),
+        bound.textOpen(),
+        bound.needle());
+  }
+
   private record Classified(
       Map<String, Snapshot> snapshots, List<String> missing, List<String> ambiguous) {}
 
@@ -1359,24 +1398,6 @@ public class StockService {
     LocalDate day = clock.date(recordedAt);
     YearMonth month = clock.month();
     return !day.isBefore(month.atDay(1)) && day.isBefore(month.plusMonths(1).atDay(1));
-  }
-
-  private boolean keeps(
-      UUID purchaseId,
-      String distributorCode,
-      String code,
-      String invoiceNo,
-      Map<String, String> names,
-      Set<UUID> allowed,
-      String distributor,
-      String q) {
-    if (allowed != null && !allowed.contains(purchaseId)) {
-      return false;
-    }
-    if (distributor != null && !distributor.equals(distributorCode)) {
-      return false;
-    }
-    return StockRules.textHit(q, code, invoiceNo, names.get(distributorCode));
   }
 
   private List<ProductView> inventoryViews(

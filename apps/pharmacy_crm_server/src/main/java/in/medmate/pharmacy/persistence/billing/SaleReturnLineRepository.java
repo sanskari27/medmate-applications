@@ -12,6 +12,8 @@ public interface SaleReturnLineRepository extends JpaRepository<SaleReturnLine, 
 
   List<SaleReturnLine> findByPharmacyId(UUID pharmacyId);
 
+  List<SaleReturnLine> findByPharmacyIdAndReturnIdIn(UUID pharmacyId, Collection<UUID> returnIds);
+
   List<SaleReturnLine> findByPharmacyIdAndReturnIdOrderByPositionAsc(
       UUID pharmacyId, UUID returnId);
 

@@ -131,6 +131,13 @@ class PatientServiceTest {
                     .findFirst());
     when(patients.findByPharmacyIdOrderByPhoneAsc(any()))
         .thenAnswer(invocation -> List.copyOf(patientRows));
+    when(patients.maxSpent(any()))
+        .thenAnswer(
+            invocation ->
+                patientRows.stream()
+                    .map(Patient::getSpent)
+                    .max(BigDecimal::compareTo)
+                    .orElse(BigDecimal.ZERO));
     when(sales.save(any())).thenAnswer(invocation -> add(saleRows, invocation.getArgument(0)));
     when(sales.findByPharmacyIdAndNumber(any(), any()))
         .thenAnswer(

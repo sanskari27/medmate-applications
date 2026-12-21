@@ -79,6 +79,9 @@ class ShownCatalogServiceTest {
     assertThat(many.drug()).containsExactly(kept);
     assertThat(many.fmcg()).containsExactly(keptSoap);
     assertThat(many.missing()).containsExactly("GONE", "DR2", "FM1");
+    when(products.many("FM1"))
+        .thenReturn(new PublicProducts(List.of(), List.of(soap), List.of("FM1")));
+    assertThat(shown.many("FM1").missing()).containsExactly("FM1");
 
     when(products.one("DR1")).thenReturn(new PublicProduct(List.of(kept), List.of()));
     assertThat(shown.one("DR1").drug()).containsExactly(kept);

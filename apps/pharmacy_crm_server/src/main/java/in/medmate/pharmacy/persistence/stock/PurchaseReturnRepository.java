@@ -15,7 +15,12 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
 
   List<PurchaseReturn> findByPharmacyId(UUID pharmacyId);
 
+  List<PurchaseReturn> findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+      UUID pharmacyId, java.time.Instant from, java.time.Instant to);
+
   List<PurchaseReturn> findByPurchaseIdIn(Collection<UUID> purchaseIds);
+
+  List<PurchaseReturn> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
 
   @Query(
       """

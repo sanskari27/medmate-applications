@@ -12,6 +12,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
 
   List<Expense> findByPharmacyIdOrderBySpentOnDescSeqDesc(UUID pharmacyId);
 
+  List<Expense> findByPharmacyIdAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
+      UUID pharmacyId, java.time.LocalDate from, java.time.LocalDate to);
+
   Optional<Expense> findByPharmacyIdAndIdempotencyKey(UUID pharmacyId, String idempotencyKey);
 
   @Query(
