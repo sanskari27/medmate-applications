@@ -23,7 +23,7 @@ public final class CatalogRules {
   public static final String IDS = "Product ids are not valid";
 
   private static final int TEXT = 80;
-  private static final int IDS_CAP = 200;
+  public static final int IDS_CAP = 200;
   private static final int CHILD_CAP = 200;
   private static final BigDecimal MONEY_MAX = new BigDecimal("9999999999.99");
 
@@ -66,6 +66,8 @@ public final class CatalogRules {
       return pattern + "%";
     }
   }
+
+  public record Browse(String category, int page, int size) {}
 
   public record Listing(
       Kind kind,
@@ -142,6 +144,14 @@ public final class CatalogRules {
       throw new Invalid(QUERY);
     }
     return new Search(text, limit(limit), like(text));
+  }
+
+  public static Browse browse(String category, String page, String size) {
+    String text = category == null ? "" : category.trim();
+    if (text.length() < 2 || text.length() > TEXT) {
+      throw new Invalid(QUERY);
+    }
+    return new Browse(text, page(page), size(size));
   }
 
   public static Listing listing(

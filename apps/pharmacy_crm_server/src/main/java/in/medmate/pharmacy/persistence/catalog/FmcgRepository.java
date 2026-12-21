@@ -48,4 +48,15 @@ public interface FmcgRepository extends JpaRepository<Fmcg, String> {
       @Param("typeLike") String typeLike,
       @Param("marketerLike") String marketerLike,
       Pageable pageable);
+
+  @Query(
+      value =
+          "select distinct f from Fmcg f join f.categories category where lower(category) = lower(:category)",
+      countQuery =
+          "select count(distinct f) from Fmcg f join f.categories category where lower(category) = lower(:category)")
+  Page<Fmcg> byCategory(@Param("category") String category, Pageable pageable);
+
+  @Query(
+      "select count(distinct f) from Fmcg f join f.categories category where lower(category) = lower(:category)")
+  long countByCategory(@Param("category") String category);
 }

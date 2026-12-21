@@ -27,6 +27,7 @@ import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,33 +106,86 @@ class CustomerShopServiceTest {
     verify(catalog, never()).many(any());
 
     when(products.shelf(any(), any()))
-        .thenReturn(new PageImpl<>(List.of(drug), PageRequest.of(0, 1), 2));
-    when(catalog.many("DR1")).thenReturn(new PublicProducts(null, List.of(fmcg("DR1")), List.of()));
+        .thenReturn(new PageImpl<>(List.of(drug), PageRequest.of(0, 1), 1));
+    when(catalog.many("DR1"))
+        .thenReturn(
+            new PublicProducts(
+                null,
+                List.of(fmcg("DR1", List.of("https://cdn.example/fm.png"), List.of("Skin"))),
+                List.of()));
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).name()).isEqualTo("Goods");
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).rxRequired()).isFalse();
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).category()).isEqualTo("Skin");
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).image())
+        .isEqualTo("https://cdn.example/fm.png");
 
     when(catalog.many("DR1"))
-        .thenReturn(new PublicProducts(List.of(drug("DR1", true)), null, List.of()));
+        .thenReturn(
+            new PublicProducts(
+                List.of(
+                    drug(
+                        "DR1",
+                        true,
+                        List.of(" ", "https://cdn.example/dr1.png"),
+                        Arrays.asList(null, "  ", "Pain"))),
+                null,
+                List.of()));
     var priced = service.shelf(pharmacyId, "1", "25").items().get(0);
     assertThat(priced.name()).isEqualTo("Display");
     assertThat(priced.rxRequired()).isTrue();
     assertThat(priced.onlinePrice()).isEqualTo("18.00");
     assertThat(priced.onlineMrp()).isEqualTo("20.00");
-    assertThat(service.shelf(pharmacyId, "1", "25").total()).isEqualTo(2);
+    assertThat(priced.category()).isEqualTo("Pain");
+    assertThat(priced.image()).isEqualTo("https://cdn.example/dr1.png");
+    assertThat(service.shelf(pharmacyId, "1", "25").total()).isEqualTo(1);
 
     when(products.shelf(any(), any()))
         .thenReturn(new PageImpl<>(List.of(drug, goods), PageRequest.of(0, 25), 2));
     when(catalog.many("DR1,FM1"))
         .thenReturn(
-            new PublicProducts(List.of(drug("DR1", false)), List.of(fmcg("DR1")), List.of()));
+            new PublicProducts(List.of(drug("DR1", false)), List.of(fmcg("FM1")), List.of()));
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).name()).isEqualTo("Display");
-    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).pack()).isEqualTo("strip");
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(1).pack()).isEqualTo("bottle");
 
     when(products.shelf(any(), any()))
         .thenReturn(new PageImpl<>(List.of(plain), PageRequest.of(0, 25), 1));
     when(catalog.many("PL1")).thenReturn(new PublicProducts(List.of(), List.of(), List.of("PL1")));
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).name()).isEqualTo("Shelf plain");
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).displayName()).isNull();
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).category()).isEqualTo("Other");
+
+    when(products.shelf(any(), any()))
+        .thenReturn(new PageImpl<>(List.of(drug), PageRequest.of(0, 1), 1));
+    when(catalog.many("DR1"))
+        .thenReturn(new PublicProducts(List.of(drug("DR1", true, null, null)), null, List.of()));
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).category()).isEqualTo("Other");
+    assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).image()).isNull();
+  }
+
+  @Test
+  void shelfPrefersPicturedProductsThenName() {
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy(true, true)));
+    InventoryProduct zinc = product("ZN1", "Zinc");
+    InventoryProduct alpha = product("AL1", "Alpha");
+    InventoryProduct beta = product("BE1", "Beta");
+    when(products.shelf(any(), any()))
+        .thenReturn(new PageImpl<>(List.of(zinc, alpha, beta), PageRequest.of(0, 25), 3));
+    when(catalog.many("ZN1,AL1,BE1"))
+        .thenReturn(
+            new PublicProducts(
+                List.of(drug("BE1", false, List.of("https://cdn.example/beta.png"))),
+                List.of(fmcg("ZN1", List.of("https://cdn.example/zinc.png"))),
+                List.of("AL1")));
+    var first = service.shelf(pharmacyId, "1", "2");
+    assertThat(first.total()).isEqualTo(3);
+    assertThat(first.items())
+        .extracting(CustomerShopService.Item::productId)
+        .containsExactly("BE1", "ZN1");
+    var second = service.shelf(pharmacyId, "2", "2");
+    assertThat(second.items())
+        .extracting(CustomerShopService.Item::productId)
+        .containsExactly("AL1");
+    assertThat(service.shelf(pharmacyId, "3", "2").items()).isEmpty();
   }
 
   @Test
@@ -206,6 +260,15 @@ class CustomerShopServiceTest {
   }
 
   private static DrugPublic drug(String id, boolean rx) {
+    return drug(id, rx, List.of());
+  }
+
+  private static DrugPublic drug(String id, boolean rx, List<String> images) {
+    return drug(id, rx, images, List.of());
+  }
+
+  private static DrugPublic drug(
+      String id, boolean rx, List<String> images, List<String> categories) {
     return new DrugPublic(
         id,
         "Catalog",
@@ -229,10 +292,10 @@ class CustomerShopServiceTest {
         null,
         null,
         false,
+        categories,
         List.of(),
         List.of(),
-        List.of(),
-        List.of(),
+        images,
         List.of(),
         List.of(),
         List.of(),
@@ -241,9 +304,39 @@ class CustomerShopServiceTest {
   }
 
   private static FmcgPublic fmcg(String id) {
+    return fmcg(id, List.of());
+  }
+
+  private static FmcgPublic fmcg(String id, List<String> images) {
+    return fmcg(id, images, List.of());
+  }
+
+  private static FmcgPublic fmcg(String id, List<String> images, List<String> categories) {
     return new FmcgPublic(
-        id, "Goods", null, null, null, null, "bottle", null, null, null, null, null, null, null,
-        null, null, null, false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        id,
+        "Goods",
+        null,
+        null,
+        null,
+        null,
+        "bottle",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        false,
+        categories,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        images);
   }
 
   private static Map<String, Object> pin() {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
@@ -28,10 +29,14 @@ import in.medmate.pharmacy.domain.cart.CustomerCart;
 import in.medmate.pharmacy.domain.cart.CustomerCartLine;
 import in.medmate.pharmacy.domain.cart.CustomerCartPharmacy;
 import in.medmate.pharmacy.domain.coupons.CouponRules;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
 import in.medmate.pharmacy.persistence.cart.CustomerCartLineRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartPharmacyRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
@@ -60,11 +65,14 @@ class CartServiceTest {
   private final CustomerCartPharmacyRepository links = mock(CustomerCartPharmacyRepository.class);
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
   private final CatalogProductService catalog = mock(CatalogProductService.class);
+  private final InventoryProductRepository stock = mock(InventoryProductRepository.class);
+  private final PrescriptionUploadRepository uploads = mock(PrescriptionUploadRepository.class);
   private final CouponService coupons = mock(CouponService.class);
   private final CartQuote quote = mock(CartQuote.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final CartService service =
-      new CartService(carts, lines, links, pharmacies, catalog, coupons, quote, clock);
+      new CartService(
+          carts, lines, links, pharmacies, catalog, stock, uploads, coupons, quote, clock);
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private final UUID pharmacyId = UUID.fromString("00000000-0000-4000-8000-000000000001");
   private final CustomerCart cart = CustomerCart.open(accountId, NOW);
@@ -272,6 +280,29 @@ class CartServiceTest {
         .thenReturn(new PublicProducts(List.of(), List.of(), List.of("MISSING")));
     assertThatThrownBy(() -> service.addLines(List.of(new CartRules.Item("MISSING", 1)), null))
         .hasMessage(CartRules.NOT_FOUND);
+    when(catalog.many("DESK-BAND"))
+        .thenReturn(new PublicProducts(List.of(), List.of(), List.of("DESK-BAND")));
+    when(stock.existsByProductId("DESK-BAND")).thenReturn(true);
+    service.addLines(List.of(new CartRules.Item("DESK-BAND", 1)), null);
+    verify(lines, atLeastOnce()).save(any(CustomerCartLine.class));
+  }
+
+  @Test
+  void savePrescriptionAttachesAnOwnedUpload() throws Exception {
+    UUID uploadId = UUID.fromString("00000000-0000-4000-8000-0000000000bb");
+    when(uploads.findByIdAndAccountId(uploadId, accountId))
+        .thenReturn(Optional.of(mock(PrescriptionUpload.class)));
+    service.savePrescription(JSON.readTree("{\"prescriptionUploadId\":\"" + uploadId + "\"}"));
+    assertThat(cart.getPrescriptionUploadId()).isEqualTo(uploadId);
+
+    when(uploads.findByIdAndAccountId(uploadId, accountId)).thenReturn(Optional.empty());
+    assertThatThrownBy(
+            () ->
+                service.savePrescription(
+                    JSON.readTree("{\"prescriptionUploadId\":\"" + uploadId + "\"}")))
+        .hasMessage(PrescriptionRules.NOT_FOUND);
+    assertThatThrownBy(() -> service.savePrescription(JSON.readTree("{}")))
+        .hasMessage(CartRules.UPLOAD);
   }
 
   @Test

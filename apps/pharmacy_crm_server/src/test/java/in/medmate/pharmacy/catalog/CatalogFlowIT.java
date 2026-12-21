@@ -109,6 +109,10 @@ class CatalogFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug[0].productId").value(aaa))
         .andExpect(jsonPath("$.data.drug[1].productId").value(bbb));
+    mvc.perform(get("/api/search").param("category", "Pain").param("page", "1").param("size", "20"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.page").value(1))
+        .andExpect(jsonPath("$.data.size").value(20));
     mvc.perform(get("/api/products/" + aaa))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug[0].productName").value("Aaa " + token))

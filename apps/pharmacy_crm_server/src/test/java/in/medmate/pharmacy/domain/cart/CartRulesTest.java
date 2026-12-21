@@ -116,6 +116,10 @@ class CartRulesTest {
     invalid(() -> CartRules.delivery(1), CartRules.DELIVERY_REQUIRED);
     invalid(() -> CartRules.delivery(""), CartRules.DELIVERY_REQUIRED);
     invalid(() -> CartRules.delivery("express"), CartRules.DELIVERY);
+    assertThat(CartRules.upload("  " + LOW + "  ")).isEqualTo(LOW);
+    invalid(() -> CartRules.upload(null), CartRules.UPLOAD);
+    invalid(() -> CartRules.upload(1), CartRules.UPLOAD);
+    invalid(() -> CartRules.upload("not-a-uuid"), CartRules.UPLOAD);
   }
 
   @Test

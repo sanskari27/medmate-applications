@@ -16,10 +16,13 @@ import in.medmate.pharmacy.domain.cart.CustomerCartLine;
 import in.medmate.pharmacy.domain.cart.CustomerCartPharmacy;
 import in.medmate.pharmacy.domain.coupons.CouponRules;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.persistence.cart.CustomerCartLineRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartPharmacyRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
@@ -46,6 +49,8 @@ public class CartService {
   private final CustomerCartPharmacyRepository links;
   private final PharmacyRepository pharmacies;
   private final CatalogProductService catalog;
+  private final InventoryProductRepository stock;
+  private final PrescriptionUploadRepository uploads;
   private final CouponService coupons;
   private final CartQuote quote;
   private final AppClock clock;
@@ -56,6 +61,8 @@ public class CartService {
       CustomerCartPharmacyRepository links,
       PharmacyRepository pharmacies,
       CatalogProductService catalog,
+      InventoryProductRepository stock,
+      PrescriptionUploadRepository uploads,
       CouponService coupons,
       CartQuote quote,
       AppClock clock) {
@@ -64,6 +71,8 @@ public class CartService {
     this.links = links;
     this.pharmacies = pharmacies;
     this.catalog = catalog;
+    this.stock = stock;
+    this.uploads = uploads;
     this.coupons = coupons;
     this.quote = quote;
     this.clock = clock;
@@ -206,6 +215,19 @@ public class CartService {
     return quote.build(accountId, cart);
   }
 
+  @Transactional
+  public Cart savePrescription(JsonNode body) {
+    UUID accountId = customer();
+    UUID uploadId =
+        check(() -> CartRules.upload(fields(body, CartRules.UPLOAD).get("prescriptionUploadId")));
+    uploads
+        .findByIdAndAccountId(uploadId, accountId)
+        .orElseThrow(() -> ApiException.notFound(PrescriptionRules.NOT_FOUND));
+    CustomerCart cart = locked(accountId);
+    cart.prescription(uploadId, clock.instant());
+    return quote.build(accountId, cart);
+  }
+
   private CustomerCart locked(UUID accountId) {
     CustomerCart row = carts.lock(accountId).orElse(null);
     if (row != null) {
@@ -221,7 +243,7 @@ public class CartService {
 
   private void requireProduct(String productId) {
     PublicProducts found = catalog.many(productId);
-    if (found.missing().contains(productId)) {
+    if (found.missing().contains(productId) && !stock.existsByProductId(productId)) {
       throw ApiException.badRequest(CartRules.NOT_FOUND);
     }
   }

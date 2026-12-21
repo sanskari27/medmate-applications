@@ -85,7 +85,10 @@ class CustomerControllerTest {
                     id, "Sample", null, "Bengaluru", 12.9716, 77.5946, new BigDecimal("0.000"))));
     Shelf shelf =
         new Shelf(
-            List.of(new Item("DR1", "Display", null, null, false, "20.00", "18.00")), 1, 25, 1);
+            List.of(new Item("DR1", "Display", null, null, false, "20.00", "18.00", "Pain", null)),
+            1,
+            25,
+            1);
     when(profiles.get()).thenReturn(profile);
     when(profiles.save(node)).thenReturn(profile);
     when(profiles.partner(node)).thenReturn(partner);

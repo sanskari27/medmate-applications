@@ -98,6 +98,23 @@ public final class ShopRules {
     return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
   }
 
+  public static int shelf(
+      boolean pictured,
+      String name,
+      String productId,
+      boolean otherPictured,
+      String otherName,
+      String otherProductId) {
+    if (pictured != otherPictured) {
+      return pictured ? -1 : 1;
+    }
+    int names = name.compareToIgnoreCase(otherName);
+    if (names != 0) {
+      return names;
+    }
+    return productId.compareTo(otherProductId);
+  }
+
   private static int integer(String raw) {
     try {
       return Integer.parseInt(raw.trim());

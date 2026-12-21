@@ -4,6 +4,8 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
+import in.medmate.pharmacy.domain.cart.CartRules;
+import in.medmate.pharmacy.domain.catalog.CatalogRules;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.customer.ShopRules;
@@ -25,8 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,22 +94,34 @@ public class CustomerShopService {
       throw ApiException.notFound(ShopRules.PHARMACY);
     }
     Page query = CustomerBodies.check(() -> ShopRules.page(page, size));
-    org.springframework.data.domain.Page<InventoryProduct> listed =
-        products.shelf(
-            pharmacyId,
-            PageRequest.of(
-                query.page() - 1, query.size(), Sort.by("name").and(Sort.by("productId"))));
+    // shortcut: images live in the catalog database, sort the full online list in memory until the
+    // shelf query can join them
+    List<InventoryProduct> listed =
+        new ArrayList<>(products.shelf(pharmacyId, Pageable.unpaged()).getContent());
     if (listed.isEmpty()) {
-      return new Shelf(List.of(), query.page(), query.size(), listed.getTotalElements());
+      return new Shelf(List.of(), query.page(), query.size(), 0);
     }
     Map<String, DrugPublic> drugs = new HashMap<>();
     Map<String, FmcgPublic> goods = new HashMap<>();
-    index(catalog.many(ids(listed.getContent())), drugs, goods);
+    index(catalogRows(listed), drugs, goods);
+    listed.sort(
+        (left, right) ->
+            ShopRules.shelf(
+                pictured(left, drugs, goods),
+                label(left, drugs, goods),
+                left.getProductId(),
+                pictured(right, drugs, goods),
+                label(right, drugs, goods),
+                right.getProductId()));
+    int from = (query.page() - 1) * query.size();
     List<Item> items = new ArrayList<>();
-    for (InventoryProduct product : listed.getContent()) {
-      items.add(item(product, drugs, goods));
+    if (from < listed.size()) {
+      int to = Math.min(from + query.size(), listed.size());
+      for (InventoryProduct product : listed.subList(from, to)) {
+        items.add(item(product, drugs, goods));
+      }
     }
-    return new Shelf(items, query.page(), query.size(), listed.getTotalElements());
+    return new Shelf(items, query.page(), query.size(), listed.size());
   }
 
   public record NearbyPharmacy(
@@ -129,21 +142,19 @@ public class CustomerShopService {
       String pack,
       boolean rxRequired,
       String onlineMrp,
-      String onlinePrice) {}
+      String onlinePrice,
+      String category,
+      String image) {}
 
   public record Shelf(List<Item> items, int page, int size, long total) {}
 
   private static void index(
       PublicProducts found, Map<String, DrugPublic> drugs, Map<String, FmcgPublic> goods) {
-    if (found.drug() != null) {
-      for (DrugPublic drug : found.drug()) {
-        drugs.put(drug.productId(), drug);
-      }
+    for (DrugPublic drug : found.drug()) {
+      drugs.put(drug.productId(), drug);
     }
-    if (found.fmcg() != null) {
-      for (FmcgPublic row : found.fmcg()) {
-        goods.put(row.productId(), row);
-      }
+    for (FmcgPublic row : found.fmcg()) {
+      goods.put(row.productId(), row);
     }
   }
 
@@ -151,40 +162,92 @@ public class CustomerShopService {
       InventoryProduct product, Map<String, DrugPublic> drugs, Map<String, FmcgPublic> goods) {
     DrugPublic drug = drugs.get(product.getProductId());
     FmcgPublic row = goods.get(product.getProductId());
-    String catalogName = null;
     String displayName = null;
     String pack = product.getPack();
     boolean rx = product.isPrescriptionRequired();
+    String category = "Other";
+    String image = null;
     if (drug != null) {
-      catalogName = drug.productName();
       displayName = drug.displayName();
       pack = drug.pack();
       rx = drug.prescriptionRequired();
+      category = first(drug.categories(), category);
+      image = first(drug.images(), null);
     } else if (row != null) {
-      catalogName = row.productName();
       displayName = row.displayName();
       pack = row.pack();
       rx = false;
+      category = first(row.categories(), category);
+      image = first(row.images(), null);
     }
     return new Item(
         product.getProductId(),
-        ShopRules.label(catalogName, displayName, product.getName()),
+        label(product, drugs, goods),
         displayName,
         pack,
         rx,
         ShopRules.money(product.getOnlineMrp()),
-        ShopRules.money(product.getOnlinePrice()));
+        ShopRules.money(product.getOnlinePrice()),
+        category,
+        image);
   }
 
-  private static String ids(List<InventoryProduct> products) {
-    StringBuilder out = new StringBuilder();
-    for (InventoryProduct product : products) {
-      if (!out.isEmpty()) {
-        out.append(',');
-      }
-      out.append(product.getProductId());
+  private static String first(List<String> values, String fallback) {
+    if (values == null) {
+      return fallback;
     }
-    return out.toString();
+    for (String value : values) {
+      if (value != null && !value.isBlank()) {
+        return value.trim();
+      }
+    }
+    return fallback;
+  }
+
+  private static String label(
+      InventoryProduct product, Map<String, DrugPublic> drugs, Map<String, FmcgPublic> goods) {
+    DrugPublic drug = drugs.get(product.getProductId());
+    FmcgPublic row = goods.get(product.getProductId());
+    String catalogName = null;
+    String displayName = null;
+    if (drug != null) {
+      catalogName = drug.productName();
+      displayName = drug.displayName();
+    } else if (row != null) {
+      catalogName = row.productName();
+      displayName = row.displayName();
+    }
+    return ShopRules.label(catalogName, displayName, product.getName());
+  }
+
+  private static boolean pictured(
+      InventoryProduct product, Map<String, DrugPublic> drugs, Map<String, FmcgPublic> goods) {
+    DrugPublic drug = drugs.get(product.getProductId());
+    if (drug != null) {
+      return CartRules.image(drug.images()) != null;
+    }
+    FmcgPublic row = goods.get(product.getProductId());
+    return row != null && CartRules.image(row.images()) != null;
+  }
+
+  private PublicProducts catalogRows(List<InventoryProduct> products) {
+    List<String> ids = new ArrayList<>();
+    for (InventoryProduct product : products) {
+      ids.add(product.getProductId());
+    }
+    List<DrugPublic> drugs = new ArrayList<>();
+    List<FmcgPublic> goods = new ArrayList<>();
+    for (int start = 0; start < ids.size(); start += CatalogRules.IDS_CAP) {
+      int end = Math.min(start + CatalogRules.IDS_CAP, ids.size());
+      PublicProducts found = catalog.many(String.join(",", ids.subList(start, end)));
+      if (found.drug() != null) {
+        drugs.addAll(found.drug());
+      }
+      if (found.fmcg() != null) {
+        goods.addAll(found.fmcg());
+      }
+    }
+    return new PublicProducts(drugs, goods, List.of());
   }
 
   private UUID customer() {
