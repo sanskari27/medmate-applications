@@ -1267,6 +1267,7 @@ describe("BillingPage", () => {
                 phone: "9886012345",
                 contactName: "Neel",
                 outstanding: "0.00",
+                advance: "0.00",
               },
             ],
           });
@@ -1342,6 +1343,7 @@ describe("BillingPage", () => {
                 phone: "9886012345",
                 contactName: "Neel",
                 outstanding: "0.00",
+                advance: "0.00",
               },
             ],
           });

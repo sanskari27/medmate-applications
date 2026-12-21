@@ -34,6 +34,7 @@ const row = {
   phone: "9886012345",
   contactName: "Neel",
   outstanding: "40.00",
+  advance: "0.00",
 };
 
 const detail = {
@@ -69,7 +70,7 @@ const detail = {
   ],
 };
 
-let mode: "ok" | "hang" | "error" | "empty" = "ok";
+let mode: "ok" | "hang" | "error" | "empty" | "advance" = "ok";
 let saveFails = false;
 let repayFails = false;
 
@@ -110,8 +111,17 @@ function renderPage(permissions: string[] | null) {
       if (url.includes("/pharmacy/hospitals/h1") && method === "PATCH") {
         return json({ hospital: { ...row, name: "City Care" } });
       }
-      if (url.includes("/pharmacy/hospitals/h1")) return json(detail);
+      if (url.includes("/pharmacy/hospitals/h1")) {
+        return json(
+          mode === "advance"
+            ? { ...detail, hospital: { ...row, outstanding: "0.00", advance: "10.00" } }
+            : detail,
+        );
+      }
       if (mode === "empty" || url.includes("q=nobody")) return json({ hospitals: [] });
+      if (mode === "advance") {
+        return json({ hospitals: [{ ...row, outstanding: "0.00", advance: "10.00" }] });
+      }
       return json({ hospitals: [row] });
     }),
   );
@@ -225,24 +235,28 @@ describe("HospitalsPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("refuses a settlement above the outstanding balance", async () => {
+  it("keeps a settlement above the outstanding balance as advance", async () => {
     renderPage(["hospitals:read", "hospitals:update"]);
     fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
     expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
-    const fetchMock = vi.mocked(fetch);
-    fetchMock.mockClear();
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40.01" } });
-    expect(screen.getByRole("alert").textContent).toBe("Repayment is more than the balance");
-    expect(
-      (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40.00" } });
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("₹0.01 will be kept as advance")).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
     ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await waitFor(() =>
+      expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""),
+    );
+  });
+
+  it("shows advance on the list and the ledger", async () => {
+    mode = "advance";
+    renderPage(["hospitals:read", "hospitals:update"]);
+    expect(await screen.findByText("Advance ₹10.00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Credit for City Hospital" }));
+    expect(await screen.findByText("Outstanding ₹0.00")).toBeTruthy();
+    expect(screen.getAllByText("Advance ₹10.00").length).toBeGreaterThan(1);
   });
 
   it("hides create and settle when the staff member cannot change hospitals", async () => {

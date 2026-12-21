@@ -128,7 +128,8 @@ export function HospitalsPage() {
               header: "Outstanding",
               align: "right",
               cellClassName: "whitespace-nowrap tabular-nums",
-              render: (row) => inr(row.outstanding),
+              render: (row) =>
+                Number(row.advance) > 0 ? `Advance ${inr(row.advance)}` : inr(row.outstanding),
             },
             {
               key: "actions",
@@ -313,7 +314,8 @@ function Ledger({
   const hospital = detail.data?.hospital;
   const outstanding = Number(hospital?.outstanding ?? "0.00");
   const entered = Math.round(Number(amount) * 100);
-  const over = entered > Math.round(outstanding * 100);
+  const extra = entered - Math.round(outstanding * 100);
+  const keepingAdvance = extra > 0;
 
   async function settle() {
     const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
@@ -341,6 +343,9 @@ function Ledger({
             {hospital ? `${displayPhone(hospital.phone)} · ${hospital.contactName}` : "Loading"}
           </Text>
           <Text className="font-bold">Outstanding {inr(hospital?.outstanding ?? "0.00")}</Text>
+          {Number(hospital?.advance ?? "0.00") > 0 ? (
+            <Text className="font-bold">Advance {inr(hospital?.advance ?? "0.00")}</Text>
+          ) : null}
         </Stack>
         <Box className="min-h-0 flex-1 overflow-y-auto p-5">
           {detail.isLoading ? <LoadingState label="Loading ledger" /> : null}
@@ -375,18 +380,19 @@ function Ledger({
                 </Select>
               </Label>
               <Field label="Note" value={note} onChange={setNote} />
-              {over ? (
-                <Text className="text-13 font-bold text-rose" role="alert">
-                  Repayment is more than the balance
+              {keepingAdvance ? (
+                <Text className="text-13 text-muted">
+                  {inr((extra / 100).toFixed(2))} will be kept as advance
                 </Text>
-              ) : save.isError ? (
+              ) : null}
+              {save.isError ? (
                 <Text className="text-13 font-bold text-rose" role="alert">
                   {problemMessage(save.error, "Could not record this payment")}
                 </Text>
               ) : null}
               <Button
                 type="button"
-                disabled={save.isLoading || !amount || over}
+                disabled={save.isLoading || !amount}
                 onClick={() => void settle()}
               >
                 Record payment

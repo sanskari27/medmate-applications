@@ -42,6 +42,7 @@ const row = {
   phone: "9886012345",
   contactName: "Neel",
   outstanding: "0.00",
+  advance: "0.00",
 };
 
 const detail = { hospital: row, transactions: [] };

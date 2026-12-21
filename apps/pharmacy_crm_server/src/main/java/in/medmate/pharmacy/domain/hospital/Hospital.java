@@ -79,6 +79,10 @@ public class Hospital {
     return HospitalRules.outstanding(udhaarGiven, udhaarReturned, repaid);
   }
 
+  public BigDecimal advance() {
+    return HospitalRules.advance(udhaarGiven, udhaarReturned, repaid);
+  }
+
   public UUID getId() {
     return id;
   }

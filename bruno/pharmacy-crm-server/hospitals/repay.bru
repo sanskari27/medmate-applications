@@ -29,6 +29,6 @@ body:json {
 }
 
 docs {
-  Mode is cash, upi, or card. Amount cannot exceed outstanding.
+  Mode is cash, upi, or card. Amount may exceed outstanding; the extra is kept as advance.
   A retry with the same Idempotency-Key does not collect twice.
 }

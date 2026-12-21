@@ -22,7 +22,6 @@ public final class HospitalRules {
   public static final String CONTACT = "Person of contact is required";
   public static final String PHONE_USED = "Phone is already used";
   public static final String REPAYMENT = "Repayment is not valid";
-  public static final String TOO_MUCH = "Repayment is more than the balance";
   public static final String KEY_REQUIRED = "Idempotency key is required";
   public static final String KEY_LONG = "Idempotency key is too long";
 
@@ -44,6 +43,14 @@ public final class HospitalRules {
 
   public static BigDecimal outstanding(BigDecimal given, BigDecimal returned, BigDecimal repaid) {
     BigDecimal value = given.subtract(returned).subtract(repaid);
+    if (value.signum() < 0) {
+      value = ZERO;
+    }
+    return value.setScale(2, RoundingMode.HALF_UP);
+  }
+
+  public static BigDecimal advance(BigDecimal given, BigDecimal returned, BigDecimal repaid) {
+    BigDecimal value = repaid.add(returned).subtract(given);
     if (value.signum() < 0) {
       value = ZERO;
     }
@@ -142,10 +149,11 @@ public final class HospitalRules {
     return parsed.setScale(2, RoundingMode.UNNECESSARY);
   }
 
-  public record HospitalCsvRow(String name, String phone, String contactName, String outstanding) {}
+  public record HospitalCsvRow(
+      String name, String phone, String contactName, String outstanding, String advance) {}
 
   public static String csv(List<HospitalCsvRow> rows) {
-    StringBuilder out = new StringBuilder("name,phone,contactName,outstanding\n");
+    StringBuilder out = new StringBuilder("name,phone,contactName,outstanding,advance\n");
     for (HospitalCsvRow row : rows) {
       out.append(cell(row.name()))
           .append(',')
@@ -154,6 +162,8 @@ public final class HospitalRules {
           .append(cell(row.contactName()))
           .append(',')
           .append(cell(row.outstanding()))
+          .append(',')
+          .append(cell(row.advance()))
           .append('\n');
     }
     return out.toString();
