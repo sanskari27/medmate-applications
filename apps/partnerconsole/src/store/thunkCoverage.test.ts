@@ -35,6 +35,7 @@ import {
   saveHsn,
   saveLocation,
   saveOnlinePrice,
+  saveOnlineSellable,
   saveSellLoose,
   searchInventory,
 } from "@/store/slices/inventory/inventoryThunks";
@@ -307,6 +308,10 @@ describe("thunk branches", () => {
       (await next.dispatch(saveSellLoose({ productId: "p1", sellLoose: true }))).meta.requestStatus,
     ).toBe("fulfilled");
     expect(
+      (await next.dispatch(saveOnlineSellable({ productId: "p1", onlineSellable: false }))).meta
+        .requestStatus,
+    ).toBe("fulfilled");
+    expect(
       (
         await next.dispatch(
           saveOnlinePrice({ productId: "p1", onlineMrp: "30", onlinePrice: "28" }),
@@ -502,6 +507,9 @@ describe("thunk branches", () => {
       (await fresh.dispatch(saveSellLoose({ productId: "p1", sellLoose: false }))).payload,
     ).toBeNull();
     expect(
+      (await fresh.dispatch(saveOnlineSellable({ productId: "p1", onlineSellable: true }))).payload,
+    ).toBeNull();
+    expect(
       (await fresh.dispatch(saveOnlinePrice({ productId: "p1", onlineMrp: "1", onlinePrice: "1" })))
         .payload,
     ).toBeNull();
@@ -606,6 +614,10 @@ describe("thunk branches", () => {
     );
     expect(
       (await failed.dispatch(saveSellLoose({ productId: "p1", sellLoose: true }))).meta
+        .requestStatus,
+    ).toBe("rejected");
+    expect(
+      (await failed.dispatch(saveOnlineSellable({ productId: "p1", onlineSellable: false }))).meta
         .requestStatus,
     ).toBe("rejected");
     expect(

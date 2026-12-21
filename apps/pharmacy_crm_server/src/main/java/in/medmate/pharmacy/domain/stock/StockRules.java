@@ -48,6 +48,7 @@ public final class StockRules {
   public static final String PACK = "Tablets per strip must be from 2 to 999";
   public static final String LOOSE_OFF = "This product cannot be sold loose";
   public static final String SELL_LOOSE = "Sell loose is required";
+  public static final String ONLINE_SELLABLE = "Online sellable is required";
   public static final String TOTAL = "Bill total is too large";
   public static final String QTY = "Quantity must be a whole number";
   public static final String RACK_USED = "That rack already exists";
@@ -368,6 +369,13 @@ public final class StockRules {
   public static boolean sellLoose(Map<String, Object> body) {
     if (body == null || !(body.get("sellLoose") instanceof Boolean value)) {
       throw new Invalid(SELL_LOOSE);
+    }
+    return value;
+  }
+
+  public static boolean onlineSellable(Map<String, Object> body) {
+    if (body == null || !(body.get("onlineSellable") instanceof Boolean value)) {
+      throw new Invalid(ONLINE_SELLABLE);
     }
     return value;
   }

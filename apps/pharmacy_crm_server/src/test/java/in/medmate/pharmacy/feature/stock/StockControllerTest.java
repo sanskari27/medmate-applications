@@ -46,6 +46,7 @@ class StockControllerTest {
     when(stock.getInventory("DR")).thenReturn(product);
     when(stock.reorder("DR", body)).thenReturn(product);
     when(stock.sellLoose("DR", body)).thenReturn(product);
+    when(stock.onlineSellable("DR", body)).thenReturn(product);
     when(stock.hsn("DR", body)).thenReturn(product);
     when(stock.onlinePrice("DR", body)).thenReturn(product);
     when(stock.clearOnlinePrice("DR")).thenReturn(product);
@@ -76,6 +77,7 @@ class StockControllerTest {
     assertThat(controller.getInventory("DR").getBody().data()).isEqualTo(product);
     assertThat(controller.reorder("DR", body).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.sellLoose("DR", body).getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(controller.onlineSellable("DR", body).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.hsn("DR", body).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.onlinePrice("DR", body).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.clearOnlinePrice("DR").getStatusCode()).isEqualTo(HttpStatus.OK);

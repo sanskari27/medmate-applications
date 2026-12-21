@@ -1,0 +1,31 @@
+meta {
+  name: Set online sellable
+  type: http
+  seq: 10
+}
+
+put {
+  url: {{baseUrl}}/pharmacy/inventory/DR100/online-sellable
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "onlineSellable": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.product.onlineSellable: eq true
+}

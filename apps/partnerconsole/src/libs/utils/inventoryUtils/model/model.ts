@@ -38,6 +38,7 @@ export type InventoryProduct = {
   qtyUnit?: string | null;
   looselySellable?: boolean;
   sellLoose?: boolean;
+  onlineSellable?: boolean;
   unitsPerPack?: number | null;
   batches: InventoryBatch[];
 };

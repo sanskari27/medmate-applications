@@ -202,6 +202,16 @@ class StockRulesTest {
         .isInstanceOf(Invalid.class)
         .hasMessage(StockRules.SELL_LOOSE);
     assertThat(StockRules.sellLoose(Map.of("sellLoose", true))).isTrue();
+    assertThatThrownBy(() -> StockRules.onlineSellable(null))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.ONLINE_SELLABLE);
+    assertThatThrownBy(() -> StockRules.onlineSellable(Map.of()))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.ONLINE_SELLABLE);
+    assertThatThrownBy(() -> StockRules.onlineSellable(Map.of("onlineSellable", "yes")))
+        .isInstanceOf(Invalid.class)
+        .hasMessage(StockRules.ONLINE_SELLABLE);
+    assertThat(StockRules.onlineSellable(Map.of("onlineSellable", false))).isFalse();
     BatchFact open =
         new BatchFact(
             "DR",

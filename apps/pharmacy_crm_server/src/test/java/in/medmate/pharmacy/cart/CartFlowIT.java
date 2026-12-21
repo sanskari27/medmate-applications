@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.cart;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -123,6 +124,14 @@ class CartFlowIT {
           .andExpect(jsonPath("$.data.pharmacies[0].payable").value("180.00"))
           .andExpect(jsonPath("$.data.stacks[0].pharmacies[0].payable").value("180.00"))
           .andExpect(jsonPath("$.data.stacks[0].estimatedTotal").value("180.00"));
+      jdbc.update(
+          "update inventory_product set online_sellable = false where pharmacy_id = ? and product_id = ?",
+          pharmacyId,
+          productId);
+      mvc.perform(get("/api/v1/customer/cart").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.unfulfillableItems[0]").value(productId))
+          .andExpect(jsonPath("$.data.checkoutAllowed").value(false));
     } finally {
       jdbc.update("delete from inventory_product where product_id = ?", productId);
     }

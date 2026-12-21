@@ -28,9 +28,11 @@ import { withQuery } from "@/services/http";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import {
   loadInventory,
+  saveOnlineSellable,
   saveSellLoose,
   selectInventory,
   selectInventoryLoose,
+  selectInventoryOnlineSellable,
 } from "@/store/slices/inventory";
 import { cn } from "@/libs/utils/className";
 import {
@@ -85,6 +87,7 @@ export function InventoryPage() {
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectInventory));
   const looseState = asyncView(useAppSelector(selectInventoryLoose));
+  const onlineSellableState = asyncView(useAppSelector(selectInventoryOnlineSellable));
   useEffect(() => {
     void dispatch(
       loadInventory({
@@ -146,6 +149,11 @@ export function InventoryPage() {
       {looseState.isError ? (
         <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(looseState.error, "Could not update sell loose")}
+        </Text>
+      ) : null}
+      {onlineSellableState.isError ? (
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
+          {problemMessage(onlineSellableState.error, "Could not update online sellable")}
         </Text>
       ) : null}
       <Box className="mb-4 flex items-center justify-end gap-2">
@@ -301,6 +309,25 @@ export function InventoryPage() {
                     saveSellLoose({
                       productId: product.productId,
                       sellLoose: product.sellLoose !== true,
+                    }),
+                  );
+                }}
+              />
+            ),
+          },
+          {
+            key: "onlineSellable",
+            header: "Online Sellable",
+            render: (product) => (
+              <Toggle
+                checked={product.onlineSellable !== false}
+                disabled={!access.update}
+                aria-label={`Online Sellable for ${product.name}`}
+                onChange={() => {
+                  void dispatch(
+                    saveOnlineSellable({
+                      productId: product.productId,
+                      onlineSellable: product.onlineSellable === false,
                     }),
                   );
                 }}

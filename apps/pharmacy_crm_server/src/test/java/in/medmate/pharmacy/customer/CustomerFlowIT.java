@@ -208,6 +208,17 @@ class CustomerFlowIT {
         .andExpect(jsonPath("$.data.items.length()").value(1))
         .andExpect(jsonPath("$.data.items[0].name").value("Alpha"))
         .andExpect(jsonPath("$.data.items[0].onlinePrice").value("18.00"));
+    jdbc.update(
+        "update inventory_product set online_sellable = false where pharmacy_id = ? and product_id = 'DR-A'",
+        pharmacyId);
+    mvc.perform(
+            get("/api/v1/customer/pharmacies/" + pharmacyId + "/catalog")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .param("page", "1")
+                .param("size", "25"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.items[0].name").value("Beta"));
     mvc.perform(get("/api/v1/customer/wallet").header(HttpHeaders.AUTHORIZATION, bearer(token)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.wallet.balance").value(0))

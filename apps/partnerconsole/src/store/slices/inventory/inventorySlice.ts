@@ -13,6 +13,7 @@ export type InventoryState = {
   reorder: AsyncState<null>;
   price: AsyncState<null>;
   loose: AsyncState<null>;
+  onlineSellable: AsyncState<null>;
 };
 
 const initialState: InventoryState = {
@@ -24,6 +25,7 @@ const initialState: InventoryState = {
   reorder: idle(),
   price: idle(),
   loose: idle(),
+  onlineSellable: idle(),
 };
 
 const slice = createSlice({
