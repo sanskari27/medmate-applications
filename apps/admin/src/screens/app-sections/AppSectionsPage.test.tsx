@@ -95,7 +95,7 @@ describe("AppSectionsPage", () => {
     expect(screen.getByLabelText("Name")).toBeTruthy();
     expect(screen.queryByLabelText("Banner")).toBeNull();
     expect(screen.queryByLabelText("Image")).toBeNull();
-    expect((screen.getByLabelText("Category") as HTMLSelectElement).value).toBe("Pain");
+    expect((screen.getByLabelText("Category") as HTMLInputElement).value).toBe("Pain");
     expect((screen.getByLabelText("Image URL 1") as HTMLInputElement).value).toBe(
       "http://127.0.0.1/pain.png",
     );
@@ -152,9 +152,8 @@ describe("AppSectionsPage", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Add section" })[0]);
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     expect((screen.getByLabelText("Position") as HTMLInputElement).value).toBe("5");
-    expect(
-      screen.getByText("Add a category on a catalog product before creating a section."),
-    ).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Categories are down");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Add section" })).toBeNull();
@@ -217,7 +216,11 @@ describe("AppSectionsPage", () => {
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Night care" } });
     fireEvent.click(screen.getByLabelText("Published"));
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Skin" } });
+    fireEvent.focus(screen.getByRole("combobox", { name: "Category" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Category" }), {
+      target: { value: "Skin" },
+    });
+    fireEvent.click(await screen.findByRole("option", { name: "Skin" }));
     fireEvent.click(screen.getByRole("button", { name: "Add image URL" }));
     fireEvent.change(screen.getByLabelText("Image URL 1"), {
       target: { value: " http://127.0.0.1/skin.png " },

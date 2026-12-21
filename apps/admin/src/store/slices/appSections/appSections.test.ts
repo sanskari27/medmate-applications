@@ -6,7 +6,6 @@ import { fetchAppSections, saveAppSection } from "./appSectionsThunks";
 vi.mock("@/services/appSections", () => ({
   appSectionsService: {
     list: vi.fn(),
-    categories: vi.fn(),
     save: vi.fn(),
   },
 }));

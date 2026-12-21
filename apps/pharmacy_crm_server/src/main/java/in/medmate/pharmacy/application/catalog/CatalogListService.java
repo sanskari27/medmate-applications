@@ -67,10 +67,11 @@ public class CatalogListService {
   }
 
   @Transactional(transactionManager = "catalogTransactionManager", readOnly = true)
-  public Categories categories(Principal principal) {
+  public Categories categories(Principal principal, String q, String limit) {
     CatalogIo.requireEditor(principal);
+    CatalogRules.CategoryQuery query = CatalogIo.parse(() -> CatalogRules.categoryQuery(q, limit));
     try {
-      return new Categories(drugs.categoryLabels());
+      return new Categories(drugs.categoryLabels(query.from(), query.limit()));
     } catch (DataAccessException ex) {
       throw CatalogIo.fail(ex);
     }

@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
-import { Button, Field, Heading, Input, inputVariants, Stack, Text } from "@medmate/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { DialogClose, useModalDialog } from "@/libs/hooks/useDialog";
+import { appSectionsService } from "@/services/appSections";
+import { problemMessage } from "@/libs/utils/problemMessage";
 import {
   blankCategory,
   sectionProblem,
@@ -8,14 +10,13 @@ import {
   type DraftCategory,
   type SectionDraft,
 } from "@/libs/utils/appSections/model";
+import { CategoryPicker } from "../CategoryPicker/CategoryPicker";
 
 const dialogClass =
   "m-auto max-h-[min(92dvh,860px)] w-[min(920px,calc(100%-2rem))] overflow-hidden overscroll-contain rounded-xl border-0 bg-paper p-0 text-ink shadow-pop open:flex open:flex-col backdrop:overflow-hidden backdrop:bg-[rgba(13,32,21,0.5)] backdrop:backdrop-blur-[3px] backdrop:overscroll-contain";
 
 export function SectionDialog({
   section,
-  categories,
-  categoriesLoading,
   draft,
   saving,
   error,
@@ -23,8 +24,6 @@ export function SectionDialog({
   onSave,
 }: {
   section: AppSection | null;
-  categories: string[];
-  categoriesLoading: boolean;
   draft: SectionDraft;
   saving: boolean;
   error: string | null;
@@ -35,7 +34,27 @@ export function SectionDialog({
   const dialogRef = useModalDialog(onClose);
   const [current, setCurrent] = useState(draft);
   const [localError, setLocalError] = useState<string | null>(null);
-  const message = localError ?? error;
+  const [shelf, setShelf] = useState<"loading" | "ready" | "empty" | "failed">("loading");
+  const [shelfError, setShelfError] = useState<string | null>(null);
+  const message = localError ?? error ?? shelfError;
+
+  useEffect(() => {
+    let cancelled = false;
+    void appSectionsService
+      .categories()
+      .then((body) => {
+        if (cancelled) return;
+        setShelf(body.categories.length === 0 ? "empty" : "ready");
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setShelf("failed");
+        setShelfError(problemMessage(cause, "Could not load categories"));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function close() {
     const dialog = dialogRef.current;
@@ -162,11 +181,10 @@ export function SectionDialog({
                   key={category.key}
                   index={index}
                   category={category}
-                  categories={categories}
                   taken={current.categories
                     .filter((item) => item.key !== category.key)
                     .map((item) => item.name)}
-                  categoriesLoading={categoriesLoading}
+                  pickerDisabled={shelf !== "ready"}
                   removable={current.categories.length > 1}
                   onChange={(next) => updateCategory(category.key, next)}
                   onRemove={() => {
@@ -178,7 +196,7 @@ export function SectionDialog({
                   }}
                 />
               ))}
-              {!categoriesLoading && categories.length === 0 ? (
+              {shelf === "empty" ? (
                 <Text className="text-[13px] text-muted">
                   Add a category on a catalog product before creating a section.
                 </Text>
@@ -195,7 +213,7 @@ export function SectionDialog({
               <Button type="button" variant="ghost" onClick={close}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving || categories.length === 0}>
+              <Button type="submit" disabled={saving || shelf !== "ready"}>
                 Save section
               </Button>
             </Stack>
@@ -209,27 +227,20 @@ export function SectionDialog({
 function CategoryFields({
   index,
   category,
-  categories,
   taken,
-  categoriesLoading,
+  pickerDisabled,
   removable,
   onChange,
   onRemove,
 }: {
   index: number;
   category: DraftCategory;
-  categories: string[];
   taken: string[];
-  categoriesLoading: boolean;
+  pickerDisabled: boolean;
   removable: boolean;
   onChange: (category: DraftCategory) => void;
   onRemove: () => void;
 }) {
-  const blocked = new Set(taken.filter(Boolean));
-  const available = categories.filter((name) => !blocked.has(name));
-  const choices =
-    category.name && !available.includes(category.name) ? [category.name, ...available] : available;
-  const selectId = `section-category-${category.key}`;
   const imagesId = `section-category-images-${category.key}`;
 
   return (
@@ -241,32 +252,12 @@ function CategoryFields({
         >
           {index + 1}
         </span>
-        <Field
-          className="min-w-0 flex-1"
-          label="Category"
-          htmlFor={selectId}
-          hint="Categories already used on a drug or FMCG product"
-        >
-          <select
-            id={selectId}
-            name={selectId}
-            data-slot="select"
-            className={inputVariants()}
-            required
-            value={category.name}
-            disabled={categoriesLoading || choices.length === 0}
-            onChange={(event) => onChange({ ...category, name: event.target.value })}
-          >
-            <option value="">
-              {categoriesLoading ? "Loading categories" : "Choose a category"}
-            </option>
-            {choices.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <CategoryPicker
+          value={category.name}
+          taken={taken}
+          disabled={pickerDisabled}
+          onChange={(name) => onChange({ ...category, name })}
+        />
         {removable ? (
           <Button type="button" size="sm" variant="ghost" className="mt-7" onClick={onRemove}>
             Remove

@@ -69,6 +69,8 @@ public final class CatalogRules {
 
   public record Browse(String category, int page, int size) {}
 
+  public record CategoryQuery(String from, int limit) {}
+
   public record Listing(
       Kind kind,
       String text,
@@ -144,6 +146,18 @@ public final class CatalogRules {
       throw new Invalid(QUERY);
     }
     return new Search(text, limit(limit), like(text));
+  }
+
+  public static CategoryQuery categoryQuery(String q, String limit) {
+    int cap = limit(limit);
+    if (q == null || q.isBlank()) {
+      return new CategoryQuery("", cap);
+    }
+    String text = q.trim();
+    if (text.length() > TEXT) {
+      throw new Invalid(QUERY);
+    }
+    return new CategoryQuery(text.toLowerCase(Locale.ROOT), cap);
   }
 
   public static Browse browse(String category, String page, String size) {

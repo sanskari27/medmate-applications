@@ -41,6 +41,12 @@ class CatalogRulesTest {
     invalid(() -> CatalogRules.search("ab", "00"), CatalogRules.QUERY);
     invalid(() -> CatalogRules.search("ab", "1a"), CatalogRules.QUERY);
     invalid(() -> CatalogRules.search("ab", "9999999999"), CatalogRules.QUERY);
+    assertThat(CatalogRules.categoryQuery(null, null).from()).isEmpty();
+    assertThat(CatalogRules.categoryQuery("  ", "3").limit()).isEqualTo(3);
+    assertThat(CatalogRules.categoryQuery("  Pain  ", null).from()).isEqualTo("pain");
+    assertThat(CatalogRules.categoryQuery("a".repeat(80), "1").from()).hasSize(80);
+    invalid(() -> CatalogRules.categoryQuery("a".repeat(81), "1"), CatalogRules.QUERY);
+    invalid(() -> CatalogRules.categoryQuery("pain", "0"), CatalogRules.QUERY);
     assertThat(CatalogRules.browse("  Pain  ", null, null).category()).isEqualTo("Pain");
     assertThat(CatalogRules.browse("Pain", "2", "10").page()).isEqualTo(2);
     assertThat(CatalogRules.browse("Pain", "1", "100").size()).isEqualTo(100);
