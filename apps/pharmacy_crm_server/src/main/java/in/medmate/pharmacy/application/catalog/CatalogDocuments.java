@@ -19,7 +19,8 @@ public final class CatalogDocuments {
       boolean prescriptionRequired,
       @JsonProperty("package") String pack,
       BigDecimal qtyAmount,
-      String qtyUnit) {}
+      String qtyUnit,
+      String image) {}
 
   public record FmcgSummary(
       String productId,
@@ -32,7 +33,8 @@ public final class CatalogDocuments {
       String mrp,
       @JsonProperty("package") String pack,
       BigDecimal qtyAmount,
-      String qtyUnit) {}
+      String qtyUnit,
+      String image) {}
 
   public record SearchResult(List<DrugSummary> drug, List<FmcgSummary> fmcg) {}
 

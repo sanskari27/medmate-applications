@@ -242,13 +242,30 @@ class StockFlowIT {
                 .content(
                     purchase(productId, today.toString(), expiry, "10.50", 1, 0, 0)
                         .replace("INV-10.50", "INV-B2")
-                        .replace("\"batchNo\":\"B1\"", "\"batchNo\":\"B2\"")
-                        .replace(
-                            "\"expiry\":\"" + expiry + "\"",
-                            "\"expiry\":\""
-                                + YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1)
-                                + "\"")))
+                        .replace("\"batchNo\":\"B1\"", "\"batchNo\":\"B2\"")))
         .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/purchases")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    purchase(
+                            productId,
+                            today.toString(),
+                            YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1).toString(),
+                            "10.50",
+                            1,
+                            0,
+                            0)
+                        .replace("INV-10.50", "INV-OLD")
+                        .replace("\"batchNo\":\"B1\"", "\"batchNo\":\"OLD\"")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Batch is expired"));
+    jdbc.update(
+        "update inventory_batch set expiry = ? where pharmacy_id = ? and product_id = ? and batch_no = 'B2'",
+        YearMonth.now(ZoneId.of("Asia/Kolkata")).minusMonths(1).toString(),
+        owner.pharmacyId(),
+        productId);
     mvc.perform(
             post("/pharmacy/racks")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))

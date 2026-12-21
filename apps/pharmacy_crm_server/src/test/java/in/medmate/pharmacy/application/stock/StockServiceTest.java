@@ -732,11 +732,11 @@ class StockServiceTest {
                 List.of(
                     new DrugSummary(
                         "DR100", "Para", null, "GSK", null, null, "25.00", true, "Strip", null,
-                        null)),
+                        null, null)),
                 List.of(
                     new FmcgSummary(
                         "FM1", "Soap", null, null, "Acme", "Soap", null, "10.00", "Bottle", null,
-                        null))))
+                        null, null))))
         .when(catalogSearch)
         .search(any(), any());
     assertThat(service.search("para", "80").medicines()).hasSize(2);

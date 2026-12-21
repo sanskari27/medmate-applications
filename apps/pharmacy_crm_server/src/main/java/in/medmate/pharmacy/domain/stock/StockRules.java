@@ -71,6 +71,7 @@ public final class StockRules {
   private static final String PRODUCT = "Product is required";
   private static final String BATCH = "Batch number is required";
   private static final String EXPIRY = "Expiry is not valid";
+  private static final String EXPIRED = "Batch is expired";
   private static final String UNIT = "Add at least one unit";
   private static final String RATE = "Rate is not valid";
   private static final String MRP = "MRP is not valid";
@@ -206,7 +207,7 @@ public final class StockRules {
     String distributor = text(fields.get("distributorId"), 40, DISTRIBUTOR);
     String invoice = text(fields.get("invoiceNo"), 40, INVOICE);
     LocalDate date = invoiceDate(fields.get("invoiceDate"), today);
-    List<Line> lines = lines(fields.get("lines"));
+    List<Line> lines = lines(fields.get("lines"), YearMonth.from(today));
     return new PurchaseDraft(distributor, invoice, date, lines, charge(lines));
   }
 
@@ -780,7 +781,7 @@ public final class StockRules {
     return List.copyOf(rows.subList(from, to));
   }
 
-  private static List<Line> lines(Object raw) {
+  private static List<Line> lines(Object raw, YearMonth month) {
     if (!(raw instanceof List<?> list) || list.isEmpty()) {
       throw new Invalid(LINES);
     }
@@ -792,7 +793,7 @@ public final class StockRules {
       if (!(item instanceof Map<?, ?> row)) {
         throw new Invalid(PRODUCT);
       }
-      Line line = line(row);
+      Line line = line(row, month);
       String key = batchKey(line.productId(), line.batchNo());
       Line prior = merged.get(key);
       if (prior == null) {
@@ -810,10 +811,10 @@ public final class StockRules {
     return List.copyOf(merged.values());
   }
 
-  private static Line line(Map<?, ?> row) {
+  private static Line line(Map<?, ?> row, YearMonth month) {
     String productId = text(row.get("productId"), 80, PRODUCT);
     String batchNo = text(row.get("batchNo"), 40, BATCH);
-    String expiry = expiry(row.get("expiry"));
+    String expiry = expiry(row.get("expiry"), month);
     int qty = units(row.get("qty"));
     int free = units(row.get("freeQty"));
     if (qty == 0 && free == 0) {
@@ -914,15 +915,19 @@ public final class StockRules {
     return date;
   }
 
-  private static String expiry(Object value) {
+  private static String expiry(Object value, YearMonth month) {
     if (!(value instanceof String raw)) {
       throw new Invalid(EXPIRY);
     }
     String text = raw.trim();
+    YearMonth parsed;
     try {
-      YearMonth.parse(text);
+      parsed = YearMonth.parse(text);
     } catch (DateTimeException ex) {
       throw new Invalid(EXPIRY);
+    }
+    if (parsed.isBefore(month)) {
+      throw new Invalid(EXPIRED);
     }
     return text;
   }

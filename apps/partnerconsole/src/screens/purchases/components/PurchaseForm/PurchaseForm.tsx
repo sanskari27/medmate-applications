@@ -10,6 +10,7 @@ import {
   blankLine,
   draftProblem,
   inr2,
+  rateOverMrp,
   type DraftLine,
   type MedicineHit,
   type PurchaseDraft,
@@ -59,6 +60,7 @@ export function PurchaseForm({
   );
   const summary = summarize(draft.lines);
   const problem = draftProblem(draft);
+  const warning = rateOverMrp(draft);
   const openKey = Object.keys(hits).find((key) => (hits[key]?.length ?? 0) > 0) ?? null;
 
   useEffect(() => {
@@ -478,6 +480,7 @@ export function PurchaseForm({
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
+            {warning ? <Text className="text-xs font-bold text-gold-d">{warning}</Text> : null}
             {problem && !saving ? <Text className="text-xs text-muted">{problem}</Text> : null}
             <Button
               type="button"

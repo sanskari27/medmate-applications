@@ -343,8 +343,8 @@ function Ledger({
             {hospital ? `${displayPhone(hospital.phone)} · ${hospital.contactName}` : "Loading"}
           </Text>
           <Text className="font-bold">Outstanding {inr(hospital?.outstanding ?? "0.00")}</Text>
-          {Number(hospital?.advance ?? "0.00") > 0 ? (
-            <Text className="font-bold">Advance {inr(hospital?.advance ?? "0.00")}</Text>
+          {hospital && Number(hospital.advance) > 0 ? (
+            <Text className="font-bold">Advance {inr(hospital.advance)}</Text>
           ) : null}
         </Stack>
         <Box className="min-h-0 flex-1 overflow-y-auto p-5">

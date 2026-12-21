@@ -131,6 +131,28 @@ P
     expect(revoke).toHaveBeenCalledWith("blob:sample");
   });
 
+  it("rejects an expired batch and keeps a current-month expiry", () => {
+    const today = new Date("2026-12-22T00:00:00+05:30");
+    const expired = parsePurchaseCsv(
+      `product_id,batch_no,expiry,qty,free,rate,mrp,gst
+DR100,B1,2026-11,1,0,10,18,12
+`,
+      today,
+    );
+    expect(expired.lines).toEqual([]);
+    expect(expired.issues).toEqual([
+      { line: 2, message: "Batch is expired. Enter an expiry of this month or later." },
+    ]);
+    const current = parsePurchaseCsv(
+      `product_id,batch_no,expiry,qty,free,rate,mrp,gst
+DR100,B1,2026-12,1,0,20,18,12
+`,
+      today,
+    );
+    expect(current.issues).toEqual([]);
+    expect(current.lines[0]).toMatchObject({ expiry: "2026-12", rate: "20", mrp: "18" });
+  });
+
   it("ignores leftover loose columns on an old purchase file", () => {
     const parsed =
       parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,mrp,gst,loose,units_per_pack

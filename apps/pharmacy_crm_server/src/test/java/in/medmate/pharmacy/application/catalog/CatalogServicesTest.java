@@ -406,6 +406,13 @@ class CatalogServicesTest {
     row.getCategories().add(null);
     Drug sparse =
         Drug.create(CatalogRules.drug(minimalDrug("DR1", "Plain")), admin.accountId(), NOW);
+    assertThat(CatalogViews.drugSummary(drug).image()).isEqualTo("https://img");
+    drug.getImages().add(0, null);
+    assertThat(CatalogViews.drugSummary(drug).image()).isEqualTo("https://img");
+    sparse.getImages().add("  ");
+    assertThat(CatalogViews.drugSummary(sparse).image()).isNull();
+    sparse.getImages().add("https://later");
+    assertThat(CatalogViews.drugSummary(sparse).image()).isEqualTo("https://later");
     assertThat(CatalogViews.publicDrug(sparse).uses()).isEmpty();
     assertThat(CatalogViews.publicDrug(drug).uses()).containsExactly("Pain");
     assertThat(CatalogViews.publicDrug(drug).ingredients()).hasSize(1);
@@ -413,6 +420,7 @@ class CatalogServicesTest {
     assertThat(CatalogViews.publicDrug(drug).facts()).hasSize(1);
     assertThat(CatalogViews.publicDrug(drug).questions()).hasSize(1);
     assertThat(CatalogViews.publicDrug(drug).interactions()).hasSize(1);
+    assertThat(CatalogViews.fmcgSummary(row).image()).isEqualTo("https://img");
     assertThat(CatalogViews.publicFmcg(row).categories()).containsExactly("Skin");
     assertThat(json.writeValueAsString(CatalogViews.staffDrug(drug)))
         .contains(
