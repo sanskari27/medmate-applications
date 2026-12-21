@@ -1,4 +1,4 @@
-import type { DraftLine } from "@/libs/utils/purchasesUtils/model";
+import { batchExpired, type DraftLine } from "@/libs/utils/purchasesUtils/model";
 
 export const SAMPLE_CSV = `product_id,batch_no,expiry,qty,free,rate,mrp,gst
 DR100,BATCH1,2027-06,10,1,12.50,18.00,12
@@ -52,7 +52,10 @@ export type CsvLine = {
 
 export type CsvIssue = { line: number; message: string };
 
-export function parsePurchaseCsv(text: string): { lines: CsvLine[]; issues: CsvIssue[] } {
+export function parsePurchaseCsv(
+  text: string,
+  today = new Date(),
+): { lines: CsvLine[]; issues: CsvIssue[] } {
   const rows = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const headerIndex = rows.findIndex((row) => row.trim().length > 0);
   if (headerIndex < 0)
@@ -85,7 +88,7 @@ export function parsePurchaseCsv(text: string): { lines: CsvLine[]; issues: CsvI
     const cells = split(rows[index]);
     const value = (name: Column) => cells[columns[name]]?.trim() ?? "";
     const line = index + 1;
-    const problem = problemFor(value);
+    const problem = problemFor(value, today);
     if (problem) {
       issues.push({ line, message: problem });
       continue;
@@ -130,13 +133,16 @@ export function downloadSample() {
   URL.revokeObjectURL(url);
 }
 
-function problemFor(value: (name: Column) => string): string | null {
+function problemFor(value: (name: Column) => string, today: Date): string | null {
   if (!value("product_id")) return "Enter a product ID for this row.";
   if (!value("batch_no") || value("batch_no").length > 40) {
     return "Enter a batch number of 40 characters or fewer.";
   }
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value("expiry"))) {
     return "Enter expiry as YYYY-MM, such as 2027-06.";
+  }
+  if (batchExpired(value("expiry"), today)) {
+    return "Batch is expired. Enter an expiry of this month or later.";
   }
   if (!whole(value("qty")) || !whole(value("free"))) {
     return "Enter qty and free as whole numbers.";

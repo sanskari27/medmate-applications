@@ -1,4 +1,4 @@
-import { displayDateTime } from "@/libs/utils/dateUtils";
+import { displayDateTime, kolkataDay } from "@/libs/utils/dateUtils";
 import { inr as formatInr } from "@/libs/utils/moneyUtils";
 
 export const inr = formatInr;
@@ -174,16 +174,35 @@ export function lineComplete(line: DraftLine): boolean {
   );
 }
 
-export function draftProblem(draft: PurchaseDraft): string | null {
+export function draftProblem(draft: PurchaseDraft, today = new Date()): string | null {
   if (!draft.distributorId.trim()) return "Choose the distributor for this purchase.";
   if (!draft.invoiceNo.trim()) return "Enter the supplier invoice number.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.invoiceDate)) {
     return "Enter the invoice date as YYYY-MM-DD.";
   }
-  if (!draft.lines.some(lineComplete)) {
+  const complete = draft.lines.filter(lineComplete);
+  if (complete.length === 0) {
     return "Add at least one complete line with product, batch, quantity, and prices.";
   }
+  if (complete.some((line) => batchExpired(line.expiry, today))) {
+    return "Batch is expired. Enter an expiry of this month or later.";
+  }
   return null;
+}
+
+export function rateOverMrp(draft: PurchaseDraft): string | null {
+  if (
+    draft.lines.some(
+      (line) => moneyOk(line.rate) && moneyOk(line.mrp) && Number(line.rate) > Number(line.mrp),
+    )
+  ) {
+    return "Purchase rate is higher than MRP. Check the rate before you save.";
+  }
+  return null;
+}
+
+export function batchExpired(expiry: string, today = new Date()): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(expiry) && expiry < kolkataDay(today).slice(0, 7);
 }
 
 export function draftReady(draft: PurchaseDraft): boolean {

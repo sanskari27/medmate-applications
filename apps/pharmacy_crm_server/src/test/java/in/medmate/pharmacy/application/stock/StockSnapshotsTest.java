@@ -104,7 +104,8 @@ class StockSnapshotsTest {
                 List.of(
                     summary("DR1", "Para", null, "GSK", "Strip", "25.00"),
                     new DrugSummary(
-                        "DR0", " ", "Shown", null, null, null, null, false, null, null, null)),
+                        "DR0", " ", "Shown", null, null, null, null, false, null, null, null,
+                        null)),
                 List.of(
                     fmcgSummary("FM1", null, "Bar", null, "Acme", "Bottle", null),
                     fmcgSummary("FM2", "Soap", null, "Hind", null, null, "10.00"))));
@@ -239,7 +240,8 @@ class StockSnapshotsTest {
 
   private static DrugSummary summary(
       String id, String name, String display, String marketer, String pack, String mrp) {
-    return new DrugSummary(id, name, display, marketer, null, null, mrp, false, pack, null, null);
+    return new DrugSummary(
+        id, name, display, marketer, null, null, mrp, false, pack, null, null, null);
   }
 
   private static FmcgSummary fmcgSummary(
@@ -250,6 +252,7 @@ class StockSnapshotsTest {
       String company,
       String pack,
       String mrp) {
-    return new FmcgSummary(id, name, display, marketer, company, null, null, mrp, pack, null, null);
+    return new FmcgSummary(
+        id, name, display, marketer, company, null, null, mrp, pack, null, null, null);
   }
 }

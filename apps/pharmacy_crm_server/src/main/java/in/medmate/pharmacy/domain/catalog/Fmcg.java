@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "otc_fmcg")
@@ -125,6 +126,7 @@ public class Fmcg {
   private List<String> safety = new ArrayList<>();
 
   @ElementCollection
+  @BatchSize(size = 50)
   @CollectionTable(name = "otc_fmcg_images", joinColumns = @JoinColumn(name = "product_id"))
   @OrderColumn(name = "position")
   @Column(name = "url", nullable = false, columnDefinition = "text")

@@ -130,6 +130,7 @@ class CatalogFlowIT {
                 .param("limit", "20"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug[0].productId").value(bbb))
+        .andExpect(jsonPath("$.data.drug[0].image").value("https://cdn.example/bbb.png"))
         .andExpect(jsonPath("$.data.drug[1].productId").value(aaa));
     mvc.perform(
             get("/api/search")
@@ -141,6 +142,7 @@ class CatalogFlowIT {
         .andExpect(jsonPath("$.data.page").value(1))
         .andExpect(jsonPath("$.data.size").value(20))
         .andExpect(jsonPath("$.data.drug[0].productId").value(bbb))
+        .andExpect(jsonPath("$.data.drug[0].image").value("https://cdn.example/bbb.png"))
         .andExpect(jsonPath("$.data.drug[1].productId").value(aaa));
     mvc.perform(get("/api/products/" + aaa)).andExpect(status().isNotFound());
     mvc.perform(get("/api/products/" + aaa).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))

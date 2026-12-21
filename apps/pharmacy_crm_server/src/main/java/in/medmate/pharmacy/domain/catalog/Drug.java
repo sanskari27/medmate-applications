@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "drugs")
@@ -130,6 +131,7 @@ public class Drug {
   private List<String> sideEffects = new ArrayList<>();
 
   @ElementCollection
+  @BatchSize(size = 50)
   @CollectionTable(name = "drug_images", joinColumns = @JoinColumn(name = "product_id"))
   @OrderColumn(name = "position")
   @Column(name = "url", nullable = false, columnDefinition = "text")

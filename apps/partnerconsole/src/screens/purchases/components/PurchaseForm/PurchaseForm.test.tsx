@@ -353,6 +353,41 @@ describe("PurchaseForm", () => {
     expect(screen.getByLabelText("Remove item 1")).toBeTruthy();
   });
 
+  it("blocks an expired batch and still saves when the rate is above MRP", async () => {
+    const expired = renderForm({
+      initial: {
+        distributorId: "DST-1",
+        invoiceNo: "INV",
+        invoiceDate: "2026-12-22",
+        lines: [line({ expiry: "2020-01" })],
+      },
+    });
+    expect(
+      await screen.findByText("Batch is expired. Enter an expiry of this month or later."),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Save purchase" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expired.unmount();
+
+    const { onSave } = renderForm({
+      initial: {
+        distributorId: "DST-1",
+        invoiceNo: "INV",
+        invoiceDate: "2026-12-22",
+        lines: [line({ rate: "20", mrp: "18" })],
+      },
+    });
+    expect(
+      await screen.findByText("Purchase rate is higher than MRP. Check the rate before you save."),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Save purchase" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    expect(onSave).toHaveBeenCalled();
+  });
+
   it("drops the menu anchor when the medicine field is not mounted", async () => {
     const real = HTMLElement.prototype.querySelector;
     vi.spyOn(HTMLElement.prototype, "querySelector").mockImplementation(function query(

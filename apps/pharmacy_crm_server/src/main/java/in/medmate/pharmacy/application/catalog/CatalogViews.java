@@ -35,7 +35,8 @@ public final class CatalogViews {
         drug.isPrescriptionRequired(),
         drug.getPack(),
         drug.getQtyAmount(),
-        wire(drug.getQtyUnit()));
+        wire(drug.getQtyUnit()),
+        image(drug.getImages()));
   }
 
   public static FmcgSummary fmcgSummary(Fmcg row) {
@@ -50,7 +51,8 @@ public final class CatalogViews {
         MoneyText.scale2(row.getMrp()),
         row.getPack(),
         row.getQtyAmount(),
-        wire(row.getQtyUnit()));
+        wire(row.getQtyUnit()),
+        image(row.getImages()));
   }
 
   public static DrugPublic publicDrug(Drug drug) {
@@ -189,6 +191,15 @@ public final class CatalogViews {
 
   private static String wire(QuantityUnit value) {
     return value == null ? null : value.wire();
+  }
+
+  private static String image(List<String> images) {
+    for (String value : texts(images)) {
+      if (!value.isBlank()) {
+        return value;
+      }
+    }
+    return null;
   }
 
   // A missing @OrderColumn slot is null. List.copyOf rejects that null.

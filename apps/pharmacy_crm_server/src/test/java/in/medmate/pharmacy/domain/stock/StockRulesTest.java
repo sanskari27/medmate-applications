@@ -430,6 +430,12 @@ class StockRulesTest {
     badLine.put("expiry", 202706);
     assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", badLine), TODAY))
         .hasMessage("Expiry is not valid");
+    badLine.put("expiry", "2026-10");
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", badLine), TODAY))
+        .hasMessage("Batch is expired");
+    badLine.put("expiry", "2026-11");
+    assertThat(StockRules.purchase(body("2026-11-14", badLine), TODAY).lines().get(0).expiry())
+        .isEqualTo("2026-11");
     badLine.put("expiry", "2027-06");
     badLine.put("qty", new BigDecimal("-1"));
     assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", badLine), TODAY))
