@@ -9,11 +9,6 @@ export const fetchAppSections = loadThunk(
   (_: void) => appSectionsService.list(),
   "Could not load sections",
 );
-export const fetchCatalogCategories = loadThunk(
-  "appSections/categories",
-  (_: void) => appSectionsService.categories(),
-  "Could not load sections",
-);
 export const saveAppSection = createAsyncThunk(
   "appSections/save",
   async (arg: { id?: string; body: SectionSaveBody }, api) => {

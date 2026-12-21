@@ -252,6 +252,18 @@ class CatalogFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.categories").isArray());
     mvc.perform(
+            get("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + admin)
+                .param("q", "Cat" + token)
+                .param("limit", "5"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.categories[0]").value("Cat" + token));
+    mvc.perform(
+            get("/api/v1/catalog/categories")
+                .header("Authorization", "Bearer " + admin)
+                .param("q", "a".repeat(81)))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
             put("/api/v1/catalog/drugs/" + aaa)
                 .header("Authorization", "Bearer " + admin)
                 .contentType(MediaType.APPLICATION_JSON)

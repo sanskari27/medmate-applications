@@ -56,7 +56,9 @@ describe("appSectionsService", () => {
       published: false,
       categories: [{ name: "Pain", images: ["https://cdn.example/a.png"] }],
     };
-    await appSectionsService.categories();
+    await appSectionsService.categories("pain");
+    expect(urls[0]).toContain("/api/v1/catalog/categories");
+    expect(urls[0]).toContain("q=pain");
     await appSectionsService.save(body);
     await appSectionsService.save(body, "s1");
     expect(methods).toEqual(["GET", "POST", "PUT"]);

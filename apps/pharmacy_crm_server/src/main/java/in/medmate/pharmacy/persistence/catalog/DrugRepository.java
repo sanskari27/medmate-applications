@@ -200,13 +200,28 @@ public interface DrugRepository extends JpaRepository<Drug, String> {
           """
           select min(segment)
           from (
-            select segment from drug_categories
+            (
+              select distinct on (lower(segment)) segment
+              from drug_categories
+              where length(btrim(segment)) between 1 and 80
+                and (:from = '' or starts_with(lower(segment), :from))
+              order by lower(segment), segment
+              limit :limit
+            )
             union all
-            select segment from otc_fmcg_categories
+            (
+              select distinct on (lower(segment)) segment
+              from otc_fmcg_categories
+              where length(btrim(segment)) between 1 and 80
+                and (:from = '' or starts_with(lower(segment), :from))
+              order by lower(segment), segment
+              limit :limit
+            )
           ) labels
           group by lower(segment)
           order by lower(min(segment)), min(segment)
+          limit :limit
           """,
       nativeQuery = true)
-  List<String> categoryLabels();
+  List<String> categoryLabels(@Param("from") String from, @Param("limit") int limit);
 }

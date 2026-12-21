@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blankDraft, draftFrom, type AppSection } from "@/libs/utils/appSections/model";
 import { SectionDialog } from "./SectionDialog";
@@ -20,6 +20,31 @@ const section: AppSection = {
   ],
 };
 
+function requestUrl(input: RequestInfo | URL) {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.toString();
+  return input.url;
+}
+
+function stubCategories(categories: string[], status = 200) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input);
+      if (!url.includes("/api/v1/catalog/categories")) {
+        return Response.json({ detail: "Not found" }, { status: 404 });
+      }
+      if (status !== 200) {
+        return Response.json({ detail: "Categories are down" }, { status });
+      }
+      const q = new URL(url, "http://127.0.0.1").searchParams.get("q") ?? "";
+      return Response.json({
+        categories: categories.filter((name) => name.toLowerCase().startsWith(q.toLowerCase())),
+      });
+    }),
+  );
+}
+
 function submitDialog() {
   const form = document.querySelector("dialog form");
   if (!(form instanceof HTMLFormElement)) throw new Error("missing dialog form");
@@ -32,6 +57,14 @@ async function flushDialog() {
   });
 }
 
+async function pickCategory(name: string, index = 0) {
+  const boxes = await screen.findAllByRole("combobox", { name: "Category" });
+  const box = boxes[index];
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: name } });
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -39,11 +72,10 @@ afterEach(() => {
 
 describe("SectionDialog", () => {
   it("renders a new section form", async () => {
+    stubCategories([]);
     render(
       <SectionDialog
         section={null}
-        categories={[]}
-        categoriesLoading={false}
         draft={blankDraft(0)}
         saving={false}
         error={null}
@@ -53,7 +85,7 @@ describe("SectionDialog", () => {
     );
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     expect(
-      screen.getByText("Add a category on a catalog product before creating a section."),
+      await screen.findByText("Add a category on a catalog product before creating a section."),
     ).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
@@ -61,13 +93,12 @@ describe("SectionDialog", () => {
   });
 
   it("edits fields and categories, then saves or shows a problem", async () => {
+    stubCategories(["Pain", "Skin"]);
     const onSave = vi.fn();
     const onClose = vi.fn();
     render(
       <SectionDialog
         section={null}
-        categories={["Pain", "Skin"]}
-        categoriesLoading={false}
         draft={blankDraft(2)}
         saving={false}
         error="Could not save this section"
@@ -86,10 +117,14 @@ describe("SectionDialog", () => {
     fireEvent.change(screen.getByLabelText("Position"), { target: { value: "3" } });
     fireEvent.click(screen.getByLabelText("Published"));
 
+    await waitFor(() => {
+      expect(
+        (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
+      ).toBe(false);
+    });
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
-    const selects = screen.getAllByLabelText("Category");
-    fireEvent.change(selects[0], { target: { value: "Pain" } });
-    fireEvent.change(selects[1], { target: { value: "Skin" } });
+    await pickCategory("Pain", 0);
+    await pickCategory("Skin", 1);
     fireEvent.click(screen.getAllByRole("button", { name: "Add image URL" })[0]);
     fireEvent.change(screen.getByLabelText("Image URL 1"), {
       target: { value: "http://127.0.0.1/pain.png" },
@@ -115,12 +150,11 @@ describe("SectionDialog", () => {
   });
 
   it("keeps a category that is not on the list and an existing image url", async () => {
+    stubCategories(["Pain"]);
     const onSave = vi.fn();
     render(
       <SectionDialog
         section={section}
-        categories={["Pain"]}
-        categoriesLoading={false}
         draft={draftFrom(section)}
         saving={false}
         error={null}
@@ -130,7 +164,8 @@ describe("SectionDialog", () => {
     );
     expect(await screen.findByRole("heading", { name: "Edit section" })).toBeTruthy();
     expect(screen.queryByLabelText("Banner")).toBeNull();
-    expect(screen.getAllByRole("option", { name: "Legacy" }).length).toBeGreaterThan(0);
+    const boxes = await screen.findAllByRole("combobox", { name: "Category" });
+    expect((boxes[1] as HTMLInputElement).value).toBe("Legacy");
     expect((screen.getByLabelText("Image URL 1") as HTMLInputElement).value).toBe(
       "http://127.0.0.1/pain.png",
     );
@@ -138,6 +173,11 @@ describe("SectionDialog", () => {
       "http://127.0.0.1/pain-2.png",
     );
     expect((screen.getByLabelText("Published") as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => {
+      expect(
+        (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
+      ).toBe(false);
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save section" }));
     expect(onSave).toHaveBeenCalledTimes(1);
     const saved = onSave.mock.calls[0][0] as {
@@ -148,11 +188,19 @@ describe("SectionDialog", () => {
   });
 
   it("shows a loading category list and disables save while a save is in flight", async () => {
+    let release: ((value: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    );
     render(
       <SectionDialog
         section={null}
-        categories={["Pain"]}
-        categoriesLoading
         draft={blankDraft(0)}
         saving
         error={null}
@@ -160,22 +208,92 @@ describe("SectionDialog", () => {
         onSave={() => {}}
       />,
     );
-    expect(await screen.findByRole("option", { name: "Loading categories" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    release?.(Response.json({ categories: ["Pain"] }));
+  });
+
+  it("ignores a category load that finishes after the dialog closes", async () => {
+    let release: ((value: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    );
+    const view = render(
+      <SectionDialog
+        section={null}
+        draft={blankDraft(0)}
+        saving={false}
+        error={null}
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
+    view.unmount();
+    release?.(Response.json({ categories: ["Pain"] }));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    );
+    const again = render(
+      <SectionDialog
+        section={null}
+        draft={blankDraft(0)}
+        saving={false}
+        error={null}
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
+    again.unmount();
+    release?.(Response.json({ detail: "Categories are down" }, { status: 500 }));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
+  it("shows a category load failure", async () => {
+    stubCategories([], 500);
+    render(
+      <SectionDialog
+        section={null}
+        draft={blankDraft(0)}
+        saving={false}
+        error={null}
+        onClose={() => {}}
+        onSave={() => {}}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Categories are down");
   });
 
   it("does not close twice when the dialog element clears itself", async () => {
+    stubCategories(["Pain"]);
     const onClose = vi.fn();
     render(
       <SectionDialog
         section={null}
-        categories={["Pain"]}
         draft={blankDraft(0)}
         saving={false}
         error={null}
-        categoriesLoading={false}
         onClose={onClose}
         onSave={() => {}}
       />,
@@ -193,15 +311,14 @@ describe("SectionDialog", () => {
   });
 
   it("closes from the dialog element", async () => {
+    stubCategories(["Pain"]);
     const onClose = vi.fn();
     render(
       <SectionDialog
         section={null}
-        categories={["Pain"]}
         draft={blankDraft(0)}
         saving={false}
         error={null}
-        categoriesLoading={false}
         onClose={onClose}
         onSave={() => {}}
       />,
@@ -217,15 +334,14 @@ describe("SectionDialog", () => {
   });
 
   it("closes when the dialog element cannot close itself", async () => {
+    stubCategories(["Pain"]);
     const onClose = vi.fn();
     render(
       <SectionDialog
         section={null}
-        categories={["Pain"]}
         draft={blankDraft(1)}
         saving={false}
         error={null}
-        categoriesLoading={false}
         onClose={onClose}
         onSave={() => {}}
       />,
@@ -241,11 +357,9 @@ describe("SectionDialog", () => {
     render(
       <SectionDialog
         section={null}
-        categories={["Pain"]}
         draft={blankDraft(1)}
         saving={false}
         error={null}
-        categoriesLoading={false}
         onClose={stayed}
         onSave={() => {}}
       />,

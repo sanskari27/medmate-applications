@@ -58,8 +58,10 @@ public class CatalogStaffController {
   }
 
   @GetMapping("/api/v1/catalog/categories")
-  public ResponseEntity<ApiResponse<Categories>> categories() {
-    return ResponseEntity.ok(ApiResponse.ok(lists.categories(CurrentPrincipal.require())));
+  public ResponseEntity<ApiResponse<Categories>> categories(
+      @RequestParam(required = false) String q, @RequestParam(required = false) String limit) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(lists.categories(CurrentPrincipal.require(), q, limit)));
   }
 
   @PostMapping("/api/v1/catalog/drugs")

@@ -368,10 +368,15 @@ class CatalogServicesTest {
             () -> lists.list(admin, null, null, null, null, null, null, null, null, null, null))
         .isInstanceOf(ApiException.class)
         .hasMessage(CatalogIo.UNAVAILABLE);
-    when(drugs.categoryLabels()).thenReturn(List.of("Pain", "Skin"));
-    assertThat(lists.categories(admin).categories()).containsExactly("Pain", "Skin");
-    when(drugs.categoryLabels()).thenThrow(new DataRetrievalFailureException("down"));
-    assertThatThrownBy(() -> lists.categories(admin)).isInstanceOf(ApiException.class);
+    when(drugs.categoryLabels("pain", 20)).thenReturn(List.of("Pain"));
+    assertThat(lists.categories(admin, "Pain", null).categories()).containsExactly("Pain");
+    when(drugs.categoryLabels("", 20)).thenReturn(List.of("Pain", "Skin"));
+    assertThat(lists.categories(admin, null, null).categories()).containsExactly("Pain", "Skin");
+    when(drugs.categoryLabels("", 20)).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> lists.categories(admin, null, null)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> lists.categories(admin, "a".repeat(81), null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage(CatalogRules.QUERY);
     assertThatThrownBy(
             () -> lists.list(admin, "nope", null, null, null, null, null, null, null, null, null))
         .isInstanceOf(ApiException.class)

@@ -3,11 +3,9 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { awaitingData } from "@/libs/types/asyncState";
 import {
   fetchAppSections,
-  fetchCatalogCategories,
   saveAppSection,
   selectAppSectionSave,
   selectAppSections,
-  selectCatalogCategories,
 } from "@/store/slices/appSections";
 import { Button, Heading, Stack, Text } from "@medmate/ui";
 
@@ -28,10 +26,6 @@ export function AppSectionsPage() {
   const sections = useAppSelector(selectAppSections);
   useEffect(() => {
     void dispatch(fetchAppSections());
-  }, [dispatch]);
-  const categories = useAppSelector(selectCatalogCategories);
-  useEffect(() => {
-    void dispatch(fetchCatalogCategories());
   }, [dispatch]);
   const saved = useAppSelector(selectAppSectionSave);
   const saveSection = (arg: Parameters<typeof saveAppSection>[0]) => dispatch(saveAppSection(arg));
@@ -165,8 +159,6 @@ export function AppSectionsPage() {
       {editing ? (
         <SectionDialog
           section={editing === "new" ? null : editing}
-          categories={categories.data?.categories ?? []}
-          categoriesLoading={awaitingData(categories)}
           draft={editing === "new" ? blankDraft(nextPosition) : draftFrom(editing)}
           saving={saved.status === "loading"}
           error={dialogError}

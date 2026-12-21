@@ -84,8 +84,8 @@ class CatalogControllersTest {
                 .data())
         .isSameAs(list);
     Categories categories = new Categories(List.of("Pain"));
-    when(lists.categories(admin)).thenReturn(categories);
-    assertThat(controller.categories().getBody().data()).isSameAs(categories);
+    when(lists.categories(admin, "pain", "5")).thenReturn(categories);
+    assertThat(controller.categories("pain", "5").getBody().data()).isSameAs(categories);
 
     StaffProducts created = new StaffProducts(List.of(), List.of());
     when(writes.createDrug(

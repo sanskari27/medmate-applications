@@ -1,7 +1,3 @@
 export { appSectionsReducer } from "./appSectionsSlice";
-export {
-  selectAppSectionSave,
-  selectAppSections,
-  selectCatalogCategories,
-} from "./appSectionsSelectors";
-export { fetchAppSections, fetchCatalogCategories, saveAppSection } from "./appSectionsThunks";
+export { selectAppSectionSave, selectAppSections } from "./appSectionsSelectors";
+export { fetchAppSections, saveAppSection } from "./appSectionsThunks";
