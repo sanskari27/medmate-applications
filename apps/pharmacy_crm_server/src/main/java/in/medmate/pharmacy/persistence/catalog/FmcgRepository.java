@@ -59,4 +59,56 @@ public interface FmcgRepository extends JpaRepository<Fmcg, String> {
   @Query(
       "select count(distinct f) from Fmcg f join f.categories category where lower(category) = lower(:category)")
   long countByCategory(@Param("category") String category);
+
+  @Query(
+      """
+      select count(distinct f) from Fmcg f join f.categories category
+      where lower(category) = lower(:category) and f.pictured = true
+      """)
+  long countPicturedByCategory(@Param("category") String category);
+
+  @Query(
+      value = "select f from Fmcg f " + WHERE + " and f.productId in :ids",
+      countQuery = "select count(f) from Fmcg f " + WHERE + " and f.productId in :ids")
+  Page<Fmcg> listAmong(
+      @Param("hasText") boolean hasText,
+      @Param("exact") String exact,
+      @Param("contains") String contains,
+      @Param("prefix") String prefix,
+      @Param("display") String display,
+      @Param("formLike") String formLike,
+      @Param("typeLike") String typeLike,
+      @Param("marketerLike") String marketerLike,
+      @Param("ids") Collection<String> ids,
+      Pageable pageable);
+
+  @Query(
+      value =
+          """
+          select distinct f from Fmcg f join f.categories category
+          where lower(category) = lower(:category) and f.productId in :ids
+          """,
+      countQuery =
+          """
+          select count(distinct f) from Fmcg f join f.categories category
+          where lower(category) = lower(:category) and f.productId in :ids
+          """)
+  Page<Fmcg> byCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids, Pageable pageable);
+
+  @Query(
+      """
+      select count(distinct f) from Fmcg f join f.categories category
+      where lower(category) = lower(:category) and f.productId in :ids
+      """)
+  long countByCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids);
+
+  @Query(
+      """
+      select count(distinct f) from Fmcg f join f.categories category
+      where lower(category) = lower(:category) and f.pictured = true and f.productId in :ids
+      """)
+  long countPicturedByCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids);
 }

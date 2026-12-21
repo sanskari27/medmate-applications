@@ -173,7 +173,8 @@ public class CouponService {
               row.getCode(),
               row.getTitle(),
               row.getDiscountType(),
-              CouponRules.money(row.getDiscountValue())));
+              CouponRules.money(row.getDiscountValue()),
+              banner(row)));
     }
     return new CustomerList(views);
   }
@@ -335,7 +336,12 @@ public class CouponService {
   public record BannerFile(byte[] body, String contentType) {}
 
   public record CustomerCoupon(
-      UUID id, String code, String title, String discountType, String discountValue) {}
+      UUID id,
+      String code,
+      String title,
+      String discountType,
+      String discountValue,
+      Banner banner) {}
 
   public record CustomerList(List<CustomerCoupon> coupons) {}
 
@@ -517,7 +523,12 @@ public class CouponService {
   }
 
   private Banner banner(Coupon row) {
-    return new Banner(row.getBannerContentType(), documents.url(row.getBannerKey()));
+    return new Banner(
+        row.getBannerContentType(),
+        "/pharmacies/"
+            + filesOf(row.getOwnerPharmacyId())
+            + "/documents/"
+            + CouponRules.slot(row.getId()));
   }
 
   private Coupon platform(UUID id) {

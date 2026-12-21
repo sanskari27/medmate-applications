@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.Formula;
 
 @Entity
 @Table(name = "otc_fmcg")
@@ -129,6 +130,10 @@ public class Fmcg {
   @OrderColumn(name = "position")
   @Column(name = "url", nullable = false, columnDefinition = "text")
   private List<String> images = new ArrayList<>();
+
+  @Formula(
+      "(exists (select 1 from otc_fmcg_images img where img.product_id = product_id and btrim(img.url) <> ''))")
+  private boolean pictured;
 
   protected Fmcg() {}
 

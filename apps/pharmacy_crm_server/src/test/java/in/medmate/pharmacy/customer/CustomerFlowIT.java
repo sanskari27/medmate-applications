@@ -174,6 +174,30 @@ class CustomerFlowIT {
         """,
         UUID.randomUUID(),
         pharmacyId);
+    jdbc.update(
+        """
+        insert into inventory_product (
+            id, pharmacy_id, product_id, name, reorder_level, prescription_required, online_mrp, online_price)
+        values (?, ?, 'DR-C', 'Gamma', 0, false, 40.00, 35.00)
+        """,
+        UUID.randomUUID(),
+        pharmacyId);
+    jdbc.update(
+        """
+        insert into inventory_batch (
+            id, pharmacy_id, product_id, batch_no, expiry, qty, paid_qty, rate, mrp, gst)
+        values (?, ?, 'DR-A', 'B1', '2027-06', 4, 4, 10.00, 18.00, 0)
+        """,
+        UUID.randomUUID(),
+        pharmacyId);
+    jdbc.update(
+        """
+        insert into inventory_batch (
+            id, pharmacy_id, product_id, batch_no, expiry, qty, paid_qty, rate, mrp, gst)
+        values (?, ?, 'DR-B', 'B1', '2027-06', 4, 4, 10.00, 18.00, 0)
+        """,
+        UUID.randomUUID(),
+        pharmacyId);
     mvc.perform(
             get("/api/v1/customer/pharmacies/" + pharmacyId + "/catalog")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))

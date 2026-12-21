@@ -190,6 +190,40 @@ class SecurityUnitTest {
     filter.doFilter(lead, leadResponse, chain);
     assertThat(leadResponse.getContentAsString()).isEmpty();
 
+    MockHttpServletRequest banner =
+        new MockHttpServletRequest(
+            "GET",
+            "/pharmacies/348fc8e4-b10e-4643-b19b-c0c9068e4c1b/documents/coupon-5ea41d2bf59d4b93a6b28c9dbf28d845");
+    banner.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
+    MockHttpServletResponse bannerResponse = new MockHttpServletResponse();
+    filter.doFilter(banner, bannerResponse, chain);
+    assertThat(bannerResponse.getContentAsString()).isEmpty();
+
+    MockHttpServletRequest bannerPost =
+        new MockHttpServletRequest(
+            "POST",
+            "/pharmacies/348fc8e4-b10e-4643-b19b-c0c9068e4c1b/documents/coupon-5ea41d2bf59d4b93a6b28c9dbf28d845");
+    bannerPost.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
+    MockHttpServletResponse bannerPostResponse = new MockHttpServletResponse();
+    filter.doFilter(bannerPost, bannerPostResponse, chain);
+    assertThat(bannerPostResponse.getContentAsString()).contains("Session was not accepted.");
+
+    MockHttpServletRequest logo =
+        new MockHttpServletRequest(
+            "GET", "/pharmacies/348fc8e4-b10e-4643-b19b-c0c9068e4c1b/documents/logo");
+    logo.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
+    MockHttpServletResponse logoResponse = new MockHttpServletResponse();
+    filter.doFilter(logo, logoResponse, chain);
+    assertThat(logoResponse.getContentAsString()).contains("Session was not accepted.");
+
+    MockHttpServletRequest otherBanner =
+        new MockHttpServletRequest(
+            "GET", "/files/documents/coupon-5ea41d2bf59d4b93a6b28c9dbf28d845");
+    otherBanner.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
+    MockHttpServletResponse otherBannerResponse = new MockHttpServletResponse();
+    filter.doFilter(otherBanner, otherBannerResponse, chain);
+    assertThat(otherBannerResponse.getContentAsString()).contains("Session was not accepted.");
+
     when(codec.parse("known")).thenReturn(accountId);
     when(accounts.load(accountId)).thenThrow(ApiException.unauthorized("Sign in to continue."));
     MockHttpServletRequest unknown = new MockHttpServletRequest("GET", "/session");
@@ -200,7 +234,7 @@ class SecurityUnitTest {
     bootstrap.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
     filter.doFilter(bootstrap, new MockHttpServletResponse(), chain);
 
-    verify(chain, org.mockito.Mockito.times(10))
+    verify(chain, org.mockito.Mockito.times(11))
         .doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     assertThatThrownBy(CurrentPrincipal::require).isInstanceOf(ApiException.class);
   }

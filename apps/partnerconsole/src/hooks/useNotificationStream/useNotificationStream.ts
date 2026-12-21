@@ -36,8 +36,8 @@ export function useNotificationStream() {
           (event) => {
             if (event.type === "notification.created") {
               dispatch(noticeReceived(event.notification));
-              playChime();
               if (event.notification.type === "order_new") playOrderRing();
+              else playChime();
               return;
             }
             dispatch(noticesCleared({ ids: event.ids, all: event.all }));

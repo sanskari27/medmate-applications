@@ -17,9 +17,8 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.SearchResult;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.StaffProducts;
 import in.medmate.pharmacy.application.catalog.CatalogListService;
-import in.medmate.pharmacy.application.catalog.CatalogProductService;
-import in.medmate.pharmacy.application.catalog.CatalogSearchService;
 import in.medmate.pharmacy.application.catalog.CatalogWriteService;
+import in.medmate.pharmacy.application.customer.ShownCatalogService;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
@@ -33,8 +32,8 @@ import org.springframework.http.HttpStatus;
 
 class CatalogControllersTest {
 
-  private final CatalogSearchService search = mock(CatalogSearchService.class);
-  private final CatalogProductService products = mock(CatalogProductService.class);
+  private final ShownCatalogService search = mock(ShownCatalogService.class);
+  private final ShownCatalogService products = mock(ShownCatalogService.class);
   private final CatalogListService lists = mock(CatalogListService.class);
   private final CatalogWriteService writes = mock(CatalogWriteService.class);
   private final ObjectMapper json = new ObjectMapper();

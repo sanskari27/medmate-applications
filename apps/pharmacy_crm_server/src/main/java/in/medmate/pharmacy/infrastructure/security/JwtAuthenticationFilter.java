@@ -66,7 +66,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       UUID accountId = tokens.parse(raw);
       principal = accounts.load(accountId);
     } catch (ApiException exception) {
-      if (credential(request)) {
+      if (credential(request) || banner(request)) {
         return true;
       }
       reject(response, "Session was not accepted.");
@@ -112,6 +112,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         || post(request, "/auth/otp/verify")
         || post(request, "/auth/pin")
         || post(request, "/api/v1/leads");
+  }
+
+  private static boolean banner(HttpServletRequest request) {
+    String path = request.getRequestURI();
+    return "GET".equals(request.getMethod())
+        && path.startsWith("/pharmacies/")
+        && path.contains("/documents/coupon-");
   }
 
   private static boolean post(HttpServletRequest request, String path) {

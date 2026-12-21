@@ -18,6 +18,7 @@ import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPin;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
@@ -38,16 +39,19 @@ public class CustomerShopService {
   private final PharmacyRepository pharmacies;
   private final InventoryProductRepository products;
   private final CatalogProductService catalog;
+  private final AppClock clock;
 
   public CustomerShopService(
       DeliveryAddressRepository addresses,
       PharmacyRepository pharmacies,
       InventoryProductRepository products,
-      CatalogProductService catalog) {
+      CatalogProductService catalog,
+      AppClock clock) {
     this.addresses = addresses;
     this.pharmacies = pharmacies;
     this.products = products;
     this.catalog = catalog;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -97,7 +101,8 @@ public class CustomerShopService {
     // shortcut: images live in the catalog database, sort the full online list in memory until the
     // shelf query can join them
     List<InventoryProduct> listed =
-        new ArrayList<>(products.shelf(pharmacyId, Pageable.unpaged()).getContent());
+        new ArrayList<>(
+            products.shelf(pharmacyId, clock.month().toString(), Pageable.unpaged()).getContent());
     if (listed.isEmpty()) {
       return new Shelf(List.of(), query.page(), query.size(), 0);
     }

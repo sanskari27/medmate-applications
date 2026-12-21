@@ -63,6 +63,59 @@ public interface DrugRepository extends JpaRepository<Drug, String> {
   long countByCategory(@Param("category") String category);
 
   @Query(
+      """
+      select count(distinct d) from Drug d join d.categories category
+      where lower(category) = lower(:category) and d.pictured = true
+      """)
+  long countPicturedByCategory(@Param("category") String category);
+
+  @Query(
+      value = "select d from Drug d " + WHERE + " and d.productId in :ids",
+      countQuery = "select count(d) from Drug d " + WHERE + " and d.productId in :ids")
+  Page<Drug> listAmong(
+      @Param("hasText") boolean hasText,
+      @Param("exact") String exact,
+      @Param("contains") String contains,
+      @Param("prefix") String prefix,
+      @Param("display") String display,
+      @Param("prescription") String prescription,
+      @Param("formLike") String formLike,
+      @Param("typeLike") String typeLike,
+      @Param("marketerLike") String marketerLike,
+      @Param("ids") Collection<String> ids,
+      Pageable pageable);
+
+  @Query(
+      value =
+          """
+          select distinct d from Drug d join d.categories category
+          where lower(category) = lower(:category) and d.productId in :ids
+          """,
+      countQuery =
+          """
+          select count(distinct d) from Drug d join d.categories category
+          where lower(category) = lower(:category) and d.productId in :ids
+          """)
+  Page<Drug> byCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids, Pageable pageable);
+
+  @Query(
+      """
+      select count(distinct d) from Drug d join d.categories category
+      where lower(category) = lower(:category) and d.productId in :ids
+      """)
+  long countByCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids);
+
+  @Query(
+      """
+      select count(distinct d) from Drug d join d.categories category
+      where lower(category) = lower(:category) and d.pictured = true and d.productId in :ids
+      """)
+  long countPicturedByCategoryAmong(
+      @Param("category") String category, @Param("ids") Collection<String> ids);
+
+  @Query(
       value =
           """
           select min(segment)

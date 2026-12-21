@@ -118,7 +118,12 @@ class CouponServiceTest {
     assertThat(listed.coupons()).hasSize(1);
     assertThat(listed.coupons().get(0).pharmacyCount()).isEqualTo(2);
     assertThat(listed.coupons().get(0).redemptions()).isEqualTo(3);
-    assertThat(listed.coupons().get(0).banner().url()).isEqualTo("old-key");
+    assertThat(listed.coupons().get(0).banner().url())
+        .isEqualTo(
+            "/pharmacies/"
+                + CouponRules.PLATFORM_FILES
+                + "/documents/"
+                + CouponRules.slot(plain.getId()));
     assertThat(plain.getOwnerPharmacyId()).isNull();
     when(coupons.findById(plain.getId())).thenReturn(Optional.of(plain));
     when(documents.get("old-key")).thenReturn(Optional.of(new byte[] {4}));
@@ -180,7 +185,12 @@ class CouponServiceTest {
     assertThat(created.coupon().code()).isEqualTo("WELCOME10");
     assertThat(created.coupon().discountValue()).isEqualTo("10.00");
     assertThat(created.coupon().banner().contentType()).isEqualTo("image/jpeg");
-    assertThat(created.coupon().banner().url()).isEqualTo("object-1");
+    assertThat(created.coupon().banner().url())
+        .isEqualTo(
+            "/pharmacies/"
+                + CouponRules.PLATFORM_FILES
+                + "/documents/"
+                + CouponRules.slot(created.coupon().id()));
     verify(pharmacies, never()).countByIdIn(any());
 
     when(pharmacies.countByIdIn(any())).thenReturn(0L);
@@ -281,7 +291,8 @@ class CouponServiceTest {
     Coupon row = stored("selected", pharmacyId, true, null);
     when(coupons.findByOwnerPharmacyIdOrderByCreatedAtDescIdDesc(pharmacyId))
         .thenReturn(List.of(row));
-    assertThat(service.listPharmacy().coupons().get(0).banner().url()).isEqualTo("old-key");
+    assertThat(service.listPharmacy().coupons().get(0).banner().url())
+        .isEqualTo("/pharmacies/" + pharmacyId + "/documents/" + CouponRules.slot(row.getId()));
     assertThat(service.listPharmacy().coupons().get(0).code()).isEqualTo("WELCOME10");
 
     var created = service.createPharmacy(json.readTree(couponJson("all")), png());
@@ -330,6 +341,15 @@ class CouponServiceTest {
     when(coupons.visibleAt(eq(pharmacyId), any())).thenReturn(List.of(row));
     assertThat(service.listForCustomer(pharmacyId.toString()).coupons().get(0).discountValue())
         .isEqualTo("10.00");
+    assertThat(service.listForCustomer(pharmacyId.toString()).coupons().get(0).banner().url())
+        .isEqualTo(
+            "/pharmacies/"
+                + CouponRules.PLATFORM_FILES
+                + "/documents/"
+                + CouponRules.slot(row.getId()));
+    assertThat(
+            service.listForCustomer(pharmacyId.toString()).coupons().get(0).banner().contentType())
+        .isEqualTo("image/png");
 
     when(coupons.findByCode("WELCOME10")).thenReturn(Optional.of(row));
     Preview preview = service.preview(json.readTree("{\"code\":\"welcome10\",\"orderTotal\":500}"));
