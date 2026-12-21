@@ -12,8 +12,12 @@ public final class CurrentPrincipal {
     HOLDER.set(principal);
   }
 
+  public static Principal current() {
+    return HOLDER.get();
+  }
+
   public static Principal require() {
-    Principal current = HOLDER.get();
+    Principal current = current();
     if (current == null) {
       throw ApiException.unauthorized("Sign in to continue.");
     }

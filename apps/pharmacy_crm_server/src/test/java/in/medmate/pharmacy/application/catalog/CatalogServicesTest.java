@@ -149,6 +149,8 @@ class CatalogServicesTest {
             drugPages.capture());
     Pageable sized = drugPages.getAllValues().get(2);
     assertThat(sized.getPageSize()).isEqualTo(7);
+    assertThat(sized.getSort().getOrderFor("pictured").getDirection())
+        .isEqualTo(Sort.Direction.DESC);
     assertThat(sized.getSort().getOrderFor("productName").getNullHandling())
         .isEqualTo(Sort.NullHandling.NATIVE);
     ArgumentCaptor<Pageable> fmcgPages = ArgumentCaptor.forClass(Pageable.class);
@@ -163,6 +165,8 @@ class CatalogServicesTest {
             nullable(String.class),
             nullable(String.class),
             fmcgPages.capture());
+    assertThat(fmcgPages.getValue().getSort().getOrderFor("pictured").getDirection())
+        .isEqualTo(Sort.Direction.DESC);
     assertThat(fmcgPages.getValue().getSort().getOrderFor("productName").getNullHandling())
         .isEqualTo(Sort.NullHandling.NULLS_LAST);
     assertThat(found.fmcg().get(0).mrp()).isNull();
@@ -212,6 +216,68 @@ class CatalogServicesTest {
   }
 
   @Test
+  void searchAmongListedIdsSkipsTheCatalogWhenNoneAreShown() {
+    assertThat(search.search("crocin", "5", List.of()).drug()).isEmpty();
+    verify(drugs, never())
+        .listAmong(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(),
+            any(Pageable.class));
+    Drug drug =
+        Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
+    when(drugs.listAmong(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(drug)));
+    when(fmcg.listAmong(
+            anyBoolean(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+    assertThat(search.search("crocin", "5", List.of("DR100")).drug()).hasSize(1);
+    when(drugs.countByCategoryAmong("Pain", List.of("DR100"))).thenReturn(1L);
+    when(fmcg.countByCategoryAmong("Pain", List.of("DR100"))).thenReturn(0L);
+    when(drugs.countPicturedByCategoryAmong("Pain", List.of("DR100"))).thenReturn(0L);
+    when(fmcg.countPicturedByCategoryAmong("Pain", List.of("DR100"))).thenReturn(0L);
+    when(drugs.byCategoryAmong(anyString(), any(), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(drug)));
+    assertThat(search.browse("Pain", "1", "5", List.of("DR100")).drug()).hasSize(1);
+    assertThat(search.browse("Pain", "1", "5", List.of()).total()).isZero();
+    Fmcg wash = Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
+    when(drugs.countByCategoryAmong("Skin", List.of("OT1"))).thenReturn(0L);
+    when(fmcg.countByCategoryAmong("Skin", List.of("OT1"))).thenReturn(1L);
+    when(drugs.countPicturedByCategoryAmong("Skin", List.of("OT1"))).thenReturn(0L);
+    when(fmcg.countPicturedByCategoryAmong("Skin", List.of("OT1"))).thenReturn(0L);
+    when(fmcg.byCategoryAmong(anyString(), any(), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(wash)));
+    assertThat(search.browse("Skin", "1", "5", List.of("OT1")).fmcg()).hasSize(1);
+  }
+
+  @Test
   void browsePagesACategoryAndFallsBackToText() {
     Drug drug =
         Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
@@ -238,6 +304,17 @@ class CatalogServicesTest {
     when(fmcg.countByCategory("Pain")).thenReturn(0L);
     assertThat(search.browse("Pain", "1", "5").fmcg()).isEmpty();
     assertThat(search.browse("Pain", "3", "1").drug()).isEmpty();
+
+    when(drugs.countByCategory("Skin")).thenReturn(1L);
+    when(fmcg.countByCategory("Skin")).thenReturn(1L);
+    when(drugs.countPicturedByCategory("Skin")).thenReturn(0L);
+    when(fmcg.countPicturedByCategory("Skin")).thenReturn(1L);
+    var picturedFirst = search.browse("Skin", "1", "1");
+    assertThat(picturedFirst.drug()).isEmpty();
+    assertThat(picturedFirst.fmcg()).hasSize(1);
+    var picturedThenPlain = search.browse("Skin", "2", "1");
+    assertThat(picturedThenPlain.drug()).hasSize(1);
+    assertThat(picturedThenPlain.fmcg()).isEmpty();
 
     when(drugs.countByCategory("Fever")).thenReturn(0L);
     when(fmcg.countByCategory("Fever")).thenReturn(0L);

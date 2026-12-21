@@ -1,6 +1,6 @@
 package in.medmate.pharmacy.feature.catalog;
 
-import in.medmate.pharmacy.application.catalog.CatalogSearchService;
+import in.medmate.pharmacy.application.customer.ShownCatalogService;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CatalogSearchController {
 
-  private final CatalogSearchService search;
+  private final ShownCatalogService search;
 
-  public CatalogSearchController(CatalogSearchService search) {
+  public CatalogSearchController(ShownCatalogService search) {
     this.search = search;
   }
 

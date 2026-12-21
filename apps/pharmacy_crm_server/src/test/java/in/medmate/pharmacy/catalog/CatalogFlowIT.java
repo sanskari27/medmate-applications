@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -59,6 +60,8 @@ class CatalogFlowIT {
   @Qualifier("catalogDataSource")
   private DataSource catalogDataSource;
 
+  @Autowired private JdbcTemplate jdbc;
+
   @Test
   void searchAndStaffCreate() throws Exception {
     JdbcTemplate catalog = new JdbcTemplate(catalogDataSource);
@@ -91,7 +94,7 @@ class CatalogFlowIT {
             post("/api/v1/catalog/drugs")
                 .header("Authorization", "Bearer " + admin)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(drug(aaa, "Aaa " + token, "Pain", "Paracetamol")))
+                .content(drug(aaa, "Aaa " + token, "Cat" + token, "Paracetamol")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.data.drug[0].package").value("Strip"))
         .andExpect(jsonPath("$.data.drug[0].mrp").value("25.00"))
@@ -103,22 +106,56 @@ class CatalogFlowIT {
             post("/api/v1/catalog/drugs")
                 .header("Authorization", "Bearer " + admin)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(drug(bbb, "Bbb " + token, "Pain", "Caffeine")))
+                .content(drug(bbb, "Bbb " + token, "Cat" + token, "Caffeine")))
         .andExpect(status().isCreated());
     mvc.perform(get("/api/search").param("q", token).param("limit", "20"))
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.drug").isEmpty());
+    mvc.perform(
+            get("/api/search")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .param("q", token)
+                .param("limit", "20"))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug[0].productId").value(aaa))
         .andExpect(jsonPath("$.data.drug[1].productId").value(bbb));
-    mvc.perform(get("/api/search").param("category", "Pain").param("page", "1").param("size", "20"))
+    catalog.update(
+        "insert into drug_images (product_id, position, url) values (?, 0, ?)",
+        bbb,
+        "https://cdn.example/bbb.png");
+    mvc.perform(
+            get("/api/search")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .param("q", token)
+                .param("limit", "20"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.drug[0].productId").value(bbb))
+        .andExpect(jsonPath("$.data.drug[1].productId").value(aaa));
+    mvc.perform(
+            get("/api/search")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .param("category", "Cat" + token)
+                .param("page", "1")
+                .param("size", "20"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.page").value(1))
-        .andExpect(jsonPath("$.data.size").value(20));
-    mvc.perform(get("/api/products/" + aaa))
+        .andExpect(jsonPath("$.data.size").value(20))
+        .andExpect(jsonPath("$.data.drug[0].productId").value(bbb))
+        .andExpect(jsonPath("$.data.drug[1].productId").value(aaa));
+    mvc.perform(get("/api/products/" + aaa)).andExpect(status().isNotFound());
+    mvc.perform(get("/api/products/" + aaa).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug[0].productName").value("Aaa " + token))
         .andExpect(jsonPath("$.data.drug[0].marketerAddress").doesNotExist())
         .andExpect(jsonPath("$.data.drug[0].sourceFile").doesNotExist());
     mvc.perform(get("/api/products").param("ids", aaa + ",missing"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.missing[0]").value("missing"))
+        .andExpect(jsonPath("$.data.drug").isEmpty());
+    mvc.perform(
+            get("/api/products")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .param("ids", aaa + ",missing"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.missing[0]").value("missing"))
         .andExpect(jsonPath("$.data.drug[0].productId").value(aaa));
@@ -154,10 +191,50 @@ class CatalogFlowIT {
         token,
         accountId,
         accountId);
-    mvc.perform(get("/api/search").param("q", token))
+    mvc.perform(
+            get("/api/search")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .param("q", token))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.fmcg[0].productId").value(fmcgId))
         .andExpect(jsonPath("$.data.fmcg[1].productId").value(nullId));
+
+    UUID pharmacyId = pharmacy();
+    jdbc.update(
+        """
+        insert into inventory_product (
+            id, pharmacy_id, product_id, name, reorder_level, prescription_required, online_mrp, online_price)
+        values (?, ?, ?, 'Aaa', 0, false, 20.00, 18.00)
+        """,
+        UUID.randomUUID(),
+        pharmacyId,
+        aaa);
+    jdbc.update(
+        """
+        insert into inventory_batch (
+            id, pharmacy_id, product_id, batch_no, expiry, qty, paid_qty, rate, mrp, gst)
+        values (?, ?, ?, 'B1', '2027-06', 4, 4, 10.00, 18.00, 0)
+        """,
+        UUID.randomUUID(),
+        pharmacyId,
+        aaa);
+    jdbc.update(
+        """
+        insert into inventory_product (
+            id, pharmacy_id, product_id, name, reorder_level, prescription_required, online_mrp, online_price)
+        values (?, ?, ?, 'Bbb', 0, false, 20.00, 18.00)
+        """,
+        UUID.randomUUID(),
+        pharmacyId,
+        bbb);
+    mvc.perform(get("/api/search").param("q", token).param("limit", "20"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.drug.length()").value(1))
+        .andExpect(jsonPath("$.data.drug[0].productId").value(aaa));
+    mvc.perform(get("/api/products/" + aaa))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.drug[0].productId").value(aaa));
+    mvc.perform(get("/api/products/" + bbb)).andExpect(status().isNotFound());
 
     mvc.perform(
             get("/api/v1/catalog")
@@ -225,6 +302,45 @@ class CatalogFlowIT {
         }
         """
         .formatted(id, name, name);
+  }
+
+  private UUID pharmacy() throws Exception {
+    String national = phone();
+    mvc.perform(
+            post("/auth/otp/send")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"phone\":\""
+                        + national
+                        + "\",\"accountType\":\"pharmacy\",\"purpose\":\"signup\"}"))
+        .andExpect(status().isOk());
+    String code = sms.lastCode("+91" + national, "signup");
+    UUID pharmacyId =
+        UUID.fromString(
+            body(mvc.perform(
+                        post("/auth/otp/verify")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(
+                                "{\"phone\":\""
+                                    + national
+                                    + "\",\"accountType\":\"pharmacy\",\"purpose\":\"signup\",\"code\":\""
+                                    + code
+                                    + "\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn())
+                .path("account")
+                .path("pharmacyId")
+                .asText());
+    jdbc.update(
+        """
+        update pharmacy
+        set verification_status = 'approved', accept_online_orders = true,
+            latitude = 12.9716, longitude = 77.5946, name = 'Sample Pharmacy',
+            address = '12 Sample Street', city = 'Bengaluru'
+        where id = ?
+        """,
+        pharmacyId);
+    return pharmacyId;
   }
 
   private String admin() throws Exception {

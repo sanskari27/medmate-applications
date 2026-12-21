@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -106,7 +107,38 @@ class CouponFlowIT {
                 .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.coupons[0].code").value(code))
-        .andExpect(jsonPath("$.data.coupons[0].discountValue").value("10.00"));
+        .andExpect(jsonPath("$.data.coupons[0].discountValue").value("10.00"))
+        .andExpect(jsonPath("$.data.coupons[0].banner.contentType").value("image/png"))
+        .andExpect(
+            jsonPath("$.data.coupons[0].banner.url")
+                .value(
+                    org.hamcrest.Matchers.startsWith(
+                        "/pharmacies/" + owner.pharmacyId() + "/documents/coupon-")));
+    String banner =
+        json.readTree(
+                mvc.perform(
+                        get("/api/v1/customer/pharmacies/" + owner.pharmacyId() + "/coupons")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .path("data")
+            .path("coupons")
+            .path(0)
+            .path("banner")
+            .path("url")
+            .asText();
+    mvc.perform(get(banner))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.IMAGE_PNG))
+        .andExpect(content().bytes(PNG));
+    mvc.perform(get(banner).header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(PNG));
+    mvc.perform(get(banner).header(HttpHeaders.AUTHORIZATION, "Bearer expired"))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(PNG));
 
     mvc.perform(
             post("/api/v1/customer/coupons/preview")

@@ -21,12 +21,15 @@ import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPin;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +51,8 @@ class CustomerShopServiceTest {
   private final InventoryProductRepository products = mock(InventoryProductRepository.class);
   private final CatalogProductService catalog = mock(CatalogProductService.class);
   private final CustomerShopService service =
-      new CustomerShopService(addresses, pharmacies, products, catalog);
+      new CustomerShopService(
+          addresses, pharmacies, products, catalog, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
   private final UUID accountId = UUID.randomUUID();
   private final UUID pharmacyId = UUID.randomUUID();
 
@@ -100,12 +104,12 @@ class CustomerShopServiceTest {
     InventoryProduct drug = product("DR1", "Shelf drug");
     InventoryProduct goods = product("FM1", "Shelf goods");
     InventoryProduct plain = product("PL1", "Shelf plain");
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
     assertThat(service.shelf(pharmacyId, null, null).total()).isZero();
     verify(catalog, never()).many(any());
 
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(drug), PageRequest.of(0, 1), 1));
     when(catalog.many("DR1"))
         .thenReturn(
@@ -139,7 +143,7 @@ class CustomerShopServiceTest {
     assertThat(priced.image()).isEqualTo("https://cdn.example/dr1.png");
     assertThat(service.shelf(pharmacyId, "1", "25").total()).isEqualTo(1);
 
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(drug, goods), PageRequest.of(0, 25), 2));
     when(catalog.many("DR1,FM1"))
         .thenReturn(
@@ -147,14 +151,14 @@ class CustomerShopServiceTest {
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).name()).isEqualTo("Display");
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(1).pack()).isEqualTo("bottle");
 
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(plain), PageRequest.of(0, 25), 1));
     when(catalog.many("PL1")).thenReturn(new PublicProducts(List.of(), List.of(), List.of("PL1")));
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).name()).isEqualTo("Shelf plain");
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).displayName()).isNull();
     assertThat(service.shelf(pharmacyId, "1", "25").items().get(0).category()).isEqualTo("Other");
 
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(drug), PageRequest.of(0, 1), 1));
     when(catalog.many("DR1"))
         .thenReturn(new PublicProducts(List.of(drug("DR1", true, null, null)), null, List.of()));
@@ -168,7 +172,7 @@ class CustomerShopServiceTest {
     InventoryProduct zinc = product("ZN1", "Zinc");
     InventoryProduct alpha = product("AL1", "Alpha");
     InventoryProduct beta = product("BE1", "Beta");
-    when(products.shelf(any(), any()))
+    when(products.shelf(any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(zinc, alpha, beta), PageRequest.of(0, 25), 3));
     when(catalog.many("ZN1,AL1,BE1"))
         .thenReturn(

@@ -54,11 +54,12 @@ export function playOrderRing() {
   stopOrderRing();
   if (!unlocked) return;
   const ring = () => {
-    tone(740, 0.18, 0, 0.12);
-    tone(980, 0.18, 0.22, 0.12);
+    // Two tones at 0.5 peak at 1.0 together.
+    tone(440, 1.2, 0, 0.5);
+    tone(480, 1.2, 0, 0.5);
   };
   ring();
-  ringTimer = window.setInterval(ring, 700);
+  ringTimer = window.setInterval(ring, 2000);
   ringStop = window.setTimeout(stopOrderRing, 15_000);
 }
 

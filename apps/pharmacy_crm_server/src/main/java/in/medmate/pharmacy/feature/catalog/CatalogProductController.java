@@ -2,7 +2,7 @@ package in.medmate.pharmacy.feature.catalog;
 
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProduct;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
-import in.medmate.pharmacy.application.catalog.CatalogProductService;
+import in.medmate.pharmacy.application.customer.ShownCatalogService;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,9 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CatalogProductController {
 
-  private final CatalogProductService products;
+  private final ShownCatalogService products;
 
-  public CatalogProductController(CatalogProductService products) {
+  public CatalogProductController(ShownCatalogService products) {
     this.products = products;
   }
 
