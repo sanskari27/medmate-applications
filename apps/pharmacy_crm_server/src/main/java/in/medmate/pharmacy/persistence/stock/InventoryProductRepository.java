@@ -49,16 +49,16 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
 
   @Query(
       """
-      select distinct product.productId
-      from InventoryProduct product, InventoryBatch batch, Pharmacy pharmacy
-      where pharmacy.id = product.pharmacyId
+      select distinct batch.productId
+      from InventoryBatch batch, InventoryProduct product, Pharmacy pharmacy
+      where batch.qty > 0
+        and batch.expiry >= :month
+        and product.pharmacyId = batch.pharmacyId
+        and product.productId = batch.productId
+        and product.onlinePrice is not null
+        and pharmacy.id = product.pharmacyId
         and pharmacy.verificationStatus = 'approved'
         and pharmacy.acceptOnlineOrders = true
-        and product.onlinePrice is not null
-        and batch.pharmacyId = product.pharmacyId
-        and batch.productId = product.productId
-        and batch.qty > 0
-        and batch.expiry >= :month
       """)
   List<String> listedOnline(@Param("month") String month);
 

@@ -14,6 +14,8 @@ public interface BillLineRepository extends JpaRepository<BillLine, UUID> {
 
   List<BillLine> findByPharmacyId(UUID pharmacyId);
 
+  List<BillLine> findByPharmacyIdAndBillIdIn(UUID pharmacyId, Collection<UUID> billIds);
+
   @Query(
       """
       select line.billId, coalesce(sum(line.qty), 0)

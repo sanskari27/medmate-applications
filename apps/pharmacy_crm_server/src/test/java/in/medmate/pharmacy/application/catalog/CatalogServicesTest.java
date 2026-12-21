@@ -49,7 +49,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 
 class CatalogServicesTest {
 
@@ -93,6 +92,33 @@ class CatalogServicesTest {
             nullable(String.class),
             any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of());
+    when(fmcg.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of());
+    when(drugs.listSearch(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+    when(fmcg.listSearch(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of()));
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of());
+    when(fmcg.findByProductIdIn(any())).thenReturn(List.of());
     when(products.existsById(anyString())).thenReturn(false);
     when(products.save(any())).thenAnswer(call -> call.getArgument(0));
     when(drugs.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -106,82 +132,26 @@ class CatalogServicesTest {
     Drug drug =
         Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
     Fmcg row = Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
-    when(drugs.list(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(Pageable.class)))
-        .thenReturn(new PageImpl<>(List.of(drug)));
-    when(fmcg.list(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(Pageable.class)))
-        .thenReturn(new PageImpl<>(List.of(row)));
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of("DR100"));
+    when(fmcg.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of("OT1"));
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of(drug));
+    when(fmcg.findByProductIdIn(any())).thenReturn(List.of(row));
     SearchResult found = search.search("crocin", "7");
     assertThat(found.drug()).hasSize(1);
     assertThat(found.drug().get(0).mrp()).isEqualTo("25.00");
     assertThat(found.drug().get(0).pack()).isEqualTo("Strip");
     assertThat(found.fmcg()).hasSize(1);
     ArgumentCaptor<Pageable> drugPages = ArgumentCaptor.forClass(Pageable.class);
-    verify(drugs, times(3))
-        .list(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            drugPages.capture());
+    verify(drugs, times(3)).hitIds(anyString(), anyString(), anyString(), drugPages.capture());
     Pageable sized = drugPages.getAllValues().get(2);
     assertThat(sized.getPageSize()).isEqualTo(7);
-    assertThat(sized.getSort().getOrderFor("pictured").getDirection())
-        .isEqualTo(Sort.Direction.DESC);
-    assertThat(sized.getSort().getOrderFor("productName").getNullHandling())
-        .isEqualTo(Sort.NullHandling.NATIVE);
     ArgumentCaptor<Pageable> fmcgPages = ArgumentCaptor.forClass(Pageable.class);
-    verify(fmcg, atLeastOnce())
-        .list(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            fmcgPages.capture());
-    assertThat(fmcgPages.getValue().getSort().getOrderFor("pictured").getDirection())
-        .isEqualTo(Sort.Direction.DESC);
-    assertThat(fmcgPages.getValue().getSort().getOrderFor("productName").getNullHandling())
-        .isEqualTo(Sort.NullHandling.NULLS_LAST);
+    verify(fmcg, atLeastOnce()).hitIds(anyString(), anyString(), anyString(), fmcgPages.capture());
     assertThat(found.fmcg().get(0).mrp()).isNull();
 
-    when(drugs.list(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(Pageable.class)))
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
         .thenThrow(new DataRetrievalFailureException("bind secret-value"));
     Logger logger = (Logger) LoggerFactory.getLogger(CatalogIo.class);
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -193,17 +163,7 @@ class CatalogServicesTest {
       assertThatThrownBy(() -> search.search("crocin", null))
           .isInstanceOf(ApiException.class)
           .hasMessage(CatalogIo.UNAVAILABLE);
-      verify(fmcg, never())
-          .list(
-              anyBoolean(),
-              anyString(),
-              anyString(),
-              anyString(),
-              anyString(),
-              nullable(String.class),
-              nullable(String.class),
-              nullable(String.class),
-              any(Pageable.class));
+      verify(fmcg, never()).hitIds(anyString(), anyString(), anyString(), any(Pageable.class));
     } finally {
       logger.detachAppender(appender);
       MDC.remove("request_id");
@@ -218,47 +178,27 @@ class CatalogServicesTest {
   @Test
   void searchAmongListedIdsSkipsTheCatalogWhenNoneAreShown() {
     assertThat(search.search("crocin", "5", List.of()).drug()).isEmpty();
-    verify(drugs, never())
-        .listAmong(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(),
-            any(Pageable.class));
+    verify(drugs, never()).hitIds(anyString(), anyString(), anyString(), any(Pageable.class));
     Drug drug =
         Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
-    when(drugs.listAmong(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(),
-            any(Pageable.class)))
-        .thenReturn(new PageImpl<>(List.of(drug)));
-    when(fmcg.listAmong(
-            anyBoolean(),
-            anyString(),
-            anyString(),
-            anyString(),
-            anyString(),
-            nullable(String.class),
-            nullable(String.class),
-            nullable(String.class),
-            any(),
-            any(Pageable.class)))
-        .thenReturn(new PageImpl<>(List.of()));
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of("DR100", "DR200"));
+    when(fmcg.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of());
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of(drug));
     assertThat(search.search("crocin", "5", List.of("DR100")).drug()).hasSize(1);
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(List.of("DR100", "DR200", "DR300", "DR400", "DR500", "DR600"));
+    assertThat(search.search("crocin", "1", java.util.Set.of("DR100")).drug()).hasSize(1);
+    java.util.ArrayList<String> many = new java.util.ArrayList<>();
+    for (int i = 0; i < 40; i++) {
+      many.add("DR" + i);
+    }
+    when(drugs.hitIds(anyString(), anyString(), anyString(), any(Pageable.class)))
+        .thenReturn(many)
+        .thenReturn(List.of());
+    when(drugs.findByProductIdIn(any())).thenReturn(List.of(drug));
+    assertThat(search.search("crocin", "1", List.of("DR0")).drug()).hasSize(1);
     when(drugs.countByCategoryAmong("Pain", List.of("DR100"))).thenReturn(1L);
     when(fmcg.countByCategoryAmong("Pain", List.of("DR100"))).thenReturn(0L);
     when(drugs.countPicturedByCategoryAmong("Pain", List.of("DR100"))).thenReturn(0L);
@@ -367,6 +307,19 @@ class CatalogServicesTest {
             nullable(String.class),
             any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of(row)));
+    when(drugs.listSearch(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(
+            new PageImpl<>(
+                List.of(drug), org.springframework.data.domain.PageRequest.of(0, 25), 1));
     var both =
         lists.list(admin, null, "crocin", "present", "no", "tab", "tablet", null, "gsk", "2", "10");
     assertThat(both.drug().items()).hasSize(1);
@@ -374,6 +327,19 @@ class CatalogServicesTest {
     assertThat(both.drug().page()).isEqualTo(2);
     assertThat(both.drug().missingDisplayName()).isEqualTo(1);
     assertThat(both.fmcg().total()).isZero();
+    when(fmcg.listSearch(
+            anyString(),
+            anyString(),
+            anyString(),
+            anyString(),
+            nullable(String.class),
+            nullable(String.class),
+            nullable(String.class),
+            any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(row)));
+    var fmcgSearch =
+        lists.list(admin, "fmcg", "wash", "present", null, null, null, "soap", null, null, null);
+    assertThat(fmcgSearch.fmcg().items()).hasSize(1);
     var fmcgOnly =
         lists.list(admin, "fmcg", null, "missing", null, null, null, "soap", null, null, null);
     assertThat(fmcgOnly.drug().items()).isEmpty();

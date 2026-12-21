@@ -55,6 +55,8 @@ public class PharmacyJpaConfig {
             .dataSource(dataSource)
             .locations("classpath:db/migration")
             .baselineOnMigrate(false)
+            // V37 builds indexes concurrently. A transactional lock makes that wait forever.
+            .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
             .load();
     return new FlywayMigrationInitializer(flyway);
   }

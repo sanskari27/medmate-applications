@@ -15,6 +15,11 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
 
   List<Bill> findByPharmacyIdOrderBySoldAtDescNumberDesc(UUID pharmacyId);
 
+  List<Bill> findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
+      UUID pharmacyId, Instant from, Instant to);
+
+  List<Bill> findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(UUID pharmacyId);
+
   List<Bill> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
 
   String REGISTER =
@@ -68,7 +73,15 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       """;
 
   @Query(
-      value = REGISTER + " order by at desc, code desc limit :limit offset :offset",
+      value =
+          REGISTER
+              + """
+               where (:cursorOpen = 1
+                 or at < :cursorAt
+                 or (at = :cursorAt and code < :cursorCode))
+               order by at desc, code desc
+               limit :limit offset :offset
+              """,
       nativeQuery = true)
   List<Object[]> papers(
       @Param("pharmacyId") UUID pharmacyId,
@@ -85,6 +98,9 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       @Param("tender") String tender,
       @Param("paidOpen") int paidOpen,
       @Param("paidStatus") String paidStatus,
+      @Param("cursorOpen") int cursorOpen,
+      @Param("cursorAt") Instant cursorAt,
+      @Param("cursorCode") String cursorCode,
       @Param("limit") int limit,
       @Param("offset") long offset);
 

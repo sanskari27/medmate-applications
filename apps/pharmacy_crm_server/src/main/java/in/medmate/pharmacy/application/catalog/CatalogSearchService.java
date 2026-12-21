@@ -11,7 +11,12 @@ import in.medmate.pharmacy.persistence.catalog.DrugRepository;
 import in.medmate.pharmacy.persistence.catalog.FmcgRepository;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -111,61 +116,87 @@ public class CatalogSearchService {
   }
 
   private List<DrugSummary> drugHits(Search query, Collection<String> only) {
-    var page = PageRequest.of(0, query.limit(), DRUG_SORT);
-    var rows =
-        only == null
-            ? drugs.list(
-                true,
-                query.exact(),
-                query.contains(),
-                query.prefix(),
-                "any",
-                "any",
-                null,
-                null,
-                null,
-                page)
-            : drugs.listAmong(
-                true,
-                query.exact(),
-                query.contains(),
-                query.prefix(),
-                "any",
-                "any",
-                null,
-                null,
-                null,
-                only,
-                page);
-    return rows.getContent().stream().map(CatalogViews::drugSummary).toList();
+    List<String> ids = drugHitIds(query, only);
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    Map<String, DrugSummary> found = new LinkedHashMap<>();
+    for (var drug : drugs.findByProductIdIn(ids)) {
+      found.put(drug.getProductId(), CatalogViews.drugSummary(drug));
+    }
+    List<DrugSummary> rows = new ArrayList<>();
+    for (String id : ids) {
+      rows.add(found.get(id));
+    }
+    return rows;
   }
 
   private List<FmcgSummary> fmcg(Search query, Collection<String> only) {
-    var page = PageRequest.of(0, query.limit(), FMCG_SORT);
-    var rows =
-        only == null
-            ? fmcg.list(
-                true,
-                query.exact(),
-                query.contains(),
-                query.prefix(),
-                "any",
-                null,
-                null,
-                null,
-                page)
-            : fmcg.listAmong(
-                true,
-                query.exact(),
-                query.contains(),
-                query.prefix(),
-                "any",
-                null,
-                null,
-                null,
-                only,
-                page);
-    return rows.getContent().stream().map(CatalogViews::fmcgSummary).toList();
+    List<String> ids = fmcgHitIds(query, only);
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    Map<String, FmcgSummary> found = new LinkedHashMap<>();
+    for (var row : fmcg.findByProductIdIn(ids)) {
+      found.put(row.getProductId(), CatalogViews.fmcgSummary(row));
+    }
+    List<FmcgSummary> rows = new ArrayList<>();
+    for (String id : ids) {
+      rows.add(found.get(id));
+    }
+    return rows;
+  }
+
+  private List<String> drugHitIds(Search query, Collection<String> only) {
+    if (only == null) {
+      return drugs.hitIds(
+          query.exact(), query.contains(), query.prefix(), PageRequest.of(0, query.limit()));
+    }
+    return listedHits(
+        only,
+        query.limit(),
+        page -> drugs.hitIds(query.exact(), query.contains(), query.prefix(), page));
+  }
+
+  private List<String> fmcgHitIds(Search query, Collection<String> only) {
+    if (only == null) {
+      return fmcg.hitIds(
+          query.exact(), query.contains(), query.prefix(), PageRequest.of(0, query.limit()));
+    }
+    return listedHits(
+        only,
+        query.limit(),
+        page -> fmcg.hitIds(query.exact(), query.contains(), query.prefix(), page));
+  }
+
+  private static List<String> listedHits(
+      Collection<String> only, int limit, Function<PageRequest, List<String>> fetch) {
+    Set<String> shown = only instanceof Set<?> ? cast(only) : new HashSet<>(only);
+    List<String> kept = new ArrayList<>();
+    int batch = Math.max(limit * 4, 40);
+    for (int page = 0; kept.size() < limit; page++) {
+      List<String> ids = fetch.apply(PageRequest.of(page, batch));
+      if (ids.isEmpty()) {
+        break;
+      }
+      for (String id : ids) {
+        if (shown.contains(id)) {
+          kept.add(id);
+          if (kept.size() == limit) {
+            break;
+          }
+        }
+      }
+      if (ids.size() < batch) {
+        break;
+      }
+    }
+    return kept;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Set<String> cast(Collection<String> only) {
+    return (Set<String>) only;
   }
 
   private long drugCount(String category, Collection<String> only) {

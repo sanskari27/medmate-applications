@@ -3,6 +3,8 @@ package in.medmate.pharmacy.application.stock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -155,6 +157,14 @@ class StockServiceTest {
               Collection<UUID> ids = invocation.getArgument(1);
               return purchaseRows.stream().filter(row -> ids.contains(row.getId())).toList();
             });
+    when(purchases.papers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any(), anyInt(), anyLong()))
+        .thenAnswer(invocation -> purchasePapers(invocation, true));
+    when(purchases.countPapers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any()))
+        .thenAnswer(invocation -> (long) purchasePapers(invocation, false).size());
     when(purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNo(
             any(), anyString(), anyString()))
         .thenAnswer(
@@ -212,6 +222,12 @@ class StockServiceTest {
             invocation -> {
               Collection<UUID> ids = invocation.getArgument(0);
               return returnRows.stream().filter(row -> ids.contains(row.getPurchaseId())).toList();
+            });
+    when(returns.findByPharmacyIdAndIdIn(any(), any()))
+        .thenAnswer(
+            invocation -> {
+              Collection<UUID> ids = invocation.getArgument(1);
+              return returnRows.stream().filter(row -> ids.contains(row.getId())).toList();
             });
     when(returns.codeNumbers(pharmacyId))
         .thenAnswer(
@@ -459,6 +475,16 @@ class StockServiceTest {
             Instant.parse("2020-01-02T00:00:00Z"),
             "Damaged"));
     var page = service.listPurchases(null, null, null, null, null, null, null);
+    when(purchases.papers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any(), anyInt(), anyLong()))
+        .thenReturn(null);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null).purchases())
+        .isEmpty();
+    when(purchases.papers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any(), anyInt(), anyLong()))
+        .thenAnswer(invocation -> purchasePapers(invocation, true));
     assertThat(page.total()).isEqualTo(4);
     assertThat(page.stats().returnCount()).isZero();
     assertThat(page.stats().purchasesThisMonth()).isEqualTo("21.00");
@@ -788,6 +814,37 @@ class StockServiceTest {
     assertThat(service.listPurchases(null, null, "zzzz", null, null, "NO-PRODUCT", null).total())
         .isZero();
     assertThat(service.listPurchases(null, null, null, null, null, " ", " ").total()).isEqualTo(1);
+    assertThat(service.listPurchases(null, null, "  ", null, null, null, null).total())
+        .isPositive();
+    when(purchases.countPapers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any()))
+        .thenReturn(0L);
+    assertThat(service.exportPurchases(null, null, null, null, null)).contains("type");
+    when(purchases.countPapers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any()))
+        .thenReturn(Long.MAX_VALUE);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null).total())
+        .isEqualTo(Integer.MAX_VALUE);
+    assertThat(service.exportPurchases(null, null, null, null, null)).contains("type");
+    when(purchases.countPapers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any()))
+        .thenAnswer(invocation -> (long) purchasePapers(invocation, false).size());
+    when(purchases.papers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any(), anyInt(), anyLong()))
+        .thenReturn(
+            List.of(
+                new Object[] {"purchase", UUID.randomUUID().toString()},
+                new Object[] {"return", UUID.randomUUID()}));
+    assertThat(service.listPurchases(null, null, null, null, null, null, null).purchases())
+        .isEmpty();
+    when(purchases.papers(
+            any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
+            any(), anyInt(), anyLong()))
+        .thenAnswer(invocation -> purchasePapers(invocation, true));
     assertThatThrownBy(() -> service.createRack(null)).hasMessage("Rack code is required");
     assertThatThrownBy(() -> service.createRack(JSON.readTree("[]")))
         .hasMessage("Rack code is required");
@@ -969,6 +1026,94 @@ class StockServiceTest {
         List.of(),
         List.of(),
         List.of());
+  }
+
+  private List<Object[]> purchasePapers(
+      org.mockito.invocation.InvocationOnMock invocation, boolean page) {
+    int fromOpen = invocation.getArgument(1);
+    LocalDate from = invocation.getArgument(2);
+    int toOpen = invocation.getArgument(3);
+    LocalDate to = invocation.getArgument(4);
+    int distributorOpen = invocation.getArgument(5);
+    String distributor = invocation.getArgument(6);
+    int productOpen = invocation.getArgument(7);
+    Collection<UUID> purchaseIds = invocation.getArgument(8);
+    int textOpen = invocation.getArgument(9);
+    String needle = invocation.getArgument(10);
+    String folded = needle == null ? "" : needle.replace("%", "");
+    List<Object[]> rows = new ArrayList<>();
+    for (Purchase purchase : purchaseRows) {
+      if (fromOpen == 0 && from != null && purchase.getInvoiceDate().isBefore(from)) {
+        continue;
+      }
+      if (toOpen == 0 && to != null && purchase.getInvoiceDate().isAfter(to)) {
+        continue;
+      }
+      if (distributorOpen == 0
+          && distributor != null
+          && !distributor.equals(purchase.getDistributorCode())) {
+        continue;
+      }
+      if (productOpen == 0 && purchaseIds != null && !purchaseIds.contains(purchase.getId())) {
+        continue;
+      }
+      if (textOpen == 0
+          && !purchaseText(
+              purchase.getCode(), purchase.getInvoiceNo(), purchase.getDistributorCode(), folded)) {
+        continue;
+      }
+      rows.add(
+          new Object[] {
+            "purchase", purchase.getId(), purchase.getRecordedAt(), purchase.getCode()
+          });
+    }
+    for (PurchaseReturn row : returnRows) {
+      LocalDate recorded = row.getRecordedAt().atZone(ZoneId.of("Asia/Kolkata")).toLocalDate();
+      if (fromOpen == 0 && from != null && recorded.isBefore(from)) {
+        continue;
+      }
+      if (toOpen == 0 && to != null && recorded.isAfter(to)) {
+        continue;
+      }
+      if (distributorOpen == 0
+          && distributor != null
+          && !distributor.equals(row.getDistributorCode())) {
+        continue;
+      }
+      if (productOpen == 0 && purchaseIds != null && !purchaseIds.contains(row.getPurchaseId())) {
+        continue;
+      }
+      if (textOpen == 0
+          && !purchaseText(row.getCode(), row.getInvoiceNo(), row.getDistributorCode(), folded)) {
+        continue;
+      }
+      rows.add(new Object[] {"return", row.getId(), row.getRecordedAt(), row.getCode()});
+    }
+    rows.sort(
+        Comparator.comparing((Object[] row) -> (Instant) row[2])
+            .reversed()
+            .thenComparing(row -> String.valueOf(row[3]), Comparator.reverseOrder()));
+    if (!page) {
+      return rows;
+    }
+    int limit = invocation.getArgument(11);
+    long offset = invocation.getArgument(12);
+    int start = (int) Math.min(offset, rows.size());
+    int end = Math.min(start + limit, rows.size());
+    return rows.subList(start, end);
+  }
+
+  private boolean purchaseText(String code, String invoice, String distributorCode, String folded) {
+    if (folded.isBlank()) {
+      return true;
+    }
+    String name = "";
+    for (Distributor distributor : distributorRows) {
+      if (distributor.getCode().equals(distributorCode)) {
+        name = distributor.getName();
+      }
+    }
+    return StockRules.textHit(folded, code, invoice, name);
   }
 
   private static FmcgPublic fmcg(String id) {

@@ -80,18 +80,33 @@ public class CatalogListService {
     if (!listing.drugs()) {
       return new DrugPage(java.util.List.of(), listing.page(), listing.size(), 0, 0);
     }
+    var pageable =
+        listing.hasText()
+            ? PageRequest.of(listing.page() - 1, listing.size())
+            : PageRequest.of(listing.page() - 1, listing.size(), DRUG_SORT);
     var page =
-        drugs.list(
-            listing.hasText(),
-            listing.exact(),
-            listing.contains(),
-            listing.prefix(),
-            listing.displayToken(),
-            listing.prescriptionToken(),
-            listing.formLike(),
-            listing.medicineTypeLike(),
-            listing.marketerLike(),
-            PageRequest.of(listing.page() - 1, listing.size(), DRUG_SORT));
+        listing.hasText()
+            ? drugs.listSearch(
+                listing.exact(),
+                listing.contains(),
+                listing.prefix(),
+                listing.displayToken(),
+                listing.prescriptionToken(),
+                listing.formLike(),
+                listing.medicineTypeLike(),
+                listing.marketerLike(),
+                pageable)
+            : drugs.list(
+                false,
+                listing.exact(),
+                listing.contains(),
+                listing.prefix(),
+                listing.displayToken(),
+                listing.prescriptionToken(),
+                listing.formLike(),
+                listing.medicineTypeLike(),
+                listing.marketerLike(),
+                pageable);
     return new DrugPage(
         page.getContent().stream().map(CatalogViews::drugSummary).toList(),
         listing.page(),
@@ -104,17 +119,31 @@ public class CatalogListService {
     if (!listing.fmcg()) {
       return new FmcgPage(java.util.List.of(), listing.page(), listing.size(), 0, 0);
     }
+    var pageable =
+        listing.hasText()
+            ? PageRequest.of(listing.page() - 1, listing.size())
+            : PageRequest.of(listing.page() - 1, listing.size(), FMCG_SORT);
     var page =
-        fmcg.list(
-            listing.hasText(),
-            listing.exact(),
-            listing.contains(),
-            listing.prefix(),
-            listing.displayToken(),
-            listing.formLike(),
-            listing.fmcgTypeLike(),
-            listing.marketerLike(),
-            PageRequest.of(listing.page() - 1, listing.size(), FMCG_SORT));
+        listing.hasText()
+            ? fmcg.listSearch(
+                listing.exact(),
+                listing.contains(),
+                listing.prefix(),
+                listing.displayToken(),
+                listing.formLike(),
+                listing.fmcgTypeLike(),
+                listing.marketerLike(),
+                pageable)
+            : fmcg.list(
+                false,
+                listing.exact(),
+                listing.contains(),
+                listing.prefix(),
+                listing.displayToken(),
+                listing.formLike(),
+                listing.fmcgTypeLike(),
+                listing.marketerLike(),
+                pageable);
     return new FmcgPage(
         page.getContent().stream().map(CatalogViews::fmcgSummary).toList(),
         listing.page(),
@@ -127,9 +156,24 @@ public class CatalogListService {
     if ("missing".equals(listing.displayToken())) {
       return total;
     }
+    var pageable = listing.hasText() ? PageRequest.of(0, 1) : PageRequest.of(0, 1, DRUG_SORT);
+    if (listing.hasText()) {
+      return drugs
+          .listSearch(
+              listing.exact(),
+              listing.contains(),
+              listing.prefix(),
+              "missing",
+              listing.prescriptionToken(),
+              listing.formLike(),
+              listing.medicineTypeLike(),
+              listing.marketerLike(),
+              pageable)
+          .getTotalElements();
+    }
     return drugs
         .list(
-            listing.hasText(),
+            false,
             listing.exact(),
             listing.contains(),
             listing.prefix(),
@@ -138,7 +182,7 @@ public class CatalogListService {
             listing.formLike(),
             listing.medicineTypeLike(),
             listing.marketerLike(),
-            PageRequest.of(0, 1, DRUG_SORT))
+            pageable)
         .getTotalElements();
   }
 
@@ -146,8 +190,21 @@ public class CatalogListService {
     if ("missing".equals(listing.displayToken())) {
       return total;
     }
+    var pageable = listing.hasText() ? PageRequest.of(0, 1) : PageRequest.of(0, 1, FMCG_SORT);
+    if (listing.hasText()) {
+      return fmcg.listSearch(
+              listing.exact(),
+              listing.contains(),
+              listing.prefix(),
+              "missing",
+              listing.formLike(),
+              listing.fmcgTypeLike(),
+              listing.marketerLike(),
+              pageable)
+          .getTotalElements();
+    }
     return fmcg.list(
-            listing.hasText(),
+            false,
             listing.exact(),
             listing.contains(),
             listing.prefix(),
@@ -155,7 +212,7 @@ public class CatalogListService {
             listing.formLike(),
             listing.fmcgTypeLike(),
             listing.marketerLike(),
-            PageRequest.of(0, 1, FMCG_SORT))
+            pageable)
         .getTotalElements();
   }
 }

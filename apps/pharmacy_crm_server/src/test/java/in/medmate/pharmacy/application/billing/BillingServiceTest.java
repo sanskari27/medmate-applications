@@ -122,7 +122,7 @@ class BillingServiceTest {
     when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
         .thenReturn(List.of());
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
@@ -233,7 +233,7 @@ class BillingServiceTest {
         .isEqualTo("0.00");
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
         .thenReturn(List.<Object[]>of(new Object[] {"sale", bill.getId()}));
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
@@ -950,7 +950,7 @@ class BillingServiceTest {
             pharmacyId, current.getId(), "RET-010", new BigDecimal("1.00"), accountId, nextYear);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
         .thenReturn(
             List.of(
                 new Object[] {"return", later.getId()},
@@ -1016,6 +1016,9 @@ class BillingServiceTest {
             eq(""),
             eq(1),
             eq(""),
+            eq(1),
+            eq(Instant.EPOCH),
+            eq(""),
             eq(50),
             eq(50L));
     service.list(null, null, null, null, null, "hospital", "cash", "unpaid");
@@ -1035,6 +1038,9 @@ class BillingServiceTest {
             eq("cash"),
             eq(0),
             eq("unpaid"),
+            eq(1),
+            eq(Instant.EPOCH),
+            eq(""),
             eq(25),
             eq(0L));
     ArgumentCaptor<Instant> monthFrom = ArgumentCaptor.forClass(Instant.class);
@@ -1069,7 +1075,7 @@ class BillingServiceTest {
     owner();
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
         .thenReturn(null);
     assertThat(service.list(null, null, null, null, null, null, null, null).bills()).isEmpty();
     UUID missingSale = UUID.randomUUID();
@@ -1079,7 +1085,7 @@ class BillingServiceTest {
             pharmacyId, UUID.randomUUID(), "RET-009", new BigDecimal("1.00"), accountId, NOW);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
         .thenReturn(
             List.of(
                 new Object[] {"sale", missingSale.toString()},
@@ -1097,6 +1103,53 @@ class BillingServiceTest {
     assertThat(list.total()).isEqualTo(Integer.MAX_VALUE);
     assertThat(service.export(null, null, null, null, null, null))
         .startsWith("channel,number,customer,phone,tender,soldAt,items,payable\n");
+    assertThat(
+            service
+                .list(
+                    null, null, null, null, null, null, null, null, "2026-12-13T04:30:00Z|INV-0001")
+                .bills())
+        .isEmpty();
+    assertThatThrownBy(() -> service.list(null, null, null, null, null, null, null, null, "bad"))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(
+            () ->
+                service.list(
+                    null, null, null, null, null, null, null, null, "not-an-instant|INV-0001"))
+        .isInstanceOf(ApiException.class);
+    assertThat(service.list(null, null, null, null, null, null, null, null, "  ").bills())
+        .isEmpty();
+    assertThatThrownBy(
+            () -> service.list(null, null, null, null, null, null, null, null, "|INV-0001"))
+        .isInstanceOf(ApiException.class);
+    assertThatThrownBy(
+            () ->
+                service.list(
+                    null, null, null, null, null, null, null, null, "2026-12-13T04:30:00Z|"))
+        .isInstanceOf(ApiException.class);
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
+        .thenReturn(
+            List.<Object[]>of(
+                new Object[] {
+                  "sale", UUID.randomUUID(), Instant.parse("2026-12-13T04:30:00Z"), "INV-0001"
+                }));
+    assertThat(service.list(null, null, null, null, null, null, null, null).nextCursor())
+        .isEqualTo("2026-12-13T04:30:00Z|INV-0001");
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
+        .thenReturn(List.<Object[]>of(new Object[] {"sale", UUID.randomUUID(), null, "INV-0001"}));
+    assertThat(service.list(null, null, null, null, null, null, null, null).nextCursor()).isNull();
+    when(bills.papers(
+            any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), any(), anyInt(), anyLong()))
+        .thenReturn(
+            List.<Object[]>of(
+                new Object[] {
+                  "sale", UUID.randomUUID(), Instant.parse("2026-12-13T04:30:00Z"), null
+                }));
+    assertThat(service.list(null, null, null, null, null, null, null, null).nextCursor()).isNull();
   }
 
   @Test

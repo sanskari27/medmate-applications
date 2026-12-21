@@ -677,11 +677,7 @@ public class PatientService {
 
   private Detail detail(UUID pharmacyId, Patient patient) {
     Instant now = clock.instant();
-    List<PatientRules.Fact> facts = new ArrayList<>();
-    for (Patient stored : patients.findByPharmacyIdOrderByPhoneAsc(pharmacyId)) {
-      facts.add(fact(stored));
-    }
-    Derived row = PatientRules.derive(fact(patient), PatientRules.maxSpent(facts), now);
+    Derived row = PatientRules.derive(fact(patient), patients.maxSpent(pharmacyId), now);
     List<PurchaseView> purchases = new ArrayList<>();
     for (PatientRules.SaleHit sale :
         PatientRules.purchases(
