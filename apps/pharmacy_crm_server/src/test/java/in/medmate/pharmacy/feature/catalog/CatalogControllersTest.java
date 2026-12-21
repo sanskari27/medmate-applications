@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.CatalogList;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.Categories;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.CategoryResult;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPage;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPage;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProduct;
@@ -51,7 +52,14 @@ class CatalogControllersTest {
     CatalogSearchController searchController = new CatalogSearchController(search);
     SearchResult result = new SearchResult(List.of(), List.of());
     when(search.search("crocin", "2")).thenReturn(result);
-    assertThat(searchController.search("crocin", "2").getBody().data()).isSameAs(result);
+    assertThat(searchController.search("crocin", "2", null, null, null).getBody().data())
+        .isSameAs(result);
+    assertThat(searchController.search("crocin", "2", "  ", null, null).getBody().data())
+        .isSameAs(result);
+    CategoryResult category = new CategoryResult(List.of(), List.of(), 1, 5, 0);
+    when(search.browse("Pain", "1", "5")).thenReturn(category);
+    assertThat(searchController.search(null, null, "Pain", "1", "5").getBody().data())
+        .isSameAs(category);
 
     CatalogProductController productController = new CatalogProductController(products);
     PublicProducts page = new PublicProducts(List.of(), List.of(), List.of("missing"));

@@ -48,6 +48,7 @@ class CartControllerTest {
     when(carts.deleteCoupon()).thenReturn(cart);
     when(carts.savePayment(body)).thenReturn(cart);
     when(carts.saveDelivery(body)).thenReturn(cart);
+    when(carts.savePrescription(body)).thenReturn(cart);
 
     assertThat(controller.get().getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.get().getBody().data()).isSameAs(cart);
@@ -58,5 +59,6 @@ class CartControllerTest {
     assertThat(controller.deleteCoupon().getBody().data()).isSameAs(cart);
     assertThat(controller.savePayment(body).getBody().data()).isSameAs(cart);
     assertThat(controller.saveDelivery(body).getBody().data()).isSameAs(cart);
+    assertThat(controller.savePrescription(body).getBody().data()).isSameAs(cart);
   }
 }

@@ -33,6 +33,7 @@ public final class CartRules {
   public static final String DELIVERY = "Delivery type is not recognised";
   public static final String NOTICE = "Select a delivery address";
   public static final String CURRENCY = "INR";
+  public static final String UPLOAD = "Prescription is required";
 
   private static final Pattern CODE = Pattern.compile("[A-Z0-9-]{4,20}");
   private static final BigDecimal ZERO = new BigDecimal("0.00");
@@ -55,6 +56,17 @@ public final class CartRules {
 
   public static Item line(Map<String, Object> fields) {
     return new Item(productId(fields.get("productId")), qty(fields.get("qty")));
+  }
+
+  public static UUID upload(Object value) {
+    if (!(value instanceof String raw)) {
+      throw new Invalid(UPLOAD);
+    }
+    try {
+      return UUID.fromString(raw.trim());
+    } catch (IllegalArgumentException exception) {
+      throw new Invalid(UPLOAD);
+    }
   }
 
   public static String productKey(String raw) {

@@ -56,6 +56,16 @@ class ShopRulesTest {
     assertThat(ShopRules.label(null, null, "Shelf")).isEqualTo("Shelf");
   }
 
+  @Test
+  void shelfPutsPicturedProductsFirstThenName() {
+    assertThat(ShopRules.shelf(true, "Zinc", "Z1", false, "Alpha", "A1")).isNegative();
+    assertThat(ShopRules.shelf(false, "Alpha", "A1", true, "Zinc", "Z1")).isPositive();
+    assertThat(ShopRules.shelf(true, "Alpha", "A1", true, "beta", "B1")).isNegative();
+    assertThat(ShopRules.shelf(false, "Beta", "B1", false, "Alpha", "A1")).isPositive();
+    assertThat(ShopRules.shelf(true, "Alpha", "A2", true, "Alpha", "A1")).isPositive();
+    assertThat(ShopRules.shelf(true, "Alpha", "A1", true, "Alpha", "A1")).isZero();
+  }
+
   private static Place place(UUID id, boolean online, double latitude, double longitude) {
     return new Place(id, "Sample", "12 Sample Street", "Bengaluru", latitude, longitude, online);
   }

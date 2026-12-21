@@ -212,6 +212,42 @@ class CatalogServicesTest {
   }
 
   @Test
+  void browsePagesACategoryAndFallsBackToText() {
+    Drug drug =
+        Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
+    when(drugs.countByCategory("Pain")).thenReturn(1L);
+    when(fmcg.countByCategory("Pain")).thenReturn(1L);
+    when(drugs.byCategory(anyString(), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(drug)));
+    when(fmcg.byCategory(anyString(), any(Pageable.class)))
+        .thenReturn(
+            new PageImpl<>(
+                List.of(
+                    Fmcg.create(
+                        CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW))));
+    var first = search.browse("Pain", "1", "1");
+    assertThat(first.drug()).hasSize(1);
+    assertThat(first.fmcg()).isEmpty();
+    assertThat(first.total()).isEqualTo(2);
+    var mixed = search.browse("Pain", "1", "2");
+    assertThat(mixed.drug()).hasSize(1);
+    assertThat(mixed.fmcg()).hasSize(1);
+    var second = search.browse("Pain", "2", "1");
+    assertThat(second.drug()).isEmpty();
+    assertThat(second.fmcg()).hasSize(1);
+    when(fmcg.countByCategory("Pain")).thenReturn(0L);
+    assertThat(search.browse("Pain", "1", "5").fmcg()).isEmpty();
+    assertThat(search.browse("Pain", "3", "1").drug()).isEmpty();
+
+    when(drugs.countByCategory("Fever")).thenReturn(0L);
+    when(fmcg.countByCategory("Fever")).thenReturn(0L);
+    assertThat(search.browse("Fever", "1", "5").total()).isZero();
+    assertThatThrownBy(() -> search.browse("a", "1", "5")).isInstanceOf(ApiException.class);
+    when(drugs.countByCategory("Pain")).thenThrow(new DataRetrievalFailureException("down"));
+    assertThatThrownBy(() -> search.browse("Pain", null, null)).isInstanceOf(ApiException.class);
+  }
+
+  @Test
   void staffListSkipsASideAndFailsInsteadOfAShortPage() {
     assertThatThrownBy(
             () -> lists.list(customer, null, null, null, null, null, null, null, null, null, null))

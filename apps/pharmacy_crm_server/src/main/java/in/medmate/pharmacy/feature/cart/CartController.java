@@ -64,4 +64,10 @@ public class CartController {
       @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.ok(ApiResponse.ok(carts.saveDelivery(body)));
   }
+
+  @PutMapping("/api/v1/customer/cart/prescription")
+  public ResponseEntity<ApiResponse<Cart>> savePrescription(
+      @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(carts.savePrescription(body)));
+  }
 }

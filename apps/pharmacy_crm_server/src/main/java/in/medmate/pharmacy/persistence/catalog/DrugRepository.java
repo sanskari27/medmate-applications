@@ -53,6 +53,17 @@ public interface DrugRepository extends JpaRepository<Drug, String> {
 
   @Query(
       value =
+          "select distinct d from Drug d join d.categories category where lower(category) = lower(:category)",
+      countQuery =
+          "select count(distinct d) from Drug d join d.categories category where lower(category) = lower(:category)")
+  Page<Drug> byCategory(@Param("category") String category, Pageable pageable);
+
+  @Query(
+      "select count(distinct d) from Drug d join d.categories category where lower(category) = lower(:category)")
+  long countByCategory(@Param("category") String category);
+
+  @Query(
+      value =
           """
           select min(segment)
           from (
