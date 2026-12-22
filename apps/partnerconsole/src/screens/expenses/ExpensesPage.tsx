@@ -6,6 +6,7 @@ import { IconPlus } from "@/components/atoms/Icon";
 import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { TonePill, NameCell, hashTone } from "@/components/molecules/TonePill/TonePill";
 import { PageBar } from "@/components/molecules/PageBar";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
@@ -169,7 +170,7 @@ export function ExpensesPage() {
           (summary?.count ?? 0) > 0 ? (
             <tr>
               <td
-                colSpan={5}
+                colSpan={6}
                 className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold"
               >
                 Total · {summary?.count} expenses
@@ -196,24 +197,47 @@ export function ExpensesPage() {
           {
             key: "party",
             header: "Party Name",
-            render: (row) => displayPartyName(row.party),
+            render: (row) => (
+              <NameCell
+                title={displayPartyName(row.party)}
+                subtitle={
+                  row.note ? (
+                    <span className="block max-w-[18rem] truncate" title={row.note}>
+                      {row.note}
+                    </span>
+                  ) : undefined
+                }
+              />
+            ),
           },
           {
             key: "category",
             header: "Category",
-            render: (row) => (
-              <Text
-                as="span"
-                className="inline-flex rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
-              >
-                {row.category}
-              </Text>
-            ),
+            render: (row) => <TonePill tone={hashTone(row.category)}>{row.category}</TonePill>,
           },
           {
             key: "payment",
             header: "Payment",
-            render: (row) => payLabel(row.paymentMode),
+            render: (row) => (
+              <TonePill
+                tone={
+                  row.paymentMode === "cash"
+                    ? "gray"
+                    : row.paymentMode === "upi" || row.paymentMode === "card"
+                      ? "blue"
+                      : "teal"
+                }
+              >
+                {payLabel(row.paymentMode)}
+              </TonePill>
+            ),
+          },
+          {
+            key: "gst",
+            header: "GST",
+            align: "right",
+            cellClassName: "whitespace-nowrap tabular-nums",
+            render: (row) => `${row.gst}%`,
           },
           {
             key: "amount",

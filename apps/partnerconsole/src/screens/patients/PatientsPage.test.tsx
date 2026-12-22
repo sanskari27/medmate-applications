@@ -54,11 +54,25 @@ const list = {
       spent: "24.00",
       units: 1,
       lastAt: "2026-11-13T09:00:00Z",
+      rx: true,
+      points: 0,
+      tier: "New",
+      segments: ["credit", "new", "regular", "chronic", "high-value", "lapsed", "vip"],
+      creditOutstanding: "24.00",
+      daysSince: 12,
+    },
+    {
+      phone: "9886099999",
+      name: "Bea",
+      orders: 2,
+      spent: "10.00",
+      units: 2,
+      lastAt: "2026-11-13T09:00:00Z",
       rx: false,
       points: 0,
       tier: "New",
-      segments: ["credit", "new"],
-      creditOutstanding: "24.00",
+      segments: ["regular"],
+      creditOutstanding: "0.00",
       daysSince: 0,
     },
   ],
@@ -208,6 +222,9 @@ describe("PatientsPage", () => {
   it("opens credit and sends history to sales", async () => {
     renderPage(["patients:read", "patients:update"]);
     expect(await screen.findByText("Ada")).toBeTruthy();
+    expect(screen.getByText("12d ago")).toBeTruthy();
+    expect(screen.getByText("Rx")).toBeTruthy();
+    expect(screen.getByText("Chronic care")).toBeTruthy();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:patients");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);

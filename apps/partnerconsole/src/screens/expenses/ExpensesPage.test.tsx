@@ -222,6 +222,34 @@ describe("ExpensesPage", () => {
     expect((await screen.findAllByText("Nope")).length).toBeGreaterThan(0);
   });
 
+  it("shows gst, notes, and payment pills on the register", async () => {
+    renderPage(["expenses:read"], {
+      ...listed,
+      expenses: [
+        listed.expenses[0]!,
+        {
+          ...listed.expenses[0]!,
+          number: "EXP-1002",
+          paymentMode: "upi",
+          gst: 0,
+          note: "Monthly rent for the shop floor",
+        },
+        { ...listed.expenses[0]!, number: "EXP-1003", paymentMode: "card" },
+        { ...listed.expenses[0]!, number: "EXP-1004", paymentMode: "cod" },
+      ],
+      summary: { count: 4, total: "472.00", gst: "18.00" },
+      total: 4,
+    });
+    expect(await screen.findByText("EXP-1002")).toBeTruthy();
+    expect(screen.getByText("Monthly rent for the shop floor")).toBeTruthy();
+    expect(screen.getAllByText("18%").length).toBeGreaterThan(0);
+    expect(screen.getByText("0%")).toBeTruthy();
+    expect(screen.getByText("UPI")).toBeTruthy();
+    expect(screen.getByText("Card")).toBeTruthy();
+    expect(screen.getByText("Cash on Delivery")).toBeTruthy();
+    expect(screen.getByText("Total · 4 expenses")).toBeTruthy();
+  });
+
   it("shows a list error and a total that is still being counted", async () => {
     writeSession({
       ...session,

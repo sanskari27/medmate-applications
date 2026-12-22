@@ -4,6 +4,7 @@ import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 import { IconEdit, IconMail, IconPhone, IconTruck } from "@/components/atoms/Icon";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { TonePill, hashTone } from "@/components/molecules/TonePill/TonePill";
 import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
@@ -262,7 +263,14 @@ export function DistributorsPage() {
           {
             key: "terms",
             header: "Payment terms",
-            render: (distributor) => distributor.paymentTerms || "—",
+            render: (distributor) =>
+              distributor.paymentTerms ? (
+                <TonePill tone={hashTone(distributor.paymentTerms)}>
+                  {distributor.paymentTerms}
+                </TonePill>
+              ) : (
+                "—"
+              ),
           },
           {
             key: "outstanding",
@@ -270,19 +278,25 @@ export function DistributorsPage() {
             align: "right",
             cellClassName: (distributor) =>
               `font-bold whitespace-nowrap tabular-nums ${outstandingTone(distributor.outstandingRupees)}`,
-            render: (distributor) => inr(distributor.outstandingRupees),
+            render: (distributor) =>
+              distributor.outstandingRupees === 0 ? (
+                inr(distributor.outstandingRupees)
+              ) : (
+                <TonePill tone={distributor.outstandingRupees > 0 ? "rose" : "green"}>
+                  {inr(distributor.outstandingRupees)}
+                </TonePill>
+              ),
           },
           {
             key: "status",
             header: "Status",
             render: (distributor) => (
-              <Text
-                as="span"
-                className={`inline-flex items-center gap-1.5 rounded-full px-[9px] py-[3px] text-xs font-bold ${distributor.active ? "bg-wash text-mid" : "bg-gray-pill text-muted"}`}
-              >
-                <Box className="inline-block h-1.5 w-1.5 rounded-full bg-current" />
-                {distributor.active ? "Active" : "Inactive"}
-              </Text>
+              <Stack direction="row" wrap className="gap-1.5">
+                <TonePill tone={distributor.active ? "green" : "gray"} dot>
+                  {distributor.active ? "Active" : "Inactive"}
+                </TonePill>
+                {distributor.showInPurchases === false ? <TonePill>Hidden</TonePill> : null}
+              </Stack>
             ),
           },
           {

@@ -1,7 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import {
+  expiryLabel,
+  expiryTone,
+  isLow,
+  isOut,
+  nearestExpiry,
+  type InventoryProduct,
+} from "@/libs/utils/inventoryUtils/model";
 import { Box, Button, Input, Label, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/atoms/Icon";
+import { TonePill, NameCell, expiryPillTone } from "@/components/molecules/TonePill/TonePill";
 import {
   composeRack,
   hasLocation,
@@ -146,17 +154,19 @@ export function AssignLocations({
                     onChange={toggleAll}
                   />
                 </th>
-                {["Medicine", "Stock", "Current location", "Set location"].map((heading) => (
-                  <th key={heading} className={head}>
-                    {heading}
-                  </th>
-                ))}
+                {["Medicine", "Stock", "Expiry", "Current location", "Set location"].map(
+                  (heading) => (
+                    <th key={heading} className={head}>
+                      {heading}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
               {list.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-9 text-center text-13 text-muted">
+                  <td colSpan={6} className="px-5 py-9 text-center text-13 text-muted">
                     {onlyUnset
                       ? "Every medicine has a location. Nice and tidy!"
                       : "No medicines match."}
@@ -219,6 +229,7 @@ function AssignRow({
     setValue(product.rack ?? "");
   }, [product.rack]);
   const dirty = value.trim().toUpperCase() !== (product.rack ?? "").trim().toUpperCase();
+  const expiry = nearestExpiry(product);
   return (
     <tr>
       <td className={cell}>
@@ -231,22 +242,36 @@ function AssignRow({
         />
       </td>
       <td className={cell}>
-        <Text className="text-13 font-bold text-ink">{product.name}</Text>
-        <Text className="text-xs text-muted">{product.composition || "—"}</Text>
+        <NameCell
+          title={product.name}
+          subtitle={
+            product.marketer ||
+            [product.form, product.pack].filter(Boolean).join(" · ") ||
+            product.composition ||
+            "—"
+          }
+        />
       </td>
       <td className={cell}>
-        <Text
-          className={
-            units(product) === 0
-              ? "rounded-full bg-rose-bg px-[9px] py-[3px] text-xs font-bold text-rose"
-              : "rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
-          }
+        <TonePill
+          tone={units(product) === 0 || isOut(product) ? "rose" : isLow(product) ? "amber" : "gray"}
         >
           {units(product)}
-        </Text>
+        </TonePill>
       </td>
       <td className={cell}>
-        {locationCodes(product).length ? locationCodes(product).join(" · ") : "—"}
+        {expiry ? (
+          <TonePill tone={expiryPillTone(expiryTone(expiry))}>{expiryLabel(expiry)}</TonePill>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td className={cell}>
+        {locationCodes(product).length ? (
+          <TonePill tone="teal">{locationCodes(product).join(" · ")}</TonePill>
+        ) : (
+          "—"
+        )}
       </td>
       <td className={cell}>
         {canUpdate ? (

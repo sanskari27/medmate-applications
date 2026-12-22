@@ -124,6 +124,22 @@ describe("ReportPage", () => {
     expect(await screen.findByText("No data for this period.")).toBeTruthy();
   });
 
+  it("marks negative money cells", async () => {
+    renderAt("/reports/gstr1", ["reports:read"], {
+      ...gstr,
+      rows: [
+        ["credit", 1, "-12.00"],
+        ["adjust", 1, "(8.00)"],
+      ],
+      totals: ["TOTAL", 2, "-20.00"],
+    });
+    expect(await screen.findByText("-₹12.00")).toBeTruthy();
+    expect(screen.getByText("-₹12.00").closest("td")?.className).toContain("text-rose");
+    expect(screen.getByText("adjust").closest("tr")?.textContent).toContain("₹0.00");
+    expect(screen.getByText("₹0.00").closest("td")?.className).toContain("text-rose");
+    expect(screen.getByText("-₹20.00").closest("td")?.className).toContain("text-rose");
+  });
+
   it("says an unknown report is not available", () => {
     renderAt("/reports/balance-sheet", ["reports:read"], gstr);
     expect(screen.getByText("This report is not available.")).toBeTruthy();

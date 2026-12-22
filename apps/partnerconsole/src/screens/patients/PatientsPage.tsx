@@ -10,6 +10,12 @@ import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/Fil
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 
 import { Button, DataTable, LoadingState, Stack, Text } from "@medmate/ui";
+import {
+  hashTone,
+  NameCell,
+  TonePill,
+  type PillTone,
+} from "@/components/molecules/TonePill/TonePill";
 
 import { IconCredit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
 
@@ -35,6 +41,16 @@ import { rupee, segmentLabel, visitDate } from "@/screens/patients/model/patient
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
+
+function segmentTone(segment: string): PillTone {
+  if (segment === "high-value") return "green";
+  if (segment === "lapsed") return "amber";
+  if (segment === "new") return "blue";
+  if (segment === "credit") return "rose";
+  if (segment === "regular") return "gray";
+  if (segment === "chronic") return "teal";
+  return hashTone(segment);
+}
 
 export function PatientsPage() {
   const { session } = useAuthState();
@@ -193,12 +209,17 @@ export function PatientsPage() {
               {
                 key: "patient",
                 header: "Customer",
-                render: (row) => row.name,
-              },
-              {
-                key: "phone",
-                header: "Phone",
-                render: (row) => displayPhone(row.phone),
+                render: (row) => (
+                  <NameCell
+                    title={
+                      <Stack direction="row" align="center" className="gap-1.5">
+                        {row.name}
+                        {row.rx ? <TonePill tone="rose">Rx</TonePill> : null}
+                      </Stack>
+                    }
+                    subtitle={displayPhone(row.phone)}
+                  />
+                ),
               },
               {
                 key: "orders",
@@ -215,19 +236,37 @@ export function PatientsPage() {
               {
                 key: "last",
                 header: "Last visit",
-                render: (row) => visitDate(row.lastAt),
+                render: (row) => (
+                  <NameCell
+                    title={visitDate(row.lastAt)}
+                    subtitle={row.daysSince > 0 ? `${row.daysSince}d ago` : undefined}
+                  />
+                ),
               },
               {
                 key: "segment",
                 header: "Segment",
-                render: (row) => row.segments.map(segmentLabel).join(", "),
+                render: (row) => (
+                  <Stack direction="row" wrap className="gap-1.5">
+                    {row.segments.map((segment) => (
+                      <TonePill key={segment} tone={segmentTone(segment)}>
+                        {segmentLabel(segment)}
+                      </TonePill>
+                    ))}
+                  </Stack>
+                ),
               },
               {
                 key: "credit",
                 header: "Credit due",
                 align: "right",
                 cellClassName: "whitespace-nowrap tabular-nums",
-                render: (row) => rupee(row.creditOutstanding),
+                render: (row) =>
+                  Number(row.creditOutstanding) > 0 ? (
+                    <TonePill tone="rose">{rupee(row.creditOutstanding)}</TonePill>
+                  ) : (
+                    <Text className="text-muted">{rupee(row.creditOutstanding)}</Text>
+                  ),
               },
               {
                 key: "actions",

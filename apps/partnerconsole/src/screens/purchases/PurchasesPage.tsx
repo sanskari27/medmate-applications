@@ -9,6 +9,7 @@ import {
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
+import { TonePill } from "@/components/molecules/TonePill/TonePill";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { countLabel } from "@/libs/utils/countLabel";
 import { displayDate, kolkataDay } from "@/libs/utils/dateUtils";
@@ -291,7 +292,16 @@ export function PurchasesPage() {
           {
             key: "type",
             header: "Type",
-            render: (row) => typeLabel(row.type),
+            render: (row) => (
+              <>
+                <TonePill tone={row.type === "return" ? "rose" : "green"}>
+                  {typeLabel(row.type)}
+                </TonePill>
+                {row.type === "return" && row.reason ? (
+                  <Text className="mt-0.5 text-xs text-muted">{row.reason}</Text>
+                ) : null}
+              </>
+            ),
           },
           {
             key: "id",
@@ -321,14 +331,25 @@ export function PurchasesPage() {
           {
             key: "date",
             header: "Date",
-            render: (row) => displayDate(row.invoiceDate),
+            render: (row) => {
+              const invoice = displayDate(row.invoiceDate);
+              const recorded = row.recordedAt ? displayDate(row.recordedAt) : "";
+              return (
+                <>
+                  {invoice}
+                  {recorded && recorded !== invoice ? (
+                    <Text className="text-xs text-muted">{recorded}</Text>
+                  ) : null}
+                </>
+              );
+            },
           },
           {
             key: "items",
             header: "Items",
             align: "right",
             cellClassName: "tabular-nums",
-            render: (row) => row.lines.length,
+            render: (row) => (typeof row.units === "number" ? row.units : row.lines.length),
           },
           {
             key: "taxable",

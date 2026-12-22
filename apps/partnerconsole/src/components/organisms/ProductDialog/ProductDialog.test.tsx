@@ -66,7 +66,7 @@ function product(patch: Partial<InventoryProduct> = {}): InventoryProduct {
     onlineMrp: "100.00",
     onlinePrice: "80.00",
     batches: [
-      { batchNo: "", expiry: "2020-01", qty: 1, rate: "4", mrp: "10" },
+      { batchNo: "", expiry: "2020-01", qty: 1, rate: "4", mrp: "10", gst: 12 },
       { batchNo: "B2", expiry: "2027-02", qty: 2, rate: "4", mrp: "10" },
       { batchNo: "B3", expiry: "2030-06", qty: 0, rate: "4", mrp: "10" },
     ],
@@ -119,7 +119,21 @@ function renderDialog(
         if (options?.holdPurchases) await held;
         return json({
           purchases: [
-            { id: "PUR-1", type: "purchase", invoiceNo: "", invoiceDate: "", total: "10" },
+            {
+              id: "PUR-1",
+              type: "return",
+              invoiceNo: "",
+              invoiceDate: "",
+              total: "10",
+              distributorName: "City Wholesale",
+            },
+            {
+              id: "PUR-2",
+              type: "purchase",
+              invoiceNo: "INV-2",
+              invoiceDate: "2026-11-01",
+              total: "10",
+            },
           ],
           stats: { count: 1, taxable: "0", gst: "0", total: "10" },
           page: 1,
@@ -214,7 +228,7 @@ describe("ProductDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Batches" }));
     expect(screen.getByText("Loading purchases")).toBeTruthy();
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     release();
     expect(await screen.findByText("PUR-1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

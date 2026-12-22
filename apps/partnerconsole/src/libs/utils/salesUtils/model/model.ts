@@ -110,8 +110,16 @@ export function channelLabel(channel: SaleChannel | string | null | undefined) {
 }
 
 export function channelTone(channel: SaleChannel | string | null | undefined) {
-  if (channel === "online" || channel === "hospital") return "bg-wash text-mid";
-  return "bg-gray-pill text-muted";
+  if (channel === "online") return "blue";
+  if (channel === "hospital") return "teal";
+  return "gray";
+}
+
+export function tenderTone(mode: string | null | undefined) {
+  if (mode === "udhaar") return "amber";
+  if (mode === "card" || mode === "upi") return "blue";
+  if (mode === "cod") return "teal";
+  return "gray";
 }
 
 export function payLabel(mode: string | null | undefined) {

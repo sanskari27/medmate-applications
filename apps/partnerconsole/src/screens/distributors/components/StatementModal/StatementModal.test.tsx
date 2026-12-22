@@ -101,6 +101,9 @@ describe("StatementModal", () => {
     expect(view.dialog.getByRole("link", { name: "BILL-1" }).getAttribute("href")).toBe(
       "/purchases?id=BILL-1",
     );
+    expect(view.dialog.getByText("Opening balance")).toBeTruthy();
+    expect(view.dialog.getByText("+₹50.00")).toBeTruthy();
+    expect(view.dialog.getByText("−₹20.00")).toBeTruthy();
     fireEvent.change(view.dialog.getByLabelText("Amount"), { target: { value: "0" } });
     expect(view.dialog.getByRole("button", { name: "Record payment" })).toHaveProperty(
       "disabled",

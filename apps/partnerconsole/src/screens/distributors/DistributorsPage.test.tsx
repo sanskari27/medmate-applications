@@ -185,6 +185,42 @@ describe("DistributorsPage", () => {
     expect(within(dialog).getByText("Enter the distributor's name.")).toBeTruthy();
   });
 
+  it("shows a settled outstanding and a hidden purchase pill", async () => {
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          distributors: [
+            {
+              ...list.distributors[0],
+              outstandingRupees: 0,
+              showInPurchases: false,
+            },
+          ],
+        }),
+      ),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <PageChromeProvider>
+            <Header
+              title="Export"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <DistributorsPage />
+          </PageChromeProvider>
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText("Hidden")).toBeTruthy();
+    expect(screen.getAllByText("₹0.00").length).toBeGreaterThan(0);
+  });
+
   it("hides Add distributor when staff can only read", async () => {
     renderPage("staff", ["distributors:read"]);
     expect(await screen.findByText("Bengaluru Pharma Distributors")).toBeTruthy();

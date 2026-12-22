@@ -5,6 +5,12 @@ import { Box, Button, DataTable, FilterChip, Stack, Text, Toggle } from "@medmat
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
+import {
+  TonePill,
+  NameCell,
+  hashTone,
+  expiryPillTone,
+} from "@/components/molecules/TonePill/TonePill";
 import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialog";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
@@ -25,7 +31,6 @@ import {
   selectInventoryLoose,
   selectInventoryOnlineSellable,
 } from "@/store/slices/inventory";
-import { cn } from "@/libs/utils/className";
 import {
   canSellLoose,
   cost,
@@ -39,20 +44,14 @@ import {
   isOut,
   locationLabel,
   nearestExpiry,
+  quantityLabel,
   retail,
   stockLabel,
   tableComposition,
   units,
-  type ExpiryTone,
   type InventoryFilter,
   type InventoryProduct,
 } from "@/libs/utils/inventoryUtils/model";
-
-const pillTone: Record<ExpiryTone, string> = {
-  rose: "bg-rose-bg text-rose",
-  gold: "bg-amber-bg text-gold-d",
-  gray: "bg-gray-pill text-muted",
-};
 
 const FILTERS: { id: InventoryFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -206,16 +205,29 @@ export function InventoryPage() {
             headerClassName: "max-w-[200px] xl:max-w-[168px]",
             cellClassName: "max-w-[200px] xl:max-w-[168px]",
             render: (product) => {
-              const subtitle = [tableComposition(product.composition), product.marketer]
+              const pack = [product.form, product.pack].filter(Boolean).join(" · ");
+              const qty = quantityLabel(product);
+              const subtitle = [
+                pack || (qty === "—" ? "" : qty),
+                tableComposition(product.composition),
+                product.marketer,
+              ]
                 .filter(Boolean)
                 .join(" · ");
               return (
-                <>
-                  <Text className="text-13 font-bold break-words whitespace-normal text-ink">
-                    {product.name}
-                  </Text>
-                  <Text className="text-xs leading-normal text-ink-2">{subtitle || "—"}</Text>
-                </>
+                <NameCell
+                  title={
+                    <>
+                      {product.name}
+                      {product.prescriptionRequired ? (
+                        <TonePill tone="rose" className="ml-1.5">
+                          Rx
+                        </TonePill>
+                      ) : null}
+                    </>
+                  }
+                  subtitle={subtitle || "—"}
+                />
               );
             },
           },
@@ -223,32 +235,39 @@ export function InventoryPage() {
             key: "location",
             header: "Location",
             cellClassName: "whitespace-nowrap",
-            render: (product) => locationLabel(product),
+            render: (product) => {
+              const location = locationLabel(product);
+              return location === "—" ? (
+                <TonePill>Unassigned</TonePill>
+              ) : (
+                <TonePill tone="teal">{location}</TonePill>
+              );
+            },
           },
           {
             key: "type",
             header: "Type",
-            headerClassName: "xl:hidden",
-            cellClassName: "whitespace-nowrap xl:hidden",
+            cellClassName: "whitespace-nowrap",
             render: (product) =>
               product.type ? (
-                <Text
-                  as="span"
-                  className="inline-flex items-center rounded-full bg-gray-pill px-[9px] py-[3px] text-xs font-bold text-muted"
-                >
-                  {product.type}
-                </Text>
+                <TonePill tone={hashTone(product.type)}>{product.type}</TonePill>
               ) : (
                 "—"
               ),
           },
           {
-            key: "batches",
-            header: "Batches",
-            align: "right",
-            cellClassName: "font-semibold",
-            render: (product) =>
-              product.batches.filter((batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0).length,
+            key: "batch",
+            header: "Batch",
+            cellClassName: "font-semibold whitespace-nowrap",
+            render: (product) => {
+              const held = product.batches.filter(
+                (batch) => batch.qty > 0 || (batch.looseQty ?? 0) > 0,
+              );
+              const nearest = [...held].sort((a, b) => a.expiry.localeCompare(b.expiry))[0];
+              if (!nearest) return "—";
+              const batchNo = nearest.batchNo || "—";
+              return held.length > 1 ? `${batchNo} · ${held.length}` : batchNo;
+            },
           },
           {
             key: "expiry",
@@ -262,9 +281,11 @@ export function InventoryPage() {
             key: "stock",
             header: "Stock",
             align: "right",
-            cellClassName: (product) =>
-              cn("font-bold", isOut(product) && "text-rose", isLow(product) && "text-gold-d"),
-            render: (product) => stockLabel(product),
+            render: (product) => (
+              <TonePill tone={isOut(product) ? "rose" : isLow(product) ? "amber" : "green"}>
+                {stockLabel(product)}
+              </TonePill>
+            ),
           },
           {
             key: "mrp",
@@ -283,7 +304,10 @@ export function InventoryPage() {
             header: "Online",
             align: "right",
             cellClassName: "font-semibold whitespace-nowrap tabular-nums",
-            render: (product) => (product.onlinePrice ? inr(Number(product.onlinePrice)) : "—"),
+            render: (product) =>
+              product.onlineSellable === false || !product.onlinePrice
+                ? "—"
+                : inr(Number(product.onlinePrice)),
           },
           {
             key: "loose",
@@ -354,14 +378,5 @@ function money(value: string) {
 }
 
 function ExpiryPill({ expiry }: { expiry: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
-        pillTone[expiryTone(expiry)],
-      )}
-    >
-      {expiryLabel(expiry)}
-    </span>
-  );
+  return <TonePill tone={expiryPillTone(expiryTone(expiry))}>{expiryLabel(expiry)}</TonePill>;
 }

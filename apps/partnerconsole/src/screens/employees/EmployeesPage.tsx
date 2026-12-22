@@ -3,6 +3,7 @@ import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
 
 import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { TonePill, NameCell, hashTone } from "@/components/molecules/TonePill/TonePill";
 import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
@@ -230,30 +231,27 @@ export function EmployeesPage() {
         }}
         columns={[
           {
-            key: "id",
-            header: "Code",
-            cellClassName: "font-bold",
-            render: (employee) => employee.id,
-          },
-          {
             key: "name",
             header: "Employee",
-            cellClassName: "font-bold",
-            render: (employee) => employee.name,
+            render: (employee) => <NameCell title={employee.name} subtitle={employee.id} />,
           },
           {
             key: "position",
             header: "Position",
             render: (employee) => (
-              <>
-                {employee.position}
+              <Box>
+                <TonePill tone={hashTone(employee.position)}>{employee.position}</TonePill>
                 {employee.department ? (
-                  <Text as="span" variant="muted">
-                    {" "}
-                    · {employee.department}
-                  </Text>
+                  <Text className="text-xs text-muted">{employee.department}</Text>
                 ) : null}
-              </>
+              </Box>
+            ),
+          },
+          {
+            key: "employment",
+            header: "Employment",
+            render: (employee) => (
+              <TonePill tone={hashTone(employee.employment)}>{employee.employment}</TonePill>
             ),
           },
           {
@@ -281,12 +279,21 @@ export function EmployeesPage() {
           {
             key: "docs",
             header: "Docs",
-            render: (employee) => employee.documents.length || "—",
+            render: (employee) =>
+              employee.documents.length === 0 ? (
+                <TonePill tone="amber">Missing</TonePill>
+              ) : (
+                <TonePill tone="gray">{employee.documents.length}</TonePill>
+              ),
           },
           {
             key: "status",
             header: "Status",
-            render: (employee) => (employee.status === "active" ? "Active" : "Inactive"),
+            render: (employee) => (
+              <TonePill tone={employee.status === "active" ? "green" : "gray"} dot>
+                {employee.status === "active" ? "Active" : "Inactive"}
+              </TonePill>
+            ),
           },
           {
             key: "idCard",

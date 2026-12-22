@@ -83,7 +83,7 @@ export function ProfilePage() {
   const review = needsReview(baseline, draft);
   const problem = profileProblem(draft);
   return (
-    <div className="mx-auto flex w-full flex-col pb-20">
+    <div className="mx-auto flex w-full flex-col">
       <div className="flex flex-row gap-4">
         <div className="w-full flex flex-col gap-2">
           <BusinessCard

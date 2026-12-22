@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Box, Button, DataTable, Text } from "@medmate/ui";
+import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
+import { NameCell, TonePill } from "@/components/molecules/TonePill/TonePill";
 
 import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
@@ -30,10 +31,10 @@ import {
   salePeriod,
   salePeriodRange,
   canReturnSale,
+  tenderTone,
   SALE_PERIODS,
   SALE_TENDERS,
 } from "@/libs/utils/salesUtils/model";
-import { cn } from "@/libs/utils/className";
 import {
   createSaleReturnRequest,
   loadSales,
@@ -43,6 +44,12 @@ import {
   selectSaleSave,
   selectSales,
 } from "@/store/slices/sales";
+
+function shownPhone(phone: string, name: string) {
+  const ten = phone.replace(/\D/g, "").slice(-10);
+  if (!ten || /walk[\s-]?in/i.test(name) || ten === "9999999999") return null;
+  return phone;
+}
 
 export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}) {
   const { session } = useAuthState();
@@ -233,55 +240,62 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
         empty={filtered ? "No sales match your search." : "No sales yet."}
         onRowActivate={(row) => setOpened(row.number)}
         columns={[
-          {
-            key: "channel",
-            header: "Channel",
-            render: (row) => (
-              <Text
-                as="span"
-                className={cn(
-                  "inline-flex items-center rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
-                  channelTone(row.channel),
-                )}
-              >
-                {channelLabel(row.channel)}
-              </Text>
-            ),
-          },
+          ...(lockedChannel
+            ? []
+            : [
+                {
+                  key: "channel",
+                  header: "Channel",
+                  render: (row: (typeof listed)[number]) => (
+                    <TonePill tone={channelTone(row.channel)}>{channelLabel(row.channel)}</TonePill>
+                  ),
+                },
+              ]),
           {
             key: "number",
             header: "Invoice no.",
             render: (row) => (
-              <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
-                {row.number}
-              </Button>
+              <Stack direction="row" align="center" className="gap-1.5">
+                <Button type="button" variant="link" onClick={() => setOpened(row.number)}>
+                  {row.number}
+                </Button>
+                {row.type === "return" || row.number.startsWith("RET") ? (
+                  <TonePill tone="rose">Return</TonePill>
+                ) : null}
+              </Stack>
             ),
           },
           {
             key: "patient",
             header: lockedChannel ? "Hospital" : "Customer",
-            render: (row) => row.patientName,
-          },
-          {
-            key: "phone",
-            header: "Phone",
-            render: (row) =>
-              row.patientPhone ? (
-                <Link
-                  to={`${lockedChannel ? "/hospitals" : "/patients"}?q=${encodeURIComponent(row.patientPhone)}`}
-                  className="font-semibold text-ink-2 hover:text-ink hover:underline"
-                >
-                  {displayPhone(row.patientPhone)}
-                </Link>
-              ) : (
-                "—"
-              ),
+            render: (row) => {
+              const phone = shownPhone(row.patientPhone, row.patientName);
+              return (
+                <NameCell
+                  title={row.patientName}
+                  subtitle={
+                    phone ? (
+                      <Link
+                        to={`${lockedChannel ? "/hospitals" : "/patients"}?q=${encodeURIComponent(phone)}`}
+                        className="font-semibold text-ink-2 hover:text-ink hover:underline"
+                      >
+                        {displayPhone(phone)}
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              );
+            },
           },
           {
             key: "tender",
             header: "Tender",
-            render: (row) =>
-              `${payLabel(row.tender)}${row.tenderReference ? ` ${row.tenderReference}` : ""}`,
+            render: (row) => (
+              <NameCell
+                title={<TonePill tone={tenderTone(row.tender)}>{payLabel(row.tender)}</TonePill>}
+                subtitle={row.tenderReference || undefined}
+              />
+            ),
           },
           {
             key: "date",
