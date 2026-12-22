@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { Text } from "@medmate/ui";
 import { DashboardLayout } from "@/components/organisms/shell";
 import { pharmacyRoleLabel } from "@/libs/utils/authUtils/accountRole";
 import { AccountRestrictedPage } from "@/screens/account-restricted";
@@ -25,7 +27,9 @@ import { SalesPage, canOpenSales } from "@/screens/sales";
 import { SetupPage } from "@/screens/setup";
 import { SupportPage } from "@/screens/support";
 import { UsersPage } from "@/screens/users";
-import { useAuthActions, useAuthState } from "@/store/slices/auth";
+import { readVerification } from "@/services/application";
+import { useAppDispatch } from "@/store/hooks";
+import { applicationSubmitted, useAuthActions, useAuthState } from "@/store/slices/auth";
 import {
   GuestRoute,
   PinRoute,
@@ -39,6 +43,36 @@ import { appRoutes } from "./routeConfig";
 export function AppRouter() {
   const { session } = useAuthState();
   const auth = useAuthActions();
+  const dispatch = useAppDispatch();
+  const pharmacyId = session?.account.pharmacyId ?? null;
+  const [ready, setReady] = useState(() => !pharmacyId);
+  useEffect(() => {
+    if (!pharmacyId) {
+      setReady(true);
+      return;
+    }
+    let cancelled = false;
+    setReady(false);
+    void readVerification()
+      .then((live) => {
+        if (cancelled) return;
+        dispatch(
+          applicationSubmitted({
+            status: live.status,
+            rejection: live.rejection,
+            pinSetupRequired: live.pinSetupRequired,
+            displayName: null,
+          }),
+        );
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, pharmacyId]);
   const owner = session?.account.pharmacyRole === "owner";
   const employeesOpen = canOpenEmployees(
     session?.account.pharmacyRole,
@@ -141,6 +175,7 @@ export function AppRouter() {
       managementLabeled = true;
       return { ...next, group: "Management" };
     });
+  if (!ready) return <Text className="text-sm text-muted">Loading your pharmacy</Text>;
   return (
     <Routes>
       <Route element={<GuestRoute />}>

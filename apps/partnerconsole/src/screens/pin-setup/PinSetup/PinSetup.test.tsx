@@ -56,6 +56,9 @@ describe("PinSetupPage", () => {
       vi.fn(async () => json({ ...session.account, pinSetupRequired: false })),
     );
     const store = renderPage();
+    const logo = screen.getByRole("img", { name: "MedMate Partner Console" });
+    expect(logo.className).toContain("self-center");
+    expect(logo.getAttribute("src")).toMatch(/medmate-logo-light/);
     const [pin, again] = screen.getAllByPlaceholderText("••••");
     fireEvent.change(pin, { target: { value: "12ab" } });
     expect((pin as HTMLInputElement).value).toBe("12");

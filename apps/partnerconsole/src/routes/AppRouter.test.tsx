@@ -341,6 +341,150 @@ describe("AppRouter", () => {
     expect(screen.queryByText("Loading dashboard")).toBeNull();
   });
 
+  it("opens the console after a refresh once admin has approved", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/pharmacy/verification")) {
+          return json({
+            pharmacyId: "pharmacy-1",
+            status: "approved",
+            rejection: null,
+            pinSetupRequired: false,
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyId: "pharmacy-1",
+        verificationStatus: "pending_admin",
+      },
+    });
+    renderAt("/dashboard");
+    expect(screen.getByText("Loading your pharmacy")).toBeTruthy();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Your application is under review" })).toBeNull();
+  });
+
+  it("keeps the review screen when a refresh still finds the pharmacy in review", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/pharmacy/verification")) {
+          return json({
+            pharmacyId: "pharmacy-1",
+            status: "pending_admin",
+            rejection: null,
+            pinSetupRequired: false,
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyId: "pharmacy-1",
+        verificationStatus: "pending_admin",
+      },
+    });
+    renderAt("/dashboard");
+    expect(
+      await screen.findByRole("heading", { name: "Your application is under review" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Admin is doing the final review.").length).toBeGreaterThan(0);
+  });
+
+  it("opens PIN setup after a refresh when approval still needs a PIN", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/pharmacy/verification")) {
+          return json({
+            pharmacyId: "pharmacy-1",
+            status: "approved",
+            rejection: null,
+            pinSetupRequired: true,
+          });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyId: "pharmacy-1",
+        verificationStatus: "pending_admin",
+      },
+    });
+    renderAt("/dashboard");
+    expect(await screen.findByRole("heading", { name: "Create your login PIN" })).toBeTruthy();
+  });
+
+  it("keeps the stored review session when verification cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ detail: "The pharmacy server rejected this request. Try again." }, 500),
+      ),
+    );
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyId: "pharmacy-1",
+        verificationStatus: "pending_admin",
+      },
+    });
+    renderAt("/dashboard");
+    expect(
+      await screen.findByRole("heading", { name: "Your application is under review" }),
+    ).toBeTruthy();
+  });
+
+  it("ignores a verification response after the router unmounts", async () => {
+    let release: (value: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      ),
+    );
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyId: "pharmacy-1",
+        verificationStatus: "pending_admin",
+      },
+    });
+    const view = renderAt("/dashboard");
+    expect(screen.getByText("Loading your pharmacy")).toBeTruthy();
+    view.unmount();
+    release(
+      json({
+        pharmacyId: "pharmacy-1",
+        status: "approved",
+        rejection: null,
+        pinSetupRequired: false,
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
   it("sends a disabled owner to the restricted screen", () => {
     writeSession({
       ...session,
