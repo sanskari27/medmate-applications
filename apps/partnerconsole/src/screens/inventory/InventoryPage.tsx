@@ -1,19 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  FilterChip,
-  FilterField,
-  FitText,
-  Input,
-  Stack,
-  Text,
-  Toggle,
-} from "@medmate/ui";
+import { Box, Button, DataTable, FilterChip, Stack, Text, Toggle } from "@medmate/ui";
 
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
 import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialog";
 import { useDebounced } from "@/libs/hooks/useDebounced";
@@ -25,6 +15,7 @@ import { useAuthState } from "@/store/slices/auth";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import {
   loadInventory,
@@ -156,55 +147,53 @@ export function InventoryPage() {
           {problemMessage(onlineSellableState.error, "Could not update online sellable")}
         </Text>
       ) : null}
-      <Box className="mb-4 flex items-center justify-end gap-2">
-        <Box className="flex gap-2">
-          {access.purchase ? (
-            <Button type="button" onClick={() => navigate("/purchases?new=1")}>
-              Purchase
-            </Button>
-          ) : null}
-        </Box>
-      </Box>
-      <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
-        <Stat label="Total SKUs" value={String(skuCount)} hint={countLabel(stockUnits, "unit")} />
-        <Stat label="Stock value at cost" value={inr(costValue)} />
-        <Stat label="Retail value at MRP" value={inr(retailValue)} />
-        <Stat
-          label="Low and out of stock"
-          value={String(lowAndOut)}
-          hint={`${outCount} out of stock`}
-          onClick={() => register.setQuery({ filter: "low" })}
+      {access.purchase ? (
+        <PageActions>
+          <Button type="button" onClick={() => navigate("/purchases?new=1")}>
+            Purchase
+          </Button>
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          { label: "Total SKUs", value: String(skuCount), hint: countLabel(stockUnits, "unit") },
+          { label: "Stock value at cost", value: inr(costValue) },
+          { label: "Retail value at MRP", value: inr(retailValue) },
+          {
+            label: "Low and out of stock",
+            value: String(lowAndOut),
+            hint: `${outCount} out of stock`,
+            valueClass: lowAndOut > 0 ? "text-gold-d" : undefined,
+            onClick: () => register.setQuery({ filter: "low" }),
+          },
+          {
+            label: "Expiring within 4 months",
+            value: String(expiringCount),
+            hint: inr(expiringValue),
+            valueClass: expiringCount > 0 ? "text-gold-d" : undefined,
+            onClick: () => register.setQuery({ filter: "expiring" }),
+          },
+        ]}
+      />
+      <FilterBar label="Inventory filters">
+        <SearchField
+          label="Search inventory"
+          placeholder="Name, batch, rack, manufacturer…"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
         />
-        <Stat
-          label="Expiring within 4 months"
-          value={String(expiringCount)}
-          hint={inr(expiringValue)}
-          onClick={() => register.setQuery({ filter: "expiring" })}
-        />
-      </Box>
-      <Stack direction="row" align="end" wrap className="mb-3 gap-3">
-        <FilterField label="Stock">
-          <Stack direction="row" wrap className="gap-2">
-            {FILTERS.map((item) => (
-              <FilterChip
-                key={item.id}
-                pressed={filter === item.id}
-                onClick={() => register.setQuery({ filter: item.id === "all" ? null : item.id })}
-              >
-                {item.label}
-              </FilterChip>
-            ))}
-          </Stack>
-        </FilterField>
-        <FilterField label="Search" className="w-[280px]">
-          <Input
-            aria-label="Search inventory"
-            placeholder="Name, batch, rack, manufacturer…"
-            value={register.q}
-            onChange={(event) => register.setQuery({ q: event.target.value })}
-          />
-        </FilterField>
-      </Stack>
+        <Stack direction="row" wrap className="gap-1.5">
+          {FILTERS.map((item) => (
+            <FilterChip
+              key={item.id}
+              pressed={filter === item.id}
+              onClick={() => register.setQuery({ filter: item.id === "all" ? null : item.id })}
+            >
+              {item.label}
+            </FilterChip>
+          ))}
+        </Stack>
+      </FilterBar>
       <DataTable
         rows={products}
         rowKey={(product) => product.productId}
@@ -374,28 +363,5 @@ function ExpiryPill({ expiry }: { expiry: string }) {
     >
       {expiryLabel(expiry)}
     </span>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <Box
-      className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4"
-      onClick={onClick}
-    >
-      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="text-2xl font-bold text-dark">{value}</FitText>
-      {hint ? <CardLine className="text-xs text-muted">{hint}</CardLine> : null}
-    </Box>
   );
 }

@@ -181,6 +181,24 @@ describe("Header export", () => {
     expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
   });
 
+  it("renders the header without a page-actions host", () => {
+    writeSession(session);
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <Header
+            title="Sales"
+            sub="Every sale"
+            rail={false}
+            onMenu={() => undefined}
+            onToggleRail={() => undefined}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(screen.getByRole("heading", { name: "Sales" })).toBeTruthy();
+  });
+
   it("does not run export while the page marks it disabled", async () => {
     const run = vi.fn();
     render(

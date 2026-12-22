@@ -88,8 +88,14 @@ afterEach(cleanup);
 describe("StatementModal", () => {
   it("filters the range, pages, and records a trimmed payment", () => {
     const view = renderModal(distributor(), { error: "Could not record the payment", total: 40 });
-    fireEvent.change(view.dialog.getByLabelText("From"), { target: { value: "2026-11-01" } });
-    fireEvent.change(view.dialog.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    fireEvent.click(view.dialog.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(view.dialog.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(view.dialog.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-30" } });
     expect(view.onRange).toHaveBeenCalledWith("2026-11-01", "");
     expect(view.onRange).toHaveBeenCalledWith("", "2026-11-30");
     expect(view.dialog.getByRole("link", { name: "BILL-1" }).getAttribute("href")).toBe(
@@ -146,6 +152,12 @@ describe("StatementModal", () => {
         />
       </MemoryRouter>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
     fireEvent.change(screen.getByLabelText("Page"), { target: { value: "2" } });

@@ -1,20 +1,14 @@
-import { useEffect, useState, type ChangeEvent } from "react";
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  FilterField,
-  FitText,
-  Heading,
-  Input,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { useEffect, useState } from "react";
+import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 
 import { IconEdit, IconMail, IconPhone, IconTruck } from "@/components/atoms/Icon";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { expenseRange } from "@/libs/utils/expensesUtils/model";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
@@ -71,6 +65,13 @@ export function DistributorsPage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!statementId) return;
+    if (register.from || register.to) return;
+    const range = expenseRange("this-month", kolkataDay());
+    register.setQuery({ from: range.from, to: range.to }, { keepPage: true });
+  }, [statementId, register, register.from, register.to]);
+  useEffect(() => {
+    if (!statementId) return;
+    if (!register.from && !register.to) return;
     void dispatch(
       loadStatement({
         code: statementId,
@@ -152,40 +153,8 @@ export function DistributorsPage() {
           {problemMessage(list.error, "Could not load distributors")}
         </Text>
       ) : null}
-      <Box className="mb-[22px] grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-4">
-        <Stat
-          label="Distributors"
-          value={String(distributors.length)}
-          hint={`${activeCount(distributors)} active`}
-        />
-        <Stat
-          label="Total outstanding"
-          value={inr(totalOutstanding(distributors))}
-          hint="payable to distributors"
-          valueClass={outstandingTone(totalOutstanding(distributors))}
-        />
-        <Stat
-          label="On credit terms"
-          value={String(creditCount(distributors))}
-          hint="credit accounts"
-        />
-      </Box>
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <Heading level={2} className="text-base">
-          Distributor directory
-        </Heading>
-        <Box className="flex-1" />
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search distributors"
-            placeholder="Search name, GSTIN, contact…"
-            value={register.q}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              register.setQuery({ q: event.target.value }, { keepPage: true })
-            }
-          />
-        </FilterField>
-        {access.create ? (
+      {access.create ? (
+        <PageActions>
           <Button
             type="button"
             onClick={() => {
@@ -195,8 +164,36 @@ export function DistributorsPage() {
           >
             Add distributor
           </Button>
-        ) : null}
-      </Stack>
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          {
+            label: "Distributors",
+            value: String(distributors.length),
+            hint: `${activeCount(distributors)} active`,
+          },
+          {
+            label: "Total outstanding",
+            value: inr(totalOutstanding(distributors)),
+            hint: "payable to distributors",
+            valueClass: outstandingTone(totalOutstanding(distributors)),
+          },
+          {
+            label: "On credit terms",
+            value: String(creditCount(distributors)),
+            hint: "credit accounts",
+          },
+        ]}
+      />
+      <FilterBar label="Distributor filters">
+        <SearchField
+          label="Search distributors"
+          placeholder="Search name, GSTIN, contact…"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value }, { keepPage: true })}
+        />
+      </FilterBar>
       <DataTable
         rows={rows}
         rowKey={(distributor) => distributor.id}
@@ -355,28 +352,6 @@ export function DistributorsPage() {
           onPay={(payment) => void pay(payment)}
         />
       ) : null}
-    </Box>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-  valueClass = "text-dark",
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  valueClass?: string;
-}) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-xs font-bold tracking-[0.04em] text-muted uppercase">
-        {label}
-      </CardLine>
-      <FitText className={`mt-1 text-2xl font-extrabold ${valueClass}`}>{value}</FitText>
-      <CardLine className="mt-1 text-xs text-muted">{hint}</CardLine>
     </Box>
   );
 }

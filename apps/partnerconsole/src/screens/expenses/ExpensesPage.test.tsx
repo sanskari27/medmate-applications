@@ -127,7 +127,7 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("Expenses")).toBeTruthy();
     expect(screen.getByText("Total spend")).toBeTruthy();
     expect(screen.getByText("GST (ITC eligible)")).toBeTruthy();
-    expect(screen.getAllByText("Last 365 Days")).toHaveLength(1);
+    expect(screen.getAllByText("This Month")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Create expense" })).toBeNull();
     await waitFor(() => expect(requested.some((url) => url.includes("size=25"))).toBe(true));
   });

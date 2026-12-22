@@ -1,25 +1,17 @@
-import { useEffect, useState, type ChangeEvent } from "react";
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  DateFields,
-  FilterField,
-  FitText,
-  Input,
-  Select,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { useEffect, useState } from "react";
+import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 
 import { IconPlus } from "@/components/atoms/Icon";
 
+import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -56,8 +48,7 @@ export function ExpensesPage() {
   const stored = register.get("preset");
   const preset: ExpensePreset = EXPENSE_PRESETS.some((item) => item.key === stored)
     ? (stored as ExpensePreset)
-    : "last-365";
-  const [menuOpen, setMenuOpen] = useState(false);
+    : "this-month";
   const category = register.get("category") || "all";
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,8 +74,11 @@ export function ExpensesPage() {
   const categories = list.data?.categories ?? [];
 
   function choosePreset(next: ExpensePreset) {
-    register.setQuery({ preset: next, from: null, to: null });
-    setMenuOpen(false);
+    register.setQuery({
+      preset: next,
+      from: next === "custom" ? range.from : null,
+      to: next === "custom" ? range.to : null,
+    });
   }
 
   const expenseExport = {
@@ -112,83 +106,56 @@ export function ExpensesPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <FilterField label="Period">
-          <Box className="relative">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Date range"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {range.label}
-            </Button>
-            {menuOpen ? (
-              <Box className="absolute top-[calc(100%+6px)] left-0 z-40 max-h-[340px] min-w-[300px] overflow-y-auto rounded-md border border-line bg-paper p-1.5 shadow-pop">
-                {EXPENSE_PRESETS.map((item) => (
-                  <Button
-                    key={item.key}
-                    type="button"
-                    variant="ghost"
-                    className="h-auto w-full justify-start"
-                    onClick={() => choosePreset(item.key)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Box>
-            ) : null}
-          </Box>
-        </FilterField>
-        {preset === "custom" ? (
-          <DateFields
-            from={register.from || range.from}
-            to={register.to || range.to}
-            onFrom={(value) => register.setQuery({ preset: "custom", from: value })}
-            onTo={(value) => register.setQuery({ preset: "custom", to: value })}
-          />
-        ) : null}
-        <FilterField label="Category">
-          <Select
-            aria-label="Expense category"
-            value={category}
-            onChange={(event) =>
-              register.setQuery({
-                category: event.target.value === "all" ? null : event.target.value,
-              })
-            }
-            className="min-w-[220px]"
-          >
-            <option value="all">All expense categories</option>
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label="Search" className="w-[280px]">
-          <Input
-            aria-label="Search expenses"
-            placeholder="Search expense, party…"
-            value={register.q}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              register.setQuery({ q: event.target.value })
-            }
-          />
-        </FilterField>
-        <Box className="flex-1" />
-        {canCreate ? (
+      {canCreate ? (
+        <PageActions>
           <Button type="button" onClick={() => setCreating(true)}>
             <IconPlus size={16} /> Create expense
           </Button>
-        ) : null}
-      </Stack>
-      <Box className="mb-4 flex flex-wrap gap-2.5">
-        <Card label="Expenses" value={String(summary?.count ?? 0)} />
-        <Card label="Total spend" value={inr(summary?.total ?? "0.00")} />
-        <Card label="GST (ITC eligible)" value={inr(summary?.gst ?? "0.00")} />
-      </Box>
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          { label: "Expenses", value: String(summary?.count ?? 0) },
+          { label: "Total spend", value: inr(summary?.total ?? "0.00") },
+          { label: "GST (ITC eligible)", value: inr(summary?.gst ?? "0.00") },
+        ]}
+      />
+      <FilterBar label="Expense filters">
+        <SearchField
+          label="Search expenses"
+          placeholder="Search expense, party…"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
+        />
+        <DateRangePicker
+          value={preset}
+          from={register.from || range.from}
+          to={register.to || range.to}
+          choices={EXPENSE_PRESETS.map((item) =>
+            item.key === "custom" ? item : { ...item, ...expenseRange(item.key, today) },
+          )}
+          onChoice={(next) => choosePreset(next as ExpensePreset)}
+          onFrom={(value) => register.setQuery({ preset: "custom", from: value })}
+          onTo={(value) => register.setQuery({ preset: "custom", to: value })}
+        />
+        <FilterSelect
+          aria-label="Expense category"
+          value={category}
+          onChange={(event) =>
+            register.setQuery({
+              category: event.target.value === "all" ? null : event.target.value,
+            })
+          }
+          className="min-w-[220px]"
+        >
+          <option value="all">All expense categories</option>
+          {categories.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </FilterSelect>
+      </FilterBar>
       {list.isError ? (
         <Text className="mb-3 text-13 text-rose">
           {problemMessage(list.error, "Could not load expenses")}
@@ -291,15 +258,6 @@ export function ExpensesPage() {
           }}
         />
       ) : null}
-    </Box>
-  );
-}
-
-function Card({ label, value }: { label: string; value: string }) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-[10px] border border-line bg-paper px-3.5 py-2 text-13 text-muted">
-      <CardLine className="text-13 text-muted">{label}</CardLine>
-      <FitText className="mt-px text-base font-bold text-dark">{value}</FitText>
     </Box>
   );
 }

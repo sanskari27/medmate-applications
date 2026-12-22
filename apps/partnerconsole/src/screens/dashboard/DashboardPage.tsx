@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Box, Button, Heading, Text } from "@medmate/ui";
+import { Box, FilterChip, Heading, Text } from "@medmate/ui";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { asyncView } from "@/libs/types/asyncState";
@@ -99,63 +100,58 @@ export function DashboardPage() {
             <Text className="mt-2 text-13 text-muted">{view.disclaimer}</Text>
           ) : null}
         </Box>
-        <Box className="flex flex-wrap gap-2" role="group" aria-label="Date range">
+        <Box className="flex flex-wrap gap-1.5" role="group" aria-label="Date range">
           {RANGES.map((item) => (
-            <Button
-              key={item.id}
-              type="button"
-              size="sm"
-              variant={range === item.id ? "primary" : "ghost"}
-              aria-pressed={range === item.id}
-              onClick={() => setRange(item.id)}
-            >
+            <FilterChip key={item.id} pressed={range === item.id} onClick={() => setRange(item.id)}>
               {item.label}
-            </Button>
+            </FilterChip>
           ))}
         </Box>
       </Box>
 
-      <Box className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
-        <Stat
-          label="Sales"
-          value={inr(view.window.sales.inclusive)}
-          hint={countLabel(view.window.sales.qty, "unit")}
-          series={salesSeries}
-        />
-        <Stat
-          label="Gross profit"
-          value={inr(windowGross)}
-          hint={percent(windowMargin)}
-          series={salesSeries}
-        />
-        <Stat
-          label="Net after expenses"
-          value={inr(windowNet)}
-          hint={`Expenses ${inr(view.window.expenses)}`}
-        />
-        <Stat
-          label="Purchases"
-          value={inr(view.window.purchases.total)}
-          hint={countLabel(view.window.purchases.qty, "unit")}
-          series={purchaseSeries}
-        />
-        <Stat
-          label="Sales tax"
-          value={inr(view.window.sales.tax)}
-          hint={inr(view.window.sales.taxable)}
-        />
-        <Stat
-          label="COGS"
-          value={inr(view.window.sales.cogs)}
-          hint={countLabel(billCount, "bill")}
-        />
-        <Stat label="Cash share" value={percent(cashShare)} hint={inr(cashTotal)} />
-        <Stat
-          label="Returns"
-          value={inr(view.window.returns ?? "0.00")}
-          hint={inr(view.today.averageBill ?? "0.00")}
-        />
-      </Box>
+      <StatStrip
+        items={[
+          {
+            label: "Sales",
+            value: inr(view.window.sales.inclusive),
+            hint: countLabel(view.window.sales.qty, "unit"),
+            extra: salesSeries.length > 1 ? <Spark data={salesSeries} /> : undefined,
+          },
+          {
+            label: "Gross profit",
+            value: inr(windowGross),
+            hint: percent(windowMargin),
+            extra: salesSeries.length > 1 ? <Spark data={salesSeries} /> : undefined,
+          },
+          {
+            label: "Net after expenses",
+            value: inr(windowNet),
+            hint: `Expenses ${inr(view.window.expenses)}`,
+          },
+          {
+            label: "Purchases",
+            value: inr(view.window.purchases.total),
+            hint: countLabel(view.window.purchases.qty, "unit"),
+            extra: purchaseSeries.length > 1 ? <Spark data={purchaseSeries} /> : undefined,
+          },
+          {
+            label: "Sales tax",
+            value: inr(view.window.sales.tax),
+            hint: inr(view.window.sales.taxable),
+          },
+          {
+            label: "COGS",
+            value: inr(view.window.sales.cogs),
+            hint: countLabel(billCount, "bill"),
+          },
+          { label: "Cash share", value: percent(cashShare), hint: inr(cashTotal) },
+          {
+            label: "Returns",
+            value: inr(view.window.returns ?? "0.00"),
+            hint: inr(view.today.averageBill ?? "0.00"),
+          },
+        ]}
+      />
 
       <Box className="grid gap-2 xl:grid-cols-[1.4fr_1fr]">
         <Panel
@@ -213,31 +209,40 @@ export function DashboardPage() {
       </Box>
 
       <Panel title="Today" hint="Asia/Kolkata">
-        <Box className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Mini
-            label="Sales"
-            value={inr(view.today.sales.inclusive)}
-            hint={countLabel(view.today.sales.qty, "unit")}
-          />
-          <Mini label="Purchases" value={inr(view.today.purchases.total)} />
-          <Mini label="Expenses" value={inr(view.today.expenses)} />
-          <Mini label="COGS" value={inr(view.today.sales.cogs)} />
-          <Mini label="Taxable sales" value={inr(view.today.sales.taxable)} />
-          <Mini label="Sales tax" value={inr(view.today.sales.tax)} />
-          <Mini label="Cash" value={inr(view.today.cash ?? "0.00")} />
-          <Mini label="Udhaar" value={inr(view.today.udhaar ?? "0.00")} />
-          <Mini label="Average bill" value={inr(view.today.averageBill ?? "0.00")} />
-          <Mini label="Returns" value={inr(view.today.returns ?? view.window.returns ?? "0.00")} />
-        </Box>
+        <StatStrip
+          className="mb-0 shadow-none"
+          items={[
+            {
+              label: "Sales",
+              value: inr(view.today.sales.inclusive),
+              hint: countLabel(view.today.sales.qty, "unit"),
+            },
+            { label: "Purchases", value: inr(view.today.purchases.total) },
+            { label: "Expenses", value: inr(view.today.expenses) },
+            { label: "COGS", value: inr(view.today.sales.cogs) },
+            { label: "Taxable sales", value: inr(view.today.sales.taxable) },
+            { label: "Sales tax", value: inr(view.today.sales.tax) },
+            { label: "Cash", value: inr(view.today.cash ?? "0.00") },
+            { label: "Udhaar", value: inr(view.today.udhaar ?? "0.00") },
+            { label: "Average bill", value: inr(view.today.averageBill ?? "0.00") },
+            {
+              label: "Returns",
+              value: inr(view.today.returns ?? view.window.returns ?? "0.00"),
+            },
+          ]}
+        />
       </Panel>
 
       {view.month ? (
         <Panel title="This month" hint="Calendar month, independent of the range above">
-          <Box className="grid gap-3 sm:grid-cols-3">
-            <Mini label="Sales" value={inr(view.month.netSales)} />
-            <Mini label="Purchases" value={inr(view.month.purchases)} />
-            <Mini label="Expenses" value={inr(view.month.expenses)} />
-          </Box>
+          <StatStrip
+            className="mb-0 shadow-none"
+            items={[
+              { label: "Sales", value: inr(view.month.netSales) },
+              { label: "Purchases", value: inr(view.month.purchases) },
+              { label: "Expenses", value: inr(view.month.expenses) },
+            ]}
+          />
         </Panel>
       ) : null}
 
@@ -271,11 +276,14 @@ export function DashboardPage() {
           </Box>
         </Panel>
         <Panel title="Dues" hint="Still owed, not limited to this range">
-          <Box className="grid gap-3 sm:grid-cols-3">
-            <Mini label="Customer dues" value={inr(view.dues.patients)} />
-            <Mini label="Hospital dues" value={inr(view.dues.hospitals)} />
-            <Mini label="Distributor dues" value={inr(view.dues.distributors)} />
-          </Box>
+          <StatStrip
+            className="mb-0 shadow-none"
+            items={[
+              { label: "Customer dues", value: inr(view.dues.patients) },
+              { label: "Hospital dues", value: inr(view.dues.hospitals) },
+              { label: "Distributor dues", value: inr(view.dues.distributors) },
+            ]}
+          />
         </Panel>
       </Box>
 
@@ -334,42 +342,6 @@ function Panel({ title, hint, children }: { title: string; hint: string; childre
       </Heading>
       <Text className="mt-0.5 mb-3 text-xs text-muted">{hint}</Text>
       {children}
-    </Box>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-  series,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  series?: number[];
-}) {
-  const points = series ?? [];
-  return (
-    <Box className="rounded-lg border border-line bg-paper px-4 py-3 shadow-sm">
-      <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-      <Text className="mt-0.5 text-base font-extrabold text-dark tabular-nums">{value}</Text>
-      <Text className="text-xs text-muted">{hint}</Text>
-      {points.length > 1 ? (
-        <Box className="mt-2">
-          <Spark data={points} />
-        </Box>
-      ) : null}
-    </Box>
-  );
-}
-
-function Mini({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Box>
-      <Text className="text-xs font-bold tracking-[0.05em] text-muted uppercase">{label}</Text>
-      <Text className="mt-[3px] text-base font-extrabold text-dark tabular-nums">{value}</Text>
-      {hint ? <Text className="text-xs text-muted">{hint}</Text> : null}
     </Box>
   );
 }

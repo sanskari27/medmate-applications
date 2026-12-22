@@ -358,8 +358,12 @@ describe("DistributorsPage", () => {
       screen.getByRole("button", { name: "Transactions Bengaluru Pharma Distributors" }),
     );
     const statement = within(screen.getByRole("dialog"));
-    fireEvent.change(statement.getByLabelText("From"), { target: { value: "2026-11-01" } });
-    fireEvent.change(statement.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    fireEvent.click(statement.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-30" } });
     fireEvent.change(statement.getByLabelText("Amount"), { target: { value: "1" } });
     fireEvent.click(statement.getByRole("button", { name: "Record payment" }));
     expect(await statement.findByText("Overpaid")).toBeTruthy();
@@ -479,7 +483,9 @@ describe("DistributorsPage", () => {
     const statement = within(screen.getByRole("dialog"));
     fireEvent.change(statement.getByLabelText("Amount"), { target: { value: "1" } });
     withTotal = true;
-    fireEvent.change(statement.getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.click(statement.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -491,7 +497,7 @@ describe("DistributorsPage", () => {
       await Promise.resolve();
     });
     withTotal = false;
-    fireEvent.change(statement.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-30" } });
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();

@@ -6,20 +6,10 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { patientSet } from "@/store/slices/billing";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  FilterField,
-  FitText,
-  Input,
-  LoadingState,
-  Select,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { Button, DataTable, LoadingState, Stack, Text } from "@medmate/ui";
 
 import { IconCredit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
 
@@ -73,6 +63,7 @@ export function PatientsPage() {
     void dispatch(readPatientDetail(phone));
   }, [dispatch, phone]);
   const summary = list.data?.summary;
+  const aging = list.data?.aging ?? [];
   const rows = useAppSelector(selectPatientRows);
   usePageExport(
     canUpdate
@@ -106,75 +97,71 @@ export function PatientsPage() {
 
   return (
     <Stack gap={3}>
-      <Box className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-4">
-        <Stat label="Customers" value={String(summary?.named ?? 0)} hint="Named on a bill" />
-        <Stat
-          label="Lifetime sales"
-          value={rupee(summary?.lifetimeSales)}
-          hint="All billed payables"
+      <StatStrip
+        items={[
+          { label: "Customers", value: String(summary?.named ?? 0), hint: "Named on a bill" },
+          {
+            label: "Lifetime sales",
+            value: rupee(summary?.lifetimeSales),
+            hint: "All billed payables",
+          },
+          {
+            label: "Repeat customers",
+            value: String(summary?.repeat ?? 0),
+            hint: "More than one order",
+          },
+          {
+            label: "Credit outstanding",
+            value: rupee(summary?.creditOutstanding),
+            hint: "Still on khata",
+          },
+          {
+            label: "Active (30d)",
+            value: String(summary?.active30 ?? 0),
+            hint: "Visited in 30 days",
+          },
+          { label: "At-risk", value: String(summary?.atRisk ?? 0), hint: "Quiet for 60 days" },
+        ]}
+      />
+      {aging.length > 0 ? (
+        <StatStrip
+          items={aging.map((bucket) => ({
+            key: bucket.key,
+            label: bucket.label,
+            value: rupee(bucket.amount),
+            hint: `${bucket.count} ${bucket.count === 1 ? "bill" : "bills"}`,
+          }))}
         />
-        <Stat
-          label="Repeat customers"
-          value={String(summary?.repeat ?? 0)}
-          hint="More than one order"
+      ) : null}
+      <FilterBar label="Customer filters">
+        <SearchField
+          label="Search customers"
+          placeholder="Search name or phone"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
         />
-        <Stat
-          label="Credit outstanding"
-          value={rupee(summary?.creditOutstanding)}
-          hint="Still on khata"
-        />
-        <Stat
-          label="Active (30d)"
-          value={String(summary?.active30 ?? 0)}
-          hint="Visited in 30 days"
-        />
-        <Stat label="At-risk" value={String(summary?.atRisk ?? 0)} hint="Quiet for 60 days" />
-        {(list.data?.aging ?? []).map((bucket) => (
-          <Stat
-            key={bucket.key}
-            label={bucket.label}
-            value={rupee(bucket.amount)}
-            hint={`${bucket.count} ${bucket.count === 1 ? "bill" : "bills"}`}
-          />
-        ))}
-      </Box>
-      <Stack direction="row" align="end" wrap className="gap-3">
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search customers"
-            placeholder="Search name or phone"
-            value={register.q}
-            onChange={(event) => register.setQuery({ q: event.target.value })}
-          />
-        </FilterField>
-        <FilterField label="Sort">
-          <Select
-            aria-label="Sort"
-            value={sort}
-            onChange={(event) => register.setQuery({ sort: event.target.value })}
-            className="min-w-[140px]"
-          >
-            <option value="spent">Lifetime</option>
-            <option value="orders">Orders</option>
-            <option value="recent">Recent</option>
-          </Select>
-        </FilterField>
-        <FilterField label="Segment">
-          <Select
-            aria-label="Segment"
-            value={segment}
-            onChange={(event) => register.setQuery({ segment: event.target.value })}
-            className="min-w-[160px]"
-          >
-            <option value="all">All</option>
-            <option value="high-value">High value</option>
-            <option value="lapsed">Lapsed / at-risk</option>
-            <option value="new">New</option>
-            <option value="credit">On credit</option>
-            <option value="regular">Regular</option>
-          </Select>
-        </FilterField>
-      </Stack>
+        <FilterSelect
+          aria-label="Sort"
+          value={sort}
+          onChange={(event) => register.setQuery({ sort: event.target.value })}
+        >
+          <option value="spent">Lifetime</option>
+          <option value="orders">Orders</option>
+          <option value="recent">Recent</option>
+        </FilterSelect>
+        <FilterSelect
+          aria-label="Segment"
+          value={segment}
+          onChange={(event) => register.setQuery({ segment: event.target.value })}
+        >
+          <option value="all">All segments</option>
+          <option value="high-value">High value</option>
+          <option value="lapsed">Lapsed / at-risk</option>
+          <option value="new">New</option>
+          <option value="credit">On credit</option>
+          <option value="regular">Regular</option>
+        </FilterSelect>
+      </FilterBar>
       {list.isError ? (
         <Text className="text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load customers")}
@@ -297,17 +284,5 @@ export function PatientsPage() {
         />
       ) : null}
     </Stack>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-5 shadow-sm">
-      <CardLine className="text-sm font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className="mt-1 text-2xl leading-tight font-bold text-dark" title={value}>
-        {value}
-      </FitText>
-      <CardLine className="mt-1 text-sm text-muted">{hint}</CardLine>
-    </Box>
   );
 }

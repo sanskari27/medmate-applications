@@ -2,6 +2,7 @@ export {
   IconArrowRight,
   IconBell,
   IconBox,
+  IconCalendar,
   IconCash,
   IconChart,
   IconCredit,

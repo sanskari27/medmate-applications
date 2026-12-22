@@ -1,17 +1,10 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  Box,
-  Button,
-  DataTable,
-  DateFields,
-  FilterField,
-  Input,
-  Select,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { Box, Button, DataTable, Text } from "@medmate/ui";
 
+import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { kolkataDay } from "@/libs/utils/dateUtils";
@@ -68,10 +61,11 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
   const today = kolkataDay();
+  const monthRange = salePeriodRange(30, today);
   useEffect(() => {
     if (register.from || register.to) return;
-    const day = kolkataDay();
-    register.setQuery({ from: day, to: day });
+    const range = salePeriodRange(30, kolkataDay());
+    register.setQuery({ from: range.from, to: range.to });
   }, [register, register.from, register.to]);
   useEffect(() => {
     if (!register.from && !register.to) return;
@@ -147,8 +141,8 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     (!lockedChannel && channel.length > 0) ||
     tender.length > 0 ||
     paid.length > 0 ||
-    register.from !== today ||
-    register.to !== today;
+    register.from !== monthRange.from ||
+    register.to !== monthRange.to;
   const month = shown;
 
   return (
@@ -158,118 +152,81 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           {problemMessage(list.error, "Could not load sales")}
         </Text>
       ) : null}
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <FilterField label="Date">
-          <Select
-            aria-label="Sale period"
-            value={period}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (next === "custom") {
-                register.setQuery({ period: "custom" });
-                return;
-              }
-              const range = salePeriodRange(Number(next), today);
-              register.setQuery({ period: null, from: range.from, to: range.to });
-            }}
-            className="min-w-[140px]"
-          >
-            {SALE_PERIODS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <DateFields
-          from={register.from}
-          to={register.to}
-          onFrom={(value) => register.setQuery({ period: "custom", from: value })}
-          onTo={(value) => register.setQuery({ period: "custom", to: value })}
-        />
-        {lockedChannel ? null : (
-          <FilterField label="Channel">
-            <Select
-              aria-label="Sale channel"
-              value={
-                channel === "online" || channel === "counter" || channel === "hospital"
-                  ? channel
-                  : ""
-              }
-              onChange={(event) => register.setQuery({ channel: event.target.value || null })}
-              className="min-w-[140px]"
-            >
-              <option value="">All</option>
-              <option value="counter">Counter</option>
-              <option value="online">Online</option>
-              <option value="hospital">Hospital</option>
-            </Select>
-          </FilterField>
-        )}
-        <FilterField label="Payment Type">
-          <Select
-            aria-label="Payment Type"
-            value={payLabel(tender) === "—" ? "" : tender}
-            onChange={(event) => register.setQuery({ tender: event.target.value || null })}
-            className="min-w-[160px]"
-          >
-            <option value="">All</option>
-            {SALE_TENDERS.map((item) => (
-              <option key={item} value={item}>
-                {payLabel(item)}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label="Payment">
-          <Select
-            aria-label="Payment status"
-            value={paid}
-            onChange={(event) => register.setQuery({ paid: event.target.value || null })}
-            className="min-w-[160px]"
-          >
-            <option value="">All</option>
-            <option value="paid">Paid</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="partial">Partially Paid</option>
-          </Select>
-        </FilterField>
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search sales"
-            placeholder="Invoice, phone, customer…"
-            value={register.q}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              register.setQuery({ q: event.target.value })
-            }
-          />
-        </FilterField>
-      </Stack>
       {!lockedChannel &&
       month?.salesThisMonth != null &&
       month.returnsThisMonth != null &&
       month.netThisMonth != null ? (
-        <Stack direction="row" wrap className="mb-4 gap-6">
-          <Text className="text-13 text-muted">
-            Sales this month{" "}
-            <Text as="span" className="font-bold text-ink tabular-nums">
-              {inr2(month.salesThisMonth)}
-            </Text>
-          </Text>
-          <Text className="text-13 text-muted">
-            Returns this month{" "}
-            <Text as="span" className="font-bold text-ink tabular-nums">
-              {inr2(month.returnsThisMonth)}
-            </Text>
-          </Text>
-          <Text className="text-13 text-muted">
-            Net this month{" "}
-            <Text as="span" className="font-bold text-ink tabular-nums">
-              {inr2(month.netThisMonth)}
-            </Text>
-          </Text>
-        </Stack>
+        <StatStrip
+          items={[
+            { label: "Sales this month", value: inr2(month.salesThisMonth) },
+            { label: "Returns this month", value: inr2(month.returnsThisMonth) },
+            { label: "Net this month", value: inr2(month.netThisMonth) },
+          ]}
+        />
       ) : null}
+      <FilterBar label="Sales filters">
+        <SearchField
+          label="Search sales"
+          placeholder="Invoice, phone, customer…"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
+        />
+        <DateRangePicker
+          label="Sale period"
+          value={period}
+          from={register.from}
+          to={register.to}
+          choices={SALE_PERIODS.map((item) =>
+            item.key === "custom" ? item : { ...item, ...salePeriodRange(Number(item.key), today) },
+          )}
+          onChoice={(next) => {
+            if (next === "custom") {
+              register.setQuery({ period: "custom" });
+              return;
+            }
+            const range = salePeriodRange(Number(next), today);
+            register.setQuery({ period: null, from: range.from, to: range.to });
+          }}
+          onFrom={(value) => register.setQuery({ period: "custom", from: value })}
+          onTo={(value) => register.setQuery({ period: "custom", to: value })}
+        />
+        {lockedChannel ? null : (
+          <FilterSelect
+            aria-label="Sale channel"
+            value={
+              channel === "online" || channel === "counter" || channel === "hospital" ? channel : ""
+            }
+            onChange={(event) => register.setQuery({ channel: event.target.value || null })}
+          >
+            <option value="">All channels</option>
+            <option value="counter">Counter</option>
+            <option value="online">Online</option>
+            <option value="hospital">Hospital</option>
+          </FilterSelect>
+        )}
+        <FilterSelect
+          aria-label="Payment Type"
+          value={payLabel(tender) === "—" ? "" : tender}
+          onChange={(event) => register.setQuery({ tender: event.target.value || null })}
+        >
+          <option value="">All tenders</option>
+          {SALE_TENDERS.map((item) => (
+            <option key={item} value={item}>
+              {payLabel(item)}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          aria-label="Payment status"
+          value={paid}
+          onChange={(event) => register.setQuery({ paid: event.target.value || null })}
+        >
+          <option value="">All payments</option>
+          <option value="paid">Paid</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="partial">Partially Paid</option>
+        </FilterSelect>
+      </FilterBar>
       <DataTable
         rows={listed}
         rowKey={(row) => row.number}

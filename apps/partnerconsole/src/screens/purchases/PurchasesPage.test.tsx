@@ -301,6 +301,7 @@ NOPE,B2,2027-06,1,0,5,10,99
   it("reopens a purchase from the URL", async () => {
     renderPage("owner", [], "/purchases?q=INV-1&from=2025-05-13&id=PUR-001");
     expect(await screen.findByLabelText("Search purchases")).toHaveProperty("value", "INV-1");
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     expect(screen.getByLabelText("From")).toHaveProperty("value", "2025-05-13");
     expect(await screen.findByRole("dialog", { name: "PUR-001 receipt" })).toBeTruthy();
   });
@@ -356,6 +357,17 @@ NOPE,B2,2027-06,1,0,5,10,99
     purchaseMode = "paged";
     renderPage();
     expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:purchases");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-31" } });
     fireEvent.change(screen.getByLabelText("Search purchases"), { target: { value: "INV" } });

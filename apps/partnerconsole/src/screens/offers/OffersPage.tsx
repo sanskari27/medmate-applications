@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Box, Button, FilterField, Heading, Input, Select, Stack, Text, Toggle } from "@medmate/ui";
+import { Box, Button, Heading, Stack, Text, Toggle } from "@medmate/ui";
 
 import { IconOffer, IconPlus, IconTag } from "@/components/atoms/Icon";
 
@@ -8,6 +8,9 @@ import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -98,34 +101,37 @@ export function OffersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <Box className="flex-1" />
-        <FilterField label="Search" className="w-[240px]">
-          <Input
-            aria-label="Search offers"
-            placeholder="Search title or code…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </FilterField>
-        <FilterField label="Status">
-          <Select
-            aria-label="Offer status"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as "all" | "active" | "paused")}
-            className="min-w-[140px]"
-          >
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-          </Select>
-        </FilterField>
-        {access.create ? (
+      {access.create ? (
+        <PageActions>
           <Button type="button" onClick={() => setDialog("create")}>
             <IconPlus size={16} /> Create offer
           </Button>
-        ) : null}
-      </Stack>
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          { label: "Offers", value: String(offers.length) },
+          { label: "Active", value: String(offers.filter((offer) => offer.active).length) },
+          { label: "Paused", value: String(offers.filter((offer) => !offer.active).length) },
+        ]}
+      />
+      <FilterBar label="Offer filters">
+        <SearchField
+          label="Search offers"
+          placeholder="Search title or code…"
+          value={query}
+          onChange={setQuery}
+        />
+        <FilterSelect
+          aria-label="Offer status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value as "all" | "active" | "paused")}
+        >
+          <option value="all">All</option>
+          <option value="active">Active</option>
+          <option value="paused">Paused</option>
+        </FilterSelect>
+      </FilterBar>
       {list.isError ? (
         <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load offers")}

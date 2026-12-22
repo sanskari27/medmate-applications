@@ -1,17 +1,9 @@
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/molecules/EmptyState";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  FitText,
-  LoadingState,
-  Stack,
-  Text,
-  Toggle,
-} from "@medmate/ui";
+import { Box, Button, DataTable, LoadingState, Stack, Text, Toggle } from "@medmate/ui";
 
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
@@ -87,11 +79,7 @@ export function UsersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-[22px] grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-4">
-        <StatCard label="Team members" value={String(rows.length)} hint={`${active} active`} />
-        <StatCard label="Login enabled" value={String(withPin)} hint="with a PIN set" />
-      </Box>
-      <Stack direction="row" align="center" justify="end" className="mb-4 gap-2">
+      <PageActions>
         <Button
           type="button"
           onClick={() => {
@@ -102,7 +90,13 @@ export function UsersPage() {
         >
           Add user
         </Button>
-      </Stack>
+      </PageActions>
+      <StatStrip
+        items={[
+          { label: "Team members", value: String(rows.length), hint: `${active} active` },
+          { label: "Login enabled", value: String(withPin), hint: "with a PIN set" },
+        ]}
+      />
       {staff.status === "failed" ? (
         <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(staff.error, "Could not load staff")}
@@ -197,18 +191,6 @@ export function UsersPage() {
           onSave={(draft) => void save(draft)}
         />
       ) : null}
-    </Box>
-  );
-}
-
-function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4 shadow-sm">
-      <CardLine className="text-xs font-bold tracking-[0.08em] text-muted uppercase">
-        {label}
-      </CardLine>
-      <FitText className="mt-1 text-2xl font-extrabold text-ink">{value}</FitText>
-      <CardLine className="text-xs text-muted">{hint}</CardLine>
     </Box>
   );
 }

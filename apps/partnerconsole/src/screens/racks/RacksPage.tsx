@@ -5,6 +5,9 @@ import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -17,7 +20,7 @@ import {
   selectRacks,
   selectRacksSave,
 } from "@/store/slices/racks";
-import { Box, Button, CardLine, FitText, Input, Text } from "@medmate/ui";
+import { Box, Button, Text } from "@medmate/ui";
 
 import { IconPrint, IconStore } from "@/components/atoms/Icon";
 import { AssignLocations } from "./components/AssignLocations";
@@ -90,18 +93,42 @@ export function RacksPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-[22px] grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-4">
-        <Stat label="Racks created" value={String(groups.length)} hint="cupboards & shelves" />
-        <Stat label="Racks / zones" value={String(zones.size)} hint="in use" />
-        <Stat
-          label="Medicines mapped"
-          value={String(products.length - unassigned.length)}
-          hint="with a location"
+      <StatStrip
+        items={[
+          { label: "Racks created", value: String(groups.length), hint: "cupboards & shelves" },
+          { label: "Racks / zones", value: String(zones.size), hint: "in use" },
+          {
+            label: "Medicines mapped",
+            value: String(products.length - unassigned.length),
+            hint: "with a location",
+          },
+          {
+            label: "No location yet",
+            value: String(unassigned.length),
+            hint: "need allocating",
+            valueClass: unassigned.length > 0 ? "text-gold-d" : undefined,
+            onClick: () => setTab("assign"),
+          },
+        ]}
+      />
+      <PageActions>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={groups.length === 0}
+          onClick={() => setLabels(true)}
+        >
+          <IconPrint size={16} /> Print rack labels
+        </Button>
+      </PageActions>
+      <FilterBar label="Rack filters">
+        <SearchField
+          label="Search racks"
+          placeholder="Search medicine or rack code (e.g. A3-12)…"
+          value={query}
+          onChange={setQuery}
         />
-        <Stat label="No location yet" value={String(unassigned.length)} hint="need allocating" />
-      </Box>
-      <Box className="mb-4 flex flex-wrap items-center gap-2.5">
-        <Box className="inline-flex gap-0.5 rounded-sm border border-line bg-wash-2 p-0.5">
+        <Box className="inline-flex gap-0.5 rounded-lg bg-wash-2 p-0.5">
           <Button
             type="button"
             size="sm"
@@ -123,22 +150,7 @@ export function RacksPage() {
             Assign locations{unassigned.length ? ` · ${unassigned.length}` : ""}
           </Button>
         </Box>
-        <Input
-          aria-label="Search racks"
-          placeholder="Search medicine or rack code (e.g. A3-12)…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="min-w-[240px] flex-1"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={groups.length === 0}
-          onClick={() => setLabels(true)}
-        >
-          <IconPrint size={16} /> Print rack labels
-        </Button>
-      </Box>
+      </FilterBar>
       {tab === "map" ? (
         <RackMap
           groups={groups}
@@ -208,22 +220,6 @@ export function RacksPage() {
           }}
         />
       ) : null}
-    </Box>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper px-[18px] py-4 shadow-sm">
-      <CardLine className="text-xs font-bold tracking-[0.05em] text-muted uppercase">
-        {label}
-      </CardLine>
-      <FitText className="mt-[3px] text-2xl font-extrabold tracking-[-0.03em] text-dark">
-        {value}
-      </FitText>
-      <CardLine className="mt-auto border-t border-line pt-[9px] text-xs text-muted">
-        {hint}
-      </CardLine>
     </Box>
   );
 }
