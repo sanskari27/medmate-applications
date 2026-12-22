@@ -18,6 +18,8 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
 
   boolean existsByProductId(String productId);
 
+  List<InventoryProduct> findByProductId(String productId);
+
   List<InventoryProduct> findByPharmacyId(UUID pharmacyId);
 
   List<InventoryProduct> findByPharmacyIdAndProductIdIn(

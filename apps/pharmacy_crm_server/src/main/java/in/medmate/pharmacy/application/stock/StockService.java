@@ -593,6 +593,23 @@ public class StockService {
   }
 
   @Transactional
+  public void followCatalogLoose(String productId, boolean looselySellable) {
+    if (looselySellable) {
+      return;
+    }
+    for (InventoryProduct product : products.findByProductId(productId)) {
+      product.catalog(
+          product.getPackagingType(),
+          product.getQtyAmount(),
+          product.getQtyUnit(),
+          false,
+          false,
+          true);
+      products.saveAndFlush(product);
+    }
+  }
+
+  @Transactional
   public InventoryBody sellLoose(String productId, JsonNode body) {
     UUID pharmacyId = open(StockRules.INVENTORY_UPDATE, StockRules.INVENTORY_LOCKED).pharmacyId();
     pharmacy(pharmacyId, true);

@@ -123,7 +123,7 @@ export function DashboardPage() {
           <TodayStat
             label="Sales"
             value={inr(view.today.sales.inclusive)}
-            hint={`${countLabel(view.today.sales.qty, "unit")} · tax ${inr(view.today.sales.tax)}`}
+            hint={`${countLabel(view.today.sales.qty, "unit")} sold · tax ${inr(view.today.sales.tax)}`}
           />
           <TodayStat
             label="Net sales"
@@ -166,7 +166,7 @@ export function DashboardPage() {
               {inr(view.window.sales.inclusive)}
             </FitText>
             <Text className="mt-1 text-13 text-mint">
-              {countLabel(view.window.sales.qty, "unit")} · {countLabel(billCount, "bill")}
+              {countLabel(view.window.sales.qty, "unit")} sold · {countLabel(billCount, "bill")}
             </Text>
             {salesSeries.length > 1 ? (
               <Box className="mt-4">
@@ -190,7 +190,7 @@ export function DashboardPage() {
           <KpiCard
             label="Purchases"
             value={inr(view.window.purchases.total)}
-            hint={`${countLabel(view.window.purchases.qty, "unit")} · tax ${inr(view.window.purchases.tax)}`}
+            hint={`${countLabel(view.window.purchases.qty, "unit")} purchased · tax ${inr(view.window.purchases.tax)}`}
             icon={<IconBox size={18} />}
             extra={purchaseSeries.length > 1 ? <Spark data={purchaseSeries} /> : undefined}
           />
@@ -206,9 +206,13 @@ export function DashboardPage() {
             {
               label: "COGS",
               value: inr(view.window.sales.cogs),
-              hint: countLabel(view.window.sales.qty, "unit"),
+              hint: `Sold ${countLabel(view.window.sales.qty, "unit")}`,
             },
-            { label: "Cash share", value: percent(cashShare), hint: inr(cashTotal) },
+            {
+              label: "Cash share",
+              value: percent(cashShare),
+              hint: `Cash ${inr(cashTotal)}`,
+            },
             {
               label: "Returns",
               value: inr(view.window.returns ?? "0.00"),
