@@ -55,8 +55,10 @@ class DashboardServiceTest {
     assertThat(week.stock().expired()).isZero();
 
     actor(AccountKind.PHARMACY_STAFF, false, "approved");
-    assertThat(service.read(null).range()).isEqualTo("7d");
-    assertThat(service.read("  ").range()).isEqualTo("7d");
+    assertThat(service.read(null).range()).isEqualTo("month");
+    assertThat(service.read("  ").range()).isEqualTo("month");
+    assertThat(service.read("month").from()).hasToString("2026-12-01");
+    assertThat(service.read("month").to()).hasToString("2026-12-31");
     assertThat(service.read("30d").from()).hasToString("2026-11-14");
     assertThat(service.read("12m").from()).hasToString("2026-01-01");
     assertThat(service.read("12m").to()).hasToString("2026-12-31");

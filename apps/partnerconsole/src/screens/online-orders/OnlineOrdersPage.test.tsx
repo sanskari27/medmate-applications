@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { act } from "react";
@@ -241,6 +241,78 @@ describe("OnlineOrdersPage", () => {
     fireEvent.click(screen.getByText("Close"));
     expect(screen.getByText("Dev")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All (5)" }));
+  });
+
+  it("shows rider name and phone after a rider is assigned", async () => {
+    renderPage([
+      order({
+        status: "RIDER_ASSIGNED",
+        rider: { accountId: "rider-1", displayName: "Ravi", phone: "9800011133" },
+      }),
+      order({
+        id: "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "RIDER_ARRIVED_PHARMACY",
+        rider: { accountId: "rider-2", displayName: "Kiran", phone: "9800011144" },
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Bea",
+          receiverPhone: "9999999999",
+        },
+      }),
+      order({
+        id: "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "ASSIGNING_RIDER",
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Cara",
+          receiverPhone: "9886011111",
+        },
+      }),
+      order({
+        id: "dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "RIDER_ASSIGNED",
+        rider: { accountId: "rider-3", displayName: "  ", phone: null },
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Dev",
+          receiverPhone: "9886022222",
+        },
+      }),
+    ]);
+    expect(await screen.findByText("Ravi · +91 98000 11133")).toBeTruthy();
+    expect(screen.getByText("Kiran · +91 98000 11144")).toBeTruthy();
+    expect(screen.getByText("Rider")).toBeTruthy();
+    fireEvent.click(screen.getByText("Ada"));
+    const assigned = await screen.findByRole("dialog");
+    expect(within(assigned).getByText("Rider")).toBeTruthy();
+    expect(within(assigned).getByText("Ravi")).toBeTruthy();
+    expect(within(assigned).getByText("Rider phone")).toBeTruthy();
+    expect(within(assigned).getByText("+91 98000 11133")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByText("Dev"));
+    const unnamed = await screen.findByRole("dialog");
+    expect(within(unnamed).getByText("Rider")).toBeTruthy();
+    expect(within(unnamed).getAllByText("—").length).toBeGreaterThan(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByText("Cara"));
+    const waiting = await screen.findByRole("dialog");
+    expect(within(waiting).queryByText("Rider")).toBeNull();
+    expect(within(waiting).queryByText("Rider phone")).toBeNull();
   });
 
   it("filters needs action and unpaid rows", async () => {

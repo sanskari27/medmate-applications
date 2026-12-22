@@ -140,13 +140,33 @@ class CustomerFlowIT {
             post("/api/v1/customer/addresses")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
+                .content(address("560002").replace("Home", "Work")))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.data.address.label").value("work"))
+        .andExpect(jsonPath("$.data.address.selected").value(true));
+    mvc.perform(
+            post("/api/v1/customer/addresses")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(address("400001")))
         .andExpect(status().isBadRequest())
         .andExpect(
             jsonPath("$.message").value("We deliver across Bengaluru (pincodes starting 560)"));
     mvc.perform(get("/api/v1/customer/addresses").header(HttpHeaders.AUTHORIZATION, bearer(token)))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.addresses[0].pincode").value("560001"));
+        .andExpect(jsonPath("$.data.addresses.length()").value(2));
+    assertThat(
+            jdbc.queryForObject(
+                "select label from customer_delivery_address where account_id = ? and selected",
+                String.class,
+                accountId))
+        .isEqualTo("work");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from customer_delivery_address where account_id = ? and selected",
+                Long.class,
+                accountId))
+        .isEqualTo(1);
     String nearby =
         mvc.perform(
                 get("/api/v1/customer/pharmacies/nearby")
@@ -226,7 +246,7 @@ class CustomerFlowIT {
 
     mvc.perform(delete("/api/v1/customer/profile").header(HttpHeaders.AUTHORIZATION, bearer(token)))
         .andExpect(status().isOk());
-    assertThat(count("customer_delivery_address", accountId)).isEqualTo(1);
+    assertThat(count("customer_delivery_address", accountId)).isEqualTo(2);
     assertThat(count("customer_profile", accountId)).isEqualTo(1);
     assertThat(count("customer_privacy", accountId)).isEqualTo(1);
     assertThat(count("customer_partner_interest", accountId)).isEqualTo(1);

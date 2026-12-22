@@ -71,13 +71,13 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
   const today = kolkataDay();
-  const last30 = expenseRange("last-30", today);
+  const thisMonth = expenseRange("this-month", today);
   const saleChoices = SALE_PERIODS.map((item) =>
     item.key === "custom" ? item : { ...item, ...expenseRange(item.key, today) },
   );
   useEffect(() => {
     if (register.from || register.to) return;
-    const range = expenseRange("last-30", kolkataDay());
+    const range = expenseRange("this-month", kolkataDay());
     register.setQuery({ from: range.from, to: range.to });
   }, [register, register.from, register.to]);
   useEffect(() => {
@@ -156,8 +156,8 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     (!lockedChannel && channel.length > 0) ||
     tender.length > 0 ||
     paid.length > 0 ||
-    register.from !== last30.from ||
-    register.to !== last30.to;
+    register.from !== thisMonth.from ||
+    register.to !== thisMonth.to;
   const month = shown;
 
   return (

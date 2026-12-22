@@ -67,6 +67,10 @@ describe("dashboard model", () => {
       from: "2026-12-13",
       to: "2026-12-13",
     });
+    expect(dashboardWindow("month", "2026-12-13")).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
     expect(dashboardWindow("7d", "2026-12-13")).toEqual({ from: "2026-12-07", to: "2026-12-13" });
     expect(dashboardWindow("30d", "2026-12-13")).toEqual({ from: "2026-11-14", to: "2026-12-13" });
     expect(dashboardWindow("12m", "2026-12-13")).toEqual({ from: "2026-01-01", to: "2026-12-31" });

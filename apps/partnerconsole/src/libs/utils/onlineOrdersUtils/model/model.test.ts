@@ -12,6 +12,7 @@ import {
   paymentLabel,
   relativeWhen,
   shortOrderId,
+  showsRider,
   statusLabel,
   statusTone,
   unitCount,
@@ -99,6 +100,9 @@ describe("online order labels", () => {
     } satisfies OnlineOrder;
     expect(needsAction(order.status)).toBe(true);
     expect(needsAction("ASSIGNING_RIDER")).toBe(false);
+    expect(showsRider("RIDER_ASSIGNED")).toBe(true);
+    expect(showsRider("RIDER_ARRIVED_PHARMACY")).toBe(true);
+    expect(showsRider("ASSIGNING_RIDER")).toBe(false);
     expect(unpaid(order)).toBe(true);
     expect(unpaid({ ...order, paymentStatus: "PAID" })).toBe(false);
     expect(unpaid({ ...order, paymentStatus: null })).toBe(true);

@@ -49,7 +49,6 @@ public class CustomerAddressService {
         CustomerBodies.check(
             () -> AddressRules.prepare(CustomerBodies.fields(body, AddressRules.DETAILS)));
     DeliveryAddress row = DeliveryAddress.create(accountId, draft, clock.instant());
-    // shortcut: a concurrent second select can hit the unique index
     keepOne(accountId, row.getId(), draft.selected());
     return new AddressBody(view(addresses.save(row)));
   }
@@ -107,12 +106,19 @@ public class CustomerAddressService {
       marks.add(new Mark(row.getId(), row.isSelected()));
     }
     Instant now = clock.instant();
+    boolean cleared = false;
     for (UUID id : AddressRules.unselectOthers(chosen, select, marks)) {
       for (DeliveryAddress row : rows) {
         if (row.getId().equals(id)) {
           row.selected(false, now);
+          cleared = true;
         }
       }
+    }
+    if (cleared) {
+      // Hibernate inserts before updates; the unique selected index needs the old row cleared
+      // first.
+      addresses.flush();
     }
   }
 

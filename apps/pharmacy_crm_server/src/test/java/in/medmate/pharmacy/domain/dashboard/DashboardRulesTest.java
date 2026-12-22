@@ -20,8 +20,16 @@ class DashboardRulesTest {
   void rangeIsSevenDaysThirtyDaysOrTwelveMonths() {
     new DashboardRules();
     assertThat(DashboardRules.window(null, TODAY))
+        .isEqualTo(
+            new DashboardRules.Window(
+                "month", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
+    assertThat(DashboardRules.window("  ", TODAY).range()).isEqualTo("month");
+    assertThat(DashboardRules.window("month", TODAY))
+        .isEqualTo(
+            new DashboardRules.Window(
+                "month", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
+    assertThat(DashboardRules.window("7d", TODAY))
         .isEqualTo(new DashboardRules.Window("7d", LocalDate.of(2026, 12, 7), TODAY));
-    assertThat(DashboardRules.window("  ", TODAY).range()).isEqualTo("7d");
     assertThat(DashboardRules.window(" 30d ", TODAY))
         .isEqualTo(new DashboardRules.Window("30d", LocalDate.of(2026, 11, 14), TODAY));
     assertThat(DashboardRules.window("12m", TODAY))
@@ -36,6 +44,8 @@ class DashboardRulesTest {
                 "custom", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10)));
     assertThat(DashboardRules.window("today", "2026-12-13", "2026-12-13", TODAY))
         .isEqualTo(new DashboardRules.Window("today", TODAY, TODAY));
+    assertThat(DashboardRules.window("month", "2026-12-01", "2026-12-31", TODAY).range())
+        .isEqualTo("month");
     assertThat(DashboardRules.window("7d", "2026-11-01", "2026-11-03", TODAY).range())
         .isEqualTo("7d");
     assertThatThrownBy(() -> DashboardRules.window("1y", "2026-12-01", "2026-12-02", TODAY))

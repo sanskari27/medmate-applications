@@ -215,7 +215,10 @@ describe("DashboardPage", () => {
     expect(screen.getByText("UPI · ₹4.00")).toBeTruthy();
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
-    await waitFor(() => expect(requested.some((url) => url.includes("range=7d"))).toBe(true));
+    await waitFor(() => expect(requested.some((url) => url.includes("range=month"))).toBe(true));
+    expect(screen.getByRole("button", { name: "Dashboard period" }).textContent).toContain(
+      "This Month",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Dashboard period" }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
     await waitFor(() =>

@@ -40,7 +40,7 @@ const EXPENSE_COLORS = [
 export function DashboardPage() {
   const { session } = useAuthState();
   const today = kolkataDay();
-  const [preset, setPreset] = useState<DashboardRange>("7d");
+  const [preset, setPreset] = useState<DashboardRange>("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const dispatch = useAppDispatch();
