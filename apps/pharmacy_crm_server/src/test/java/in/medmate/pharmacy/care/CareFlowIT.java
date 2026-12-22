@@ -13,7 +13,13 @@ import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +74,54 @@ class CareFlowIT {
     jdbc.update("delete from customer_prescription_line");
     jdbc.update("delete from customer_prescription");
     jdbc.update("delete from customer_family_member");
+  }
+
+  @Test
+  void concurrentBoardLoadsKeepOneDosePerTime() throws Exception {
+    String national = phone();
+    String token = customer(national);
+    UUID accountId = accountId(national);
+    String today = LocalDate.now(ZoneId.of("Asia/Kolkata")).toString();
+    String members =
+        mvc.perform(get("/api/v1/customer/family").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String self = json.readTree(members).path("data").path("members").get(0).path("id").asText();
+    mvc.perform(
+            post("/api/v1/customer/medicines")
+                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"memberId":"%s","name":"Tablet","doseAmount":1,"doseUnit":"tablet","food":"after","weekdays":"1111111","startsOn":"%s","stockUnits":10,"reminders":true,"times":["08:00","20:00"]}
+                    """
+                        .formatted(self, today)))
+        .andExpect(status().isCreated());
+    jdbc.update("delete from care_reminder where account_id = ?", accountId);
+    jdbc.update("delete from customer_dose where account_id = ?", accountId);
+    ExecutorService pool = Executors.newFixedThreadPool(4);
+    try {
+      List<Callable<Integer>> calls = new ArrayList<>();
+      for (int i = 0; i < 4; i++) {
+        calls.add(
+            () ->
+                mvc.perform(
+                        get("/api/v1/customer/dosage")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus());
+      }
+      for (Future<Integer> result : pool.invokeAll(calls)) {
+        assertThat(result.get()).isEqualTo(200);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(count("customer_dose", accountId)).isEqualTo(2);
+    assertThat(count("care_reminder", accountId)).isEqualTo(2);
   }
 
   @Test

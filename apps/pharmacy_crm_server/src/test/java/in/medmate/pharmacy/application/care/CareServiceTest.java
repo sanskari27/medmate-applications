@@ -168,6 +168,17 @@ class CareServiceTest {
               doseRows.add(invocation.getArgument(0));
               return invocation.getArgument(0);
             });
+    when(doses.insertPending(any(), any(), any(), any(), any(), any())).thenAnswer(this::keepDose);
+    when(doses.findByMedicineIdAndScheduledOnAndScheduledAt(any(), any(), any()))
+        .thenAnswer(
+            invocation ->
+                doseRows.stream()
+                    .filter(
+                        row ->
+                            row.getMedicineId().equals(invocation.getArgument(0))
+                                && row.getScheduledOn().equals(invocation.getArgument(1))
+                                && row.getScheduledAt().equals(invocation.getArgument(2)))
+                    .findFirst());
     when(doses.findByAccountIdAndScheduledOnBetween(any(), any(), any()))
         .thenAnswer(invocation -> List.copyOf(doseRows));
     when(doses.findByAccountIdAndScheduledOn(any(), any()))
@@ -189,6 +200,13 @@ class CareServiceTest {
               reminderRows.add(invocation.getArgument(0));
               return invocation.getArgument(0);
             });
+    when(reminders.insertIgnore(any(), any(), any(), any())).thenAnswer(this::keepReminder);
+    when(reminders.findByDoseId(any()))
+        .thenAnswer(
+            invocation ->
+                reminderRows.stream()
+                    .filter(row -> row.getDoseId().equals(invocation.getArgument(0)))
+                    .findFirst());
     when(reminders.existsByDoseId(any()))
         .thenAnswer(
             invocation ->
@@ -318,6 +336,45 @@ class CareServiceTest {
     when(members.findByAccountIdAndRelation(any(), any())).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.listMembers())
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void aRacingDoseInsertReadsTheRowThatWon() throws Exception {
+    UUID self = service.listMembers().members().get(0).id();
+    var tablet = service.createMedicine(JSON.readTree(medicine(self, true)));
+    CustomerDose winner =
+        CustomerDose.pending(accountId, tablet.medicine().id(), self, TODAY, LocalTime.of(8, 0));
+    reminderRows.add(CareReminder.queue(accountId, winner.getId(), NOW));
+    doAnswer(invocation -> List.of())
+        .doAnswer(invocation -> List.copyOf(doseRows))
+        .when(doses)
+        .findByAccountIdAndScheduledOnBetween(any(), any(), any());
+    doAnswer(
+            invocation -> {
+              doseRows.add(winner);
+              return 0;
+            })
+        .when(doses)
+        .insertPending(any(), any(), any(), any(), any(), any());
+    doAnswer(invocation -> Optional.of(winner))
+        .when(doses)
+        .findByMedicineIdAndScheduledOnAndScheduledAt(any(), any(), any());
+    doAnswer(invocation -> true).when(reminders).existsByDoseId(any());
+    var board = service.board(null, null);
+    assertThat(board.groups().get(0).doses().get(0).id()).isEqualTo(winner.getId());
+    assertThat(doseRows).containsExactly(winner);
+    assertThat(reminderRows).hasSize(1);
+  }
+
+  @Test
+  void aRacingReminderInsertKeepsTheRowThatWon() throws Exception {
+    UUID self = service.listMembers().members().get(0).id();
+    service.createMedicine(JSON.readTree(medicine(self, true)));
+    doAnswer(invocation -> false).when(reminders).existsByDoseId(any());
+    doAnswer(invocation -> 0).when(reminders).insertIgnore(any(), any(), any(), any());
+    assertThat(service.board(null, null).medicines()).hasSize(1);
+    assertThat(doseRows).hasSize(1);
+    assertThat(reminderRows).isEmpty();
   }
 
   @Test
@@ -679,6 +736,43 @@ class CareServiceTest {
   private Object keepPrescription(org.mockito.invocation.InvocationOnMock invocation) {
     prescriptionRows.add(0, invocation.getArgument(0));
     return invocation.getArgument(0);
+  }
+
+  private int keepDose(org.mockito.invocation.InvocationOnMock invocation) {
+    UUID medicineId = invocation.getArgument(2);
+    LocalDate day = invocation.getArgument(4);
+    LocalTime time = invocation.getArgument(5);
+    if (medicineId == null || day == null || time == null) {
+      return 0;
+    }
+    boolean present =
+        doseRows.stream()
+            .anyMatch(
+                row ->
+                    row.getMedicineId().equals(medicineId)
+                        && row.getScheduledOn().equals(day)
+                        && row.getScheduledAt().equals(time));
+    if (present) {
+      return 0;
+    }
+    doseRows.add(
+        CustomerDose.pending(
+            invocation.getArgument(1), medicineId, invocation.getArgument(3), day, time));
+    return 1;
+  }
+
+  private int keepReminder(org.mockito.invocation.InvocationOnMock invocation) {
+    UUID doseId = invocation.getArgument(2);
+    if (doseId == null) {
+      return 0;
+    }
+    boolean present = reminderRows.stream().anyMatch(row -> row.getDoseId().equals(doseId));
+    if (present) {
+      return 0;
+    }
+    reminderRows.add(
+        CareReminder.queue(invocation.getArgument(1), doseId, invocation.getArgument(3)));
+    return 1;
   }
 
   private Optional<CustomerMedicine> medicine(UUID id) {
