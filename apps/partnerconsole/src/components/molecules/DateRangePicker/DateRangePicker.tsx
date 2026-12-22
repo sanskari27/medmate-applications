@@ -62,7 +62,6 @@ function choiceCaption(choice: DateRangeChoice) {
   if (choice.key === "custom") return "Pick dates";
   if (choice.key === "all") return "All dates";
   if (choice.from && choice.to) {
-    if (choice.from === choice.to) return formatRangeDay(choice.from);
     return `${formatRangeDay(choice.from)} – ${formatRangeDay(choice.to)}`;
   }
   return choice.from || choice.to || "";

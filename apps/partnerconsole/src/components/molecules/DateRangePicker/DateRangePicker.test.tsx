@@ -78,6 +78,9 @@ describe("DateRangePicker", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     expect(screen.getByLabelText("Date range choices")).toBeTruthy();
+    expect(
+      screen.getByText(`${formatRangeDay("2026-12-22")} – ${formatRangeDay("2026-12-22")}`),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "This Week" }));
     expect(onChoice).toHaveBeenCalledWith("week");
     expect(screen.queryByLabelText("Date range choices")).toBeNull();
