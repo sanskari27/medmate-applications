@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { readApplication } from "./applicationService";
+import { readApplication, readVerification } from "./applicationService";
 
 const session: Session = {
   accessToken: "access",
@@ -61,6 +61,29 @@ describe("readApplication", () => {
     );
     await expect(readApplication()).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
+    });
+  });
+});
+
+describe("readVerification", () => {
+  it("returns the live pharmacy status", async () => {
+    authed();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          pharmacyId: "p",
+          status: "approved",
+          rejection: null,
+          pinSetupRequired: false,
+        }),
+      ),
+    );
+    await expect(readVerification()).resolves.toEqual({
+      pharmacyId: "p",
+      status: "approved",
+      rejection: null,
+      pinSetupRequired: false,
     });
   });
 });

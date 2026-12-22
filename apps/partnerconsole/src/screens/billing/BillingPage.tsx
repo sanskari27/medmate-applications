@@ -203,15 +203,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
 
   function writeQty(line: CartLine, raw: string) {
     const digits = raw.replace(/\D/g, "");
-    if (digits === "") {
-      setQtyDraft((current) => ({ ...current, [line.key]: "" }));
-      return;
-    }
-    const next = setQuantity(cart.lines, line.key, Number(digits));
+    const next = setQuantity(cart.lines, line.key, digits === "" ? 0 : Number(digits));
     const stored = next.find((item) => item.key === line.key)!;
     setQtyDraft((current) => ({
       ...current,
-      [line.key]: String(stored.qty),
+      [line.key]: digits === "" ? "" : String(stored.qty),
     }));
     dispatch(linesReplaced(next));
     refuseLineDiscount(stored, stored.discountType, stored.discountValue);

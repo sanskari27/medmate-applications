@@ -36,7 +36,7 @@ export function PinSetupPage() {
       className="grid h-screen w-full place-items-center overflow-auto bg-canvas p-8 max-[767px]:h-auto max-[767px]:min-h-dvh max-[767px]:px-4 max-[767px]:py-5"
     >
       <Stack className="w-full max-w-[440px]">
-        <BrandLogo className="mb-6 h-14 rounded-md bg-[#0c2516] px-2 py-1" />
+        <BrandLogo onLight className="mb-6 h-14 self-center" />
         <Heading level={2} className="text-2xl">
           Create your login PIN
         </Heading>

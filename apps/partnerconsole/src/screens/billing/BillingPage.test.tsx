@@ -1479,4 +1479,28 @@ describe("BillingPage", () => {
     });
     expect((screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement).value).toBe("2");
   });
+
+  it("clears qty and loose when the cashier empties the field", async () => {
+    renderPage(["billing:read", "billing:create"]);
+    const scan = await screen.findByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    const qty = screen.getByLabelText("Quantity for Crocin Advance") as HTMLInputElement;
+    const loose = screen.getByLabelText("Loose for Crocin Advance") as HTMLInputElement;
+    fireEvent.change(qty, { target: { value: "4" } });
+    expect(qty.value).toBe("4");
+    fireEvent.change(qty, { target: { value: "" } });
+    expect(qty.value).toBe("");
+    fireEvent.blur(qty);
+    expect(qty.value).toBe("");
+    expect(screen.getByText(/Units 0/)).toBeTruthy();
+    fireEvent.change(loose, { target: { value: "3" } });
+    expect(loose.value).toBe("3");
+    fireEvent.change(loose, { target: { value: "" } });
+    expect(loose.value).toBe("");
+    fireEvent.blur(loose);
+    expect(loose.value).toBe("");
+    expect(screen.getByText(/Units 0/)).toBeTruthy();
+  });
 });

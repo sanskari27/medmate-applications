@@ -1,5 +1,6 @@
 export const pharmacyEndpoints = {
   application: "/pharmacy/application",
+  verification: "/pharmacy/verification",
   profile: "/pharmacy/profile",
   invoiceSettings: "/pharmacy/invoice-settings",
 } as const;
