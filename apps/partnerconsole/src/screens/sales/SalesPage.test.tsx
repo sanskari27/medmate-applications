@@ -6,7 +6,8 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { kolkataDay } from "@/libs/utils/dateUtils";
-import { filterSales, salePeriodRange, type SaleRow } from "@/libs/utils/salesUtils/model";
+import { expenseRange } from "@/libs/utils/expensesUtils/model";
+import { filterSales, type SaleRow } from "@/libs/utils/salesUtils/model";
 import { canOpenSales } from ".";
 import { SalesPage } from "./SalesPage";
 import { Header } from "@/components/organisms/Header/Header";
@@ -283,7 +284,7 @@ describe("SalesPage", () => {
     renderPage(["sales:read", "sales:return"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     const day = kolkataDay();
-    const month = salePeriodRange(30, day);
+    const month = expenseRange("last-30", day);
     expect(
       requested.some(
         (url) =>
@@ -382,11 +383,18 @@ describe("SalesPage", () => {
   it("asks the server for the chosen period, payment type, and payment status", async () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sale period" }).textContent).toContain("30 days");
+    expect(screen.getByRole("button", { name: "Sale period" }).textContent).toContain(
+      "Last 30 Days",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Sale period" }));
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     expect(screen.getByRole("button", { name: "Custom" })).toHaveProperty("ariaPressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "2 days" }));
+    expect(screen.getByRole("button", { name: "This Quarter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous Quarter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Current Fiscal Year" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous Fiscal Year" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Last 365 Days" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Yesterday" }));
     const today = kolkataDay();
     await waitFor(() => {
       expect(

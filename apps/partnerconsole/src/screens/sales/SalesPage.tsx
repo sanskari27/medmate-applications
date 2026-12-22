@@ -3,12 +3,16 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 import { NameCell, TonePill } from "@/components/molecules/TonePill/TonePill";
 
-import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
+import {
+  DateRangePicker,
+  matchDateRange,
+} from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { kolkataDay } from "@/libs/utils/dateUtils";
+import { expenseRange } from "@/libs/utils/expensesUtils/model";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
@@ -28,12 +32,11 @@ import {
   inr2,
   payLabel,
   saleDate,
-  salePeriod,
-  salePeriodRange,
   canReturnSale,
   tenderTone,
   SALE_PERIODS,
   SALE_TENDERS,
+  type SalePeriod,
 } from "@/libs/utils/salesUtils/model";
 import {
   createSaleReturnRequest,
@@ -68,10 +71,13 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
   const today = kolkataDay();
-  const monthRange = salePeriodRange(30, today);
+  const last30 = expenseRange("last-30", today);
+  const saleChoices = SALE_PERIODS.map((item) =>
+    item.key === "custom" ? item : { ...item, ...expenseRange(item.key, today) },
+  );
   useEffect(() => {
     if (register.from || register.to) return;
-    const range = salePeriodRange(30, kolkataDay());
+    const range = expenseRange("last-30", kolkataDay());
     register.setQuery({ from: range.from, to: range.to });
   }, [register, register.from, register.to]);
   useEffect(() => {
@@ -142,14 +148,16 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   }
 
   const period =
-    register.get("period") === "custom" ? "custom" : salePeriod(register.from, register.to, today);
+    register.get("period") === "custom"
+      ? "custom"
+      : matchDateRange(register.from, register.to, saleChoices);
   const filtered =
     needle.length > 0 ||
     (!lockedChannel && channel.length > 0) ||
     tender.length > 0 ||
     paid.length > 0 ||
-    register.from !== monthRange.from ||
-    register.to !== monthRange.to;
+    register.from !== last30.from ||
+    register.to !== last30.to;
   const month = shown;
 
   return (
@@ -183,15 +191,13 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           value={period}
           from={register.from}
           to={register.to}
-          choices={SALE_PERIODS.map((item) =>
-            item.key === "custom" ? item : { ...item, ...salePeriodRange(Number(item.key), today) },
-          )}
+          choices={saleChoices}
           onChoice={(next) => {
             if (next === "custom") {
               register.setQuery({ period: "custom" });
               return;
             }
-            const range = salePeriodRange(Number(next), today);
+            const range = expenseRange(next as SalePeriod, today);
             register.setQuery({ period: null, from: range.from, to: range.to });
           }}
           onFrom={(value) => register.setQuery({ period: "custom", from: value })}
