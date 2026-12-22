@@ -2,9 +2,9 @@ import { Box, Text } from "@medmate/ui";
 import { inr } from "@/libs/utils/dashboardUtils/model";
 
 const SPARK_WIDTH = 132;
-const SPARK_HEIGHT = 30;
+const SPARK_HEIGHT = 36;
 
-export function Spark({ data }: { data: number[] }) {
+export function Spark({ data, color = "var(--color-mid)" }: { data: number[]; color?: string }) {
   const max = Math.max(...data, 1);
   const min = Math.min(...data, 0);
   const range = max - min || 1;
@@ -20,22 +20,22 @@ export function Spark({ data }: { data: number[] }) {
       viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
       preserveAspectRatio="none"
       aria-hidden
-      className="block h-[30px] w-full"
+      className="block h-9 w-full"
     >
       <path
         d={`M ${line} L ${SPARK_WIDTH},${SPARK_HEIGHT} L 0,${SPARK_HEIGHT} Z`}
-        fill="var(--color-mid)"
+        fill={color}
         opacity="0.12"
       />
       <path
         d={`M ${line}`}
         fill="none"
-        stroke="var(--color-mid)"
+        stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {last ? <circle cx={last.x} cy={last.y} r="2.6" fill="var(--color-mid)" /> : null}
+      {last ? <circle cx={last.x} cy={last.y} r="2.6" fill={color} /> : null}
     </svg>
   );
 }
@@ -45,25 +45,43 @@ export function HBar({
   right,
   pct,
   color,
+  rank,
 }: {
   label: string;
   right: string;
   pct: number;
   color: string;
+  rank?: number;
 }) {
   return (
     <Box className="mb-[11px]">
       <Box className="mb-1 flex items-center justify-between gap-2.5 text-13">
-        <Text as="span" className="font-semibold text-ink">
-          {label}
-        </Text>
-        <Text as="span" className="text-muted">
+        <Box className="flex min-w-0 items-center gap-2">
+          {rank ? (
+            <Text
+              as="span"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-wash text-[11px] font-bold text-mid"
+            >
+              {rank}
+            </Text>
+          ) : null}
+          <Text as="span" className="truncate font-semibold text-ink" title={label}>
+            {label}
+          </Text>
+        </Box>
+        <Text as="span" className="shrink-0 font-semibold text-dark tabular-nums">
           {right}
         </Text>
       </Box>
-      <Box className="h-2 overflow-hidden rounded-[6px] bg-wash">
+      <Box
+        className={
+          rank
+            ? "ml-7 h-2 overflow-hidden rounded-full bg-wash"
+            : "h-2 overflow-hidden rounded-full bg-wash"
+        }
+      >
         <Box
-          className="h-full rounded-[6px]"
+          className="h-full rounded-full"
           style={{ width: `${Math.max(pct, 0)}%`, background: color }}
         />
       </Box>
@@ -155,6 +173,26 @@ function Donut({
             <title>{`${arc.label}: ${format(arc.amount)}`}</title>
           </path>
         ))}
+        <text
+          x={cx}
+          y={cy - 6}
+          textAnchor="middle"
+          fill="var(--color-muted)"
+          fontSize="10"
+          fontWeight="700"
+        >
+          Collected
+        </text>
+        <text
+          x={cx}
+          y={cy + 12}
+          textAnchor="middle"
+          fill="var(--color-dark)"
+          fontSize="13"
+          fontWeight="800"
+        >
+          {format(total)}
+        </text>
       </svg>
       <Box>
         {arcs.map((arc) => (
@@ -282,9 +320,10 @@ export function PurchaseChart({
     );
   }
   const max = Math.max(...buckets.flatMap((bucket) => [bucket.sales, bucket.purchases]), 1);
+  const yTicks = [max, max / 2, 0];
   return (
     <Box>
-      <Box className="mb-2 flex flex-wrap justify-center gap-4">
+      <Box className="mb-3 flex flex-wrap justify-center gap-4">
         <Text className="flex items-center gap-2 text-xs font-semibold text-ink">
           <span className="inline-block h-[11px] w-[11px] rounded-[3px] bg-mid" />
           Sales
@@ -294,24 +333,37 @@ export function PurchaseChart({
           Purchases
         </Text>
       </Box>
-      <Box className="flex h-[160px] items-end gap-2 overflow-x-auto px-2">
-        {buckets.map((bucket) => (
-          <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
-            <Box className="flex h-[120px] items-end gap-1">
-              <Box
-                className="w-2.5 rounded-t-[3px] bg-mid"
-                style={{ height: `${(Math.max(bucket.sales, 0) / max) * 100}%` }}
-                title={`Sales: ${inr(bucket.sales)}`}
-              />
-              <Box
-                className="w-2.5 rounded-t-[3px] bg-gold"
-                style={{ height: `${(Math.max(bucket.purchases, 0) / max) * 100}%` }}
-                title={`Purchases: ${inr(bucket.purchases)}`}
-              />
+      <Box className="flex items-stretch gap-2">
+        <Box className="relative h-[180px] w-[4.5rem] shrink-0 self-start">
+          {yTicks.map((tick) => (
+            <Text
+              key={tick}
+              className="absolute right-0 -translate-y-1/2 text-right text-xs font-bold text-muted tabular-nums"
+              style={{ bottom: `${(tick / max) * 100}%` }}
+            >
+              {inr(tick)}
+            </Text>
+          ))}
+        </Box>
+        <Box className="flex min-w-0 flex-1 items-end gap-2 overflow-x-auto">
+          {buckets.map((bucket) => (
+            <Box key={bucket.label} className="flex min-w-8 flex-1 flex-col items-center gap-1">
+              <Box className="flex h-[180px] items-end gap-1">
+                <Box
+                  className="w-3 rounded-t-[4px] bg-mid"
+                  style={{ height: `${(Math.max(bucket.sales, 0) / max) * 100}%` }}
+                  title={`Sales: ${inr(bucket.sales)}`}
+                />
+                <Box
+                  className="w-3 rounded-t-[4px] bg-gold"
+                  style={{ height: `${(Math.max(bucket.purchases, 0) / max) * 100}%` }}
+                  title={`Purchases: ${inr(bucket.purchases)}`}
+                />
+              </Box>
+              <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
             </Box>
-            <Text className="text-xs font-bold text-muted">{bucket.label}</Text>
-          </Box>
-        ))}
+          ))}
+        </Box>
       </Box>
     </Box>
   );

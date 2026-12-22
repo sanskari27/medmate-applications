@@ -74,7 +74,7 @@ describe("readDashboard", () => {
         }),
       ),
     );
-    await expect(readDashboard("7d")).resolves.toEqual({
+    await expect(readDashboard({ range: "7d" })).resolves.toEqual({
       range: "7d",
       from: "",
       to: "",
@@ -101,6 +101,18 @@ describe("readDashboard", () => {
     });
   });
 
+  it("sends a custom from and to window", async () => {
+    authed();
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => json({ range: "custom" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await readDashboard({ range: "today", from: "2026-12-22", to: "2026-12-22" });
+    const input = fetchMock.mock.calls[0]?.[0];
+    const url = String(input instanceof Request ? input.url : input);
+    expect(url).toContain("range=today");
+    expect(url).toContain("from=2026-12-22");
+    expect(url).toContain("to=2026-12-22");
+  });
+
   it("throws the problem detail when the server rejects the call", async () => {
     authed();
     vi.stubGlobal(
@@ -109,7 +121,7 @@ describe("readDashboard", () => {
         json({ detail: "The pharmacy server rejected this request. Try again." }, 400),
       ),
     );
-    await expect(readDashboard("7d")).rejects.toMatchObject({
+    await expect(readDashboard({ range: "7d" })).rejects.toMatchObject({
       detail: "The pharmacy server rejected this request. Try again.",
     });
   });

@@ -28,6 +28,31 @@ class DashboardRulesTest {
         .isEqualTo(
             new DashboardRules.Window("12m", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
     assertThatThrownBy(() -> DashboardRules.window("1y", TODAY)).hasMessage(ReportMoney.RANGE);
+    assertThat(DashboardRules.window("today", TODAY))
+        .isEqualTo(new DashboardRules.Window("today", TODAY, TODAY));
+    assertThat(DashboardRules.window("custom", "2026-12-01", "2026-12-10", TODAY))
+        .isEqualTo(
+            new DashboardRules.Window(
+                "custom", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10)));
+    assertThat(DashboardRules.window("today", "2026-12-13", "2026-12-13", TODAY))
+        .isEqualTo(new DashboardRules.Window("today", TODAY, TODAY));
+    assertThat(DashboardRules.window("7d", "2026-11-01", "2026-11-03", TODAY).range())
+        .isEqualTo("7d");
+    assertThatThrownBy(() -> DashboardRules.window("1y", "2026-12-01", "2026-12-02", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", TODAY)).hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", "2026-12-10", "", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", "2026-12-10", "2026-12-01", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", "", "2026-12-10", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThat(DashboardRules.window("", "2026-12-01", "2026-12-02", TODAY).range())
+        .isEqualTo("custom");
+    assertThat(DashboardRules.window("30d", "2026-11-14", "2026-12-13", TODAY).range())
+        .isEqualTo("30d");
+    assertThat(DashboardRules.window("12m", "2026-01-01", "2026-12-31", TODAY).range())
+        .isEqualTo("12m");
   }
 
   @Test

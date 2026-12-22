@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -338,23 +339,25 @@ public final class DashboardHome {
       List<PurchaseLines.Move> purchases,
       Window window) {
     List<Bucket> rows = new ArrayList<>();
-    if ("12m".equals(window.range())) {
+    long days = ChronoUnit.DAYS.between(window.from(), window.to()) + 1;
+    if ("12m".equals(window.range()) || days > 62) {
       YearMonth cursor = YearMonth.from(window.from());
       YearMonth end = YearMonth.from(window.to());
       while (!cursor.isAfter(end)) {
-        rows.add(
-            bucket(
-                books,
-                sales,
-                purchases,
-                cursor.atDay(1),
-                cursor.atEndOfMonth(),
-                MONTH_LABEL.format(cursor)));
+        LocalDate start = cursor.atDay(1);
+        LocalDate stop = cursor.atEndOfMonth();
+        if (start.isBefore(window.from())) {
+          start = window.from();
+        }
+        if (stop.isAfter(window.to())) {
+          stop = window.to();
+        }
+        rows.add(bucket(books, sales, purchases, start, stop, MONTH_LABEL.format(cursor)));
         cursor = cursor.plusMonths(1);
       }
       return rows;
     }
-    DateTimeFormatter labels = "30d".equals(window.range()) ? DAY_LABEL : WEEKDAY;
+    DateTimeFormatter labels = "30d".equals(window.range()) || days > 7 ? DAY_LABEL : WEEKDAY;
     LocalDate day = window.from();
     while (!day.isAfter(window.to())) {
       rows.add(bucket(books, sales, purchases, day, day, labels.format(day)));

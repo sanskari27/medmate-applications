@@ -2,7 +2,38 @@ import { inr as formatInr } from "@/libs/utils/moneyUtils";
 
 export const inr = formatInr;
 
-export type DashboardRange = "7d" | "30d" | "12m";
+export type DashboardRange = "today" | "7d" | "30d" | "12m" | "custom";
+
+export type DashboardQuery = {
+  range: DashboardRange;
+  from?: string;
+  to?: string;
+};
+
+export const DASHBOARD_PRESETS: { key: DashboardRange; label: string }[] = [
+  { key: "today", label: "Today" },
+  { key: "7d", label: "Last 7 Days" },
+  { key: "30d", label: "Last 30 Days" },
+  { key: "12m", label: "Last 12 Months" },
+  { key: "custom", label: "Custom" },
+];
+
+export function shiftDay(day: string, delta: number) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
+}
+
+export function dashboardWindow(preset: DashboardRange, today: string) {
+  if (preset === "today") return { from: today, to: today };
+  if (preset === "30d") return { from: shiftDay(today, -29), to: today };
+  if (preset === "12m") {
+    const [year, month] = today.split("-").map(Number);
+    const from = new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10);
+    const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    return { from, to };
+  }
+  return { from: shiftDay(today, -6), to: today };
+}
 
 export type DashboardSales = {
   taxable: string;
@@ -74,7 +105,7 @@ export type DashboardSeller = {
 export type DashboardSnapshot = {
   worksheet: boolean;
   disclaimer: string;
-  range: DashboardRange;
+  range: string;
   from: string;
   to: string;
   today: DashboardPeriod & {

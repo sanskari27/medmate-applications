@@ -52,7 +52,7 @@ describe("dashboard slice", () => {
       vi.fn(async () => json({ range: "7d" })),
     );
     const next = store();
-    await next.dispatch(loadDashboard("7d"));
+    await next.dispatch(loadDashboard({ range: "7d" }));
     expect(next.getState().dashboard.snapshot.status).toBe("succeeded");
     expect(next.getState().dashboard.snapshot.data).toEqual({ range: "7d" });
   });
@@ -65,7 +65,7 @@ describe("dashboard slice", () => {
       ),
     );
     const next = store();
-    await next.dispatch(loadDashboard("7d"));
+    await next.dispatch(loadDashboard({ range: "7d" }));
     expect(next.getState().dashboard.snapshot.status).toBe("failed");
     expect(next.getState().dashboard.snapshot.error).toBe(
       "The pharmacy server rejected this request. Try again.",

@@ -10,10 +10,13 @@ describe("charts", () => {
     view.rerender(<Spark data={[2]} />);
     view.rerender(<Spark data={[2, 2, 5]} />);
     view.rerender(<Spark data={[Number.NaN]} />);
+    view.rerender(<Spark data={[2, 5]} color="var(--color-mint)" />);
     expect(view.container.querySelector("svg")).toBeTruthy();
 
     render(<HBar label="Rent" right="₹10" pct={-4} color="red" />);
+    render(<HBar label="Crocin" right="₹30" pct={80} color="green" rank={1} />);
     expect(screen.getByText("Rent")).toBeTruthy();
+    expect(screen.getByText("Crocin")).toBeTruthy();
 
     const slices = [
       { key: "cash", label: "Cash", color: "gold", amount: 9 },
