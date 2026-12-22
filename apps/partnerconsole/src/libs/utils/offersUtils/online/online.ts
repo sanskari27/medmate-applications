@@ -1,4 +1,4 @@
-import { displayDateTime } from "@/libs/utils/dateUtils";
+import { displayDateTime, isoToKolkataInput, kolkataInputToIso } from "@/libs/utils/dateUtils";
 
 export type OnlineDiscount = "pct" | "flat";
 
@@ -124,13 +124,17 @@ export function onlineProblem(
       message: "Enter a whole number for uses per customer, or leave it blank.",
     };
   }
-  if (draft.startsAt && Number.isNaN(new Date(draft.startsAt).getTime())) {
+  if (draft.startsAt && !kolkataInputToIso(draft.startsAt)) {
     return { id: "online-starts", message: "Enter a valid start date and time." };
   }
-  if (draft.endsAt && Number.isNaN(new Date(draft.endsAt).getTime())) {
+  if (draft.endsAt && !kolkataInputToIso(draft.endsAt)) {
     return { id: "online-ends", message: "Enter a valid end date and time." };
   }
-  if (draft.startsAt && draft.endsAt && new Date(draft.endsAt) <= new Date(draft.startsAt)) {
+  if (
+    draft.startsAt &&
+    draft.endsAt &&
+    kolkataInputToIso(draft.endsAt)! <= kolkataInputToIso(draft.startsAt)!
+  ) {
     return { id: "online-ends", message: "End the offer after it starts." };
   }
   if (creating && !draft.banner) {
@@ -179,8 +183,8 @@ function onlineJson(draft: OnlineDraft) {
     discountValue: draft.discountValue.trim(),
     maxDiscount: draft.discountType === "pct" ? blankToNull(draft.maxDiscount) : null,
     minOrder: blankToNull(draft.minOrder),
-    startsAt: draft.startsAt ? new Date(draft.startsAt).toISOString() : null,
-    endsAt: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+    startsAt: kolkataInputToIso(draft.startsAt) ?? null,
+    endsAt: kolkataInputToIso(draft.endsAt) ?? null,
     maxRedemptions: countOrNull(draft.maxRedemptions),
     maxPerCustomer: countOrNull(draft.maxPerCustomer),
     active: draft.active,
@@ -210,11 +214,7 @@ function trimMoney(value: string) {
 }
 
 function toLocalInput(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return isoToKolkataInput(value);
 }
 
 function formatWhen(value: string) {

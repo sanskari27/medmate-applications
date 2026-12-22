@@ -2,8 +2,10 @@ package in.medmate.pharmacy.application.prescriptions;
 
 import in.medmate.pharmacy.application.identity.UploadSwap;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionLineRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,16 +17,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class PrescriptionErasure {
 
   private final PrescriptionUploadRepository uploads;
+  private final PrescriptionUploadPageRepository pages;
   private final PrescriptionLineRepository lines;
   private final MedicineRequestRepository requests;
   private final UploadSwap swap;
 
   public PrescriptionErasure(
       PrescriptionUploadRepository uploads,
+      PrescriptionUploadPageRepository pages,
       PrescriptionLineRepository lines,
       MedicineRequestRepository requests,
       UploadSwap swap) {
     this.uploads = uploads;
+    this.pages = pages;
     this.lines = lines;
     this.requests = requests;
     this.swap = swap;
@@ -39,9 +44,17 @@ public class PrescriptionErasure {
       ids.add(row.getId());
       keys.add(row.getObjectKey());
     }
+    if (!ids.isEmpty()) {
+      for (PrescriptionUploadPage page : pages.findByUploadIdIn(ids)) {
+        if (!keys.contains(page.getObjectKey())) {
+          keys.add(page.getObjectKey());
+        }
+      }
+    }
     requests.deleteByAccountId(accountId);
     if (!ids.isEmpty()) {
       lines.deleteByUploadIdIn(ids);
+      pages.deleteByUploadIdIn(ids);
     }
     uploads.deleteByAccountId(accountId);
     uploads.flush();

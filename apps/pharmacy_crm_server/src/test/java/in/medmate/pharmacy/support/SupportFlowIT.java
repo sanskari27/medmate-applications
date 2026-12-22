@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -129,6 +130,8 @@ class SupportFlowIT {
                 .andExpect(jsonPath("$.data.orderId").value("ORD-1"))
                 .andExpect(jsonPath("$.data.messages[0].body").value("One line is wrong."))
                 .andExpect(jsonPath("$.data.messages[0].hasImage").value(false))
+                .andExpect(jsonPath("$.data.createdAt", endsWith("+05:30")))
+                .andExpect(jsonPath("$.data.messages[0].createdAt", endsWith("+05:30")))
                 .andReturn())
             .path("id")
             .asText();
@@ -185,7 +188,8 @@ class SupportFlowIT {
                 .content("{\"text\":\"We corrected the slab.\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.body").value("We corrected the slab."))
-        .andExpect(jsonPath("$.data.hasImage").value(false));
+        .andExpect(jsonPath("$.data.hasImage").value(false))
+        .andExpect(jsonPath("$.data.createdAt", endsWith("+05:30")));
     mvc.perform(
             post("/api/v1/support/cases/" + caseId + "/resolve")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner)))

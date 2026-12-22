@@ -231,6 +231,16 @@ describe("PrescriptionDetailPage", () => {
     );
     renderAt();
     expect(await screen.findByText("Missing file")).toBeTruthy();
+    cleanup();
+    stub({
+      ...summary,
+      pages: [
+        { index: 0, fileName: "rx.pdf", contentType: "application/pdf" },
+        { index: 1, fileName: "page.jpg", contentType: "image/jpeg" },
+      ],
+    });
+    renderAt();
+    expect(await screen.findByTitle("rx.pdf")).toBeTruthy();
   });
 
   it("ignores a file response that arrives after the page closes", async () => {

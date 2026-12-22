@@ -1,4 +1,5 @@
 import type { PrescriptionStatus } from "@/libs/types/prescriptions";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const LABELS: Record<PrescriptionStatus, string> = {
   pending: "Pending",
@@ -27,10 +28,6 @@ export function statusTone(status: string): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }

@@ -1,3 +1,5 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+
 export type LeadStatus = "new" | "contacted";
 export type LeadSite = "nammamedmate" | "medmatepharmacy";
 export type LeadType = "contact" | "demo" | "early-access" | "pharmacy-partner";
@@ -68,12 +70,8 @@ export function contactLine(lead: Pick<LeadSummary, "type" | "phone" | "email">)
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function fieldValue(value: string | boolean | null): string {

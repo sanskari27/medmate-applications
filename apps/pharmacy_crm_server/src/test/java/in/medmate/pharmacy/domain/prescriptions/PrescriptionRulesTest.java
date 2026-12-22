@@ -126,6 +126,10 @@ class PrescriptionRulesTest {
     UUID upload = UUID.randomUUID();
     assertThat(PrescriptionRules.slot(account, upload))
         .isEqualTo("prescriptions/" + account + "/" + upload);
+    assertThat(PrescriptionRules.slot(account, upload, 0))
+        .isEqualTo("prescriptions/" + account + "/" + upload);
+    assertThat(PrescriptionRules.slot(account, upload, 2))
+        .isEqualTo("prescriptions/" + account + "/" + upload + "/2");
   }
 
   @Test

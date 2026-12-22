@@ -19,11 +19,13 @@ import java.util.UUID;
 public final class PrescriptionRules {
 
   public static final int MAX_BYTES = 6 * 1024 * 1024;
+  public static final int MAX_PAGES = 10;
   public static final UUID FILES = UUID.fromString("00000000-0000-4000-8000-0000000000d0");
 
   public static final String CHOOSE = "Choose a prescription file";
   public static final String TYPE = "Prescription must be a PDF or image";
   public static final String TOO_LARGE = "Prescription file is too large";
+  public static final String TOO_MANY_FILES = "A prescription can include at most 10 files";
   public static final String NOT_FOUND = "Prescription was not found";
   public static final String DECISION_REQUIRED = "Decision is required";
   public static final String DECISION_UNKNOWN = "Decision is not recognised";
@@ -105,7 +107,15 @@ public final class PrescriptionRules {
   }
 
   public static String slot(UUID accountId, UUID uploadId) {
-    return "prescriptions/" + accountId + "/" + uploadId;
+    return slot(accountId, uploadId, 0);
+  }
+
+  public static String slot(UUID accountId, UUID uploadId, int page) {
+    String base = "prescriptions/" + accountId + "/" + uploadId;
+    if (page == 0) {
+      return base;
+    }
+    return base + "/" + page;
   }
 
   public static boolean mayRead(Principal actor, UUID ownerId) {

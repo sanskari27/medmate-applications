@@ -30,6 +30,9 @@ export const decidePrescription = createAsyncThunk(
 );
 export const readPrescriptionFile = loadThunk(
   "prescriptions/readFile",
-  (id: string) => prescriptionsService.readFile(id),
+  (arg: string | { id: string; page: number }) =>
+    typeof arg === "string"
+      ? prescriptionsService.readFile(arg)
+      : prescriptionsService.readFile(arg.id, arg.page),
   "Could not open this file",
 );

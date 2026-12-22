@@ -1,3 +1,5 @@
+import { displayDateTime } from "@/libs/utils/dateUtils";
+
 export type RiderStatus = "incomplete" | "pending" | "approved" | "rejected";
 
 export type RiderSummary = {
@@ -119,15 +121,8 @@ export function partnerLabel(type: string | null | undefined): string {
 
 export function formatWhen(value: string | null | undefined): string {
   if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function fieldValue(value: string | null | undefined): string {

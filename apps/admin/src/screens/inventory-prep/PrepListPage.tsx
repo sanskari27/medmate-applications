@@ -13,12 +13,12 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 import { Button, ConfirmDialog, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 
 function when(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function PrepListPage() {

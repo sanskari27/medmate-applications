@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { Button, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import { statusLabel } from "@/libs/utils/supportUtils/model";
 import { messageImage } from "@/services/support";
 import {
@@ -140,6 +141,9 @@ export function ChatPanel({ caseId, onClose }: { caseId: string; onClose: () => 
                   )}
                 >
                   {message.authorName || "Support"}
+                </Text>
+                <Text className={cn("mb-1 text-[11px] text-muted", mine ? "text-right" : "")}>
+                  {displayDateTime(message.createdAt)}
                 </Text>
                 <div
                   className={cn(

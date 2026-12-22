@@ -14,6 +14,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuthState } from "@/store/slices/auth";
 import { canHandleSupportCases } from "@/libs/utils/portalAccount/portalAccount";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import { caseParty, statusLabel } from "@/libs/utils/support/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { supportService } from "@/services/support";
@@ -106,6 +107,7 @@ export function SupportCasePage() {
               <Text className="text-[12px] font-bold text-ink-2">
                 {message.authorName || "Support"}
               </Text>
+              <Text className="text-[11px] text-muted">{displayDateTime(message.createdAt)}</Text>
               {message.hasImage ? <MessageImage messageId={message.id} /> : null}
               <Text className="text-[13.5px] text-ink">{message.body}</Text>
             </Box>

@@ -1,5 +1,11 @@
 export type PrescriptionStatus = "pending" | "approved" | "rejected";
 
+export type PrescriptionPageFile = {
+  index: number;
+  fileName: string;
+  contentType: string;
+};
+
 export type PrescriptionSummary = {
   id: string;
   customerPhone: string;
@@ -8,6 +14,7 @@ export type PrescriptionSummary = {
   status: PrescriptionStatus;
   createdAt: string;
   reviewedAt: string | null;
+  pages?: PrescriptionPageFile[];
 };
 
 export type PrescriptionLine = {

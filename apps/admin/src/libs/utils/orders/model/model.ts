@@ -6,6 +6,7 @@ import type {
   PaymentStatus,
   PrescriptionFilter,
 } from "@/libs/types/orders";
+import { displayDateTime, isoToKolkataInput, kolkataInputToIso } from "@/libs/utils/dateUtils";
 
 export const ORDER_STATUSES: OrderStatus[] = [
   "PAYMENT_PENDING",
@@ -86,12 +87,8 @@ export function sortLabel(sort: OrderSort): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function money(value: string | null | undefined): string {
@@ -105,17 +102,10 @@ export function shortId(id: string): string {
 
 /** Convert a datetime-local value to an ISO instant for the API. */
 export function localInputToIso(value: string): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return undefined;
-  return date.toISOString();
+  return kolkataInputToIso(value);
 }
 
 /** Convert an ISO instant to a datetime-local input value. */
 export function isoToLocalInput(value: string | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return isoToKolkataInput(value);
 }

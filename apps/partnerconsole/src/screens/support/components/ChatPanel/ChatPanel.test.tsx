@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import { ChatPanel } from "./ChatPanel";
 
 vi.mock("react", async (importOriginal) => {
@@ -155,6 +156,7 @@ describe("ChatPanel", () => {
     );
 
     expect(await screen.findByRole("dialog", { name: "GST rate" })).toBeTruthy();
+    expect(screen.getByText(displayDateTime("2026-11-12T10:05:00Z"))).toBeTruthy();
     expect(await screen.findByRole("img", { name: "Photo" })).toBeTruthy();
     expect(screen.getByText("Waiting for support")).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("Write a message"), {

@@ -1,4 +1,5 @@
 import type { RequestStatus } from "@/libs/types/medicineRequests";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const LABELS: Record<RequestStatus, string> = {
   pending: "Pending",
@@ -59,10 +60,6 @@ export function timingLabel(value: string): string {
 
 export function formatWhen(value: string | null): string {
   if (value === null) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
