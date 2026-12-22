@@ -16,7 +16,9 @@ import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { PageBar } from "@/components/molecules/PageBar";
 import { NameCell, TonePill } from "@/components/molecules/TonePill/TonePill";
+import { cn } from "@/libs/utils/className";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
@@ -50,6 +52,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const emptyDraft: HospitalDraft = { name: "", phone: "", contactName: "" };
+const historyPageSize = 5;
 
 export function HospitalsPage() {
   const { session } = useAuthState();
@@ -332,6 +335,8 @@ function Ledger({
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<"cash" | "upi" | "card">("cash");
   const [note, setNote] = useState("");
+  const [tab, setTab] = useState<"repayment" | "history">("repayment");
+  const [historyPage, setHistoryPage] = useState(1);
 
   useEffect(() => {
     void dispatch(readHospitalDetail(id));
@@ -342,6 +347,13 @@ function Ledger({
   const entered = Math.round(Number(amount) * 100);
   const extra = entered - Math.round(outstanding * 100);
   const keepingAdvance = extra > 0;
+  const transactions = detail.data?.transactions ?? [];
+  const historyPages = Math.max(1, Math.ceil(transactions.length / historyPageSize));
+  const historyPageSafe = Math.min(historyPage, historyPages);
+  const historyRows = transactions.slice(
+    (historyPageSafe - 1) * historyPageSize,
+    historyPageSafe * historyPageSize,
+  );
 
   async function settle() {
     const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
@@ -373,30 +385,59 @@ function Ledger({
             <Text className="font-bold">Advance {inr(hospital.advance)}</Text>
           ) : null}
         </Stack>
-        <Box className="min-h-0 flex-1 overflow-y-auto p-5">
-          {detail.isLoading ? <LoadingState label="Loading ledger" /> : null}
-          <Stack gap={2}>
-            {(detail.data?.transactions ?? []).map((txn) => (
-              <Stack key={`${txn.kind}-${txn.number}`} direction="row" justify="between">
-                <Text className="text-13">
-                  {txn.kind === "sale" ? "Sale" : txn.kind === "return" ? "Return" : "Payment"}{" "}
-                  {txn.number}
-                  {txn.note ? ` · ${txn.note}` : ""}
-                </Text>
-                <Text className="text-13 font-bold tabular-nums">{inr(txn.amount)}</Text>
-              </Stack>
-            ))}
+        <Box className="px-5 pt-3">
+          <Stack
+            direction="row"
+            role="tablist"
+            aria-label="Hospital ledger view"
+            className="inline-flex gap-0.5 rounded-[10px] border border-line bg-canvas p-[3px]"
+          >
+            <Button
+              type="button"
+              role="tab"
+              variant="ghost"
+              size="sm"
+              aria-selected={tab === "repayment"}
+              className={cn(
+                "rounded-[7px] border-transparent shadow-none",
+                tab === "repayment"
+                  ? "bg-dark text-white hover:bg-dark hover:text-white"
+                  : "bg-transparent text-muted hover:bg-wash hover:text-ink",
+              )}
+              onClick={() => setTab("repayment")}
+            >
+              Repayment
+            </Button>
+            <Button
+              type="button"
+              role="tab"
+              variant="ghost"
+              size="sm"
+              aria-selected={tab === "history"}
+              className={cn(
+                "rounded-[7px] border-transparent shadow-none",
+                tab === "history"
+                  ? "bg-dark text-white hover:bg-dark hover:text-white"
+                  : "bg-transparent text-muted hover:bg-wash hover:text-ink",
+              )}
+              onClick={() => setTab("history")}
+            >
+              History
+            </Button>
           </Stack>
-          {canUpdate && hospital ? (
-            <Stack gap={2} className="mt-4 border-t border-line pt-4">
-              <Heading level={3} className="text-sm">
-                Settle payment
-              </Heading>
+        </Box>
+        <Box className="min-h-0 flex-1 overflow-y-auto p-5">
+          {detail.isLoading ? (
+            <LoadingState label={tab === "history" ? "Loading history" : "Loading ledger"} />
+          ) : null}
+          {tab === "repayment" && canUpdate && hospital ? (
+            <Stack gap={2}>
               <Field label="Amount" value={amount} onChange={setAmount} />
-              <Label>
+              <Label className="flex flex-col gap-1.5">
                 Mode
                 <Select
                   aria-label="Payment mode"
+                  className="w-full"
                   value={mode}
                   onChange={(event) => setMode(event.target.value as "cash" | "upi" | "card")}
                 >
@@ -425,7 +466,33 @@ function Ledger({
               </Button>
             </Stack>
           ) : null}
+          {tab === "history" && !detail.isLoading ? (
+            historyRows.length === 0 ? (
+              <Text className="text-13 text-muted">No history yet.</Text>
+            ) : (
+              <Stack gap={2}>
+                {historyRows.map((txn) => (
+                  <Stack key={`${txn.kind}-${txn.number}`} direction="row" justify="between">
+                    <Text className="text-13">
+                      {txn.kind === "sale" ? "Sale" : txn.kind === "return" ? "Return" : "Payment"}{" "}
+                      {txn.number}
+                      {txn.note ? ` · ${txn.note}` : ""}
+                    </Text>
+                    <Text className="text-13 font-bold tabular-nums">{inr(txn.amount)}</Text>
+                  </Stack>
+                ))}
+              </Stack>
+            )
+          ) : null}
         </Box>
+        {tab === "history" ? (
+          <PageBar
+            page={historyPageSafe}
+            size={historyPageSize}
+            total={transactions.length}
+            onPage={setHistoryPage}
+          />
+        ) : null}
         <Stack direction="row" justify="end" gap={2} className="border-t border-line px-5 py-3">
           {hospital && canUpdate ? (
             <Button type="button" variant="secondary" onClick={() => onEdit(hospital)}>
@@ -451,7 +518,7 @@ function Field({
   onChange: (value: string) => void;
 }) {
   return (
-    <Label>
+    <Label className="flex flex-col gap-1.5">
       {label}
       <Input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
     </Label>

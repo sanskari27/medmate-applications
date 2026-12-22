@@ -70,7 +70,7 @@ const detail = {
   ],
 };
 
-let mode: "ok" | "hang" | "error" | "empty" | "advance" = "ok";
+let mode: "ok" | "hang" | "error" | "empty" | "advance" | "blank" | "many" = "ok";
 let saveFails = false;
 let repayFails = false;
 
@@ -112,6 +112,21 @@ function renderPage(permissions: string[] | null) {
         return json({ hospital: { ...row, name: "City Care" } });
       }
       if (url.includes("/pharmacy/hospitals/h1")) {
+        if (mode === "blank") return json({ hospital: row, transactions: [] });
+        if (mode === "many") {
+          return json({
+            hospital: row,
+            transactions: Array.from({ length: 11 }, (_, index) => ({
+              kind: "sale",
+              number: `INV-${index + 1}`,
+              billNumber: `INV-${index + 1}`,
+              amount: "1.00",
+              mode: null,
+              note: null,
+              at: "2026-11-12T05:00:00Z",
+            })),
+          });
+        }
         return json(
           mode === "advance"
             ? { ...detail, hospital: { ...row, outstanding: "0.00", advance: "10.00" } }
@@ -209,9 +224,13 @@ describe("HospitalsPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     fireEvent.click(screen.getByText("City Hospital"));
+    expect(await screen.findByRole("dialog", { name: "Hospital ledger" })).toBeTruthy();
+    expect(screen.queryByText(/Sale INV-1/)).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
     expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
     expect(screen.getByText(/Return RET-1 · short/)).toBeTruthy();
     expect(screen.getByText(/Payment HR-001/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Repayment" }));
     expect(
       (screen.getByRole("button", { name: "Record payment" }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -238,7 +257,7 @@ describe("HospitalsPage", () => {
   it("keeps a settlement above the outstanding balance as advance", async () => {
     renderPage(["hospitals:read", "hospitals:update"]);
     fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
-    expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Hospital ledger" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "40.01" } });
     expect(screen.getByText("₹0.01 will be kept as advance")).toBeTruthy();
     expect(
@@ -272,6 +291,9 @@ describe("HospitalsPage", () => {
     expect(await screen.findByText(/98860 12345 · Neel/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(await screen.findByText(/Sale INV-1/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Repayment" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
@@ -279,6 +301,35 @@ describe("HospitalsPage", () => {
     expect(await screen.findByRole("button", { name: "Credit for City Hospital" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add hospital" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit City Hospital" })).toBeNull();
+  });
+
+  it("pages hospital history and shows an empty ledger", async () => {
+    mode = "many";
+    renderPage(["hospitals:read", "hospitals:update"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "History" }));
+    expect(await screen.findByText("Sale INV-1")).toBeTruthy();
+    expect(screen.queryByText("Sale INV-6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Sale INV-6")).toBeTruthy();
+    expect(screen.queryByText("Sale INV-11")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Sale INV-11")).toBeTruthy();
+    cleanup();
+    mode = "blank";
+    renderPage(["hospitals:read"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "History" }));
+    expect(await screen.findByText("No history yet.")).toBeTruthy();
+  });
+
+  it("shows history loading while the ledger is still loading", async () => {
+    renderPage(["hospitals:read"]);
+    const credit = await screen.findByRole("button", { name: "Credit for City Hospital" });
+    mode = "hang";
+    fireEvent.click(credit);
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    expect(screen.getByText("Loading history")).toBeTruthy();
   });
 });
 
