@@ -1,6 +1,7 @@
 import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Account, Session } from "@/libs/types";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -101,6 +102,7 @@ describe("SupportCasePage", () => {
     );
     renderPage();
     expect(await screen.findByText("One line is wrong.")).toBeTruthy();
+    expect(screen.getByText(displayDateTime("2026-11-12T10:05:00Z"))).toBeTruthy();
     expect(screen.getByText(/Unassigned/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pick up" })).toBeNull();
     expect(screen.queryByPlaceholderText("Write a message")).toBeNull();

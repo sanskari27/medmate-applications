@@ -1,4 +1,5 @@
 import type { OrderPrescriptionFilter } from "@/libs/types/orderPrescriptions";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const FILTER_LABELS: Record<OrderPrescriptionFilter, string> = {
   pending: "Pending",
@@ -55,12 +56,8 @@ export function paymentLabel(value: string): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function money(value: string | null | undefined): string {

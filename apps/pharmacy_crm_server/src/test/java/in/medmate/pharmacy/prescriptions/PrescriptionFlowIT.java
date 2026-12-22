@@ -70,6 +70,7 @@ class PrescriptionFlowIT {
   void reset() {
     jdbc.update("delete from medicine_request");
     jdbc.update("delete from prescription_upload_line");
+    jdbc.update("delete from prescription_upload_page");
     jdbc.update("delete from prescription_upload");
   }
 
@@ -139,9 +140,33 @@ class PrescriptionFlowIT {
                   .andExpect(jsonPath("$.data.status").value("pending"))
                   .andExpect(jsonPath("$.data.contentType").value("application/pdf"))
                   .andExpect(jsonPath("$.data.fileName").value("rx.pdf"))
+                  .andExpect(jsonPath("$.data.pages.length()").value(1))
                   .andReturn())
               .path("id")
               .asText();
+
+      MockMultipartFile photo =
+          new MockMultipartFile(
+              "file",
+              "page.jpg",
+              "image/jpeg",
+              new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x01});
+      String multiId =
+          body(mvc.perform(
+                      multipart("/api/v1/customer/prescription-uploads")
+                          .file(file)
+                          .file(photo)
+                          .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+                  .andExpect(status().isCreated())
+                  .andExpect(jsonPath("$.data.pages.length()").value(2))
+                  .andReturn())
+              .path("id")
+              .asText();
+      mvc.perform(
+              get("/api/v1/customer/prescription-uploads/" + multiId + "/file/1")
+                  .header(HttpHeaders.AUTHORIZATION, bearer(customer)))
+          .andExpect(status().isOk())
+          .andExpect(content().contentType("image/jpeg"));
 
       mvc.perform(
               get("/api/v1/prescription-uploads/" + uploadId + "/file")
@@ -195,7 +220,7 @@ class PrescriptionFlowIT {
                   "select count(*) from prescription_upload where account_id = ?",
                   Long.class,
                   accountId))
-          .isEqualTo(1);
+          .isEqualTo(2);
       assertThat(
               jdbc.queryForObject(
                   "select count(*) from prescription_upload_line where upload_id = ?",

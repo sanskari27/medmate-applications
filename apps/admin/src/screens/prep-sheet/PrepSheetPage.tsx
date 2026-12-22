@@ -16,6 +16,7 @@ import { Link, useParams } from "react-router-dom";
 import { Button, ConfirmDialog, Heading, Input, Stack, Text } from "@medmate/ui";
 
 import { cn } from "@/libs/utils/className";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 import type { CatalogHit, LineBody, PrepLine } from "@/libs/utils/prep/model";
 import { fileName, hitsOf } from "@/libs/utils/prep/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
@@ -784,9 +785,8 @@ function faultRow(detail: string | null) {
 
 function updatedLabel(value: string | undefined) {
   if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return `Updated ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? null : `Updated ${formatted}`;
 }
 
 function IconBack() {

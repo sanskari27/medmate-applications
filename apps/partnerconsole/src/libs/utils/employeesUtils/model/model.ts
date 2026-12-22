@@ -1,4 +1,4 @@
-import { displayDate } from "@/libs/utils/dateUtils";
+import { displayDate, kolkataDay } from "@/libs/utils/dateUtils";
 import { inr as formatInr } from "@/libs/utils/moneyUtils";
 
 export const inr = formatInr;
@@ -150,9 +150,7 @@ export function canOpenEmployees(
 }
 
 export function todayYmd(now = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return kolkataDay(now);
 }
 
 export function blankDraft(now = new Date()): EmployeeDraft {
@@ -372,10 +370,15 @@ export function formatDayText(value: string): string {
 }
 
 export function idCardValidThrough(joinedOn: string): string {
-  const joined = new Date(joinedOn);
-  if (Number.isNaN(joined.getTime())) return "—";
-  joined.setFullYear(joined.getFullYear() + 3);
-  return joined.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const match = /^(\d{4})-(\d{2})/.exec(joinedOn);
+  if (!match) return "—";
+  const year = Number(match[1]) + 3;
+  const month = Number(match[2]);
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function barPercent(count: number, max: number): number {

@@ -1,3 +1,5 @@
+import { displayDateTime, isoToKolkataInput, kolkataInputToIso } from "@/libs/utils/dateUtils";
+
 export type DiscountType = "pct" | "flat";
 export type PharmacyScope = "all" | "selected";
 
@@ -106,13 +108,17 @@ export function couponProblem(
   if (draft.maxPerCustomer.trim() && countOrNull(draft.maxPerCustomer) == null) {
     return { id: "coupon-per-customer", message: "Per-customer limit is invalid" };
   }
-  if (draft.startsAt && Number.isNaN(new Date(draft.startsAt).getTime())) {
+  if (draft.startsAt && !kolkataInputToIso(draft.startsAt)) {
     return { id: "coupon-starts", message: "Start is invalid" };
   }
-  if (draft.endsAt && Number.isNaN(new Date(draft.endsAt).getTime())) {
+  if (draft.endsAt && !kolkataInputToIso(draft.endsAt)) {
     return { id: "coupon-ends", message: "End is invalid" };
   }
-  if (draft.startsAt && draft.endsAt && new Date(draft.endsAt) <= new Date(draft.startsAt)) {
+  if (
+    draft.startsAt &&
+    draft.endsAt &&
+    kolkataInputToIso(draft.endsAt)! <= kolkataInputToIso(draft.startsAt)!
+  ) {
     return { id: "coupon-ends", message: "End must be after the start" };
   }
   if (draft.pharmacyScope === "selected" && draft.pharmacyIds.length === 0) {
@@ -133,8 +139,8 @@ export function couponJson(draft: CouponDraft): CouponJson {
     discountValue: draft.discountValue.trim(),
     maxDiscount: draft.discountType === "pct" ? blankToNull(draft.maxDiscount) : null,
     minOrder: blankToNull(draft.minOrder),
-    startsAt: draft.startsAt ? new Date(draft.startsAt).toISOString() : null,
-    endsAt: draft.endsAt ? new Date(draft.endsAt).toISOString() : null,
+    startsAt: kolkataInputToIso(draft.startsAt) ?? null,
+    endsAt: kolkataInputToIso(draft.endsAt) ?? null,
     maxRedemptions: countOrNull(draft.maxRedemptions),
     maxPerCustomer: countOrNull(draft.maxPerCustomer),
     pharmacyScope: draft.pharmacyScope,
@@ -194,21 +200,10 @@ function trimMoney(value: string) {
 }
 
 function toLocalInput(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return isoToKolkataInput(value);
 }
 
 function formatWhen(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }

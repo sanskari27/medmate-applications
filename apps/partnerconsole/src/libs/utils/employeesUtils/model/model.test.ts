@@ -57,7 +57,12 @@ function employee(overrides: Partial<Employee> = {}): Employee {
 }
 
 function draft(overrides: Partial<EmployeeDraft> = {}): EmployeeDraft {
-  return { ...blankDraft(new Date(2026, 0, 5)), name: "Ada", phone: "9876543210", ...overrides };
+  return {
+    ...blankDraft(new Date("2026-01-05T00:00:00+05:30")),
+    name: "Ada",
+    phone: "9876543210",
+    ...overrides,
+  };
 }
 
 describe("employee model", () => {
@@ -80,9 +85,10 @@ describe("employee model", () => {
   });
 
   it("builds a blank draft and accepts a valid one", () => {
-    expect(todayYmd(new Date(2026, 0, 5))).toBe("2026-01-05");
+    expect(todayYmd(new Date("2026-01-05T00:00:00+05:30"))).toBe("2026-01-05");
+    expect(todayYmd(new Date("2026-01-04T20:00:00Z"))).toBe("2026-01-05");
     expect(todayYmd()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    const blank = blankDraft(new Date(2026, 0, 5));
+    const blank = blankDraft(new Date("2026-01-05T00:00:00+05:30"));
     expect(blank.joinedOn).toBe("2026-01-05");
     expect(blank.position).toBe("Pharmacist");
     expect(draftIsValid(blank)).toBe(false);

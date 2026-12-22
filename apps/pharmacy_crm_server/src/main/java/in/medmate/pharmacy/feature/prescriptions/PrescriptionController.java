@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.cart.CartQuote.Cart;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDownload;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.IncomingFile;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestDetail;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestList;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadDetail;
@@ -12,6 +13,8 @@ import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.web.ApiResponse;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -39,10 +42,9 @@ public class PrescriptionController {
       value = "/api/v1/customer/prescription-uploads",
       consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApiResponse<UploadDetail>> upload(
-      @RequestPart(value = "file", required = false) MultipartFile file) {
-    byte[] body = bytes(file);
+      @RequestPart(value = "file", required = false) MultipartFile[] files) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.ok(prescriptions.upload(body, file.getOriginalFilename())));
+        .body(ApiResponse.ok(prescriptions.upload(incoming(files))));
   }
 
   @GetMapping("/api/v1/customer/prescription-uploads")
@@ -57,7 +59,12 @@ public class PrescriptionController {
 
   @GetMapping("/api/v1/customer/prescription-uploads/{id}/file")
   public ResponseEntity<byte[]> ownFile(@PathVariable UUID id) {
-    return open(id);
+    return open(id, 0);
+  }
+
+  @GetMapping("/api/v1/customer/prescription-uploads/{id}/file/{page}")
+  public ResponseEntity<byte[]> ownFilePage(@PathVariable UUID id, @PathVariable int page) {
+    return open(id, page);
   }
 
   @PostMapping("/api/v1/customer/prescription-uploads/{id}/cart")
@@ -73,7 +80,12 @@ public class PrescriptionController {
 
   @GetMapping("/api/v1/prescription-uploads/{id}/file")
   public ResponseEntity<byte[]> file(@PathVariable UUID id) {
-    return open(id);
+    return open(id, 0);
+  }
+
+  @GetMapping("/api/v1/prescription-uploads/{id}/file/{page}")
+  public ResponseEntity<byte[]> filePage(@PathVariable UUID id, @PathVariable int page) {
+    return open(id, page);
   }
 
   @PostMapping("/api/v1/prescription-uploads/{id}/decision")
@@ -116,12 +128,23 @@ public class PrescriptionController {
     return ResponseEntity.ok(ApiResponse.ok(prescriptions.decideRequest(id, body)));
   }
 
-  private ResponseEntity<byte[]> open(UUID id) {
-    FileDownload file = prescriptions.file(id);
+  private ResponseEntity<byte[]> open(UUID id, int page) {
+    FileDownload file = prescriptions.file(id, page);
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(file.contentType()))
         .cacheControl(CacheControl.noStore())
         .body(file.body());
+  }
+
+  private static List<IncomingFile> incoming(MultipartFile[] files) {
+    if (files == null || files.length == 0) {
+      throw ApiException.badRequest(PrescriptionRules.CHOOSE);
+    }
+    List<IncomingFile> incoming = new ArrayList<>();
+    for (MultipartFile file : files) {
+      incoming.add(new IncomingFile(bytes(file), file.getOriginalFilename()));
+    }
+    return incoming;
   }
 
   private static byte[] bytes(MultipartFile file) {

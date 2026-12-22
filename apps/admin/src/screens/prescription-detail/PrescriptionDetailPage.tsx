@@ -45,10 +45,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function FilePreview({
   id,
+  page,
   label,
   contentType,
 }: {
   id: string;
+  page: number;
   label: string;
   contentType: string;
 }) {
@@ -60,7 +62,7 @@ function FilePreview({
     let objectUrl = "";
     setSrc(null);
     setFailed(null);
-    void dispatch(readPrescriptionFile(id))
+    void dispatch(readPrescriptionFile({ id, page }))
       .unwrap()
       .then((blob: Blob) => {
         if (cancelled) return;
@@ -75,7 +77,7 @@ function FilePreview({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [dispatch, id]);
+  }, [dispatch, id, page]);
 
   return (
     <Box className="grid min-h-[320px] place-items-center overflow-hidden rounded-md border border-line bg-wash-2">
@@ -207,7 +209,18 @@ export function PrescriptionDetailPage() {
             >
               {upload.fileName}
             </Text>
-            <FilePreview id={upload.id} label={upload.fileName} contentType={upload.contentType} />
+            {(upload.pages && upload.pages.length > 0
+              ? upload.pages
+              : [{ index: 0, fileName: upload.fileName, contentType: upload.contentType }]
+            ).map((page) => (
+              <FilePreview
+                key={page.index}
+                id={upload.id}
+                page={page.index}
+                label={page.fileName}
+                contentType={page.contentType}
+              />
+            ))}
           </Stack>
         </Section>
         {result?.rejectionReason ? (

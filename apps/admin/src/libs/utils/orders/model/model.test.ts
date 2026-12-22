@@ -46,10 +46,10 @@ describe("order statusLabel", () => {
     expect(shortId("abc-def")).toBe("ABCDEF");
     expect(localInputToIso("")).toBeUndefined();
     expect(localInputToIso("not-a-date")).toBeUndefined();
-    expect(localInputToIso("2026-01-02T03:04")).toContain("2026");
+    expect(localInputToIso("2026-01-02T03:04")).toBe("2026-01-01T21:34:00.000Z");
     expect(isoToLocalInput(undefined)).toBe("");
     expect(isoToLocalInput("")).toBe("");
     expect(isoToLocalInput("not-a-date")).toBe("");
-    expect(isoToLocalInput("2026-01-02T03:04:00Z")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(isoToLocalInput("2026-01-02T03:04:00Z")).toBe("2026-01-02T08:34");
   });
 });

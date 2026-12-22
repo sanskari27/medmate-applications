@@ -2,9 +2,13 @@ import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 import { prescriptionsService } from "@/services/prescriptions";
 import { prescriptionsReducer } from "./prescriptionsSlice";
-import { decidePrescription, fetchPrescriptions } from "./prescriptionsThunks";
+import {
+  decidePrescription,
+  fetchPrescriptions,
+  readPrescriptionFile,
+} from "./prescriptionsThunks";
 vi.mock("@/services/prescriptions", () => ({
-  prescriptionsService: { list: vi.fn(), decide: vi.fn() },
+  prescriptionsService: { list: vi.fn(), decide: vi.fn(), readFile: vi.fn() },
 }));
 describe("prescriptions slice", () => {
   it("stores uploads after a successful load", async () => {
@@ -49,5 +53,14 @@ describe("prescriptions slice", () => {
       decidePrescription({ id: "rx-1", body: { decision: "reject", reason: "no" } }),
     );
     expect(store.getState().prescriptions.decide.error).toBe("Could not reject this prescription");
+  });
+
+  it("reads the first file and a later page", async () => {
+    vi.mocked(prescriptionsService.readFile).mockResolvedValue(new Blob(["rx"]));
+    const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
+    await store.dispatch(readPrescriptionFile("rx-1"));
+    await store.dispatch(readPrescriptionFile({ id: "rx-1", page: 1 }));
+    expect(prescriptionsService.readFile).toHaveBeenCalledWith("rx-1");
+    expect(prescriptionsService.readFile).toHaveBeenCalledWith("rx-1", 1);
   });
 });

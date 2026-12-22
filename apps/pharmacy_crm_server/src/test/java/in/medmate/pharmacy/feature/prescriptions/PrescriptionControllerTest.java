@@ -46,6 +46,7 @@ class PrescriptionControllerTest {
             null,
             Instant.EPOCH,
             null,
+            List.of(),
             List.of());
     UploadList uploads = new UploadList(List.of());
     RequestDetail request =
@@ -73,7 +74,12 @@ class PrescriptionControllerTest {
             null);
     RequestList requests = new RequestList(List.of());
     Cart cart = mock(Cart.class);
-    when(prescriptions.upload(new byte[] {1}, "rx.pdf")).thenReturn(upload);
+    when(prescriptions.upload(
+            List.of(new PrescriptionService.IncomingFile(new byte[] {1}, "rx.pdf"))))
+        .thenReturn(upload);
+    when(prescriptions.file(id, 0))
+        .thenReturn(new FileDownload(new byte[] {1, 2}, "application/pdf"));
+    when(prescriptions.file(id, 1)).thenReturn(new FileDownload(new byte[] {3}, "image/jpeg"));
     when(prescriptions.listOwnUploads()).thenReturn(uploads);
     when(prescriptions.ownUpload(id)).thenReturn(upload);
     when(prescriptions.file(id)).thenReturn(new FileDownload(new byte[] {1, 2}, "application/pdf"));
@@ -91,7 +97,10 @@ class PrescriptionControllerTest {
     when(file.isEmpty()).thenReturn(false);
     when(file.getOriginalFilename()).thenReturn("rx.pdf");
     when(file.getBytes()).thenReturn(new byte[] {1});
-    assertThat(controller.upload(file).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(controller.upload(new MultipartFile[] {file}).getStatusCode())
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(controller.ownFilePage(id, 1).getBody()).containsExactly(3);
+    assertThat(controller.filePage(id, 1).getBody()).containsExactly(3);
     assertThat(controller.ownUploads().getBody().data()).isSameAs(uploads);
     assertThat(controller.ownUpload(id).getBody().data()).isSameAs(upload);
     assertThat(controller.ownFile(id).getHeaders().getCacheControl()).isEqualTo("no-store");
@@ -111,12 +120,18 @@ class PrescriptionControllerTest {
     assertThatThrownBy(() -> controller.upload(null))
         .isInstanceOf(ApiException.class)
         .hasMessage(PrescriptionRules.CHOOSE);
+    assertThatThrownBy(() -> controller.upload(new MultipartFile[0]))
+        .hasMessage(PrescriptionRules.CHOOSE);
     MultipartFile empty = mock(MultipartFile.class);
     when(empty.isEmpty()).thenReturn(true);
-    assertThatThrownBy(() -> controller.upload(empty)).hasMessage(PrescriptionRules.CHOOSE);
+    assertThatThrownBy(() -> controller.upload(new MultipartFile[] {empty}))
+        .hasMessage(PrescriptionRules.CHOOSE);
     MultipartFile broken = mock(MultipartFile.class);
     when(broken.isEmpty()).thenReturn(false);
     when(broken.getBytes()).thenThrow(new IOException("closed"));
-    assertThatThrownBy(() -> controller.upload(broken)).hasMessage(PrescriptionRules.CHOOSE);
+    assertThatThrownBy(() -> controller.upload(new MultipartFile[] {broken}))
+        .hasMessage(PrescriptionRules.CHOOSE);
+    assertThatThrownBy(() -> controller.upload(new MultipartFile[] {null}))
+        .hasMessage(PrescriptionRules.CHOOSE);
   }
 }

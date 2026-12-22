@@ -26,10 +26,12 @@ import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules.Chosen;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules.UploadDecision;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionLineRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -54,6 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PrescriptionService {
 
   private final PrescriptionUploadRepository uploads;
+  private final PrescriptionUploadPageRepository pages;
   private final PrescriptionLineRepository lines;
   private final MedicineRequestRepository requests;
   private final AccountRepository accounts;
@@ -69,6 +72,7 @@ public class PrescriptionService {
 
   public PrescriptionService(
       PrescriptionUploadRepository uploads,
+      PrescriptionUploadPageRepository pages,
       PrescriptionLineRepository lines,
       MedicineRequestRepository requests,
       AccountRepository accounts,
@@ -82,6 +86,7 @@ public class PrescriptionService {
       Notices notices,
       AppClock clock) {
     this.uploads = uploads;
+    this.pages = pages;
     this.lines = lines;
     this.requests = requests;
     this.accounts = accounts;
@@ -97,22 +102,51 @@ public class PrescriptionService {
   }
 
   public UploadDetail upload(byte[] body, String originalName) {
+    return upload(List.of(new IncomingFile(body, originalName)));
+  }
+
+  public UploadDetail upload(List<IncomingFile> files) {
     UUID accountId = customer();
-    String type = check(() -> PrescriptionRules.type(body));
-    String name = PrescriptionRules.fileName(originalName);
+    if (files == null || files.isEmpty()) {
+      throw ApiException.badRequest(PrescriptionRules.CHOOSE);
+    }
+    if (files.size() > PrescriptionRules.MAX_PAGES) {
+      throw ApiException.badRequest(PrescriptionRules.TOO_MANY_FILES);
+    }
     UUID id = UUID.randomUUID();
-    String key =
-        documents.put(PrescriptionRules.FILES, PrescriptionRules.slot(accountId, id), body, type);
-    PrescriptionUpload row =
-        PrescriptionUpload.pending(id, accountId, name, type, key, clock.instant());
+    List<String> keys = new ArrayList<>();
+    List<PrescriptionUploadPage> stored = new ArrayList<>();
+    String firstName = null;
+    String firstType = null;
+    String firstKey = null;
     try {
-      writes.insert(row);
+      for (int page = 0; page < files.size(); page++) {
+        IncomingFile file = files.get(page);
+        String type = check(() -> PrescriptionRules.type(file.body()));
+        String name = PrescriptionRules.fileName(file.originalName());
+        String key =
+            documents.put(
+                PrescriptionRules.FILES,
+                PrescriptionRules.slot(accountId, id, page),
+                file.body(),
+                type);
+        keys.add(key);
+        stored.add(PrescriptionUploadPage.of(id, page, name, type, key));
+        if (page == 0) {
+          firstName = name;
+          firstType = type;
+          firstKey = key;
+        }
+      }
+      PrescriptionUpload row =
+          PrescriptionUpload.pending(
+              id, accountId, firstName, firstType, firstKey, clock.instant());
+      writes.insert(row, stored);
+      return uploadDetail(row, List.of(), phone(accountId), stored);
     } catch (RuntimeException ex) {
-      // The first write has no previous object. A failed insert deletes this key.
-      swap.deletePrevious(List.of(key));
+      swap.deletePrevious(keys);
       throw ex;
     }
-    return uploadDetail(row, List.of(), phone(accountId));
   }
 
   @Transactional(readOnly = true)
@@ -126,11 +160,20 @@ public class PrescriptionService {
     UUID accountId = customer();
     PrescriptionUpload row =
         uploads.findByIdAndAccountId(id, accountId).orElseThrow(PrescriptionService::missingUpload);
-    return uploadDetail(row, lines.findByUploadIdOrderByNameAscIdAsc(id), phone(accountId));
+    return uploadDetail(
+        row,
+        lines.findByUploadIdOrderByNameAscIdAsc(id),
+        phone(accountId),
+        pages.findByUploadIdOrderByPageIndexAsc(id));
   }
 
   @Transactional(readOnly = true)
   public FileDownload file(UUID id) {
+    return file(id, 0);
+  }
+
+  @Transactional(readOnly = true)
+  public FileDownload file(UUID id, int page) {
     Principal actor = CurrentPrincipal.require();
     PrescriptionUpload row = uploads.findById(id).orElseThrow(PrescriptionService::missingUpload);
     if (!PrescriptionRules.mayRead(actor, row.getAccountId())) {
@@ -139,8 +182,24 @@ public class PrescriptionService {
       }
       throw ApiException.forbidden(CustomerAccess.DENIED);
     }
-    byte[] body = documents.get(row.getObjectKey()).orElseThrow(PrescriptionService::missingUpload);
-    return new FileDownload(body, row.getContentType());
+    if (page < 0 || page >= PrescriptionRules.MAX_PAGES) {
+      throw missingUpload();
+    }
+    PrescriptionUploadPage stored = pages.findByUploadIdAndPageIndex(id, page).orElse(null);
+    String key;
+    String type;
+    if (stored == null) {
+      if (page != 0) {
+        throw missingUpload();
+      }
+      key = row.getObjectKey();
+      type = row.getContentType();
+    } else {
+      key = stored.getObjectKey();
+      type = stored.getContentType();
+    }
+    byte[] body = documents.get(key).orElseThrow(PrescriptionService::missingUpload);
+    return new FileDownload(body, type);
   }
 
   @Transactional
@@ -198,7 +257,8 @@ public class PrescriptionService {
             ? "Your prescription was verified."
             : row.getRejectionReason(),
         row.getId());
-    return uploadDetail(row, stored, phone(row.getAccountId()));
+    return uploadDetail(
+        row, stored, phone(row.getAccountId()), pages.findByUploadIdOrderByPageIndexAsc(id));
   }
 
   @Transactional
@@ -300,6 +360,10 @@ public class PrescriptionService {
 
   public record LineView(String productId, String name, int qty) {}
 
+  public record IncomingFile(byte[] body, String originalName) {}
+
+  public record PageView(int index, String fileName, String contentType) {}
+
   public record UploadDetail(
       UUID id,
       UUID accountId,
@@ -311,7 +375,8 @@ public class PrescriptionService {
       LocalDate expiresOn,
       Instant createdAt,
       Instant reviewedAt,
-      List<LineView> lines) {}
+      List<LineView> lines,
+      List<PageView> pages) {}
 
   public record UploadSummary(
       UUID id,
@@ -320,7 +385,8 @@ public class PrescriptionService {
       String contentType,
       String status,
       Instant createdAt,
-      Instant reviewedAt) {}
+      Instant reviewedAt,
+      List<PageView> pages) {}
 
   public record UploadList(List<UploadSummary> uploads) {}
 
@@ -421,6 +487,7 @@ public class PrescriptionService {
 
   private UploadList uploadList(List<PrescriptionUpload> rows) {
     Map<UUID, String> phones = phones(uploadIds(rows));
+    Map<UUID, List<PrescriptionUploadPage>> stored = pagesByUpload(rows);
     List<UploadSummary> views = new ArrayList<>();
     for (PrescriptionUpload row : rows) {
       views.add(
@@ -431,9 +498,40 @@ public class PrescriptionService {
               row.getContentType(),
               row.getStatus(),
               row.getCreatedAt(),
-              row.getReviewedAt()));
+              row.getReviewedAt(),
+              pageViews(row, stored.getOrDefault(row.getId(), List.of()))));
     }
     return new UploadList(views);
+  }
+
+  private Map<UUID, List<PrescriptionUploadPage>> pagesByUpload(List<PrescriptionUpload> rows) {
+    Map<UUID, List<PrescriptionUploadPage>> stored = new HashMap<>();
+    if (rows.isEmpty()) {
+      return stored;
+    }
+    List<UUID> ids = new ArrayList<>();
+    for (PrescriptionUpload row : rows) {
+      ids.add(row.getId());
+    }
+    for (PrescriptionUploadPage page : pages.findByUploadIdIn(ids)) {
+      stored.computeIfAbsent(page.getUploadId(), key -> new ArrayList<>()).add(page);
+    }
+    return stored;
+  }
+
+  private static List<PageView> pageViews(
+      PrescriptionUpload row, List<PrescriptionUploadPage> stored) {
+    List<PageView> views = new ArrayList<>();
+    if (stored.isEmpty()) {
+      views.add(new PageView(0, row.getFileName(), row.getContentType()));
+      return views;
+    }
+    List<PrescriptionUploadPage> ordered = new ArrayList<>(stored);
+    ordered.sort((left, right) -> Integer.compare(left.getPageIndex(), right.getPageIndex()));
+    for (PrescriptionUploadPage page : ordered) {
+      views.add(new PageView(page.getPageIndex(), page.getFileName(), page.getContentType()));
+    }
+    return views;
   }
 
   private static List<UUID> uploadIds(List<PrescriptionUpload> rows) {
@@ -485,7 +583,10 @@ public class PrescriptionService {
   }
 
   private static UploadDetail uploadDetail(
-      PrescriptionUpload row, List<PrescriptionLine> stored, String phone) {
+      PrescriptionUpload row,
+      List<PrescriptionLine> stored,
+      String phone,
+      List<PrescriptionUploadPage> files) {
     List<LineView> views = new ArrayList<>();
     for (PrescriptionLine line : stored) {
       views.add(new LineView(line.getProductId(), line.getName(), line.getQty()));
@@ -501,7 +602,8 @@ public class PrescriptionService {
         row.getExpiresOn(),
         row.getCreatedAt(),
         row.getReviewedAt(),
-        views);
+        views,
+        pageViews(row, files));
   }
 
   private static RequestDetail requestDetail(MedicineRequest row, String customerPhone) {

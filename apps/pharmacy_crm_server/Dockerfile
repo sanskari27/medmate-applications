@@ -53,6 +53,7 @@ FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
 COPY --from=build /app/target/pharmacy_crm_server-0.0.1.jar /app/app.jar
 ENV PORT=8082
+ENV TZ=Asia/Kolkata
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8082
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

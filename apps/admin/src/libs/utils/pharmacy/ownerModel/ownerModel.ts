@@ -1,4 +1,5 @@
 import type { BlockState, OwnerDetail, OwnerDocument } from "@/libs/types/pharmacy";
+import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const SLOT_LABELS: Record<string, string> = {
   logo: "Logo",
@@ -79,12 +80,8 @@ export function listValue(values: string[]): string {
 }
 
 export function formatWhen(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  const formatted = displayDateTime(value);
+  return formatted === "—" ? value : formatted;
 }
 
 export function isRemoteFile(url: string): boolean {

@@ -33,10 +33,12 @@ import in.medmate.pharmacy.domain.prescriptions.MedicineRequestRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionLine;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionLineRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -64,6 +66,8 @@ class PrescriptionServiceTest {
   private static final byte[] PDF = "%PDF-1.4".getBytes();
 
   private final PrescriptionUploadRepository uploads = mock(PrescriptionUploadRepository.class);
+  private final PrescriptionUploadPageRepository pages =
+      mock(PrescriptionUploadPageRepository.class);
   private final PrescriptionLineRepository lines = mock(PrescriptionLineRepository.class);
   private final MedicineRequestRepository requests = mock(MedicineRequestRepository.class);
   private final AccountRepository accounts = mock(AccountRepository.class);
@@ -78,8 +82,8 @@ class PrescriptionServiceTest {
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final PrescriptionService service =
       new PrescriptionService(
-          uploads, lines, requests, accounts, addresses, catalog, batches, cart, documents, swap,
-          writes, notices, clock);
+          uploads, pages, lines, requests, accounts, addresses, catalog, batches, cart, documents,
+          swap, writes, notices, clock);
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private final UUID otherId = UUID.fromString("00000000-0000-4000-8000-0000000000bb");
   private final Account account = new Account(accountId, "+919000000000", "customer", null, NOW);
@@ -93,6 +97,9 @@ class PrescriptionServiceTest {
     when(documents.get("object-key")).thenReturn(Optional.of(PDF));
     when(lines.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(lines.findByUploadIdOrderByNameAscIdAsc(any())).thenReturn(List.of());
+    when(pages.findByUploadIdOrderByPageIndexAsc(any())).thenReturn(List.of());
+    when(pages.findByUploadIdIn(any())).thenReturn(List.of());
+    when(pages.findByUploadIdAndPageIndex(any(), eq(0))).thenReturn(Optional.empty());
     when(uploads.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of());
     when(uploads.findTop100ByStatusOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
     when(uploads.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
@@ -142,15 +149,31 @@ class PrescriptionServiceTest {
     assertThat(saved.status()).isEqualTo("pending");
     assertThat(saved.customerPhone()).isNull();
     assertThat(saved.lines()).isEmpty();
-    verify(writes).insert(any());
+    verify(writes).insert(any(), any());
     verify(swap, never()).deletePrevious(any());
-    doThrow(new IllegalStateException("down")).when(writes).insert(any());
+    doThrow(new IllegalStateException("down")).when(writes).insert(any(), any());
     assertThatThrownBy(() -> service.upload(PDF, "rx.pdf"))
         .isInstanceOf(IllegalStateException.class);
     verify(swap).deletePrevious(List.of("object-key"));
     assertThatThrownBy(() -> service.upload("hi".getBytes(), "a.txt"))
         .isInstanceOf(ApiException.class)
         .hasMessage(PrescriptionRules.TYPE);
+    assertThatThrownBy(() -> service.upload(List.of())).hasMessage(PrescriptionRules.CHOOSE);
+    assertThatThrownBy(() -> service.upload((List<PrescriptionService.IncomingFile>) null))
+        .hasMessage(PrescriptionRules.CHOOSE);
+    List<PrescriptionService.IncomingFile> many = new java.util.ArrayList<>();
+    for (int i = 0; i < 11; i++) {
+      many.add(new PrescriptionService.IncomingFile(PDF, "rx.pdf"));
+    }
+    assertThatThrownBy(() -> service.upload(many)).hasMessage(PrescriptionRules.TOO_MANY_FILES);
+    org.mockito.Mockito.reset(writes);
+    when(documents.put(any(), any(), any(), any())).thenReturn("object-key", "object-key-1");
+    var both =
+        service.upload(
+            List.of(
+                new PrescriptionService.IncomingFile(PDF, "a.pdf"),
+                new PrescriptionService.IncomingFile(PDF, "b.pdf")));
+    assertThat(both.pages()).hasSize(2);
   }
 
   @Test
@@ -187,6 +210,31 @@ class PrescriptionServiceTest {
     assertThat(service.file(row.getId()).body()).isEqualTo(PDF);
     when(documents.get("object-key")).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.file(row.getId())).hasMessage(PrescriptionRules.NOT_FOUND);
+    when(documents.get("object-key")).thenReturn(Optional.of(PDF));
+    assertThatThrownBy(() -> service.file(row.getId(), 1)).hasMessage(PrescriptionRules.NOT_FOUND);
+    assertThatThrownBy(() -> service.file(row.getId(), -1)).hasMessage(PrescriptionRules.NOT_FOUND);
+    assertThatThrownBy(() -> service.file(row.getId(), 10)).hasMessage(PrescriptionRules.NOT_FOUND);
+    PrescriptionUploadPage extra =
+        PrescriptionUploadPage.of(row.getId(), 1, "b.pdf", "application/pdf", "page-1");
+    when(pages.findByUploadIdAndPageIndex(row.getId(), 1)).thenReturn(Optional.of(extra));
+    when(documents.get("page-1")).thenReturn(Optional.of(PDF));
+    assertThat(service.file(row.getId(), 1).contentType()).isEqualTo("application/pdf");
+    when(pages.findByUploadIdAndPageIndex(row.getId(), 0))
+        .thenReturn(
+            Optional.of(
+                PrescriptionUploadPage.of(
+                    row.getId(), 0, "rx.pdf", "application/pdf", "object-key")));
+    assertThat(service.file(row.getId(), 0).body()).isEqualTo(PDF);
+    when(pages.findByUploadIdIn(any()))
+        .thenReturn(
+            List.of(
+                extra,
+                PrescriptionUploadPage.of(
+                    row.getId(), 0, "rx.pdf", "application/pdf", "object-key")));
+    when(uploads.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(accountId))
+        .thenReturn(List.of(row));
+    customer();
+    assertThat(service.listOwnUploads().uploads().get(0).pages()).hasSize(2);
     when(documents.get("object-key")).thenReturn(Optional.of(PDF));
     CurrentPrincipal.set(new Principal(otherId, AccountKind.CUSTOMER, null));
     assertThatThrownBy(() -> service.file(row.getId())).hasMessage(PrescriptionRules.NOT_FOUND);

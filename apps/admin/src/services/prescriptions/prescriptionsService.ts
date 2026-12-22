@@ -18,7 +18,10 @@ export const prescriptionsService = {
       body,
     });
   },
-  readFile(id: string) {
-    return request<Blob>(`/api/v1/prescription-uploads/${id}/file`, { responseType: "blob" });
+  readFile(id: string, page = 0) {
+    const suffix = page === 0 ? "" : `/${page}`;
+    return request<Blob>(`/api/v1/prescription-uploads/${id}/file${suffix}`, {
+      responseType: "blob",
+    });
   },
 };
