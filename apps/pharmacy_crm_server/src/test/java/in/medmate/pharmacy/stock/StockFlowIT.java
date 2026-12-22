@@ -485,6 +485,82 @@ class StockFlowIT {
         .andExpect(status().isOk());
   }
 
+  @Test
+  void inventoryFollowsTheCatalogLooseFlagWithoutAnotherPurchase() throws Exception {
+    SignedIn owner = owner();
+    String productId = "syn" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    String admin = admin();
+    mvc.perform(
+            post("/api/v1/catalog/drugs")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(drug(productId)))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            post("/pharmacy/distributors")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"North Wind Wholesale\",\"phone\":\"9000000000\"}"))
+        .andExpect(status().isCreated());
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+    String expiry = YearMonth.now(ZoneId.of("Asia/Kolkata")).plusMonths(6).toString();
+    mvc.perform(
+            post("/pharmacy/purchases")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(purchase(productId, today.toString(), expiry, "10.50", 2, 0, 12)))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            get("/pharmacy/inventory/" + productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.looselySellable").value(false))
+        .andExpect(jsonPath("$.data.product.sellLoose").value(false));
+    mvc.perform(
+            put("/pharmacy/inventory/" + productId + "/sell-loose")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellLoose\":true}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("This product cannot be sold loose"));
+    mvc.perform(
+            put("/api/v1/catalog/drugs/" + productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(looseDrug(productId)))
+        .andExpect(status().isOk());
+    mvc.perform(
+            get("/pharmacy/inventory/" + productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.looselySellable").value(true))
+        .andExpect(jsonPath("$.data.product.unitsPerPack").value(10))
+        .andExpect(jsonPath("$.data.product.sellLoose").value(false));
+    mvc.perform(
+            put("/pharmacy/inventory/" + productId + "/sell-loose")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellLoose\":true}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.product.sellLoose").value(true));
+    mvc.perform(
+            put("/api/v1/catalog/drugs/" + productId)
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(drug(productId)))
+        .andExpect(status().isOk());
+    mvc.perform(get("/pharmacy/inventory").header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.products[0].looselySellable").value(false));
+    mvc.perform(
+            put("/pharmacy/inventory/" + productId + "/sell-loose")
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"sellLoose\":true}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("This product cannot be sold loose"));
+  }
+
   private int batchQty(SignedIn owner, String productId) {
     return jdbc.queryForObject(
         "select qty from inventory_batch where pharmacy_id = ? and product_id = ?",
