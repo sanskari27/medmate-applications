@@ -519,14 +519,10 @@ public class CareService {
         for (LocalTime time : clocks.getOrDefault(medicine.getId(), List.of())) {
           CustomerDose dose = have.get(key(medicine.getId(), day, time));
           if (dose == null) {
-            dose =
-                doses.save(
-                    CustomerDose.pending(
-                        accountId, medicine.getId(), medicine.getMemberId(), day, time));
-            if (medicine.isReminders()) {
-              queue(accountId, dose, day, time);
-            }
-          } else if (medicine.isReminders() && !reminders.existsByDoseId(dose.getId())) {
+            dose = insertDose(accountId, medicine, day, time);
+            have.put(key(medicine.getId(), day, time), dose);
+          }
+          if (medicine.isReminders() && !reminders.existsByDoseId(dose.getId())) {
             queue(accountId, dose, day, time);
           }
         }
@@ -534,9 +530,23 @@ public class CareService {
     }
   }
 
+  private CustomerDose insertDose(
+      UUID accountId, CustomerMedicine medicine, LocalDate day, LocalTime time) {
+    CustomerDose pending =
+        CustomerDose.pending(accountId, medicine.getId(), medicine.getMemberId(), day, time);
+    doses.insertPending(
+        pending.getId(), accountId, medicine.getId(), medicine.getMemberId(), day, time);
+    return doses
+        .findByMedicineIdAndScheduledOnAndScheduledAt(medicine.getId(), day, time)
+        .orElseThrow();
+  }
+
   private void queue(UUID accountId, CustomerDose dose, LocalDate day, LocalTime time) {
-    CareReminder row =
-        reminders.save(CareReminder.queue(accountId, dose.getId(), CareBoard.runAt(day, time)));
+    CareReminder pending = CareReminder.queue(accountId, dose.getId(), CareBoard.runAt(day, time));
+    if (reminders.insertIgnore(pending.getId(), accountId, dose.getId(), pending.getRunAt()) == 0) {
+      return;
+    }
+    CareReminder row = reminders.findByDoseId(dose.getId()).orElseThrow();
     if (notices.send(
         new Notice(
             accountId,

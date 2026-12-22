@@ -36,6 +36,10 @@ public class CareReminder {
     return row;
   }
 
+  public UUID getId() {
+    return id;
+  }
+
   public UUID getDoseId() {
     return doseId;
   }

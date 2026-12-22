@@ -4,6 +4,7 @@ import in.medmate.pharmacy.domain.care.CustomerDose;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,28 @@ import org.springframework.data.repository.query.Param;
 public interface CustomerDoseRepository extends JpaRepository<CustomerDose, UUID> {
 
   Optional<CustomerDose> findByIdAndAccountId(UUID id, UUID accountId);
+
+  Optional<CustomerDose> findByMedicineIdAndScheduledOnAndScheduledAt(
+      UUID medicineId, LocalDate scheduledOn, LocalTime scheduledAt);
+
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      value =
+          """
+          insert into customer_dose
+            (id, account_id, medicine_id, member_id, scheduled_on, scheduled_at, status)
+          values
+            (:id, :accountId, :medicineId, :memberId, :scheduledOn, :scheduledAt, 'pending')
+          on conflict (medicine_id, scheduled_on, scheduled_at) do nothing
+          """,
+      nativeQuery = true)
+  int insertPending(
+      @Param("id") UUID id,
+      @Param("accountId") UUID accountId,
+      @Param("medicineId") UUID medicineId,
+      @Param("memberId") UUID memberId,
+      @Param("scheduledOn") LocalDate scheduledOn,
+      @Param("scheduledAt") LocalTime scheduledAt);
 
   List<CustomerDose> findByAccountIdAndScheduledOn(UUID accountId, LocalDate day);
 
