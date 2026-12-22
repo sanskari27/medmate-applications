@@ -10,6 +10,7 @@ import in.medmate.pharmacy.application.catalog.CatalogSearchService;
 import in.medmate.pharmacy.application.distributors.DistributorLedger;
 import in.medmate.pharmacy.application.distributors.DistributorLedger.LedgerEntry;
 import in.medmate.pharmacy.application.stock.StockSnapshots.Snapshot;
+import in.medmate.pharmacy.domain.catalog.CatalogRules;
 import in.medmate.pharmacy.domain.distributors.Distributor;
 import in.medmate.pharmacy.domain.distributors.DistributorRules;
 import in.medmate.pharmacy.domain.distributors.DistributorTransaction;
@@ -470,7 +471,7 @@ public class StockService {
     return new PurchaseBody(renderReturns(pharmacyId, List.of(row), names).get(0));
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public InventoryPage listInventory(String page, String size, String q, String filter) {
     Principal actor = openAny(INVENTORY_KEYS, StockRules.INVENTORY_DENIED);
     UUID pharmacyId = actor.pharmacyId();
@@ -483,6 +484,7 @@ public class StockService {
     for (BatchFact fact : batches.facts(pharmacyId)) {
       grouped.computeIfAbsent(fact.productId(), id -> new ArrayList<>()).add(fact);
     }
+    syncLoose(pharmacyId, rows, grouped);
     YearMonth month = clock.month();
     List<Shelf> all = new ArrayList<>();
     List<InventoryProduct> matched = new ArrayList<>();
@@ -569,7 +571,7 @@ public class StockService {
     return StockRules.inventoryCsv(rows);
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public InventoryBody getInventory(String productId) {
     UUID pharmacyId = open(StockRules.INVENTORY_READ, StockRules.INVENTORY_DENIED).pharmacyId();
     pharmacy(pharmacyId, false);
@@ -596,6 +598,7 @@ public class StockService {
     pharmacy(pharmacyId, true);
     InventoryProduct product = findProduct(pharmacyId, productId);
     boolean on = check(() -> StockRules.sellLoose(fields(body)));
+    syncLoose(pharmacyId, List.of(product), grouped(pharmacyId));
     check(
         () -> {
           product.sellLoose(on);
@@ -1258,10 +1261,63 @@ public class StockService {
 
   private ProductView one(UUID pharmacyId, String productId) {
     InventoryProduct product = findProduct(pharmacyId, productId);
+    syncLoose(pharmacyId, List.of(product), grouped(pharmacyId));
     return productFromBatches(
         product,
         batches.findByPharmacyIdAndProductIdOrderByBatchNoAsc(pharmacyId, productId),
         true);
+  }
+
+  private Map<String, List<BatchFact>> grouped(UUID pharmacyId) {
+    Map<String, List<BatchFact>> grouped = new HashMap<>();
+    for (BatchFact fact : batches.facts(pharmacyId)) {
+      grouped.computeIfAbsent(fact.productId(), id -> new ArrayList<>()).add(fact);
+    }
+    return grouped;
+  }
+
+  private void syncLoose(
+      UUID pharmacyId, List<InventoryProduct> rows, Map<String, List<BatchFact>> grouped) {
+    if (rows.isEmpty()) {
+      return;
+    }
+    List<String> ids = new ArrayList<>();
+    for (InventoryProduct row : rows) {
+      ids.add(row.getProductId());
+    }
+    Map<String, Snapshot> found = snapshots(pharmacyId, ids);
+    for (InventoryProduct product : rows) {
+      Snapshot snapshot = found.get(product.getProductId());
+      if (snapshot == null) {
+        continue;
+      }
+      boolean openLoose = false;
+      for (BatchFact fact : grouped.getOrDefault(product.getProductId(), List.of())) {
+        if (fact.looseQty() > 0) {
+          openLoose = true;
+          break;
+        }
+      }
+      product.catalog(
+          snapshot.packagingType(),
+          snapshot.qtyAmount(),
+          snapshot.qtyUnit(),
+          snapshot.looselySellable(),
+          false,
+          openLoose);
+      products.saveAndFlush(product);
+    }
+  }
+
+  private Map<String, Snapshot> snapshots(UUID pharmacyId, List<String> ids) {
+    Map<String, Snapshot> found = new LinkedHashMap<>();
+    for (int from = 0; from < ids.size(); from += CatalogRules.IDS_CAP) {
+      List<String> chunk = ids.subList(from, Math.min(ids.size(), from + CatalogRules.IDS_CAP));
+      Classified classified =
+          classify(catalog(pharmacyId, () -> catalogProducts.many(String.join(",", chunk))), chunk);
+      found.putAll(classified.snapshots());
+    }
+    return found;
   }
 
   private ProductView productFromFacts(

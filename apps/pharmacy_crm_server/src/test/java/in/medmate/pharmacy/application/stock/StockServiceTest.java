@@ -305,7 +305,11 @@ class StockServiceTest {
                                 row.getPaidQty(),
                                 row.getRate(),
                                 row.getMrp(),
-                                row.getGst()))
+                                row.getGst(),
+                                false,
+                                null,
+                                row.getLooseQty(),
+                                row.isLoosePaid()))
                     .toList());
     when(movements.save(any()))
         .thenAnswer(invocation -> keep(movementRows, invocation.getArgument(0)));
@@ -548,6 +552,7 @@ class StockServiceTest {
     assertThat(batchRows.get(0).getPaidQty()).isEqualTo(2);
     assertThat(batchRows.get(0).getLooseQty()).isEqualTo(9);
     assertThat(productRows.get(0).getUnitsPerPack()).isEqualTo(10);
+    assertThat(service.getInventory("DR100").product().unitsPerPack()).isEqualTo(10);
     when(catalogProducts.many(any()))
         .thenReturn(
             new PublicProducts(List.of(drug("DR100"), drug("DR200")), List.of(), List.of()));
@@ -811,6 +816,19 @@ class StockServiceTest {
         .isFalse();
     assertThat(service.clearOnlinePrice("DR100").product().onlineMrp()).isNull();
     assertThatThrownBy(() -> service.getInventory("missing")).hasMessage("Product was not found");
+    when(catalogProducts.many(any()))
+        .thenReturn(new PublicProducts(List.of(drug("DR100", false)), List.of(), List.of()));
+    assertThat(service.getInventory("DR100").product().looselySellable()).isFalse();
+    assertThatThrownBy(() -> service.sellLoose("DR100", JSON.readTree("{\"sellLoose\":true}")))
+        .hasMessage("This product cannot be sold loose");
+    when(catalogProducts.many(any()))
+        .thenReturn(new PublicProducts(List.of(drug("DR100", true)), List.of(), List.of()));
+    ProductView loose = service.getInventory("DR100").product();
+    assertThat(loose.looselySellable()).isTrue();
+    assertThat(loose.unitsPerPack()).isEqualTo(10);
+    assertThat(
+            service.sellLoose("DR100", JSON.readTree("{\"sellLoose\":true}")).product().sellLoose())
+        .isTrue();
     assertThatThrownBy(() -> service.returnPurchase("missing", JSON.readTree("{\"lines\":[]}")))
         .hasMessage("Purchase was not found");
     assertThat(
@@ -1001,6 +1019,10 @@ class StockServiceTest {
   }
 
   private static DrugPublic drug(String id) {
+    return drug(id, true);
+  }
+
+  private static DrugPublic drug(String id, boolean looselySellable) {
     return new DrugPublic(
         id,
         "Para",
@@ -1023,7 +1045,7 @@ class StockServiceTest {
         null,
         null,
         "Strip",
-        true,
+        looselySellable,
         List.of(),
         List.of(),
         List.of(),
