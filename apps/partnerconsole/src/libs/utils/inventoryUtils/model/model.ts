@@ -16,6 +16,8 @@ export type InventoryBatch = {
   mrp: string;
   gst?: number | null;
   looseQty?: number;
+  paidQty?: number;
+  loosePaid?: boolean;
 };
 
 export type InventoryProduct = {
@@ -113,7 +115,13 @@ export function stockLabel(product: InventoryProduct): string {
 }
 
 export function cost(product: InventoryProduct): number {
-  return product.batches.reduce((sum, batch) => sum + Number(batch.rate) * batch.qty, 0);
+  return product.batches.reduce((sum, batch) => {
+    const paid = batch.paidQty ?? batch.qty;
+    const pack = product.unitsPerPack ?? 0;
+    const loose =
+      batch.loosePaid && pack > 0 ? (Number(batch.rate) * (batch.looseQty ?? 0)) / pack : 0;
+    return sum + Number(batch.rate) * paid + loose;
+  }, 0);
 }
 
 export function retail(product: InventoryProduct): number {

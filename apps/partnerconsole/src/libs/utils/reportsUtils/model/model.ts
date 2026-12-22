@@ -21,6 +21,10 @@ export const SNAPSHOT_REPORTS = new Set([
   "receivable-ageing",
   "party-outstanding",
   "payable-outstanding",
+  "expiry",
+  "dead-stock",
+  "supplier-ageing",
+  "credit-sales",
 ]);
 
 export type ReportPreset =

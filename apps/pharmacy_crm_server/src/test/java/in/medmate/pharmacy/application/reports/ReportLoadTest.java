@@ -24,6 +24,7 @@ import in.medmate.pharmacy.domain.hospital.HospitalRules;
 import in.medmate.pharmacy.domain.offers.Offer;
 import in.medmate.pharmacy.domain.offers.OfferRules;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
+import in.medmate.pharmacy.domain.stock.InventoryMovement;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
 import in.medmate.pharmacy.domain.stock.Purchase;
 import in.medmate.pharmacy.domain.stock.PurchaseLine;
@@ -489,5 +490,309 @@ class ReportLoadTest {
     assertThat(filled.bills().get(0).lines().get(1).batchNo()).isEmpty();
     assertThat(filled.purchases().get(0).gstin()).isEqualTo("29ABCDE1234F1Z5");
     assertThat(filled.suppliers().get(0).phone()).isEqualTo("9999999999");
+  }
+
+  @Test
+  void feesLooseFieldsAndMissingReturnAmountsStayOnTheBooks() {
+    UUID pharmacyId = UUID.randomUUID();
+    UUID actor = UUID.randomUUID();
+    PricedLine first =
+        new PricedLine(
+            0,
+            "med-a",
+            "Crocin",
+            null,
+            "B1",
+            "2027-06",
+            1,
+            new BigDecimal("118.00"),
+            new BigDecimal("118.00"),
+            18,
+            BigDecimal.ZERO,
+            "OFR-1",
+            "Offer",
+            new BigDecimal("118.00"));
+    PricedLine second =
+        new PricedLine(
+            1,
+            "zinc",
+            "Zinc",
+            null,
+            "Z1",
+            "2027-06",
+            1,
+            new BigDecimal("10.00"),
+            new BigDecimal("10.00"),
+            0,
+            BigDecimal.ZERO,
+            null,
+            null,
+            new BigDecimal("10.00"));
+    Bill billed =
+        Bill.create(
+            pharmacyId,
+            "INV-F",
+            "counter",
+            null,
+            new Priced(
+                "Ada",
+                "9886012345",
+                "cash",
+                "Dr Rao",
+                "RX-1",
+                "none",
+                BigDecimal.ZERO,
+                new BigDecimal("128.00"),
+                new BigDecimal("1.00"),
+                new BigDecimal("8.00"),
+                new BigDecimal("135.00"),
+                List.of(first, second)),
+            null,
+            actor,
+            NOW);
+    Bill zero =
+        Bill.create(
+            pharmacyId,
+            "INV-Z",
+            "counter",
+            null,
+            new Priced(
+                "Beena",
+                "9886011111",
+                "cash",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("5.00"),
+                new BigDecimal("5.00"),
+                List.of()),
+            null,
+            actor,
+            NOW);
+    BillLine lineA = BillLine.create(pharmacyId, billed.getId(), first, new BigDecimal("50.00"));
+    BillLine lineB = BillLine.create(pharmacyId, billed.getId(), second, new BigDecimal("4.00"));
+    BillLine zeroA = org.mockito.Mockito.mock(BillLine.class);
+    org.mockito.Mockito.when(zeroA.getBillId()).thenReturn(zero.getId());
+    org.mockito.Mockito.when(zeroA.getPosition()).thenReturn(0);
+    org.mockito.Mockito.when(zeroA.getProductId()).thenReturn("med-a");
+    org.mockito.Mockito.when(zeroA.getName()).thenReturn("Crocin");
+    org.mockito.Mockito.when(zeroA.getQty()).thenReturn(1);
+    org.mockito.Mockito.when(zeroA.getReturnedQty()).thenReturn(0);
+    org.mockito.Mockito.when(zeroA.getGst()).thenReturn(0);
+    org.mockito.Mockito.when(zeroA.getAmount()).thenReturn(BigDecimal.ZERO);
+    org.mockito.Mockito.when(zeroA.getRate()).thenReturn(BigDecimal.ZERO);
+    org.mockito.Mockito.when(zeroA.getHsn()).thenReturn("");
+    org.mockito.Mockito.when(zeroA.getBatchNo()).thenReturn("B1");
+    BillLine zeroB = org.mockito.Mockito.mock(BillLine.class);
+    org.mockito.Mockito.when(zeroB.getBillId()).thenReturn(zero.getId());
+    org.mockito.Mockito.when(zeroB.getPosition()).thenReturn(1);
+    org.mockito.Mockito.when(zeroB.getProductId()).thenReturn("zinc");
+    org.mockito.Mockito.when(zeroB.getName()).thenReturn("Zinc");
+    org.mockito.Mockito.when(zeroB.getQty()).thenReturn(1);
+    org.mockito.Mockito.when(zeroB.getReturnedQty()).thenReturn(0);
+    org.mockito.Mockito.when(zeroB.getGst()).thenReturn(0);
+    org.mockito.Mockito.when(zeroB.getAmount()).thenReturn(BigDecimal.ZERO);
+    org.mockito.Mockito.when(zeroB.getRate()).thenReturn(BigDecimal.ZERO);
+    org.mockito.Mockito.when(zeroB.getHsn()).thenReturn("");
+    org.mockito.Mockito.when(zeroB.getBatchNo()).thenReturn("Z1");
+    SaleReturn returned =
+        SaleReturn.create(pharmacyId, billed.getId(), "RET-F", new BigDecimal("10.00"), actor, NOW);
+    SaleReturnLine matched =
+        SaleReturnLine.create(
+            pharmacyId,
+            returned.getId(),
+            new Take(0, 0, "med-a", "Crocin", "B1", 1, new BigDecimal("118.00")));
+    SaleReturnLine missingPos =
+        SaleReturnLine.create(
+            pharmacyId,
+            returned.getId(),
+            new Take(1, 9, "zinc", "Zinc", "Z1", 1, new BigDecimal("10.00")));
+    SaleReturn zeroReturn =
+        SaleReturn.create(pharmacyId, zero.getId(), "RET-Z", new BigDecimal("1.00"), actor, NOW);
+    SaleReturnLine zeroLine =
+        SaleReturnLine.create(
+            pharmacyId,
+            zeroReturn.getId(),
+            new Take(0, 0, "med-a", "Crocin", "B1", 1, new BigDecimal("1.00")));
+    Purchase undated = org.mockito.Mockito.mock(Purchase.class);
+    UUID purchaseId = UUID.randomUUID();
+    org.mockito.Mockito.when(undated.getId()).thenReturn(purchaseId);
+    org.mockito.Mockito.when(undated.getCode()).thenReturn("PUR-U");
+    org.mockito.Mockito.when(undated.getDistributorCode()).thenReturn("DST-U");
+    org.mockito.Mockito.when(undated.getInvoiceNo()).thenReturn("U");
+    org.mockito.Mockito.when(undated.getRecordedAt()).thenReturn(NOW);
+    org.mockito.Mockito.when(undated.getLedgerAmount()).thenReturn(1);
+    org.mockito.Mockito.when(undated.getInvoiceDate()).thenReturn(null);
+    PurchaseReturn blankReturn = org.mockito.Mockito.mock(PurchaseReturn.class);
+    UUID returnId = UUID.randomUUID();
+    org.mockito.Mockito.when(blankReturn.getId()).thenReturn(returnId);
+    org.mockito.Mockito.when(blankReturn.getCode()).thenReturn("PRET-U");
+    org.mockito.Mockito.when(blankReturn.getPurchaseCode()).thenReturn("PUR-U");
+    org.mockito.Mockito.when(blankReturn.getRecordedAt()).thenReturn(NOW);
+    org.mockito.Mockito.when(blankReturn.getLedgerAmount()).thenReturn(1);
+    org.mockito.Mockito.when(blankReturn.getTaxable()).thenReturn(null);
+    org.mockito.Mockito.when(blankReturn.getGst()).thenReturn(null);
+    org.mockito.Mockito.when(blankReturn.getTotal()).thenReturn(null);
+    InventoryMovement movement =
+        InventoryMovement.create(
+            pharmacyId,
+            "med-a",
+            "B1",
+            "sale",
+            1,
+            0,
+            new BigDecimal("50.00"),
+            "INV-F",
+            actor,
+            NOW,
+            2,
+            0);
+    ReportBooks books =
+        ReportLoad.books(
+            new Rows(
+                List.of(billed, zero),
+                List.of(lineA, lineB, zeroA, zeroB),
+                List.of(returned, zeroReturn),
+                List.of(matched, missingPos, zeroLine),
+                List.of(undated),
+                List.of(),
+                List.of(blankReturn),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(movement),
+                null,
+                true),
+            CLOCK);
+    assertThat(books.bills().get(0).fee()).isEqualByComparingTo("8.00");
+    assertThat(books.bills().get(0).prescribedBy()).isEqualTo("Dr Rao");
+    assertThat(books.bills().get(0).lines().get(0).amount()).isLessThan(new BigDecimal("118.00"));
+    assertThat(books.bills().get(1).lines().get(0).amount()).isEqualByComparingTo("0.00");
+    assertThat(books.saleReturns().get(0).lines()).hasSize(2);
+    assertThat(books.purchases().get(0).invoiceDate()).isEqualTo(LocalDate.of(2026, 11, 13));
+    assertThat(books.purchaseReturns().get(0).taxable()).isEqualByComparingTo("0.00");
+    assertThat(books.movements()).hasSize(1);
+    assertThat(books.cashOpening()).isEqualByComparingTo("0.00");
+    assertThat(books.cashOpeningSet()).isTrue();
+  }
+
+  @Test
+  void feeOnAnEmptyBillAndANullOriginalAmountStayOnTheReturn() {
+    UUID pharmacyId = UUID.randomUUID();
+    UUID actor = UUID.randomUUID();
+    Bill empty =
+        Bill.create(
+            pharmacyId,
+            "INV-E",
+            "counter",
+            null,
+            new Priced(
+                "Ada",
+                "9886012345",
+                "cash",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("8.00"),
+                new BigDecimal("8.00"),
+                List.of()),
+            null,
+            actor,
+            NOW);
+    Bill billed =
+        Bill.create(
+            pharmacyId,
+            "INV-N",
+            "counter",
+            null,
+            new Priced(
+                "Ada",
+                "9886012345",
+                "cash",
+                null,
+                null,
+                "none",
+                BigDecimal.ZERO,
+                new BigDecimal("10.00"),
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                new BigDecimal("10.00"),
+                List.of(
+                    new PricedLine(
+                        0,
+                        "med-a",
+                        "Crocin",
+                        null,
+                        "B1",
+                        "2027-06",
+                        1,
+                        new BigDecimal("10.00"),
+                        new BigDecimal("10.00"),
+                        0,
+                        BigDecimal.ZERO,
+                        null,
+                        null,
+                        new BigDecimal("10.00")))),
+            null,
+            actor,
+            NOW);
+    BillLine blankAmount = org.mockito.Mockito.mock(BillLine.class);
+    org.mockito.Mockito.when(blankAmount.getBillId()).thenReturn(billed.getId());
+    org.mockito.Mockito.when(blankAmount.getPosition()).thenReturn(0);
+    org.mockito.Mockito.when(blankAmount.getProductId()).thenReturn("med-a");
+    org.mockito.Mockito.when(blankAmount.getName()).thenReturn("Crocin");
+    org.mockito.Mockito.when(blankAmount.getQty()).thenReturn(1);
+    org.mockito.Mockito.when(blankAmount.getReturnedQty()).thenReturn(0);
+    org.mockito.Mockito.when(blankAmount.getGst()).thenReturn(0);
+    org.mockito.Mockito.when(blankAmount.getAmount()).thenReturn(null);
+    org.mockito.Mockito.when(blankAmount.getRate()).thenReturn(BigDecimal.ZERO);
+    org.mockito.Mockito.when(blankAmount.getHsn()).thenReturn("");
+    org.mockito.Mockito.when(blankAmount.getBatchNo()).thenReturn("B1");
+    SaleReturn returned =
+        SaleReturn.create(pharmacyId, billed.getId(), "RET-N", new BigDecimal("10.00"), actor, NOW);
+    SaleReturnLine taken =
+        SaleReturnLine.create(
+            pharmacyId,
+            returned.getId(),
+            new Take(0, 0, "med-a", "Crocin", "B1", 1, new BigDecimal("10.00")));
+    ReportBooks books =
+        ReportLoad.books(
+            new Rows(
+                List.of(empty, billed),
+                List.of(blankAmount),
+                List.of(returned),
+                List.of(taken),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()),
+            CLOCK);
+    assertThat(books.bills().get(0).lines()).isEmpty();
+    assertThat(books.bills().get(0).fee()).isEqualByComparingTo("8.00");
+    assertThat(books.saleReturns().get(0).lines().get(0).amount()).isEqualByComparingTo("10.00");
   }
 }

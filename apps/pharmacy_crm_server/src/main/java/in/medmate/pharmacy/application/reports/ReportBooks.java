@@ -19,7 +19,81 @@ public record ReportBooks(
     List<Offer> offers,
     List<Udhaar> udhaar,
     List<HospitalReceipt> hospitalReceipts,
-    List<Supplier> suppliers) {
+    List<Supplier> suppliers,
+    List<Movement> movements,
+    BigDecimal cashOpening,
+    boolean cashOpeningSet,
+    boolean returnsOnly) {
+
+  public ReportBooks(
+      List<Bill> bills,
+      List<SaleReturn> saleReturns,
+      List<Purchase> purchases,
+      List<PurchaseReturn> purchaseReturns,
+      List<Expense> expenses,
+      List<Repayment> repayments,
+      List<Payment> payments,
+      List<Product> products,
+      List<Offer> offers,
+      List<Udhaar> udhaar,
+      List<HospitalReceipt> hospitalReceipts,
+      List<Supplier> suppliers,
+      List<Movement> movements,
+      BigDecimal cashOpening,
+      boolean cashOpeningSet) {
+    this(
+        bills,
+        saleReturns,
+        purchases,
+        purchaseReturns,
+        expenses,
+        repayments,
+        payments,
+        products,
+        offers,
+        udhaar,
+        hospitalReceipts,
+        suppliers,
+        movements,
+        cashOpening,
+        cashOpeningSet,
+        false);
+  }
+
+  public ReportBooks(
+      List<Bill> bills,
+      List<SaleReturn> saleReturns,
+      List<Purchase> purchases,
+      List<PurchaseReturn> purchaseReturns,
+      List<Expense> expenses,
+      List<Repayment> repayments,
+      List<Payment> payments,
+      List<Product> products,
+      List<Offer> offers,
+      List<Udhaar> udhaar,
+      List<HospitalReceipt> hospitalReceipts,
+      List<Supplier> suppliers) {
+    this(
+        bills,
+        saleReturns,
+        purchases,
+        purchaseReturns,
+        expenses,
+        repayments,
+        payments,
+        products,
+        offers,
+        udhaar,
+        hospitalReceipts,
+        suppliers,
+        List.of(),
+        ReportMoney.ZERO,
+        false);
+  }
+
+  public List<Bill> postedSales() {
+    return returnsOnly ? List.of() : bills;
+  }
 
   public ReportBooks(
       List<Bill> bills,
@@ -60,7 +134,43 @@ public record ReportBooks(
       LocalDate soldOn,
       BigDecimal payable,
       BigDecimal paid,
-      List<Line> lines) {
+      List<Line> lines,
+      BigDecimal fee,
+      BigDecimal discount,
+      String prescribedBy,
+      UUID actorAccountId) {
+    public Bill(
+        UUID id,
+        String number,
+        String party,
+        String phone,
+        String channel,
+        UUID hospitalId,
+        String tender,
+        Instant soldAt,
+        LocalDate soldOn,
+        BigDecimal payable,
+        BigDecimal paid,
+        List<Line> lines) {
+      this(
+          id,
+          number,
+          party,
+          phone,
+          channel,
+          hospitalId,
+          tender,
+          soldAt,
+          soldOn,
+          payable,
+          paid,
+          lines,
+          ReportMoney.ZERO,
+          ReportMoney.ZERO,
+          "",
+          null);
+    }
+
     public Bill(
         UUID id,
         String number,
@@ -99,7 +209,41 @@ public record ReportBooks(
       BigDecimal amount,
       BigDecimal rate,
       String hsn,
-      String batchNo) {
+      String batchNo,
+      int looseQty,
+      int returnedLooseQty,
+      Integer unitsPerPack,
+      BigDecimal discount,
+      String offerId) {
+    public Line(
+        int position,
+        String productId,
+        String name,
+        int qty,
+        int returnedQty,
+        int gst,
+        BigDecimal amount,
+        BigDecimal rate,
+        String hsn,
+        String batchNo) {
+      this(
+          position,
+          productId,
+          name,
+          qty,
+          returnedQty,
+          gst,
+          amount,
+          rate,
+          hsn,
+          batchNo,
+          0,
+          0,
+          null,
+          ReportMoney.ZERO,
+          "");
+    }
+
     public Line(
         int position,
         String productId,
@@ -110,6 +254,10 @@ public record ReportBooks(
         BigDecimal amount,
         BigDecimal rate) {
       this(position, productId, name, qty, returnedQty, gst, amount, rate, "", "");
+    }
+
+    public int units() {
+      return qty + looseQty;
     }
   }
 
@@ -125,7 +273,15 @@ public record ReportBooks(
       BigDecimal amount,
       List<ReturnLine> lines) {}
 
-  public record ReturnLine(int billPosition, int qty, BigDecimal amount) {}
+  public record ReturnLine(int billPosition, int qty, BigDecimal amount, int looseQty) {
+    public ReturnLine(int billPosition, int qty, BigDecimal amount) {
+      this(billPosition, qty, amount, 0);
+    }
+
+    public int units() {
+      return qty + looseQty;
+    }
+  }
 
   public record Purchase(
       String code,
@@ -159,7 +315,31 @@ public record ReportBooks(
       Instant at,
       LocalDate on,
       int ledger,
-      List<PurchaseReturnLine> lines) {}
+      List<PurchaseReturnLine> lines,
+      BigDecimal taxable,
+      BigDecimal gst,
+      BigDecimal total) {
+    public PurchaseReturn(
+        String code,
+        String purchaseCode,
+        String supplier,
+        Instant at,
+        LocalDate on,
+        int ledger,
+        List<PurchaseReturnLine> lines) {
+      this(
+          code,
+          purchaseCode,
+          supplier,
+          at,
+          on,
+          ledger,
+          lines,
+          ReportMoney.ZERO,
+          ReportMoney.ZERO,
+          ReportMoney.ZERO);
+    }
+  }
 
   public record PurchaseReturnLine(int position, int qty, int freeQty) {}
 
@@ -199,7 +379,24 @@ public record ReportBooks(
       List<Batch> batches) {}
 
   public record Batch(
-      String batchNo, String expiry, int qty, BigDecimal rate, BigDecimal mrp, int gst) {}
+      String batchNo,
+      String expiry,
+      int qty,
+      BigDecimal rate,
+      BigDecimal mrp,
+      int gst,
+      int paidQty,
+      int looseQty,
+      boolean loosePaid,
+      Integer unitsPerPack) {
+    public Batch(String batchNo, String expiry, int qty, BigDecimal rate, BigDecimal mrp, int gst) {
+      this(batchNo, expiry, qty, rate, mrp, gst, qty, 0, false, null);
+    }
+
+    public int units() {
+      return qty + looseQty;
+    }
+  }
 
   public record Offer(String code, String type, BigDecimal value, String scope, String productId) {}
 
@@ -213,6 +410,19 @@ public record ReportBooks(
 
   public record Supplier(
       String code, String name, String gstin, String phone, int outstandingRupees) {}
+
+  public record Movement(
+      LocalDate on,
+      Instant at,
+      String productId,
+      String batchNo,
+      String kind,
+      int qty,
+      int freeQty,
+      int loosePaidQty,
+      int looseFreeQty,
+      BigDecimal rate,
+      String documentCode) {}
 
   public static ReportBooks empty() {
     return new ReportBooks(

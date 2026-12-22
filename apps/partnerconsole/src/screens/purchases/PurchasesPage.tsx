@@ -238,7 +238,7 @@ export function PurchasesPage() {
         <StatStrip
           items={[
             {
-              label: "Purchases this month",
+              label: "This calendar month purchases",
               value: inr2(stats.purchasesThisMonth),
               hint: countLabel(stats.purchaseCount, "bill"),
             },
@@ -248,7 +248,7 @@ export function PurchasesPage() {
               valueClass: moneyTone(stats.outstanding),
             },
             {
-              label: "Returns this month",
+              label: "This calendar month returns",
               value: inr2(stats.returnsThisMonth),
               hint: countLabel(stats.returnCount, "return"),
             },

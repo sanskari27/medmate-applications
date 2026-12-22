@@ -222,4 +222,8 @@ public class InventoryBatch {
   public boolean isLoosePaid() {
     return loosePaid;
   }
+
+  public Integer getUnitsPerPack() {
+    return unitsPerPack;
+  }
 }

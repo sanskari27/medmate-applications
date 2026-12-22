@@ -170,6 +170,7 @@ class BillingFlowIT {
         .andExpect(jsonPath("$.data.size").value(25))
         .andExpect(jsonPath("$.data.total").value(2))
         .andExpect(jsonPath("$.data.bills[0].number").value("RET-001"))
+        .andExpect(jsonPath("$.data.bills[0].tender").value("return"))
         .andExpect(jsonPath("$.data.bills[0].payable").value("30.00"))
         .andExpect(jsonPath("$.data.bills[1].number").value("INV-0001"))
         .andExpect(jsonPath("$.data.bills[1].payable").value("60.00"))
@@ -185,7 +186,7 @@ class BillingFlowIT {
             .getResponse()
             .getContentAsString();
     assertThat(salesCsv).startsWith("channel,number,customer,phone,tender,soldAt,items,payable\n");
-    assertThat(salesCsv).contains("INV-0001");
+    assertThat(salesCsv).contains("INV-0001").contains("return");
     jdbc.update(
         "update bill set tender = 'upi', tender_reference = 'UTR-9' where pharmacy_id = ?",
         owner.pharmacyId());
@@ -247,7 +248,14 @@ class BillingFlowIT {
                 .param("paid", "paid")
                 .header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.total").value(2));
+        .andExpect(jsonPath("$.data.total").value(1));
+    mvc.perform(
+            get("/pharmacy/bills")
+                .param("tender", "return")
+                .header(HttpHeaders.AUTHORIZATION, bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.total").value(1))
+        .andExpect(jsonPath("$.data.bills[0].number").value("RET-001"));
     mvc.perform(
             get("/pharmacy/bills").param("tender", "upi").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())

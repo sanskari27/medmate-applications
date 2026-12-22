@@ -31,7 +31,7 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or bill.sold_at >= :from)
           and (:toOpen = 1 or bill.sold_at < :to)
-          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (:tenderOpen = 1 or (:tender <> 'return' and bill.tender = :tender))
           and (
             :paidOpen = 1
             or (:paidStatus = 'paid' and bill.paid >= bill.payable)
@@ -54,7 +54,7 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or sale_return.recorded_at >= :from)
           and (:toOpen = 1 or sale_return.recorded_at < :to)
-          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (:tenderOpen = 1 or :tender = 'return')
           and (
             :paidOpen = 1
             or (:paidStatus = 'paid' and bill.paid >= bill.payable)
@@ -66,8 +66,8 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
             or lower(sale_return.code) like :needle escape '!'
             or lower(bill.patient_name) like :needle escape '!'
             or bill.patient_phone like :needle escape '!'
-            or lower(bill.tender) like :needle escape '!'
-            or (:tenderHit = 1 and bill.tender in (:tenders))
+            or lower('return') like :needle escape '!'
+            or (:tenderHit = 1 and 'return' in (:tenders))
           )
       ) papers
       """;

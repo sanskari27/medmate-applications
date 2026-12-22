@@ -318,11 +318,12 @@ class PatientServiceTest {
     assertThat(page.patients().get(0).points()).isEqualTo(1);
     assertThat(page.summary().avgRating()).isNull();
     assertThat(page.summary().chronic()).isZero();
-    assertThat(page.aging()).hasSize(3);
+    assertThat(page.aging()).hasSize(4);
     assertThat(page.aging().get(0).amount()).isEqualTo("40.00");
     assertThat(page.aging().get(0).count()).isEqualTo(1);
     assertThat(page.aging().get(1).count()).isZero();
     assertThat(page.aging().get(2).count()).isZero();
+    assertThat(page.aging().get(3).count()).isZero();
     assertThat(page.total()).isEqualTo(1);
 
     PatientBody detail = service.get(PHONE);

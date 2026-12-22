@@ -111,9 +111,9 @@ class DashboardHomeTest {
     assertThat(snapshot.today().expenses()).isEqualTo("15.00");
     assertThat(snapshot.window().expenses()).isEqualTo("20.00");
     assertThat(snapshot.window().returns()).isEqualTo("0.00");
-    assertThat(snapshot.window().profit().gross()).isEqualTo("102.00");
-    assertThat(snapshot.window().profit().net()).isEqualTo("82.00");
-    assertThat(snapshot.window().profit().margin()).isEqualTo("83.61");
+    assertThat(snapshot.window().profit().gross()).isEqualTo("90.00");
+    assertThat(snapshot.window().profit().net()).isEqualTo("70.00");
+    assertThat(snapshot.window().profit().margin()).isEqualTo("81.82");
     assertThat(snapshot.window().collected().cash()).isEqualTo("124.00");
     assertThat(snapshot.window().collected().upi()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().card()).isEqualTo("0.00");
@@ -130,8 +130,8 @@ class DashboardHomeTest {
     assertThat(snapshot.month().netSales()).isEqualTo("1171.00");
     assertThat(snapshot.month().purchases()).isEqualTo("94.00");
     assertThat(snapshot.month().expenses()).isEqualTo("29.00");
-    assertThat(snapshot.recent()).hasSize(5);
-    assertThat(snapshot.recent().get(0).number()).isEqualTo("INV-F");
+    assertThat(snapshot.recent()).hasSize(2);
+    assertThat(snapshot.recent().get(0).number()).isEqualTo("INV-T");
     assertThat(snapshot.recent().get(0).tender()).isEqualTo("cash");
     assertThat(snapshot.window().buckets()).hasSize(7);
     assertThat(snapshot.topSellers())

@@ -64,12 +64,14 @@ describe("sale labels", () => {
     expect(tenderTone("card")).toBe("blue");
     expect(tenderTone("upi")).toBe("blue");
     expect(tenderTone("cod")).toBe("teal");
+    expect(tenderTone("return")).toBe("rose");
     expect(tenderTone(null)).toBe("gray");
     expect(payLabel("cash")).toBe("Cash");
     expect(payLabel("udhaar")).toBe("Udhaar");
     expect(payLabel("upi")).toBe("UPI");
     expect(payLabel("card")).toBe("Card");
     expect(payLabel("cod")).toBe("Cash on delivery");
+    expect(payLabel("return")).toBe("Return");
     expect(payLabel("credit")).toBe("—");
     expect(payLabel(null)).toBe("—");
     expect(payLabel(undefined)).toBe("—");
@@ -250,7 +252,7 @@ const rows: SaleRow[] = [
     number: "RET-001",
     patientName: "Ada",
     patientPhone: "",
-    tender: null,
+    tender: "return",
     channel: "counter",
     soldAt: "2026-11-12T07:00:00Z",
     items: 1,
@@ -275,9 +277,11 @@ describe("sale search", () => {
       filterSales([{ ...rows[0], patientName: "Mary-Ann" }], "mary ann").map((row) => row.number),
     ).toEqual(["INV-0001"]);
     expect(filterSales(rows, "udhaar").map((row) => row.number)).toEqual(["INV-0002"]);
+    expect(filterSales(rows, "return").map((row) => row.number)).toEqual(["RET-001"]);
     expect(
       filterSales([{ ...rows[0], tender: "cod" }], "delivery").map((row) => row.number),
     ).toEqual(["INV-0001"]);
+    expect(filterSales([{ ...rows[0]!, tender: null }], "cash")).toEqual([]);
     expect(filterSales(rows, "nobody")).toEqual([]);
     expect(visibleBills(rows, "", "counter", "", "").map((row) => row.number)).toEqual([
       "INV-0001",

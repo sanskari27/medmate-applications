@@ -1396,6 +1396,7 @@ class BillRulesTest {
     assertThat(BillRules.tenderFilter(null)).isNull();
     assertThat(BillRules.tenderFilter(" ")).isNull();
     assertThat(BillRules.tenderFilter("upi")).isEqualTo("upi");
+    assertThat(BillRules.tenderFilter("return")).isEqualTo("return");
     invalid(BillRules.TENDER, () -> BillRules.tenderFilter("cheque"));
     assertThat(BillRules.settlement(null)).isNull();
     assertThat(BillRules.settlement(" ")).isNull();
@@ -1409,6 +1410,7 @@ class BillRulesTest {
     invalid(BillRules.QUERY, () -> BillRules.needle("x".repeat(81)));
     assertThat(BillRules.tenderHits("cash")).contains("cash", "cod");
     assertThat(BillRules.tenderHits("upi")).containsExactly("upi");
+    assertThat(BillRules.tenderHits("return")).containsExactly("return");
     assertThat(BillRules.tenderHits(null)).isEmpty();
     assertThat(BillRules.hit("Udhaar", "INV-0002", "Bea", "9999999999", "udhaar")).isTrue();
     assertThat(BillRules.hit("cash on delivery", "INV-0001", "Ada", "9999999999", "cod")).isTrue();

@@ -37,7 +37,7 @@ public class DashboardService {
       throw ApiException.forbidden(DashboardRules.CANNOT_READ);
     }
     Window window = check(() -> DashboardRules.window(range, from, to, clock.today()));
-    ReportHome home = reports.home();
+    ReportHome home = reports.home(window.from(), window.to());
     return DashboardHome.build(home.books(), home.distributorRupees(), window, clock.today());
   }
 

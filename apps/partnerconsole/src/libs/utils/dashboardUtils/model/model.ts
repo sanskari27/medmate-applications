@@ -155,13 +155,13 @@ export function greeting(now: Date, name: string) {
 }
 
 export function gross(sales: DashboardSales) {
-  return moneyNumber(sales.inclusive) - moneyNumber(sales.cogs);
+  return moneyNumber(sales.taxable) - moneyNumber(sales.cogs);
 }
 
 export function margin(sales: DashboardSales) {
-  const inclusive = moneyNumber(sales.inclusive);
-  if (inclusive <= 0) return 0;
-  return (gross(sales) / inclusive) * 100;
+  const taxable = moneyNumber(sales.taxable);
+  if (taxable <= 0) return 0;
+  return (gross(sales) / taxable) * 100;
 }
 
 export function percent(amount: string | number) {

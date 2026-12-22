@@ -119,6 +119,7 @@ export function tenderTone(mode: string | null | undefined) {
   if (mode === "udhaar") return "amber";
   if (mode === "card" || mode === "upi") return "blue";
   if (mode === "cod") return "teal";
+  if (mode === "return") return "rose";
   return "gray";
 }
 
@@ -128,10 +129,11 @@ export function payLabel(mode: string | null | undefined) {
   if (mode === "card") return "Card";
   if (mode === "upi") return "UPI";
   if (mode === "cod") return "Cash on delivery";
+  if (mode === "return") return "Return";
   return "—";
 }
 
-export const SALE_TENDERS = ["cash", "udhaar", "card", "upi", "cod"] as const;
+export const SALE_TENDERS = ["cash", "udhaar", "card", "upi", "cod", "return"] as const;
 
 export const SALE_PERIODS = [
   { key: "1", label: "1 day" },

@@ -81,7 +81,13 @@ public final class ReportWorksheets {
       case "party-ledger" -> partyLedger(books, from, to, today);
       case "party-outstanding" -> partyOutstanding(books, today);
       case "sales-category-wise" -> salesCategory(books, from, to);
-      default -> throw new IllegalStateException(id);
+      default -> {
+        View extra = ReportMore.build(id, books, from, to, today, zone);
+        if (extra == null) {
+          throw new IllegalStateException(id);
+        }
+        yield extra;
+      }
     };
   }
 
@@ -241,9 +247,11 @@ public final class ReportWorksheets {
       }
     }
     BigDecimal grossSales = ReportMoney.ZERO;
-    for (Bill bill : books.bills()) {
+    BigDecimal fees = ReportMoney.ZERO;
+    for (Bill bill : books.postedSales()) {
       if (inRange(bill.soldOn(), from, to)) {
         grossSales = ReportMoney.money(grossSales.add(bill.payable()));
+        fees = ReportMoney.money(fees.add(bill.fee()));
       }
     }
     BigDecimal gross = ReportMoney.money(sales.taxable().subtract(sales.cogs()));
@@ -251,7 +259,8 @@ public final class ReportWorksheets {
     return view(
         columns,
         List.of(
-            cells(columns, "Gross sales (incl. GST)", ReportMoney.text(grossSales)),
+            cells(columns, "Billed (incl. GST)", ReportMoney.text(grossSales)),
+            cells(columns, "Fees", ReportMoney.text(fees)),
             cells(columns, "Sale returns", ReportMoney.text(returns)),
             cells(columns, "Taxable sales", ReportMoney.text(sales.taxable())),
             cells(columns, "Output GST", ReportMoney.text(sales.tax())),
@@ -260,7 +269,7 @@ public final class ReportWorksheets {
             cells(columns, "Expenses", ReportMoney.text(expenses)),
             cells(columns, "Net profit", ReportMoney.text(net))),
         null,
-        "Taxable sales are net of returns in the period. COGS uses the sold batch rate.",
+        "Taxable sales are net of returns in the period. Fees stay off medicine GST. COGS uses the sold batch rate.",
         kpis(
             kpi("Taxable sales", sales.taxable()),
             kpi("Gross profit", gross),
@@ -273,11 +282,11 @@ public final class ReportWorksheets {
     int units = 0;
     for (SaleLines.Move move : SaleLines.moves(books)) {
       if (inRange(move.day(), from, to)) {
-        units += move.qty();
+        units += move.units();
       }
     }
     int bills = 0;
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (!inRange(bill.soldOn(), from, to)) {
         continue;
       }
@@ -306,6 +315,12 @@ public final class ReportWorksheets {
     BigDecimal credit = buckets.get("Credit sales");
     BigDecimal online = buckets.get("Online sales");
     BigDecimal total = ReportMoney.money(cash.add(upi).add(card).add(credit).add(online));
+    BigDecimal fees = ReportMoney.ZERO;
+    for (Bill bill : books.postedSales()) {
+      if (inRange(bill.soldOn(), from, to)) {
+        fees = ReportMoney.money(fees.add(bill.fee()));
+      }
+    }
     BigDecimal average =
         bills == 0
             ? ReportMoney.ZERO
@@ -319,6 +334,7 @@ public final class ReportWorksheets {
             cells(columns, "Credit sales", ReportMoney.text(credit)),
             cells(columns, "Online sales", ReportMoney.text(online)),
             cells(columns, "Total sales", ReportMoney.text(total)),
+            cells(columns, "Fees", ReportMoney.text(fees)),
             cells(columns, "Taxable sales", ReportMoney.text(sales.taxable())),
             cells(columns, "Output GST", ReportMoney.text(sales.tax())),
             cells(columns, "Sale returns", ReportMoney.text(returns)),
@@ -345,10 +361,11 @@ public final class ReportWorksheets {
             column("party", "Party", false, false),
             column("phone", "Phone", false, false),
             column("amount", "Amount", true, false),
-            column("status", "Status", false, false));
+            column("status", "Status", false, false),
+            column("actor", "Actor", false, false));
     List<Event> events = new ArrayList<>();
     Map<String, String> names = names(books);
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (inRange(bill.soldOn(), from, to)) {
         events.add(
             new Event(
@@ -360,7 +377,8 @@ public final class ReportWorksheets {
                 bill.party(),
                 bill.phone(),
                 bill.payable(),
-                ReportMoney.mode(bill.tender())));
+                ReportMoney.mode(bill.tender()),
+                bill.actorAccountId() == null ? "" : bill.actorAccountId().toString()));
       }
     }
     for (SaleReturn returned : books.saleReturns()) {
@@ -481,7 +499,8 @@ public final class ReportWorksheets {
               event.party(),
               ReportMoney.dash(event.phone()),
               ReportMoney.text(event.amount()),
-              event.status()));
+              event.status(),
+              ReportMoney.dash(event.actor())));
     }
     return view(
         columns,
@@ -505,7 +524,7 @@ public final class ReportWorksheets {
             column("gst", "GST", true, false),
             column("payable", "Payable", true, false));
     List<Bill> bills = new ArrayList<>();
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (inRange(bill.soldOn(), from, to)) {
         bills.add(bill);
       }
@@ -520,7 +539,13 @@ public final class ReportWorksheets {
       BigDecimal leftCogs = ReportMoney.ZERO;
       BigDecimal leftTax = ReportMoney.ZERO;
       for (Line line : bill.lines()) {
-        BigDecimal kept = ReportMoney.kept(line.amount(), line.qty(), line.returnedQty());
+        BigDecimal kept =
+            ReportMoney.kept(
+                line.amount(),
+                line.qty(),
+                line.returnedQty(),
+                line.looseQty(),
+                line.returnedLooseQty());
         ReportMoney.Split split = ReportMoney.sale(kept, line.gst());
         leftSale = ReportMoney.money(leftSale.add(split.taxable()));
         leftTax = ReportMoney.money(leftTax.add(split.tax()));
@@ -528,7 +553,14 @@ public final class ReportWorksheets {
         if (leftQty < 0) {
           leftQty = 0;
         }
-        leftCogs = ReportMoney.money(leftCogs.add(ReportMoney.cogs(line.rate(), leftQty)));
+        int leftLoose = line.looseQty() - line.returnedLooseQty();
+        if (leftLoose < 0) {
+          leftLoose = 0;
+        }
+        leftCogs =
+            ReportMoney.money(
+                leftCogs.add(
+                    ReportMoney.cogs(line.rate(), leftQty, leftLoose, line.unitsPerPack())));
       }
       BigDecimal lineProfit = ReportMoney.money(leftSale.subtract(leftCogs));
       rows.add(
@@ -567,7 +599,7 @@ public final class ReportWorksheets {
                 ""),
         rows.isEmpty()
             ? "No sales in this period."
-            : "Profit is taxable sale minus COGS after returns.",
+            : "Profit is taxable sale minus COGS after returns. This sheet uses the invoice date after returned_qty; P&L uses the return date.",
         kpis(kpi("Sale", sale), kpi("COGS", cogs), kpi("Profit", profit)));
   }
 
@@ -585,7 +617,7 @@ public final class ReportWorksheets {
     inflow.put("UPI sales", new CashAcc());
     inflow.put("Card sales", new CashAcc());
     inflow.put("Online sales", new CashAcc());
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (!inRange(bill.soldOn(), from, to) || ReportMoney.credit(bill.tender())) {
         continue;
       }
@@ -664,11 +696,11 @@ public final class ReportWorksheets {
     List<Column> columns =
         List.of(
             column("day", "Day", false, false),
-            column("sales", "Net sales", true, false),
+            column("sales", "Billed sales", true, false),
             column("returns", "Sale returns", true, false),
             column("purchases", "Purchases", true, false),
             column("expenses", "Expenses", true, false),
-            column("receipts", "Collections", true, false),
+            column("receipts", "Credit collections", true, false),
             column("payments", "Payments out", true, false),
             column("flow", "Net movement", true, false));
     Map<LocalDate, BigDecimal> sales = new TreeMap<>();
@@ -1024,7 +1056,7 @@ public final class ReportWorksheets {
       PartyAcc acc =
           groups.computeIfAbsent(
               key, ignored -> new PartyAcc(move.name(), partyName(phone, move.party())));
-      acc.qty += move.qty();
+      acc.qty += move.units();
       acc.value = ReportMoney.money(acc.value.add(SaleLines.of(move).taxable()));
     }
     List<PartyAcc> entries = new ArrayList<>(groups.values());
@@ -1066,7 +1098,7 @@ public final class ReportWorksheets {
       }
       Flow flow =
           groups.computeIfAbsent(move.productId(), ignored -> new Flow(itemName(books, move)));
-      flow.soldQty += move.qty();
+      flow.soldQty += move.units();
       flow.sold = ReportMoney.money(flow.sold.add(SaleLines.of(move).taxable()));
     }
     for (Move move : PurchaseLines.moves(books)) {
@@ -1216,12 +1248,16 @@ public final class ReportWorksheets {
       List<Batch> batches = new ArrayList<>(product.batches());
       batches.sort(Comparator.comparing(Batch::batchNo));
       for (Batch batch : batches) {
-        if (batch.qty() <= 0) {
+        if (batch.units() <= 0) {
           continue;
         }
         BigDecimal line =
-            ReportMoney.money(
-                ReportMoney.money(batch.rate()).multiply(BigDecimal.valueOf(batch.qty())));
+            ReportMoney.stockValue(
+                batch.paidQty(),
+                batch.rate(),
+                batch.looseQty(),
+                batch.loosePaid(),
+                batch.unitsPerPack());
         rows.add(
             cells(
                 columns,
@@ -1231,11 +1267,11 @@ public final class ReportWorksheets {
                 batch.gst() + "%",
                 ReportMoney.dash(batch.expiry()),
                 toExpiry(batch.expiry(), month),
-                batch.qty(),
+                batch.units(),
                 ReportMoney.text(batch.mrp()),
                 ReportMoney.text(batch.rate()),
                 ReportMoney.text(line)));
-        qty += batch.qty();
+        qty += batch.units();
         value = ReportMoney.money(value.add(line));
       }
     }
@@ -1245,7 +1281,9 @@ public final class ReportWorksheets {
         rows.isEmpty()
             ? null
             : cells(columns, "TOTAL", "", "", "", "", "", qty, "", "", ReportMoney.text(value)),
-        rows.isEmpty() ? "No batches in stock." : "Value is quantity × purchase rate (PTR).",
+        rows.isEmpty()
+            ? "No batches in stock."
+            : "Value is paid packs and paid loose units at purchase rate. Free stock is zero.",
         kpis(kpiCount("Batches", rows.size()), kpi("Stock value", value)));
   }
 
@@ -1269,11 +1307,16 @@ public final class ReportWorksheets {
       Batch batch = earliest(product, true);
       BigDecimal line = ReportMoney.ZERO;
       for (Batch held : product.batches()) {
-        if (held.qty() > 0) {
+        if (held.units() > 0) {
           line =
               ReportMoney.money(
                   line.add(
-                      ReportMoney.money(held.rate()).multiply(BigDecimal.valueOf(held.qty()))));
+                      ReportMoney.stockValue(
+                          held.paidQty(),
+                          held.rate(),
+                          held.looseQty(),
+                          held.loosePaid(),
+                          held.unitsPerPack())));
         }
       }
       String status;
@@ -1356,7 +1399,7 @@ public final class ReportWorksheets {
     Map<String, Open> owed = owed(books, today);
     Map<String, String> names = names(books);
     Map<String, Ledger> ledgers = new LinkedHashMap<>();
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       String phone = phoneKey(bill.phone());
       ledgers.computeIfAbsent(phone, ignored -> ledger(phone, names, owed, bill.party()));
     }
@@ -1370,7 +1413,7 @@ public final class ReportWorksheets {
       ledger.billed = ReportMoney.money(ledger.billed.add(move.inclusive()));
       ledger.received = ReportMoney.money(ledger.received.add(move.collected()));
     }
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (inRange(bill.soldOn(), from, to)) {
         ledgers.get(phoneKey(bill.phone())).bills++;
       }
@@ -1446,13 +1489,16 @@ public final class ReportWorksheets {
             column("phone", "Phone", false, false),
             column("outstanding", "Outstanding", true, false),
             column("oldest", "Oldest due (days)", false, true));
-    Map<String, List<Open>> byPhone = new LinkedHashMap<>();
+    Map<String, List<Open>> byParty = new LinkedHashMap<>();
+    Map<String, String> hospitalPhone = new LinkedHashMap<>();
     for (Open bill : open(books, today)) {
-      byPhone.computeIfAbsent(bill.phone(), ignored -> new ArrayList<>()).add(bill);
+      String key = partyKey(books, bill);
+      byParty.computeIfAbsent(key, ignored -> new ArrayList<>()).add(bill);
+      hospitalPhone.putIfAbsent(key, bill.phone());
     }
     Map<String, String> names = names(books);
     List<Due> dues = new ArrayList<>();
-    for (Map.Entry<String, List<Open>> entry : byPhone.entrySet()) {
+    for (Map.Entry<String, List<Open>> entry : byParty.entrySet()) {
       BigDecimal outstanding = ReportMoney.ZERO;
       int oldest = 0;
       for (Open bill : entry.getValue()) {
@@ -1461,8 +1507,9 @@ public final class ReportWorksheets {
           oldest = bill.ageDays();
         }
       }
-      String name = names.getOrDefault(entry.getKey(), entry.getValue().get(0).name());
-      dues.add(new Due(name, entry.getKey(), outstanding, oldest));
+      String phone = hospitalPhone.getOrDefault(entry.getKey(), entry.getKey());
+      String name = names.getOrDefault(phone, entry.getValue().get(0).name());
+      dues.add(new Due(name, phone, outstanding, oldest));
     }
     dues.sort(
         Comparator.comparing((Due due) -> due.outstanding)
@@ -1558,7 +1605,7 @@ public final class ReportWorksheets {
     BigDecimal tax = ReportMoney.ZERO;
     BigDecimal total = ReportMoney.ZERO;
     int qty = 0;
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       if (!inRange(bill.soldOn(), from, to)) {
         continue;
       }
@@ -1576,7 +1623,7 @@ public final class ReportWorksheets {
                 ReportMoney.dash(line.hsn().isBlank() ? hsn(books, line.productId()) : line.hsn()),
                 line.name(),
                 ReportMoney.dash(line.batchNo()),
-                line.qty(),
+                line.units(),
                 line.gst() + "%",
                 ReportMoney.text(split.taxable()),
                 ReportMoney.text(split.cgst()),
@@ -1586,7 +1633,47 @@ public final class ReportWorksheets {
         taxable = ReportMoney.money(taxable.add(split.taxable()));
         tax = ReportMoney.money(tax.add(split.tax()));
         total = ReportMoney.money(total.add(split.total()));
-        qty += line.qty();
+        qty += line.units();
+      }
+    }
+    BigDecimal billed = total;
+    BigDecimal returned = ReportMoney.ZERO;
+    for (SaleReturn note : books.saleReturns()) {
+      if (!inRange(note.on(), from, to)) {
+        continue;
+      }
+      Bill bill = bill(books, note.billId());
+      for (ReportBooks.ReturnLine line : note.lines()) {
+        Line sold = bill == null ? null : lineOf(bill, line.billPosition());
+        ReportMoney.Split split =
+            ReportMoney.sale(line.amount().negate(), sold == null ? 0 : sold.gst());
+        rows.add(
+            cells(
+                columns,
+                ReportMoney.day(note.on()),
+                note.code(),
+                note.party(),
+                ReportMoney.dash(note.phone()),
+                bill == null ? "—" : ReportMoney.dash(bill.channel()),
+                ReportMoney.mode("return"),
+                sold == null
+                    ? "—"
+                    : ReportMoney.dash(
+                        sold.hsn().isBlank() ? hsn(books, sold.productId()) : sold.hsn()),
+                sold == null ? "Return" : sold.name(),
+                sold == null ? "—" : ReportMoney.dash(sold.batchNo()),
+                -line.units(),
+                (sold == null ? 0 : sold.gst()) + "%",
+                ReportMoney.text(split.taxable()),
+                ReportMoney.text(split.cgst()),
+                ReportMoney.text(split.sgst()),
+                ReportMoney.text(split.tax()),
+                ReportMoney.text(split.total())));
+        taxable = ReportMoney.money(taxable.add(split.taxable()));
+        tax = ReportMoney.money(tax.add(split.tax()));
+        total = ReportMoney.money(total.add(split.total()));
+        returned = ReportMoney.money(returned.add(split.total().abs()));
+        qty -= line.units();
       }
     }
     rows.sort(
@@ -1621,7 +1708,13 @@ public final class ReportWorksheets {
                 ReportMoney.text(total)),
         rows.isEmpty()
             ? "No sales in this period."
-            : "One row per billed line. Counter sales have no buyer GSTIN and are B2C.",
+            : "Billed "
+                + ReportMoney.text(billed)
+                + ", returned "
+                + ReportMoney.text(returned)
+                + ", net "
+                + ReportMoney.text(total)
+                + ". Return rows use the return date so this register bridges to GSTR-1.",
         kpis(kpi("Taxable", taxable), kpi("Tax", tax), kpi("Total", total)));
   }
 
@@ -1688,6 +1781,51 @@ public final class ReportWorksheets {
         qty += line.qty();
       }
     }
+    for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {
+      if (!inRange(returned.on(), from, to)) {
+        continue;
+      }
+      Purchase purchase = purchaseOf(books, returned.purchaseCode());
+      for (ReportBooks.PurchaseReturnLine line : returned.lines()) {
+        ReportBooks.PurchaseLine source =
+            purchase == null ? null : purchaseLine(purchase, line.position());
+        if (source == null) {
+          continue;
+        }
+        PurchaseLines.Totals sums =
+            PurchaseLines.of(
+                new Move(
+                    returned.on(),
+                    source.productId(),
+                    -line.qty(),
+                    line.freeQty(),
+                    source.gst(),
+                    source.rate()));
+        rows.add(
+            cells(
+                columns,
+                ReportMoney.day(returned.on()),
+                ReportMoney.day(purchase.invoiceDate()),
+                returned.code(),
+                purchase.invoiceNo(),
+                returned.supplier(),
+                ReportMoney.dash(purchase.gstin()),
+                itemName(books, source.productId(), source.productId()),
+                hsn(books, source.productId()),
+                -line.qty(),
+                line.freeQty(),
+                source.gst() + "%",
+                ReportMoney.text(sums.taxable()),
+                ReportMoney.text(sums.cgst()),
+                ReportMoney.text(sums.sgst()),
+                ReportMoney.text(sums.tax()),
+                ReportMoney.text(sums.total())));
+        taxable = ReportMoney.money(taxable.add(sums.taxable()));
+        tax = ReportMoney.money(tax.add(sums.tax()));
+        total = ReportMoney.money(total.add(sums.total()));
+        qty -= line.qty();
+      }
+    }
     return view(
         columns,
         rows,
@@ -1717,7 +1855,7 @@ public final class ReportWorksheets {
                 ReportMoney.text(total)),
         rows.isEmpty()
             ? "No purchases in this period."
-            : "Match GSTIN and invoice number with GSTR-2A / 2B. Free qty is stock, not taxable.",
+            : "Match GSTIN and invoice number with GSTR-2A / 2B. Free qty is stock, not taxable. Period returns are included.",
         kpis(kpi("Taxable", taxable), kpi("ITC", tax), kpi("Total", total)));
   }
 
@@ -1730,19 +1868,33 @@ public final class ReportWorksheets {
             column("party", "Party", false, false),
             column("phone", "Phone", false, false),
             column("tender", "Tender", false, false),
+            column("invoiceDate", "Original invoice date", false, false),
             column("qty", "Qty", false, true),
+            column("taxable", "Taxable", true, false),
+            column("cgst", "CGST", true, false),
+            column("sgst", "SGST", true, false),
             column("amount", "Amount", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal total = ReportMoney.ZERO;
+    BigDecimal taxable = ReportMoney.ZERO;
     int qty = 0;
     for (SaleReturn returned : books.saleReturns()) {
       if (!inRange(returned.on(), from, to)) {
         continue;
       }
+      Bill bill = bill(books, returned.billId());
       int lineQty = 0;
+      BigDecimal noteTaxable = ReportMoney.ZERO;
+      BigDecimal noteTax = ReportMoney.ZERO;
       for (ReportBooks.ReturnLine line : returned.lines()) {
-        lineQty += line.qty();
+        lineQty += line.units();
+        Line sold = bill == null ? null : lineOf(bill, line.billPosition());
+        ReportMoney.Split split = ReportMoney.sale(line.amount(), sold == null ? 0 : sold.gst());
+        noteTaxable = ReportMoney.money(noteTaxable.add(split.taxable()));
+        noteTax = ReportMoney.money(noteTax.add(split.tax()));
       }
+      BigDecimal cgst =
+          ReportMoney.money(noteTax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
       rows.add(
           cells(
               columns,
@@ -1751,10 +1903,15 @@ public final class ReportWorksheets {
               returned.billNumber(),
               ReportMoney.dash(returned.party()),
               ReportMoney.dash(returned.phone()),
-              ReportMoney.mode(returned.tender()),
+              ReportMoney.mode("return"),
+              bill == null ? "—" : ReportMoney.day(bill.soldOn()),
               lineQty,
+              ReportMoney.text(noteTaxable),
+              ReportMoney.text(cgst),
+              ReportMoney.text(noteTax.subtract(cgst)),
               ReportMoney.text(returned.amount())));
       total = ReportMoney.money(total.add(returned.amount()));
+      taxable = ReportMoney.money(taxable.add(noteTaxable));
       qty += lineQty;
     }
     return view(
@@ -1762,9 +1919,22 @@ public final class ReportWorksheets {
         rows,
         rows.isEmpty()
             ? null
-            : cells(columns, "TOTAL", "", "", "", "", "", qty, ReportMoney.text(total)),
+            : cells(
+                columns,
+                "TOTAL",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                qty,
+                ReportMoney.text(taxable),
+                "",
+                "",
+                ReportMoney.text(total)),
         rows.isEmpty() ? "No sale returns in this period." : null,
-        kpis(kpi("Returned", total), kpiCount("Notes", rows.size())));
+        kpis(kpi("Returned", total), kpi("Taxable", taxable), kpiCount("Notes", rows.size())));
   }
 
   private static View debitNotes(ReportBooks books, LocalDate from, LocalDate to) {
@@ -1775,7 +1945,10 @@ public final class ReportWorksheets {
             column("grn", "Original GRN", false, false),
             column("supplier", "Supplier", false, false),
             column("qty", "Qty", false, true),
-            column("amount", "Ledger amount", true, false));
+            column("taxable", "Taxable", true, false),
+            column("gst", "GST", true, false),
+            column("amount", "Return total", true, false),
+            column("ledger", "Ledger rupees", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal total = ReportMoney.ZERO;
     int qty = 0;
@@ -1795,14 +1968,19 @@ public final class ReportWorksheets {
               returned.purchaseCode(),
               returned.supplier(),
               lineQty,
+              ReportMoney.text(returned.taxable()),
+              ReportMoney.text(returned.gst()),
+              ReportMoney.text(returned.total()),
               ReportMoney.text(BigDecimal.valueOf(returned.ledger()))));
-      total = ReportMoney.money(total.add(BigDecimal.valueOf(returned.ledger())));
+      total = ReportMoney.money(total.add(returned.total()));
       qty += lineQty;
     }
     return view(
         columns,
         rows,
-        rows.isEmpty() ? null : cells(columns, "TOTAL", "", "", "", qty, ReportMoney.text(total)),
+        rows.isEmpty()
+            ? null
+            : cells(columns, "TOTAL", "", "", "", qty, "", "", ReportMoney.text(total), ""),
         rows.isEmpty() ? "No purchase returns in this period." : null,
         kpis(kpi("Returned", total), kpiCount("Notes", rows.size())));
   }
@@ -1814,7 +1992,8 @@ public final class ReportWorksheets {
             column("code", "Code", false, false),
             column("gstin", "GSTIN", false, false),
             column("phone", "Phone", false, false),
-            column("outstanding", "Outstanding", true, false));
+            column("outstanding", "Ledger rupees", true, false),
+            column("paise", "Payable (paise)", true, false));
     List<ReportBooks.Supplier> suppliers = new ArrayList<>(books.suppliers());
     suppliers.sort(
         Comparator.comparingInt(ReportBooks.Supplier::outstandingRupees)
@@ -1827,6 +2006,7 @@ public final class ReportWorksheets {
         continue;
       }
       BigDecimal outstanding = BigDecimal.valueOf(supplier.outstandingRupees());
+      BigDecimal paise = supplierPaise(books, supplier.name());
       rows.add(
           cells(
               columns,
@@ -1834,14 +2014,17 @@ public final class ReportWorksheets {
               supplier.code(),
               ReportMoney.dash(supplier.gstin()),
               ReportMoney.dash(supplier.phone()),
-              ReportMoney.text(outstanding)));
+              ReportMoney.text(outstanding),
+              ReportMoney.text(paise)));
       total = ReportMoney.money(total.add(outstanding));
     }
     return view(
         columns,
         rows,
-        rows.isEmpty() ? null : cells(columns, "TOTAL", "", "", "", ReportMoney.text(total)),
-        rows.isEmpty() ? "No supplier has an outstanding balance." : null,
+        rows.isEmpty() ? null : cells(columns, "TOTAL", "", "", "", ReportMoney.text(total), ""),
+        rows.isEmpty()
+            ? "No supplier has an outstanding balance."
+            : "Ledger rupees are HALF_UP rounded. Payable (paise) is GRN totals minus returns minus payments.",
         kpis(kpi("Payable", total), kpiCount("Suppliers", rows.size())));
   }
 
@@ -1920,7 +2103,7 @@ public final class ReportWorksheets {
           returned.amount(),
           (left, right) -> ReportMoney.money(left.add(right)));
     }
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       ReportBooks.Udhaar credit = udhaar.get(bill.number());
       BigDecimal payable = credit == null ? bill.payable() : credit.payable();
       BigDecimal returned =
@@ -2060,8 +2243,8 @@ public final class ReportWorksheets {
       return 0;
     }
     for (Batch batch : product.batches()) {
-      if (batch.qty() > 0) {
-        total += batch.qty();
+      if (batch.units() > 0) {
+        total += batch.units();
       }
     }
     return total;
@@ -2070,7 +2253,7 @@ public final class ReportWorksheets {
   private static Batch earliest(Product product, boolean inStock) {
     Batch best = null;
     for (Batch batch : product.batches()) {
-      if (inStock && batch.qty() <= 0) {
+      if (inStock && batch.units() <= 0) {
         continue;
       }
       if (best == null || expiry(batch).compareTo(expiry(best)) < 0) {
@@ -2262,6 +2445,78 @@ public final class ReportWorksheets {
     return null;
   }
 
+  private static Line lineOf(Bill bill, int position) {
+    for (Line line : bill.lines()) {
+      if (line.position() == position) {
+        return line;
+      }
+    }
+    return null;
+  }
+
+  private static Purchase purchaseOf(ReportBooks books, String code) {
+    for (Purchase purchase : books.purchases()) {
+      if (purchase.code().equals(code)) {
+        return purchase;
+      }
+    }
+    return null;
+  }
+
+  private static ReportBooks.PurchaseLine purchaseLine(Purchase purchase, int position) {
+    for (ReportBooks.PurchaseLine line : purchase.lines()) {
+      if (line.position() == position) {
+        return line;
+      }
+    }
+    return null;
+  }
+
+  private static String partyKey(ReportBooks books, Open bill) {
+    for (Bill row : books.bills()) {
+      if (row.number().equals(bill.number())
+          && BillRules.HOSPITAL.equals(row.channel())
+          && row.hospitalId() != null) {
+        return "h:" + row.hospitalId();
+      }
+    }
+    return bill.phone();
+  }
+
+  private static BigDecimal supplierPaise(ReportBooks books, String supplier) {
+    BigDecimal total = ReportMoney.ZERO;
+    for (Purchase purchase : books.purchases()) {
+      if (!supplier.equals(purchase.supplier())) {
+        continue;
+      }
+      for (ReportBooks.PurchaseLine line : purchase.lines()) {
+        total =
+            ReportMoney.money(
+                total.add(
+                    PurchaseLines.of(
+                            new Move(
+                                purchase.on(),
+                                line.productId(),
+                                line.qty(),
+                                line.freeQty(),
+                                line.gst(),
+                                line.rate()))
+                        .total()));
+      }
+    }
+    for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {
+      if (supplier.equals(returned.supplier())) {
+        total = ReportMoney.money(total.subtract(returned.total()));
+      }
+    }
+    for (Payment payment : books.payments()) {
+      if (supplier.equals(payment.party())) {
+        total = ReportMoney.money(total.subtract(payment.amount()));
+      }
+    }
+    return total.max(ReportMoney.ZERO);
+  }
+
   private static String repayMode(String mode) {
     if ("cash".equals(mode)) {
       return "Cash repayments";
@@ -2299,7 +2554,21 @@ public final class ReportWorksheets {
       String party,
       String phone,
       BigDecimal amount,
-      String status) {}
+      String status,
+      String actor) {
+    Event(
+        Instant at,
+        String id,
+        String when,
+        String document,
+        String type,
+        String party,
+        String phone,
+        BigDecimal amount,
+        String status) {
+      this(at, id, when, document, type, party, phone, amount, status, "");
+    }
+  }
 
   private static final class CashAcc {
     private int count;

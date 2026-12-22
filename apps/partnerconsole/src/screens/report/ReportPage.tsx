@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Button, DataTable, Text } from "@medmate/ui";
+import { Box, Button, DataTable, Input, Text } from "@medmate/ui";
 import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
-import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { IconChart, IconDoc, IconPrint } from "@/components/atoms/Icon";
 
@@ -45,15 +45,47 @@ export function ReportPage() {
   const [customTo, setCustomTo] = useState("");
   const [rowQuery, setRowQuery] = useTableQuery(`report:${reportId}`);
   const [rowPage, setRowPage] = useState(1);
+  const [channel, setChannel] = useState("");
+  const [tender, setTender] = useState("");
+  const [productId, setProductId] = useState("");
+  const [party, setParty] = useState("");
   const dispatch = useAppDispatch();
   const range = snapshot ? null : reportRange(preset, today, customFrom, customTo);
+  const filters = {
+    ...(channel ? { channel } : {}),
+    ...(tender ? { tender } : {}),
+    ...(productId.trim() ? { productId: productId.trim() } : {}),
+    ...(party.trim() ? { party: party.trim() } : {}),
+  };
   const report = asyncView(useAppSelector(selectReport));
   const exported = asyncView(useAppSelector(selectReportExport));
   useEffect(() => {
     const next = snapshot ? null : reportRange(preset, today, customFrom, customTo);
     if (!meta || (!snapshot && !next)) return;
-    void dispatch(loadReport({ id: reportId, ...(next ?? {}) }));
-  }, [customFrom, customTo, dispatch, meta, preset, reportId, snapshot, today]);
+    void dispatch(
+      loadReport({
+        id: reportId,
+        ...(next ?? {}),
+        ...(channel ? { channel } : {}),
+        ...(tender ? { tender } : {}),
+        ...(productId.trim() ? { productId: productId.trim() } : {}),
+        ...(party.trim() ? { party: party.trim() } : {}),
+      }),
+    );
+  }, [
+    channel,
+    customFrom,
+    customTo,
+    dispatch,
+    meta,
+    party,
+    preset,
+    productId,
+    reportId,
+    snapshot,
+    tender,
+    today,
+  ]);
   usePageChrome(meta?.name, meta ? "Report" : undefined);
 
   if (!meta) {
@@ -69,6 +101,7 @@ export function ReportPage() {
   });
   const pageSize = 25;
   const rows = matched.slice((rowPage - 1) * pageSize, rowPage * pageSize);
+  const printed = matched;
 
   return (
     <Box className="print-area mx-auto max-w-[1680px]">
@@ -94,6 +127,54 @@ export function ReportPage() {
             onTo={setCustomTo}
           />
         )}
+        <FilterSelect
+          aria-label="Channel"
+          value={channel}
+          onChange={(event) => {
+            setChannel(event.target.value);
+            setRowPage(1);
+          }}
+        >
+          <option value="">All channels</option>
+          <option value="retail">Retail</option>
+          <option value="hospital">Hospital</option>
+        </FilterSelect>
+        <FilterSelect
+          aria-label="Tender"
+          value={tender}
+          onChange={(event) => {
+            setTender(event.target.value);
+            setRowPage(1);
+          }}
+        >
+          <option value="">All tenders</option>
+          <option value="cash">Cash</option>
+          <option value="upi">UPI</option>
+          <option value="card">Card</option>
+          <option value="cod">COD</option>
+          <option value="udhaar">Udhaar</option>
+          <option value="return">Return</option>
+        </FilterSelect>
+        <Input
+          aria-label="Item"
+          className="h-9 w-28"
+          placeholder="Item id"
+          value={productId}
+          onChange={(event) => {
+            setProductId(event.target.value);
+            setRowPage(1);
+          }}
+        />
+        <Input
+          aria-label="Party"
+          className="h-9 w-28"
+          placeholder="Party"
+          value={party}
+          onChange={(event) => {
+            setParty(event.target.value);
+            setRowPage(1);
+          }}
+        />
         <Box className="flex-1" />
         {canExport ? (
           <>
@@ -175,58 +256,86 @@ export function ReportPage() {
       ) : null}
       {body ? (
         <>
-          <DataTable
-            rows={rows.map((cells, index) => ({ index, cells }))}
-            rowKey={(row) => String(row.index)}
-            empty={
-              <Box className="px-5 py-9 text-center text-muted">
-                <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
-                  <IconChart size={30} />
+          <Box className="print:hidden">
+            <DataTable
+              rows={rows.map((cells, index) => ({ index, cells }))}
+              rowKey={(row) => String(row.index)}
+              empty={
+                <Box className="px-5 py-9 text-center text-muted">
+                  <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
+                    <IconChart size={30} />
+                  </Box>
+                  <Text>
+                    {body.rows.length > 0
+                      ? "No rows match this search."
+                      : (body.note ?? "No data for this period.")}
+                  </Text>
                 </Box>
-                <Text>
-                  {body.rows.length > 0
-                    ? "No rows match this search."
-                    : (body.note ?? "No data for this period.")}
-                </Text>
-              </Box>
-            }
-            footer={
-              body.totals && rows.length > 0 ? (
-                <tr>
-                  {body.totals.map((cell, index) => (
-                    <td
-                      key={columns[index]?.key ?? index}
-                      className={cn(
-                        "border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold text-ink",
-                        (columns[index]?.money || columns[index]?.num) && "text-right tabular-nums",
-                        columns[index]?.money && "whitespace-nowrap",
-                        columns[index]?.money && negativeAmount(cell) && "text-rose",
-                      )}
-                    >
-                      {reportCell(cell as ReportCell, columns[index]?.money === true)}
-                    </td>
-                  ))}
-                </tr>
-              ) : null
-            }
-            columns={columns.map((column, cellIndex) => ({
-              key: column.key,
-              header: column.label,
-              align: column.money || column.num ? ("right" as const) : ("left" as const),
-              cellClassName: (row: { index: number; cells: ReportCell[] }) =>
-                cn(
-                  cellIndex === 0 && "font-bold text-ink",
-                  (column.money || column.num) && "font-semibold text-ink tabular-nums",
-                  column.money && "whitespace-nowrap",
-                  column.money && negativeAmount(row.cells[cellIndex]) && "text-rose",
-                ),
-              render: (row: { index: number; cells: ReportCell[] }) =>
-                reportCell(row.cells[cellIndex], column.money === true),
-            }))}
-          />
-          {matched.length > pageSize ? (
-            <PageBar page={rowPage} size={pageSize} total={matched.length} onPage={setRowPage} />
-          ) : null}
+              }
+              footer={
+                body.totals && rows.length > 0 ? (
+                  <tr>
+                    {body.totals.map((cell, index) => (
+                      <td
+                        key={columns[index]?.key ?? index}
+                        className={cn(
+                          "border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold text-ink",
+                          (columns[index]?.money || columns[index]?.num) &&
+                            "text-right tabular-nums",
+                          columns[index]?.money && "whitespace-nowrap",
+                          columns[index]?.money && negativeAmount(cell) && "text-rose",
+                        )}
+                      >
+                        {reportCell(cell as ReportCell, columns[index]?.money === true)}
+                      </td>
+                    ))}
+                  </tr>
+                ) : null
+              }
+              columns={columns.map((column, cellIndex) => ({
+                key: column.key,
+                header: column.label,
+                align: column.money || column.num ? ("right" as const) : ("left" as const),
+                cellClassName: (row: { index: number; cells: ReportCell[] }) =>
+                  cn(
+                    cellIndex === 0 && "font-bold text-ink",
+                    (column.money || column.num) && "font-semibold text-ink tabular-nums",
+                    column.money && "whitespace-nowrap",
+                    column.money && negativeAmount(row.cells[cellIndex]) && "text-rose",
+                  ),
+                render: (row: { index: number; cells: ReportCell[] }) =>
+                  reportCell(row.cells[cellIndex], column.money === true),
+              }))}
+            />
+            {matched.length > pageSize ? (
+              <PageBar page={rowPage} size={pageSize} total={matched.length} onPage={setRowPage} />
+            ) : null}
+          </Box>
+          <Box hidden className="print:block">
+            <DataTable
+              rows={printed.map((cells, index) => ({ index, cells }))}
+              rowKey={(row) => String(row.index)}
+              empty={<Text>No data for this period.</Text>}
+              footer={
+                body.totals && printed.length > 0 ? (
+                  <tr>
+                    {body.totals.map((cell, index) => (
+                      <td key={columns[index]?.key ?? index}>
+                        {reportCell(cell as ReportCell, columns[index]?.money === true)}
+                      </td>
+                    ))}
+                  </tr>
+                ) : null
+              }
+              columns={columns.map((column, cellIndex) => ({
+                key: column.key,
+                header: column.label,
+                align: column.money || column.num ? ("right" as const) : ("left" as const),
+                render: (row: { index: number; cells: ReportCell[] }) =>
+                  reportCell(row.cells[cellIndex], column.money === true),
+              }))}
+            />
+          </Box>
         </>
       ) : null}
       {body?.note && rows.length > 0 ? (
@@ -237,7 +346,9 @@ export function ReportPage() {
 
   async function download() {
     if (!range && !snapshot) return;
-    const csv = await dispatch(exportReportRequest({ id: reportId, ...(range ?? {}) })).unwrap();
+    const csv = await dispatch(
+      exportReportRequest({ id: reportId, ...(range ?? {}), ...filters }),
+    ).unwrap();
     const stamp = range ? `${range.from}_${range.to}` : "as-of-today";
     downloadFile(`${reportId}-${stamp}.csv`, csv, "text/csv");
   }

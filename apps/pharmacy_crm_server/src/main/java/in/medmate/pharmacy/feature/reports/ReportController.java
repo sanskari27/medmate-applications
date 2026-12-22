@@ -24,18 +24,27 @@ public class ReportController {
   public ResponseEntity<ApiResponse<ReportSheet>> read(
       @PathVariable String id,
       @RequestParam(required = false) String from,
-      @RequestParam(required = false) String to) {
-    return ResponseEntity.ok(ApiResponse.ok(reports.read(id, from, to)));
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String channel,
+      @RequestParam(required = false) String tender,
+      @RequestParam(required = false) String productId,
+      @RequestParam(required = false) String party) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(reports.read(id, from, to, channel, tender, productId, party)));
   }
 
   @GetMapping(value = "/pharmacy/reports/{id}/export", produces = "text/csv")
   public ResponseEntity<String> export(
       @PathVariable String id,
       @RequestParam(required = false) String from,
-      @RequestParam(required = false) String to) {
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String channel,
+      @RequestParam(required = false) String tender,
+      @RequestParam(required = false) String productId,
+      @RequestParam(required = false) String party) {
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType("text/csv"))
         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + id + ".csv\"")
-        .body(reports.export(id, from, to));
+        .body(reports.export(id, from, to, channel, tender, productId, party));
   }
 }

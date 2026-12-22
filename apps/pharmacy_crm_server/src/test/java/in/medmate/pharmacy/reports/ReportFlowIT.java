@@ -136,6 +136,76 @@ class ReportFlowIT {
     assertThat(dues.path("rows").get(0).path("outstanding").asText()).isEqualTo("30.00");
   }
 
+  @Test
+  void decemberReturnReversesNovemberSaleOnGstr1AndPnl() throws Exception {
+    SignedIn owner = owner();
+    String productId = "rpt" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    jdbc.update(
+        """
+        insert into inventory_product (
+            id, pharmacy_id, product_id, name, reorder_level, prescription_required)
+        values (?, ?, ?, 'Para', 0, false)
+        """,
+        UUID.randomUUID(),
+        owner.pharmacyId(),
+        productId);
+    jdbc.update(
+        """
+        insert into inventory_batch (
+            id, pharmacy_id, product_id, batch_no, expiry, qty, paid_qty, rate, mrp, gst)
+        values (?, ?, ?, 'B1', '2027-06', 5, 5, 10.00, 30.00, 18)
+        """,
+        UUID.randomUUID(),
+        owner.pharmacyId(),
+        productId);
+    String bearer = bearer(owner.token());
+    JsonNode created =
+        body(
+            mvc.perform(
+                    post("/pharmacy/bills")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header("Idempotency-Key", "report-cross-period")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bill("Ada", "9999999999", "cash", productId, 1)))
+                .andExpect(status().isCreated())
+                .andReturn());
+    String number = created.path("bill").path("number").asText();
+    jdbc.update(
+        "update bill set sold_at = sold_at - interval '40 days' where pharmacy_id = ?",
+        owner.pharmacyId());
+    mvc.perform(
+            post("/pharmacy/bills/" + number + "/returns")
+                .header(HttpHeaders.AUTHORIZATION, bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lines\":[{\"position\":0,\"qty\":1}]}"))
+        .andExpect(status().isCreated());
+    java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+    java.time.YearMonth month = java.time.YearMonth.from(today);
+    String from = month.atDay(1).toString();
+    String to = month.atEndOfMonth().toString();
+    JsonNode gstr1 =
+        body(
+            mvc.perform(
+                    get("/pharmacy/reports/gstr1")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(gstr1.path("rows")).isNotEmpty();
+    assertThat(gstr1.path("rows").get(0).path("qty").asInt()).isNegative();
+    JsonNode pnl =
+        body(
+            mvc.perform(
+                    get("/pharmacy/reports/pnl")
+                        .param("from", from)
+                        .param("to", to)
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(amount(pnl, "Taxable sales")).startsWith("-");
+  }
+
   private static String amount(JsonNode sheet, String particulars) {
     for (JsonNode row : sheet.path("rows")) {
       if (particulars.equals(row.path("particulars").asText())) {

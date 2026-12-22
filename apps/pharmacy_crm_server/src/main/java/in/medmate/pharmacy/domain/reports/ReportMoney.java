@@ -166,21 +166,61 @@ public final class ReportMoney {
   }
 
   public static BigDecimal cogs(BigDecimal frozenRate, int qty) {
-    if (frozenRate == null || qty == 0) {
+    return cogs(frozenRate, qty, 0, null);
+  }
+
+  public static BigDecimal cogs(
+      BigDecimal frozenRate, int qty, int looseQty, Integer unitsPerPack) {
+    if (frozenRate == null || (qty == 0 && looseQty == 0)) {
       return ZERO;
     }
-    return money(frozenRate.multiply(BigDecimal.valueOf(qty)));
+    BigDecimal packs = money(frozenRate.multiply(BigDecimal.valueOf(qty)));
+    if (looseQty == 0 || unitsPerPack == null || unitsPerPack <= 0) {
+      return packs;
+    }
+    BigDecimal tablets =
+        money(
+            frozenRate
+                .multiply(BigDecimal.valueOf(looseQty))
+                .divide(BigDecimal.valueOf(unitsPerPack), 2, RoundingMode.HALF_UP));
+    return money(packs.add(tablets));
   }
 
   public static BigDecimal kept(BigDecimal inclusive, int qty, int returnedQty) {
+    return kept(inclusive, qty, returnedQty, 0, 0);
+  }
+
+  public static BigDecimal kept(
+      BigDecimal inclusive, int qty, int returnedQty, int looseQty, int returnedLooseQty) {
     BigDecimal amount = money(inclusive);
-    if (qty <= 0 || returnedQty >= qty) {
+    int sold = qty + looseQty;
+    int back = returnedQty + returnedLooseQty;
+    if (sold <= 0 || back >= sold) {
       return ZERO;
     }
-    if (returnedQty <= 0) {
+    if (back <= 0) {
       return amount;
     }
-    return money(amount.subtract(BillRules.refund(amount, qty, 0, returnedQty)));
+    if (looseQty == 0 && returnedLooseQty == 0) {
+      return money(amount.subtract(BillRules.refund(amount, qty, 0, returnedQty)));
+    }
+    return money(
+        amount
+            .multiply(BigDecimal.valueOf(sold - back))
+            .divide(BigDecimal.valueOf(sold), 2, RoundingMode.HALF_UP));
+  }
+
+  public static BigDecimal stockValue(
+      int paidQty, BigDecimal rate, int looseQty, boolean loosePaid, Integer unitsPerPack) {
+    BigDecimal cost = StockRules.shelfCost(paidQty, money(rate));
+    if (looseQty > 0 && loosePaid && unitsPerPack != null && unitsPerPack > 0 && rate != null) {
+      cost =
+          cost.add(
+              money(rate)
+                  .multiply(BigDecimal.valueOf(looseQty))
+                  .divide(BigDecimal.valueOf(unitsPerPack), 2, RoundingMode.HALF_UP));
+    }
+    return money(cost);
   }
 
   public static boolean low(long units, int reorderLevel) {
@@ -302,6 +342,7 @@ public final class ReportMoney {
       case "cod" -> "Cash on Delivery";
       case "bank_transfer" -> "Bank transfer";
       case "udhaar" -> "Udhaar";
+      case "return" -> "Return";
       default -> value.isBlank() ? "Recorded" : value;
     };
   }
@@ -380,6 +421,36 @@ public final class ReportMoney {
         "Sales summary - category wise",
         "Sales grouped by category",
         false);
+    add(
+        rows,
+        "cash-book",
+        "Cash book",
+        "Collections, refunds, expenses, and supplier payments",
+        false);
+    add(rows, "gst-liability", "GST liability worksheet", "Output GST, ITC, notes, and net", false);
+    add(rows, "gstr1-pack", "GSTR-1 pack", "HSN, B2CS, and credit notes", false);
+    add(rows, "expiry", "Expiry stock", "Batch qty, cost, and days to expiry", true);
+    add(rows, "stock-ledger", "Stock ledger", "Inventory movements by document", false);
+    add(rows, "dead-stock", "Dead and slow stock", "On-hand with no sale in 90 or 180 days", true);
+    add(rows, "supplier-ageing", "Supplier ageing", "GRN outstanding by age bucket", true);
+    add(rows, "credit-sales", "Credit sales register", "Unpaid and partial bills", true);
+    add(rows, "till", "Till collections", "Sale paid by day and tender", false);
+    add(
+        rows,
+        "trading-pnl",
+        "Trading P&L",
+        "Opening stock, purchases, closing stock, and profit",
+        false);
+    add(
+        rows,
+        "discount-analysis",
+        "Discount analysis",
+        "Line discounts, offers, and bill extra discount",
+        false);
+    add(rows, "hospital-split", "Hospital vs retail", "Sales, profit, and dues by channel", false);
+    add(rows, "purchase-hsn", "Purchase HSN summary", "Inward supplies by HSN", false);
+    add(rows, "hourly-sales", "Hourly sales", "Bills by hour of sale", false);
+    add(rows, "doctor-sales", "Doctor and Rx sales", "Sales grouped by prescribed by", false);
     return Map.copyOf(rows);
   }
 

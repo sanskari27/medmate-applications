@@ -91,7 +91,8 @@ const list = {
   aging: [
     { key: "cur", label: "0–30 days", amount: "24.00", count: 1 },
     { key: "d60", label: "31–60 days", amount: "0.00", count: 0 },
-    { key: "d60p", label: "60+ days", amount: "0.00", count: 0 },
+    { key: "d90", label: "61–90 days", amount: "0.00", count: 0 },
+    { key: "d90p", label: "90+ days", amount: "0.00", count: 0 },
   ],
   page: 1,
   size: 25,

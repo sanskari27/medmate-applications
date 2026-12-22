@@ -2,6 +2,7 @@ package in.medmate.pharmacy.application.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -39,7 +40,7 @@ class DashboardServiceTest {
 
   @Test
   void ownerAndStaffWithoutReportsReadTheSelectedRange() {
-    when(reports.home()).thenReturn(new ReportHome(ReportBooks.empty(), 0));
+    when(reports.home(any(), any())).thenReturn(new ReportHome(ReportBooks.empty(), 0));
     actor(AccountKind.PHARMACY_OWNER, false, "approved");
     DashboardHome.Snapshot week = service.read("7d");
     assertThat(week.worksheet()).isTrue();

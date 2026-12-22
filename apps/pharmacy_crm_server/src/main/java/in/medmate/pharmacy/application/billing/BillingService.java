@@ -848,7 +848,7 @@ public class BillingService {
         saleReturn.getCode(),
         bill.getPatientName(),
         bill.getPatientPhone(),
-        null,
+        "return",
         null,
         bill.getChannel(),
         saleReturn.getRecordedAt(),

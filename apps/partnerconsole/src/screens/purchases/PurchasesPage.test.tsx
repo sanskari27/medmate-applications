@@ -230,14 +230,14 @@ describe("PurchasesPage", () => {
 
   it("shows the month cards and the entry actions", async () => {
     renderPage();
-    expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    expect(await screen.findByText("This calendar month purchases")).toBeTruthy();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:purchases");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
     expect(screen.getByText("Total outstanding payable")).toBeTruthy();
-    expect(screen.getByText("Returns this month")).toBeTruthy();
+    expect(screen.getByText("This calendar month returns")).toBeTruthy();
     expect(screen.getAllByText("₹21.00").length).toBeGreaterThan(0);
     expect(screen.getByText("1 bill")).toBeTruthy();
     expect(screen.getByText("1 return")).toBeTruthy();
@@ -252,7 +252,7 @@ describe("PurchasesPage", () => {
 
   it("leaves a rejected CSV row out of the form", async () => {
     renderPage();
-    await screen.findByText("Purchases this month");
+    await screen.findByText("This calendar month purchases");
     fireEvent.click(screen.getByRole("button", { name: "New purchase entry" }));
     const csv = `product_id,batch_no,expiry,qty,free,rate,mrp,gst
 DR100,B1,2027-06,2,0,10.50,18,12
@@ -270,7 +270,7 @@ NOPE,B2,2027-06,1,0,5,10,99
 
   it("debounces medicine search and aborts the previous request", async () => {
     renderPage();
-    await screen.findByText("Purchases this month");
+    await screen.findByText("This calendar month purchases");
     fireEvent.click(screen.getByRole("button", { name: "New purchase entry" }));
     const medicine = screen.getByLabelText("Medicine line");
     vi.useFakeTimers();
@@ -382,11 +382,11 @@ NOPE,B2,2027-06,1,0,5,10,99
     purchaseMode = "empty";
     renderPage();
     expect(await screen.findByLabelText("Search purchases")).toBeTruthy();
-    expect(screen.queryByText("Purchases this month")).toBeNull();
+    expect(screen.queryByText("This calendar month purchases")).toBeNull();
     cleanup();
     purchaseMode = "paged";
     renderPage();
-    expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    expect(await screen.findByText("This calendar month purchases")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
@@ -471,7 +471,7 @@ DR100,B1,2027-06,2,0,10.50,18,12
     cleanup();
     purchaseMode = "ok";
     renderPage("staff", ["purchases:read"], "/purchases?new=1");
-    expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    expect(await screen.findByText("This calendar month purchases")).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "New purchase entry" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New purchase entry" })).toBeNull();
   });

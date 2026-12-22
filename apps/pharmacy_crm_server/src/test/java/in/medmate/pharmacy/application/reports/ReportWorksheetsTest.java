@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import in.medmate.pharmacy.application.reports.ReportSheet.Column;
 import in.medmate.pharmacy.application.reports.ReportWorksheets.View;
+import in.medmate.pharmacy.domain.reports.ReportMoney;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,7 +31,25 @@ class ReportWorksheetsTest {
     new ReportWorksheets();
     new SaleLines();
     new PurchaseLines();
+    new ReportMore();
+    new ReportSlice();
     ReportBooks books = books();
+    assertThat(ReportSlice.keep(books, "hospital", null, null, null).bills()).isEmpty();
+    assertThat(ReportSlice.keep(books, null, "cash", null, null).bills()).isNotEmpty();
+    assertThat(ReportSlice.keep(books, null, null, "med-a", "Ada").bills()).hasSize(1);
+    ReportBooks onlyReturns = ReportSlice.keep(books, null, "return", null, null);
+    assertThat(onlyReturns.returnsOnly()).isTrue();
+    assertThat(onlyReturns.postedSales()).isEmpty();
+    assertThat(onlyReturns.saleReturns()).isNotEmpty();
+    assertThat(
+            build(
+                    "sales-register",
+                    onlyReturns,
+                    LocalDate.of(2026, 12, 1),
+                    LocalDate.of(2026, 12, 31))
+                .rows())
+        .isNotEmpty()
+        .allMatch(row -> "Return".equals(row.get("tender")));
     View gstr1 = build("gstr1", books);
     assertThat(gstr1.rows()).hasSize(1);
     assertThat(gstr1.rows().get(0))
@@ -72,7 +91,7 @@ class ReportWorksheetsTest {
     View pnl = build("pnl", books);
     assertThat(amounts(pnl))
         .containsExactly(
-            "354.00", "0.00", "300.00", "54.00", "140.00", "160.00", "118.00", "42.00");
+            "354.00", "0.00", "0.00", "300.00", "54.00", "140.00", "160.00", "118.00", "42.00");
     assertThat(pnl.note()).contains("COGS uses the sold batch rate.");
 
     View sales = build("sales-summary", books);
@@ -184,7 +203,10 @@ class ReportWorksheetsTest {
     build("daybook", books, laterFrom, laterTo);
     build("gstr3b", books, laterFrom, laterTo);
     build("purchase-register", books, laterFrom, laterTo);
-    build("sales-register", books, laterFrom, laterTo);
+    View laterRegister = build("sales-register", books, laterFrom, laterTo);
+    assertThat(laterRegister.rows())
+        .anyMatch(
+            row -> "RET-001".equals(row.get("invoice")) && "Return".equals(row.get("tender")));
 
     View daybook = build("daybook", books);
     assertThat(daybook.rows()).hasSize(6);
@@ -326,12 +348,24 @@ class ReportWorksheetsTest {
 
     View audit = build("audit-trail", books);
     assertThat(audit.rows().get(0)).containsEntry("type", "Expense");
+    assertThat(audit.columns().stream().map(Column::label)).contains("Actor");
     assertThat(audit.rows())
         .anyMatch(row -> "Sale".equals(row.get("type")) && "Udhaar".equals(row.get("status")));
     assertThat(audit.rows()).anyMatch(row -> "Distributor payment".equals(row.get("type")));
 
     View register = build("sales-register", books);
     assertThat(register.rows()).isNotEmpty();
+    assertThat(build("cash-book", books).rows()).isNotEmpty();
+    assertThat(build("gst-liability", books).rows()).hasSize(6);
+    assertThat(build("gstr1-pack", books).rows()).isNotEmpty();
+    assertThat(build("till", books).rows()).isNotEmpty();
+    assertThat(build("trading-pnl", books).rows()).hasSize(6);
+    assertThat(build("hospital-split", books).rows()).hasSize(2);
+    assertThat(build("purchase-hsn", books).rows()).isNotEmpty();
+    assertThat(build("hourly-sales", books).rows()).isNotEmpty();
+    assertThat(build("doctor-sales", books).rows()).isNotEmpty();
+    assertThat(build("credit-sales", books).rows()).isNotEmpty();
+    assertThat(build("supplier-ageing", books).rows()).isNotEmpty();
     assertThat(register.rows().get(0))
         .containsEntry("invoice", "INV-1")
         .containsEntry("item", "Crocin");
@@ -345,7 +379,9 @@ class ReportWorksheetsTest {
     assertThat(build("payable-outstanding", books).rows()).isEmpty();
     View laterCredit =
         build("credit-notes", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
-    assertThat(laterCredit.rows().get(0)).containsEntry("note", "RET-001");
+    assertThat(laterCredit.rows().get(0))
+        .containsEntry("note", "RET-001")
+        .containsEntry("tender", "Return");
     View laterDebit =
         build("debit-notes", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
     assertThat(laterDebit.rows().get(0)).containsEntry("note", "RET-P");
@@ -488,11 +524,151 @@ class ReportWorksheetsTest {
   }
 
   @Test
+  void decemberReturnReversesNovemberSaleAndLooseFreeFeeStockStayHonest() {
+    UUID billId = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
+    ReportBooks books =
+        new ReportBooks(
+            List.of(
+                new ReportBooks.Bill(
+                    billId,
+                    "INV-NOV",
+                    "Ada",
+                    "9886012345",
+                    "counter",
+                    null,
+                    "cash",
+                    at("2026-11-20"),
+                    LocalDate.parse("2026-11-20"),
+                    new BigDecimal("128.00"),
+                    new BigDecimal("128.00"),
+                    List.of(
+                        new ReportBooks.Line(
+                            0,
+                            "med-a",
+                            "Crocin",
+                            1,
+                            1,
+                            18,
+                            new BigDecimal("118.00"),
+                            new BigDecimal("50.00"),
+                            "300490",
+                            "B1",
+                            0,
+                            0,
+                            10,
+                            ReportMoney.ZERO,
+                            "")),
+                    new BigDecimal("10.00"),
+                    ReportMoney.ZERO,
+                    "",
+                    null),
+                new ReportBooks.Bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000e2"),
+                    "INV-LOOSE",
+                    "Ada",
+                    "9886012345",
+                    "counter",
+                    null,
+                    "cash",
+                    at("2026-12-02"),
+                    LocalDate.parse("2026-12-02"),
+                    new BigDecimal("11.80"),
+                    new BigDecimal("11.80"),
+                    List.of(
+                        new ReportBooks.Line(
+                            0,
+                            "med-a",
+                            "Crocin",
+                            0,
+                            0,
+                            18,
+                            new BigDecimal("11.80"),
+                            new BigDecimal("50.00"),
+                            "300490",
+                            "B1",
+                            2,
+                            0,
+                            10,
+                            ReportMoney.ZERO,
+                            "")))),
+            List.of(
+                new ReportBooks.SaleReturn(
+                    billId,
+                    "RET-DEC",
+                    "INV-NOV",
+                    "Ada",
+                    "9886012345",
+                    "cash",
+                    at("2026-12-03"),
+                    LocalDate.parse("2026-12-03"),
+                    new BigDecimal("118.00"),
+                    List.of(new ReportBooks.ReturnLine(0, 1, new BigDecimal("118.00"))))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(
+                product(
+                    "med-a",
+                    "Crocin",
+                    "10's",
+                    "Tablet",
+                    20,
+                    "A1",
+                    "300490",
+                    new ReportBooks.Batch(
+                        "FREE",
+                        "2027-06",
+                        3,
+                        new BigDecimal("539.00"),
+                        new BigDecimal("118.00"),
+                        18,
+                        0,
+                        0,
+                        false,
+                        10),
+                    new ReportBooks.Batch(
+                        "LOOSE",
+                        "2027-06",
+                        0,
+                        new BigDecimal("50.00"),
+                        new BigDecimal("118.00"),
+                        18,
+                        0,
+                        62,
+                        true,
+                        10))),
+            List.of(),
+            List.of(),
+            List.of());
+    View december = build("gstr1", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    assertThat(december.rows().get(0))
+        .containsEntry("qty", 1)
+        .containsEntry("taxable", "-90.00")
+        .containsEntry("tax", "-16.20");
+    View pnl = build("pnl", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    assertThat(amounts(pnl).get(0)).isEqualTo("11.80");
+    assertThat(amounts(pnl).get(3)).isEqualTo("-90.00");
+    assertThat(amounts(pnl).get(5)).isEqualTo("-40.00");
+    View gstr1Nov = build("gstr1", books);
+    assertThat(gstr1Nov.rows().get(0))
+        .containsEntry("taxable", "100.00")
+        .containsEntry("total", "118.00");
+    View stock = build("stock-summary", books);
+    assertThat(stock.rows().get(0)).containsEntry("stock", 65).containsEntry("value", "310.00");
+    View low = build("low-stock", books);
+    assertThat(low.rows()).isEmpty();
+    assertThat(ReportMoney.kept(new BigDecimal("11.80"), 0, 0, 2, 0)).isEqualByComparingTo("11.80");
+    assertThat(ReportMoney.cogs(new BigDecimal("50.00"), 0, 2, 10)).isEqualByComparingTo("10.00");
+  }
+
+  @Test
   void emptyPeriodAndTheOtherBranches() {
     ReportBooks empty = ReportBooks.empty();
     assertThat(build("gstr1", empty).note()).isEqualTo("No outward supplies in this period.");
     assertThat(build("gstr2", empty).note()).isEqualTo("No inward supplies in this period.");
-    assertThat(build("pnl", empty).rows()).hasSize(8);
+    assertThat(build("pnl", empty).rows()).hasSize(9);
     assertThat(build("sales-summary", empty).note()).isEqualTo("0 bills · 0 units");
     assertThat(build("audit-trail", empty).note()).isEqualTo("No documents in this period.");
     assertThat(build("bill-wise-profit", empty).note()).isEqualTo("No sales in this period.");
@@ -526,6 +702,21 @@ class ReportWorksheetsTest {
     assertThat(build("sales-category-wise", empty).note()).isEqualTo("No sales in this period.");
     assertThat(build("gstr3b", empty).rows()).hasSize(3);
     assertThatThrownBy(() -> build("nope", empty)).isInstanceOf(IllegalStateException.class);
+    assertThat(build("cash-book", empty).note()).contains("Opening cash not set");
+    assertThat(build("gst-liability", empty).rows()).hasSize(6);
+    assertThat(build("gstr1-pack", empty).note()).isEqualTo("No outward supplies in this period.");
+    assertThat(build("expiry", empty).note()).isEqualTo("No batches in stock.");
+    assertThat(build("stock-ledger", empty).note()).isEqualTo("No stock movements in this period.");
+    assertThat(build("dead-stock", empty).note()).isEqualTo("No dead or slow stock.");
+    assertThat(build("supplier-ageing", empty).note()).isEqualTo("No supplier GRN balances.");
+    assertThat(build("credit-sales", empty).note()).isEqualTo("No unpaid or partial bills.");
+    assertThat(build("till", empty).note()).isEqualTo("No till collections in this period.");
+    assertThat(build("trading-pnl", empty).rows()).hasSize(6);
+    assertThat(build("discount-analysis", empty).note()).isEqualTo("No discounts in this period.");
+    assertThat(build("hospital-split", empty).rows()).hasSize(2);
+    assertThat(build("purchase-hsn", empty).note()).isEqualTo("No inward supplies in this period.");
+    assertThat(build("hourly-sales", empty).note()).isEqualTo("No sales in this period.");
+    assertThat(build("doctor-sales", empty).note()).isEqualTo("No sales in this period.");
 
     View edges = build("gstr1", edges());
     assertThat(edges.rows()).isNotEmpty();
