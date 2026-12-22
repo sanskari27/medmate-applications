@@ -103,6 +103,25 @@ public class PatientService {
 
   @Transactional(readOnly = true)
   public PatientPage list(String page, String size, String q, String sort, String segment) {
+    return list(page, size, q, sort, segment, null, null, null, null, null, null, null, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public PatientPage list(
+      String page,
+      String size,
+      String q,
+      String sort,
+      String segment,
+      String credit,
+      String rx,
+      String chronic,
+      String tier,
+      String lastVisit,
+      String minSpent,
+      String maxSpent,
+      String minOrders,
+      String maxOrders) {
     UUID pharmacyId = open(PatientRules.READ, PatientRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
     PatientRules.Page queryPage = check(() -> PatientRules.page(page, size));
@@ -111,7 +130,23 @@ public class PatientService {
     List<Derived> all = directory(pharmacyId, now);
     Summary summary = PatientRules.summarize(all, refills(pharmacyId, now), rating(pharmacyId));
     List<Derived> matched =
-        PatientRules.order(PatientRules.filter(all, query.q(), query.segment()), query.sort());
+        PatientRules.order(
+            check(
+                () ->
+                    PatientRules.filter(
+                        all,
+                        query.q(),
+                        query.segment(),
+                        credit,
+                        rx,
+                        chronic,
+                        tier,
+                        lastVisit,
+                        minSpent,
+                        maxSpent,
+                        minOrders,
+                        maxOrders)),
+            query.sort());
     List<Row> visible = new ArrayList<>();
     for (Derived row : PatientRules.slice(matched, queryPage.page(), queryPage.size())) {
       visible.add(row(row));

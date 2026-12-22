@@ -97,7 +97,7 @@ describe("ReportPage", () => {
     expect(await screen.findByText("18%")).toBeTruthy();
     expect(screen.getAllByText("₹236.00").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Excel" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "This month" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Date range" }).textContent).toContain("This Month");
 
     cleanup();
     renderAt("/reports/gstr1", ["reports:read"], empty);
@@ -108,7 +108,7 @@ describe("ReportPage", () => {
   it("hides the period on Low Stock", async () => {
     renderAt("/reports/low-stock", ["reports:read"], low);
     expect(await screen.findByText("As of today")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "This month" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Date range" })).toBeNull();
     await waitFor(() =>
       expect(screen.getByText("No items at or below reorder level.")).toBeTruthy(),
     );
@@ -173,8 +173,10 @@ describe("ReportPage", () => {
     );
     expect(await screen.findByText("18%")).toBeTruthy();
     expect(screen.getByText(/Includes adjustments/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Today" }));
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: /Today/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     fireEvent.click(screen.getByRole("button", { name: "Excel" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-31" } });

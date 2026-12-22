@@ -67,6 +67,8 @@ public final class BillRules {
   public static final String CHANNEL = "Channel is not valid";
   public static final String QUERY = "Search is too long";
   public static final String SETTLEMENT = "Payment status is not valid";
+  public static final String KIND = "Sale type is not valid";
+  public static final String AMOUNT = "Amount is not valid";
   public static final int PAGE_SIZE = 25;
   public static final int PAGE_CAP = 50;
 
@@ -433,26 +435,102 @@ public final class BillRules {
     return new Window(start, end);
   }
 
-  /** Blank lists every channel. */
+  /** Blank lists every channel. Comma-separated values are OR. */
   public static List<String> channels(String channel) {
     if (channel == null || channel.isBlank()) {
       return List.of(COUNTER, ONLINE, HOSPITAL);
     }
-    if (COUNTER.equals(channel) || ONLINE.equals(channel) || HOSPITAL.equals(channel)) {
-      return List.of(channel);
+    List<String> chosen = new ArrayList<>();
+    for (String part : channel.split(",")) {
+      String value = part.trim();
+      if (value.isEmpty()) {
+        continue;
+      }
+      if (!COUNTER.equals(value) && !ONLINE.equals(value) && !HOSPITAL.equals(value)) {
+        throw new Invalid(CHANNEL);
+      }
+      if (!chosen.contains(value)) {
+        chosen.add(value);
+      }
     }
-    throw new Invalid(CHANNEL);
+    if (chosen.isEmpty()) {
+      return List.of(COUNTER, ONLINE, HOSPITAL);
+    }
+    return chosen;
   }
 
-  /** Blank keeps every payment type. */
-  public static String tenderFilter(String tender) {
+  /** Blank keeps every payment type. Comma-separated values are OR. */
+  public static List<String> tenderFilter(String tender) {
     if (tender == null || tender.isBlank()) {
+      return List.of();
+    }
+    List<String> chosen = new ArrayList<>();
+    for (String part : tender.split(",")) {
+      String value = part.trim();
+      if (value.isEmpty()) {
+        continue;
+      }
+      if (!COUNTER_TENDERS.contains(value)) {
+        throw new Invalid(TENDER);
+      }
+      if (!chosen.contains(value)) {
+        chosen.add(value);
+      }
+    }
+    return chosen;
+  }
+
+  /** Blank keeps sales and returns. */
+  public static String kind(String type) {
+    if (type == null || type.isBlank()) {
       return null;
     }
-    if (COUNTER_TENDERS.contains(tender)) {
-      return tender;
+    List<String> chosen = new ArrayList<>();
+    for (String part : type.split(",")) {
+      String value = part.trim();
+      if (value.isEmpty()) {
+        continue;
+      }
+      if (!"sale".equals(value) && !"return".equals(value)) {
+        throw new Invalid(KIND);
+      }
+      if (!chosen.contains(value)) {
+        chosen.add(value);
+      }
     }
-    throw new Invalid(TENDER);
+    if (chosen.size() == 1) {
+      return chosen.get(0);
+    }
+    return null;
+  }
+
+  public static BigDecimal amount(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      BigDecimal value = new BigDecimal(raw.trim());
+      if (value.signum() < 0) {
+        throw new Invalid(AMOUNT);
+      }
+      return value;
+    } catch (NumberFormatException exception) {
+      throw new Invalid(AMOUNT);
+    }
+  }
+
+  public static Boolean flag(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String value = raw.trim();
+    if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
+      return true;
+    }
+    if ("0".equals(value) || "false".equalsIgnoreCase(value) || "no".equalsIgnoreCase(value)) {
+      return false;
+    }
+    throw new Invalid(QUERY);
   }
 
   /** Blank keeps paid, unpaid, and partial bills. */

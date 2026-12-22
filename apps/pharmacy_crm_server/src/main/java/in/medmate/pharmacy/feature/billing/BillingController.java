@@ -37,9 +37,30 @@ public class BillingController {
       @RequestParam(required = false) String to,
       @RequestParam(required = false) String channel,
       @RequestParam(required = false) String tender,
-      @RequestParam(required = false) String paid) {
+      @RequestParam(required = false) String paid,
+      @RequestParam(required = false) String type,
+      @RequestParam(required = false) String minPayable,
+      @RequestParam(required = false) String maxPayable,
+      @RequestParam(required = false) String discount,
+      @RequestParam(required = false) String rx,
+      @RequestParam(required = false) String productId) {
     return ResponseEntity.ok(
-        ApiResponse.ok(billing.list(page, size, q, from, to, channel, tender, paid)));
+        ApiResponse.ok(
+            billing.list(
+                page,
+                size,
+                q,
+                from,
+                to,
+                channel,
+                tender,
+                paid,
+                type,
+                minPayable,
+                maxPayable,
+                discount,
+                rx,
+                productId)));
   }
 
   @GetMapping("/pharmacy/bills/customer")

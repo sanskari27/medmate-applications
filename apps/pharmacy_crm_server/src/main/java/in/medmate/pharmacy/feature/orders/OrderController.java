@@ -101,8 +101,32 @@ public class OrderController {
   }
 
   @GetMapping("/api/v1/pharmacy/online-orders")
-  public ResponseEntity<ApiResponse<OrderList>> pharmacyOrders() {
-    return ResponseEntity.ok(ApiResponse.ok(pharmacy.list()));
+  public ResponseEntity<ApiResponse<OrderList>> pharmacyOrders(
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String paymentStatus,
+      @RequestParam(required = false) String paymentMethod,
+      @RequestParam(required = false) String deliveryType,
+      @RequestParam(required = false) String prescription,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to,
+      @RequestParam(required = false) String minPayable,
+      @RequestParam(required = false) String maxPayable,
+      @RequestParam(required = false) String city) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(
+            pharmacy.list(
+                q,
+                status,
+                paymentStatus,
+                paymentMethod,
+                deliveryType,
+                prescription,
+                from,
+                to,
+                minPayable,
+                maxPayable,
+                city)));
   }
 
   @GetMapping("/api/v1/pharmacy/online-orders/{orderId}")

@@ -116,7 +116,7 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("Expenses")).toBeTruthy();
     expect(screen.getByText("Total spend")).toBeTruthy();
     expect(screen.getByText("GST (ITC eligible)")).toBeTruthy();
-    expect(screen.getAllByText("Last 365 Days")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Date range" }).textContent).toContain("This Month");
     expect(screen.queryByRole("button", { name: "Create expense" })).toBeNull();
     await waitFor(() => expect(requested.some((url) => url.includes("size=25"))).toBe(true));
   });
@@ -152,9 +152,9 @@ describe("ExpensesPage", () => {
     renderPage(["expenses:read", "expenses:create"], { ...listed, total: 30 });
     expect(await screen.findByText("EXP-1001")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
-    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("option", { name: /Today/ }));
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
-    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-31" } });
     fireEvent.change(screen.getByLabelText("Expense category"), {
@@ -162,6 +162,8 @@ describe("ExpensesPage", () => {
     });
     fireEvent.change(screen.getByLabelText("Expense category"), { target: { value: "all" } });
     fireEvent.change(screen.getByLabelText("Search expenses"), { target: { value: "rent" } });
+    fireEvent.change(screen.getByLabelText("Payment mode"), { target: { value: "upi" } });
+    fireEvent.change(screen.getByLabelText("Payment mode"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: "Create expense" }));

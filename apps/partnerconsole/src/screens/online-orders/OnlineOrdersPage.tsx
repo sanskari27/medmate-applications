@@ -1,6 +1,14 @@
 import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
+import { Box, Button, DataTable, FilterField, Input, Select, Stack, Text } from "@medmate/ui";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { FilterBar, FilterChoice, FilterRange } from "@/components/organisms/FilterBar";
+import { useDateFilter } from "@/libs/hooks/useDateFilter";
+import { useDebounced } from "@/libs/hooks/useDebounced";
+import { dateRange } from "@/libs/utils/dateRange";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
+import { csvValues, moneyParam, toggleCsv } from "@/libs/utils/filterQuery/filterQuery";
 import { IconTruck } from "@/components/atoms/Icon";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
@@ -46,15 +54,61 @@ function customerName(row: OnlineOrder) {
   return row.address?.receiverName ?? null;
 }
 
+const ORDER_STATUSES = [
+  { value: "CONFIRMATION_PENDING", label: "Confirm" },
+  { value: "ASSIGNING_RIDER", label: "Assigning" },
+  { value: "RIDER_ON_THE_WAY", label: "En route" },
+  { value: "DELIVERED", label: "Delivered" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
 export function OnlineOrdersPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const register = useRegisterQuery();
+  const needle = useDebounced(register.q.trim());
+  const status = register.get("status");
+  const paymentMethod = register.get("paymentMethod");
+  const paymentStatus = register.get("paymentStatus");
+  const deliveryType = register.get("deliveryType");
+  const prescription = register.get("prescription");
+  const city = register.get("city");
+  const minPayable = register.get("minPayable");
+  const maxPayable = register.get("maxPayable");
+  const today = kolkataDay();
+  const dates = useDateFilter(today);
   const list = asyncView(useAppSelector(selectOnlineOrders));
   useEffect(() => {
-    void dispatch(loadOnlineOrders());
-    const timer = window.setInterval(() => void dispatch(loadOnlineOrders()), 10_000);
+    const query = {
+      q: needle || undefined,
+      status: status || undefined,
+      paymentMethod: paymentMethod || undefined,
+      paymentStatus: paymentStatus || undefined,
+      deliveryType: deliveryType || undefined,
+      prescription: prescription || undefined,
+      from: dates.from,
+      to: dates.to,
+      city: city || undefined,
+      minPayable: moneyParam(minPayable) ?? undefined,
+      maxPayable: moneyParam(maxPayable) ?? undefined,
+    };
+    void dispatch(loadOnlineOrders(query));
+    const timer = window.setInterval(() => void dispatch(loadOnlineOrders(query)), 10_000);
     return () => window.clearInterval(timer);
-  }, [dispatch]);
+  }, [
+    city,
+    dates.from,
+    dates.to,
+    deliveryType,
+    dispatch,
+    maxPayable,
+    minPayable,
+    needle,
+    paymentMethod,
+    paymentStatus,
+    prescription,
+    status,
+  ]);
   const orders = useAppSelector(selectOnlineOrderRows);
 
   if (list.isLoading && !list.data) {
@@ -68,6 +122,195 @@ export function OnlineOrdersPage() {
           {problemMessage(list.error, "Could not load online orders")}
         </Text>
       ) : null}
+
+      <FilterBar
+        primary={
+          <>
+            <DateRangePicker
+              preset={dates.preset}
+              from={dates.from}
+              to={dates.to}
+              today={today}
+              onChange={(next) => dates.choose(next.preset, next.from, next.to)}
+            />
+            <FilterChoice
+              label="Status"
+              selected={csvValues(status)}
+              onToggle={(value) => register.setQuery({ status: toggleCsv(status, value) })}
+              options={ORDER_STATUSES}
+            />
+          </>
+        }
+        search={
+          <FilterField label="Search" className="w-[260px]">
+            <Input
+              aria-label="Search orders"
+              placeholder="Order id, phone, name…"
+              value={register.q}
+              onChange={(event) => register.setQuery({ q: event.target.value })}
+            />
+          </FilterField>
+        }
+        extraCount={
+          [
+            paymentMethod,
+            paymentStatus,
+            deliveryType,
+            prescription,
+            dates.preset !== "this-month" ? dates.preset : "",
+            city,
+            minPayable,
+            maxPayable,
+          ].filter(Boolean).length
+        }
+        extra={
+          <>
+            <FilterField label="Delivery">
+              <Select
+                aria-label="Delivery"
+                value={deliveryType}
+                onChange={(event) =>
+                  register.setQuery({ deliveryType: event.target.value || null })
+                }
+              >
+                <option value="">Any delivery</option>
+                <option value="INSTANT">Instant</option>
+                <option value="STANDARD">Standard</option>
+                <option value="HOME_DELIVERY">Home delivery</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Payment method">
+              <Select
+                aria-label="Payment method"
+                value={paymentMethod}
+                onChange={(event) =>
+                  register.setQuery({ paymentMethod: event.target.value || null })
+                }
+              >
+                <option value="">Any method</option>
+                <option value="COD">COD</option>
+                <option value="CARD">Card</option>
+                <option value="UPI">UPI</option>
+                <option value="CASH">Cash</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Payment status">
+              <Select
+                aria-label="Payment status"
+                value={paymentStatus}
+                onChange={(event) =>
+                  register.setQuery({ paymentStatus: event.target.value || null })
+                }
+              >
+                <option value="">Any status</option>
+                <option value="PAID">Paid</option>
+                <option value="PENDING">Pending</option>
+                <option value="NOT_REQUIRED">Not required</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Prescription">
+              <Select
+                aria-label="Prescription"
+                value={prescription}
+                onChange={(event) =>
+                  register.setQuery({ prescription: event.target.value || null })
+                }
+              >
+                <option value="">Any</option>
+                <option value="required">Required</option>
+                <option value="none">None</option>
+              </Select>
+            </FilterField>
+            <FilterField label="City / pincode">
+              <Input
+                aria-label="City or pincode"
+                value={city}
+                onChange={(event) => register.setQuery({ city: event.target.value })}
+              />
+            </FilterField>
+            <FilterRange
+              label="Payable"
+              min={minPayable}
+              max={maxPayable}
+              minLabel="Min payable"
+              maxLabel="Max payable"
+              onMin={(value) => register.setQuery({ minPayable: value })}
+              onMax={(value) => register.setQuery({ maxPayable: value })}
+            />
+          </>
+        }
+        chips={[
+          ...csvValues(status).map((value) => ({
+            key: `status-${value}`,
+            label: ORDER_STATUSES.find((item) => item.value === value)?.label ?? value,
+            onRemove: () => register.setQuery({ status: toggleCsv(status, value) }),
+          })),
+          ...(deliveryType
+            ? [
+                {
+                  key: "delivery",
+                  label: deliveryType,
+                  onRemove: () => register.setQuery({ deliveryType: null }),
+                },
+              ]
+            : []),
+          ...(paymentMethod
+            ? [
+                {
+                  key: "pay",
+                  label: paymentMethod,
+                  onRemove: () => register.setQuery({ paymentMethod: null }),
+                },
+              ]
+            : []),
+          ...(paymentStatus
+            ? [
+                {
+                  key: "paid",
+                  label: paymentStatus,
+                  onRemove: () => register.setQuery({ paymentStatus: null }),
+                },
+              ]
+            : []),
+          ...(prescription
+            ? [
+                {
+                  key: "rx",
+                  label: prescription,
+                  onRemove: () => register.setQuery({ prescription: null }),
+                },
+              ]
+            : []),
+          ...(city
+            ? [{ key: "city", label: city, onRemove: () => register.setQuery({ city: null }) }]
+            : []),
+          ...(minPayable || maxPayable
+            ? [
+                {
+                  key: "amount",
+                  label: `Amount ${minPayable || "…"}–${maxPayable || "…"}`,
+                  onRemove: () => register.setQuery({ minPayable: null, maxPayable: null }),
+                },
+              ]
+            : []),
+        ]}
+        onClear={() =>
+          register.setQuery({
+            status: null,
+            paymentMethod: null,
+            paymentStatus: null,
+            deliveryType: null,
+            prescription: null,
+            preset: "this-month",
+            from: dateRange("this-month", today).from,
+            to: dateRange("this-month", today).to,
+            city: null,
+            minPayable: null,
+            maxPayable: null,
+            q: null,
+          })
+        }
+      />
 
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         {orders.length === 0 && !list.isError ? (

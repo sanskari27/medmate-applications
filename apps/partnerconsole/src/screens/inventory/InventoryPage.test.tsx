@@ -256,12 +256,18 @@ describe("InventoryPage", () => {
     await waitFor(() => {
       expect(requested.some((url) => url.includes("filter=low") && !url.includes("q="))).toBe(true);
     });
+    fireEvent.click(screen.getByRole("button", { name: "Expiring" }));
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("expiring"))).toBe(true);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Expiring" }));
     expect(await screen.findByText("Crocin Advance")).toBeTruthy();
     expect(await screen.findByText("Costly Strip")).toBeTruthy();
     expect(screen.getByText("Empty Bottle")).toBeTruthy();
     await waitFor(() => {
       expect(screen.queryByText("Bulk Drops")).toBeNull();
     });
+    fireEvent.click(screen.getByRole("button", { name: "Low stock" }));
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(screen.getByText("Crocin Advance"));

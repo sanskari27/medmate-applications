@@ -431,29 +431,54 @@ public final class StockRules {
   }
 
   public static String filter(String raw) {
-    if (raw == null || raw.isBlank()) {
+    Set<String> chosen = filters(raw);
+    if (chosen.isEmpty()) {
       return "all";
     }
-    String value = raw.trim();
-    if (value.equals("all")
-        || value.equals("low")
-        || value.equals("out")
-        || value.equals("expiring")
-        || value.equals("expired")) {
-      return value;
+    return String.join(",", chosen);
+  }
+
+  public static Set<String> filters(String raw) {
+    if (raw == null || raw.isBlank() || "all".equals(raw.trim())) {
+      return Set.of();
     }
-    throw new Invalid(FILTER);
+    Set<String> chosen = new LinkedHashSet<>();
+    for (String part : raw.split(",")) {
+      String value = part.trim();
+      if (value.isEmpty() || "all".equals(value)) {
+        continue;
+      }
+      if (!value.equals("low")
+          && !value.equals("out")
+          && !value.equals("expiring")
+          && !value.equals("expired")) {
+        throw new Invalid(FILTER);
+      }
+      chosen.add(value);
+    }
+    return chosen;
   }
 
   public static boolean listed(
       String filter, long units, int reorder, boolean expiring, boolean expired) {
-    return switch (filter) {
-      case "low" -> low(units, reorder);
-      case "out" -> out(units);
-      case "expiring" -> expiring;
-      case "expired" -> expired;
-      default -> true;
-    };
+    Set<String> chosen = filters(filter);
+    if (chosen.isEmpty()) {
+      return true;
+    }
+    boolean hit = false;
+    if (chosen.contains("low") && low(units, reorder)) {
+      hit = true;
+    }
+    if (chosen.contains("out") && out(units)) {
+      hit = true;
+    }
+    if (chosen.contains("expiring") && expiring) {
+      hit = true;
+    }
+    if (chosen.contains("expired") && expired) {
+      hit = true;
+    }
+    return hit;
   }
 
   public static Shelf shelf(List<BatchFact> batches, int reorder, YearMonth month) {

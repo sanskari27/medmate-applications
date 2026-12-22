@@ -327,6 +327,8 @@ describe("DistributorsPage", () => {
       screen.getByRole("button", { name: "Transactions Bengaluru Pharma Distributors" }),
     );
     const statement = within(screen.getByRole("dialog"));
+    fireEvent.click(statement.getByRole("button", { name: "Date range" }));
+    fireEvent.click(statement.getByRole("option", { name: "Custom" }));
     fireEvent.change(statement.getByLabelText("From"), { target: { value: "2026-11-01" } });
     fireEvent.change(statement.getByLabelText("To"), { target: { value: "2026-11-30" } });
     fireEvent.change(statement.getByLabelText("Amount"), { target: { value: "1" } });
@@ -448,6 +450,8 @@ describe("DistributorsPage", () => {
     const statement = within(screen.getByRole("dialog"));
     fireEvent.change(statement.getByLabelText("Amount"), { target: { value: "1" } });
     withTotal = true;
+    fireEvent.click(statement.getByRole("button", { name: "Date range" }));
+    fireEvent.click(statement.getByRole("option", { name: "Custom" }));
     fireEvent.change(statement.getByLabelText("From"), { target: { value: "2026-11-01" } });
     await act(async () => {
       await Promise.resolve();

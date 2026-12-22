@@ -42,7 +42,10 @@ class CrmControllerTest {
     ReminderView reminder =
         new ReminderView(
             UUID.randomUUID(), "9999999999", "refill", "sms", Instant.EPOCH, "pending", null);
-    when(patients.list("1", "25", "ada", "spent", "credit")).thenReturn(page);
+    when(patients.list(
+            "1", "25", "ada", "spent", "credit", null, null, null, null, null, null, null, null,
+            null))
+        .thenReturn(page);
     when(patients.export("ada", "spent", "credit")).thenReturn("phone,name\n");
     when(patients.get("9999999999")).thenReturn(body);
     when(patients.patch("9999999999", null)).thenReturn(body);
@@ -79,9 +82,20 @@ class CrmControllerTest {
     when(patients.feedbackList()).thenReturn(new FeedbackList(List.of()));
     when(patients.analytics()).thenReturn(new Analytics("0.00", 0, 0, "0.00", 0, List.of()));
 
-    assertThat(controller.list("1", "25", "ada", "spent", "credit").getStatusCode())
+    assertThat(
+            controller
+                .list(
+                    "1", "25", "ada", "spent", "credit", null, null, null, null, null, null, null,
+                    null, null)
+                .getStatusCode())
         .isEqualTo(HttpStatus.OK);
-    assertThat(controller.list("1", "25", "ada", "spent", "credit").getBody().data())
+    assertThat(
+            controller
+                .list(
+                    "1", "25", "ada", "spent", "credit", null, null, null, null, null, null, null,
+                    null, null)
+                .getBody()
+                .data())
         .isEqualTo(page);
     var exported = controller.export("ada", "spent", "credit");
     assertThat(exported.getStatusCode()).isEqualTo(HttpStatus.OK);

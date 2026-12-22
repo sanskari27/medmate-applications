@@ -25,6 +25,7 @@ export type OnlineOrder = {
   status: string;
   statusNote: string | null;
   paymentMethod: string;
+  paymentStatus?: string;
   deliveryType: string;
   lines: OrderLine[];
   address: OrderAddress | null;

@@ -10,6 +10,12 @@ export type SaleQuery = {
   channel?: string;
   tender?: string;
   paid?: string;
+  type?: string;
+  minPayable?: string;
+  maxPayable?: string;
+  discount?: string;
+  rx?: string;
+  productId?: string;
 };
 
 export function listSales(query: SaleQuery) {
@@ -23,6 +29,12 @@ export function listSales(query: SaleQuery) {
       channel: query.channel,
       tender: query.tender,
       paid: query.paid,
+      type: query.type,
+      minPayable: query.minPayable,
+      maxPayable: query.maxPayable,
+      discount: query.discount,
+      rx: query.rx,
+      productId: query.productId,
     }),
   );
 }

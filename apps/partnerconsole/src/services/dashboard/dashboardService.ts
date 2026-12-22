@@ -1,6 +1,7 @@
-import type { DashboardRange, DashboardSnapshot } from "@/libs/utils/dashboardUtils/model";
+import type { DashboardQuery, DashboardSnapshot } from "@/libs/utils/dashboardUtils/model";
 import { request, withQuery } from "@/services/http";
 
-export function readDashboard(range: DashboardRange) {
-  return request<DashboardSnapshot>(withQuery("/pharmacy/dashboard", { range }));
+export function readDashboard(query: DashboardQuery | string) {
+  const params = typeof query === "string" ? { range: query } : query;
+  return request<DashboardSnapshot>(withQuery("/pharmacy/dashboard", params));
 }

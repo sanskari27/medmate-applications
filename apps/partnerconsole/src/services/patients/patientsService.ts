@@ -11,22 +11,34 @@ export type PatientQuery = {
   size?: number;
   q?: string;
   sort?: PatientSort;
-  segment?: PatientSegment;
+  segment?: PatientSegment | string;
+  credit?: string;
+  rx?: string;
+  chronic?: string;
+  tier?: string;
+  lastVisit?: string;
+  minSpent?: string;
+  maxSpent?: string;
+  minOrders?: string;
+  maxOrders?: string;
 };
 
-function patientParams(query: {
-  page?: number;
-  size?: number;
-  q?: string;
-  sort?: PatientSort;
-  segment?: PatientSegment;
-}) {
+function patientParams(query: Omit<PatientQuery, "page"> & { page?: number }) {
   return {
     page: query.page,
     size: query.size,
     q: query.q,
     sort: query.sort,
     segment: query.segment && query.segment !== "all" ? query.segment : undefined,
+    credit: query.credit,
+    rx: query.rx,
+    chronic: query.chronic,
+    tier: query.tier,
+    lastVisit: query.lastVisit,
+    minSpent: query.minSpent,
+    maxSpent: query.maxSpent,
+    minOrders: query.minOrders,
+    maxOrders: query.maxOrders,
   };
 }
 

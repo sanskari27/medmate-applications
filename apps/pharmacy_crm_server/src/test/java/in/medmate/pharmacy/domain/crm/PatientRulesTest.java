@@ -314,6 +314,19 @@ class PatientRulesTest {
         derive("9000000003", "Cam", 1, "10.00", "10.00", 0, "0.00", "0.00", "0.00", 1, false);
     List<Derived> rows = List.of(ada, bea, cam);
     assertThat(PatientRules.filter(rows, null, "all")).hasSize(3);
+    assertThat(PatientRules.filter(rows, null, "  ")).hasSize(3);
+    assertThat(
+            PatientRules.filter(
+                rows, null, null, null, "0", "no", null, null, null, null, null, null))
+        .hasSize(3);
+    assertThat(
+            PatientRules.filter(
+                rows, null, null, null, "false", null, null, null, null, null, null, null))
+        .hasSize(3);
+    assertThat(
+            PatientRules.filter(
+                rows, null, "all", "  ", "  ", "  ", null, null, null, null, null, null))
+        .hasSize(3);
     assertThat(PatientRules.filter(rows, "  ", "all")).hasSize(3);
     assertThat(PatientRules.filter(rows, " ADA ", "all"))
         .extracting(Derived::phone)
@@ -326,6 +339,158 @@ class PatientRulesTest {
         .extracting(Derived::name)
         .containsExactly("Bea");
     assertThat(PatientRules.filter(rows, "ada", "credit")).isEmpty();
+    Derived rx =
+        new Derived(
+            "9000000004",
+            "Dia",
+            3,
+            1,
+            money("80.00"),
+            true,
+            NOW,
+            NOW,
+            0,
+            0,
+            "gold",
+            List.of("regular"),
+            money("0.00"),
+            2,
+            money("0.00"),
+            money("0.00"),
+            money("0.00"),
+            0,
+            0,
+            0,
+            0,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            true);
+    List<Derived> extra = List.of(ada, bea, cam, rx);
+    assertThat(
+            PatientRules.filter(
+                extra,
+                null,
+                "regular,credit",
+                "due",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null))
+        .extracting(Derived::name)
+        .containsExactly("Bea");
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", "clear", "yes", "yes", "gold", "7", "10", "90", "2", "4"))
+        .extracting(Derived::name)
+        .containsExactly("Dia");
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", "clear", "no", "no", null, null, null, null, null, null))
+        .extracting(Derived::name)
+        .containsExactly("Ada", "Cam");
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "vip", null, null, null, null, null, null, null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", "owing", null, null, null, null, null, null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", null, "maybe", null, null, null, null, null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", null, null, null, null, "-1", null, null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", null, null, null, null, "x", null, null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", null, null, null, null, null, "-1", null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThatThrownBy(
+            () ->
+                PatientRules.filter(
+                    extra, null, "all", null, null, null, null, null, "x", null, null, null))
+        .isInstanceOf(Invalid.class);
+    assertThat(
+            PatientRules.filter(
+                extra, null, " ,regular", null, "1", "1", " ", " ", " ", " ", " ", " "))
+        .extracting(Derived::name)
+        .contains("Dia");
+    assertThat(
+            PatientRules.filter(
+                extra,
+                null,
+                "credit,all",
+                null,
+                "true",
+                "false",
+                "silver",
+                "1",
+                "1000",
+                "1",
+                "10",
+                "0"))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, "false", "false", null, null, null, null, null, null))
+        .isNotEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, "silver", null, null, null, null, null))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, null, "0", null, null, null, null))
+        .extracting(Derived::name)
+        .contains("Ada");
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, null, null, "1000", null, null, null))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, null, null, null, "1", null, null))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, null, null, null, null, "10", null))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", null, null, null, null, null, null, null, null, "0"))
+        .isEmpty();
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", "due", null, null, null, null, null, null, null, null))
+        .extracting(Derived::name)
+        .contains("Bea");
+    assertThat(
+            PatientRules.filter(
+                extra, null, "all", "clear", null, null, null, null, null, null, null, null))
+        .extracting(Derived::name)
+        .contains("Ada");
 
     assertThat(PatientRules.order(rows, "spent"))
         .extracting(Derived::phone)

@@ -279,6 +279,8 @@ NOPE,B2,2027-06,1,0,5,10,99
   it("reopens a purchase from the URL", async () => {
     renderPage("owner", [], "/purchases?q=INV-1&from=2025-05-13&id=PUR-001");
     expect(await screen.findByLabelText("Search purchases")).toHaveProperty("value", "INV-1");
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     expect(screen.getByLabelText("From")).toHaveProperty("value", "2025-05-13");
     expect(await screen.findByRole("dialog", { name: "PUR-001 receipt" })).toBeTruthy();
   });
@@ -334,9 +336,17 @@ NOPE,B2,2027-06,1,0,5,10,99
     purchaseMode = "paged";
     renderPage();
     expect(await screen.findByText("Purchases this month")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-31" } });
     fireEvent.change(screen.getByLabelText("Search purchases"), { target: { value: "INV" } });
+    fireEvent.change(screen.getByLabelText("Purchase type"), { target: { value: "purchase" } });
+    fireEvent.change(screen.getByLabelText("Distributor id"), { target: { value: "DST-9" } });
+    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "DR100" } });
+    fireEvent.change(screen.getByLabelText("Purchase type"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Distributor id"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "" } });
     fireEvent.change(await screen.findByLabelText("Page"), { target: { value: "2" } });
     fireEvent.blur(screen.getByLabelText("Page"));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));

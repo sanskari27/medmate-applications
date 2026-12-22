@@ -122,11 +122,13 @@ class BillingServiceTest {
     when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any(), anyInt(), anyLong()))
         .thenReturn(List.of());
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any()))
         .thenReturn(0L);
     when(billLines.save(any()))
         .thenAnswer(
@@ -233,11 +235,13 @@ class BillingServiceTest {
         .isEqualTo("0.00");
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any(), anyInt(), anyLong()))
         .thenReturn(List.<Object[]>of(new Object[] {"sale", bill.getId()}));
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any()))
         .thenReturn(1L);
     when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of(bill));
     when(billLines.qtyByBill(eq(pharmacyId), any()))
@@ -951,7 +955,8 @@ class BillingServiceTest {
             pharmacyId, current.getId(), "SRT-010", new BigDecimal("1.00"), accountId, nextYear);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any(), anyInt(), anyLong()))
         .thenReturn(
             List.of(
                 new Object[] {"return", later.getId()},
@@ -962,7 +967,8 @@ class BillingServiceTest {
                 new Object[] {"sale", older.getId()}));
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any()))
         .thenReturn(6L);
     when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any()))
         .thenReturn(List.of(older, current, future));
@@ -1014,12 +1020,27 @@ class BillingServiceTest {
             eq(1),
             eq(List.of("udhaar")),
             eq(1),
+            eq(List.of("")),
+            eq(1),
             eq(""),
+            eq(1),
+            eq(""),
+            eq(1),
+            eq(BigDecimal.ZERO),
+            eq(1),
+            eq(BigDecimal.ZERO),
+            eq(1),
+            eq(1),
             eq(1),
             eq(""),
             eq(50),
             eq(50L));
     service.list(null, null, null, null, null, "hospital", "cash", "unpaid");
+    service.list(
+        null, null, null, null, null, null, null, null, "sale", "10", "90", "yes", "yes",
+        " DR100 ");
+    service.list(
+        null, null, null, null, null, null, null, null, null, null, null, "no", "no", "  ");
     verify(bills)
         .papers(
             eq(pharmacyId),
@@ -1033,14 +1054,24 @@ class BillingServiceTest {
             eq(0),
             eq(List.of("")),
             eq(0),
-            eq("cash"),
+            eq(List.of("cash")),
             eq(0),
             eq("unpaid"),
+            eq(1),
+            eq(""),
+            eq(1),
+            eq(BigDecimal.ZERO),
+            eq(1),
+            eq(BigDecimal.ZERO),
+            eq(1),
+            eq(1),
+            eq(1),
+            eq(""),
             eq(25),
             eq(0L));
     ArgumentCaptor<Instant> monthFrom = ArgumentCaptor.forClass(Instant.class);
     ArgumentCaptor<Instant> monthTo = ArgumentCaptor.forClass(Instant.class);
-    verify(bills, times(2)).monthSales(eq(pharmacyId), monthFrom.capture(), monthTo.capture());
+    verify(bills, times(4)).monthSales(eq(pharmacyId), monthFrom.capture(), monthTo.capture());
     assertThat(monthFrom.getAllValues()).containsOnly(Instant.parse("2026-11-30T18:30:00Z"));
     assertThat(monthTo.getAllValues()).containsOnly(Instant.parse("2026-12-31T18:30:00Z"));
     assertStatus(
@@ -1070,7 +1101,8 @@ class BillingServiceTest {
     owner();
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any(), anyInt(), anyLong()))
         .thenReturn(null);
     assertThat(service.list(null, null, null, null, null, null, null, null).bills()).isEmpty();
     UUID missingSale = UUID.randomUUID();
@@ -1080,7 +1112,8 @@ class BillingServiceTest {
             pharmacyId, UUID.randomUUID(), "SRT-009", new BigDecimal("1.00"), accountId, NOW);
     when(bills.papers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any(), anyInt(), anyLong()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any(), anyInt(), anyLong()))
         .thenReturn(
             List.of(
                 new Object[] {"sale", missingSale.toString()},
@@ -1088,7 +1121,8 @@ class BillingServiceTest {
                 new Object[] {"return", orphan.getId().toString()}));
     when(bills.countPapers(
             any(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
-            anyInt(), any(), anyInt(), any()))
+            anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(),
+            anyInt(), anyInt(), anyInt(), any()))
         .thenReturn(Long.MAX_VALUE);
     when(bills.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of());
     when(returns.findByPharmacyIdAndIdIn(eq(pharmacyId), any())).thenReturn(List.of(orphan));

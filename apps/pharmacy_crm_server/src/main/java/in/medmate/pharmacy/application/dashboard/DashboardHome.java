@@ -338,7 +338,8 @@ public final class DashboardHome {
       List<PurchaseLines.Move> purchases,
       Window window) {
     List<Bucket> rows = new ArrayList<>();
-    if ("12m".equals(window.range())) {
+    if ("12m".equals(window.range())
+        || java.time.temporal.ChronoUnit.DAYS.between(window.from(), window.to()) > 45) {
       YearMonth cursor = YearMonth.from(window.from());
       YearMonth end = YearMonth.from(window.to());
       while (!cursor.isAfter(end)) {
@@ -354,7 +355,10 @@ public final class DashboardHome {
       }
       return rows;
     }
-    DateTimeFormatter labels = "30d".equals(window.range()) ? DAY_LABEL : WEEKDAY;
+    DateTimeFormatter labels =
+        java.time.temporal.ChronoUnit.DAYS.between(window.from(), window.to()) > 8
+            ? DAY_LABEL
+            : WEEKDAY;
     LocalDate day = window.from();
     while (!day.isAfter(window.to())) {
       rows.add(bucket(books, sales, purchases, day, day, labels.format(day)));

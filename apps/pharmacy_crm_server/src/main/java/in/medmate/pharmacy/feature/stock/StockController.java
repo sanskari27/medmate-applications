@@ -39,9 +39,11 @@ public class StockController {
       @RequestParam(required = false) String from,
       @RequestParam(required = false) String to,
       @RequestParam(required = false) String productId,
-      @RequestParam(required = false) String distributorId) {
+      @RequestParam(required = false) String distributorId,
+      @RequestParam(required = false) String type) {
     return ResponseEntity.ok(
-        ApiResponse.ok(stock.listPurchases(page, size, q, from, to, productId, distributorId)));
+        ApiResponse.ok(
+            stock.listPurchases(page, size, q, from, to, productId, distributorId, type)));
   }
 
   @GetMapping("/pharmacy/purchases/{id}")

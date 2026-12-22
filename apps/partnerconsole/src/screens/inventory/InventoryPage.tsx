@@ -68,9 +68,14 @@ export function InventoryPage() {
   const { session } = useAuthState();
   const access = inventoryAccess(session?.account.pharmacyRole, session?.account.permissions);
   const stored = register.get("filter");
-  const filter: InventoryFilter = FILTER_IDS.includes(stored as InventoryFilter)
-    ? (stored as InventoryFilter)
-    : "all";
+  const selectedFilters = stored
+    .split(",")
+    .map((part) => part.trim())
+    .filter(
+      (part): part is InventoryFilter =>
+        FILTER_IDS.includes(part as InventoryFilter) && part !== "all",
+    );
+  const filterParam = selectedFilters.join(",") || undefined;
   const [selected, setSelected] = useState<string | null>(null);
   const needle = useDebounced(register.q.trim());
   const dispatch = useAppDispatch();
@@ -82,10 +87,10 @@ export function InventoryPage() {
         page: register.page,
         size: 25,
         q: needle || undefined,
-        filter: filter === "all" ? undefined : filter,
+        filter: filterParam,
       }),
     );
-  }, [dispatch, filter, needle, register.page]);
+  }, [dispatch, filterParam, needle, register.page]);
   const productCache = useRef<InventoryProduct[]>([]);
   if (list.data?.products) productCache.current = list.data.products;
   const products = list.data?.products ?? productCache.current;
@@ -121,7 +126,7 @@ export function InventoryPage() {
             page: pageNo,
             size: 100,
             q: needle || undefined,
-            filter: filter === "all" ? undefined : filter,
+            filter: filterParam,
           }),
         ).unwrap();
         collected.push(...page.products);
@@ -188,8 +193,21 @@ export function InventoryPage() {
             {FILTERS.map((item) => (
               <FilterChip
                 key={item.id}
-                pressed={filter === item.id}
-                onClick={() => register.setQuery({ filter: item.id === "all" ? null : item.id })}
+                pressed={
+                  item.id === "all"
+                    ? selectedFilters.length === 0
+                    : selectedFilters.includes(item.id)
+                }
+                onClick={() => {
+                  if (item.id === "all") {
+                    register.setQuery({ filter: null });
+                    return;
+                  }
+                  const next = selectedFilters.includes(item.id)
+                    ? selectedFilters.filter((value) => value !== item.id)
+                    : [...selectedFilters, item.id];
+                  register.setQuery({ filter: next.join(",") || null });
+                }}
               >
                 {item.label}
               </FilterChip>

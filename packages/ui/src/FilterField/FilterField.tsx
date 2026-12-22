@@ -26,7 +26,7 @@ export function FilterField({
 
   return (
     <Stack className={cn("min-w-0 gap-1", className)}>
-      <Label htmlFor={linked} size="sm" className="tracking-[0.06em] text-muted uppercase">
+      <Label htmlFor={linked} size="sm" className="font-medium tracking-normal text-muted">
         {label}
       </Label>
       {control}

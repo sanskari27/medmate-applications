@@ -457,6 +457,16 @@ class StockServiceTest {
             "Damaged"));
     var page = service.listPurchases(null, null, null, null, null, null, null);
     assertThat(page.total()).isEqualTo(4);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "return").total())
+        .isGreaterThan(0);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "purchase").total())
+        .isGreaterThan(0);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, null).total())
+        .isEqualTo(4);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "").total())
+        .isEqualTo(4);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "return").total())
+        .isEqualTo(1);
     assertThat(page.stats().returnCount()).isZero();
     assertThat(page.stats().purchasesThisMonth()).isEqualTo("21.00");
     assertThat(page.stats().purchaseCount()).isEqualTo(1);
@@ -770,6 +780,12 @@ class StockServiceTest {
     assertThat(service.listPurchases(null, null, "zzzz", null, null, "NO-PRODUCT", null).total())
         .isZero();
     assertThat(service.listPurchases(null, null, null, null, null, " ", " ").total()).isEqualTo(1);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "purchase").total())
+        .isEqualTo(1);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, "return").total())
+        .isGreaterThanOrEqualTo(0);
+    assertThat(service.listPurchases(null, null, null, null, null, null, null, " ").total())
+        .isEqualTo(1);
     assertThatThrownBy(() -> service.createRack(null)).hasMessage("Rack code is required");
     assertThatThrownBy(() -> service.createRack(JSON.readTree("[]")))
         .hasMessage("Rack code is required");

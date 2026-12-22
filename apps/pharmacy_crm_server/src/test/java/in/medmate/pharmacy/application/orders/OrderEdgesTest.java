@@ -90,6 +90,8 @@ class OrderEdgesTest {
     when(prescriptions.of(accountId, null)).thenReturn("approved");
     when(orders.forPharmacy(any(), any())).thenReturn(List.of());
     when(views.showAll(any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(List.of());
+    when(views.desk(any(), org.mockito.ArgumentMatchers.anyBoolean()))
+        .thenReturn(OrderViews.OrderList.blank(List.of()));
     pharmacy.list();
     pharmacy.list();
     verify(book).move(waiting, OrderRules.CONFIRMATION_PENDING, null);

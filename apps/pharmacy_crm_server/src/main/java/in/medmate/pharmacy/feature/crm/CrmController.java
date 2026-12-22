@@ -43,8 +43,21 @@ public class CrmController {
       @RequestParam(required = false) String size,
       @RequestParam(required = false) String q,
       @RequestParam(required = false) String sort,
-      @RequestParam(required = false) String segment) {
-    return ResponseEntity.ok(ApiResponse.ok(patients.list(page, size, q, sort, segment)));
+      @RequestParam(required = false) String segment,
+      @RequestParam(required = false) String credit,
+      @RequestParam(required = false) String rx,
+      @RequestParam(required = false) String chronic,
+      @RequestParam(required = false) String tier,
+      @RequestParam(required = false) String lastVisit,
+      @RequestParam(required = false) String minSpent,
+      @RequestParam(required = false) String maxSpent,
+      @RequestParam(required = false) String minOrders,
+      @RequestParam(required = false) String maxOrders) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(
+            patients.list(
+                page, size, q, sort, segment, credit, rx, chronic, tier, lastVisit, minSpent,
+                maxSpent, minOrders, maxOrders)));
   }
 
   @GetMapping(value = "/pharmacy/patients/export", produces = "text/csv")

@@ -20,14 +20,35 @@ class DashboardRulesTest {
   void rangeIsSevenDaysThirtyDaysOrTwelveMonths() {
     new DashboardRules();
     assertThat(DashboardRules.window(null, TODAY))
-        .isEqualTo(new DashboardRules.Window("7d", LocalDate.of(2026, 12, 7), TODAY));
-    assertThat(DashboardRules.window("  ", TODAY).range()).isEqualTo("7d");
+        .isEqualTo(
+            new DashboardRules.Window(
+                "month", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
+    assertThat(DashboardRules.window("  ", TODAY).range()).isEqualTo("month");
     assertThat(DashboardRules.window(" 30d ", TODAY))
         .isEqualTo(new DashboardRules.Window("30d", LocalDate.of(2026, 11, 14), TODAY));
     assertThat(DashboardRules.window("12m", TODAY))
         .isEqualTo(
             new DashboardRules.Window("12m", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)));
+    assertThat(DashboardRules.window("custom", "2026-12-01", "2026-12-10", TODAY))
+        .isEqualTo(
+            new DashboardRules.Window(
+                "custom", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10)));
     assertThatThrownBy(() -> DashboardRules.window("1y", TODAY)).hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", "nope", "2026-12-10", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThatThrownBy(() -> DashboardRules.window("custom", "2026-12-10", "2026-12-01", TODAY))
+        .hasMessage(ReportMoney.RANGE);
+    assertThat(DashboardRules.window("7d", TODAY).range()).isEqualTo("7d");
+    assertThat(DashboardRules.window(null, "2026-12-01", "2026-12-10", TODAY).range())
+        .isEqualTo("custom");
+    assertThat(DashboardRules.window("  ", "2026-12-01", "2026-12-10", TODAY).range())
+        .isEqualTo("custom");
+    assertThat(DashboardRules.window("month", "  ", "2026-12-10", TODAY).range())
+        .isEqualTo("month");
+    assertThat(DashboardRules.window("month", "2026-12-01", null, TODAY).range())
+        .isEqualTo("month");
+    assertThat(DashboardRules.window("month", "2026-12-01", "  ", TODAY).range())
+        .isEqualTo("month");
   }
 
   @Test

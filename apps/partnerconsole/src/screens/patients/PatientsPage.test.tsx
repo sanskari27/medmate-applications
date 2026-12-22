@@ -283,6 +283,23 @@ describe("PatientsPage", () => {
     expect(screen.getByText("2 bills")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "orders" } });
     fireEvent.change(screen.getByLabelText("Segment"), { target: { value: "lapsed" } });
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.change(screen.getByLabelText("Credit"), { target: { value: "due" } });
+    fireEvent.change(screen.getByLabelText("Rx"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Chronic"), { target: { value: "no" } });
+    fireEvent.change(screen.getByLabelText("Last visit"), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText("Min spent"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Max spent"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Min orders"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Max orders"), { target: { value: "9" } });
+    fireEvent.change(screen.getByLabelText("Credit"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Rx"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Chronic"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Last visit"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Min spent"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max spent"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Min orders"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max orders"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "CSV" }));
     await waitFor(() => {
       expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(

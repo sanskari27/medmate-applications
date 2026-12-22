@@ -2,7 +2,13 @@ import { inr as formatInr } from "@/libs/utils/moneyUtils";
 
 export const inr = formatInr;
 
-export type DashboardRange = "7d" | "30d" | "12m";
+export type DashboardRange = "7d" | "30d" | "12m" | "month" | "custom";
+
+export type DashboardQuery = {
+  range?: string;
+  from?: string;
+  to?: string;
+};
 
 export type DashboardSales = {
   taxable: string;

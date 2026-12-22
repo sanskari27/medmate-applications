@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/pharmacy/dashboard?range=7d
+  url: {{baseUrl}}/pharmacy/dashboard?range=month
   body: none
   auth: bearer
 }
@@ -22,7 +22,7 @@ assert {
   res.status: eq 200
   res.body.success: eq true
   res.body.data.worksheet: eq true
-  res.body.data.range: eq 7d
+  res.body.data.range: eq month
   res.body.data.disclaimer: eq These figures are a management worksheet, not a filed return.
 }
 

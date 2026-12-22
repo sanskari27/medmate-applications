@@ -10,13 +10,24 @@ import {
   succeedTask,
 } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import { decideOnlineOrder, listOnlineOrders, readOnlineOrder } from "@/services/onlineOrders";
+import {
+  decideOnlineOrder,
+  listOnlineOrders,
+  readOnlineOrder,
+  type OnlineOrderQuery,
+} from "@/services/onlineOrders";
 import { attempt } from "@/store/attempt";
 
-export const loadOnlineOrders = createAsyncThunk<OnlineOrder[], void, { rejectValue: string }>(
-  "onlineOrders/load",
-  (_arg, thunkApi) =>
-    attempt(() => listOnlineOrders(), "Could not load online orders", thunkApi.rejectWithValue),
+export const loadOnlineOrders = createAsyncThunk<
+  OnlineOrder[],
+  OnlineOrderQuery | undefined,
+  { rejectValue: string }
+>("onlineOrders/load", (query, thunkApi) =>
+  attempt(
+    () => listOnlineOrders(query ?? {}),
+    "Could not load online orders",
+    thunkApi.rejectWithValue,
+  ),
 );
 
 export const loadOnlineOrder = createAsyncThunk<OnlineOrder, string, { rejectValue: string }>(

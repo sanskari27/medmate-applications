@@ -45,7 +45,8 @@ class OrderControllerTest {
     when(checkout.checkout("key", null)).thenReturn(new CheckoutBody(List.of()));
     OrderList empty = OrderList.blank(List.of());
     when(customers.list()).thenReturn(empty);
-    when(pharmacy.list()).thenReturn(empty);
+    when(pharmacy.list(null, null, null, null, null, null, null, null, null, null, null))
+        .thenReturn(empty);
     when(riders.list()).thenReturn(List.of());
     when(payments.returnTarget("1"))
         .thenReturn("medmate-pharmacycustomer://payment/return?order_id=1");
@@ -59,7 +60,13 @@ class OrderControllerTest {
     assertThat(controller.confirm(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.reopen(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.tracking(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(controller.pharmacyOrders().getBody().data().stats().spentOnDelivered())
+    assertThat(
+            controller
+                .pharmacyOrders(null, null, null, null, null, null, null, null, null, null, null)
+                .getBody()
+                .data()
+                .stats()
+                .spentOnDelivered())
         .isEqualTo("0.00");
     assertThat(controller.pharmacyOrder(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(

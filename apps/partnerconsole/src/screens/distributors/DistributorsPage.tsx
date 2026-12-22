@@ -14,6 +14,8 @@ import {
 
 import { IconEdit, IconMail, IconPhone, IconTruck } from "@/components/atoms/Icon";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { resolveDateFilter } from "@/libs/utils/dateRange";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
@@ -62,6 +64,12 @@ export function DistributorsPage() {
     void dispatch(loadDistributors());
   }, [dispatch]);
   const register = useRegisterQuery();
+  const statementRange = resolveDateFilter(
+    register.get("preset"),
+    register.from,
+    register.to,
+    kolkataDay(),
+  );
   const [editing, setEditing] = useState<Distributor | "new" | null>(null);
   const [statementId, setStatementId] = useState<string | null>(null);
   const [paymentPage, setPaymentPage] = useState(1);
@@ -73,11 +81,11 @@ export function DistributorsPage() {
         code: statementId,
         page: paymentPage,
         size: 25,
-        from: register.from || undefined,
-        to: register.to || undefined,
+        from: statementRange.from,
+        to: statementRange.to,
       }),
     );
-  }, [dispatch, statementId, paymentPage, register.from, register.to]);
+  }, [dispatch, statementId, paymentPage, statementRange.from, statementRange.to]);
   const editingCode = editing && editing !== "new" ? editing.id : "";
   useEffect(() => {
     if (!editingCode) return;
@@ -334,11 +342,11 @@ export function DistributorsPage() {
           purchaseTotal={payments.data?.purchaseTotalRupees}
           paymentTotal={payments.data?.paymentTotalRupees}
           returnTotal={payments.data?.returnTotalRupees}
-          from={register.from}
-          to={register.to}
+          from={statementRange.from}
+          to={statementRange.to}
           onRange={(from, to) => {
             setPaymentPage(1);
-            register.setQuery({ from, to }, { keepPage: true });
+            register.setQuery({ preset: "custom", from, to }, { keepPage: true });
           }}
           onPage={setPaymentPage}
           onClose={() => setStatementId(null)}

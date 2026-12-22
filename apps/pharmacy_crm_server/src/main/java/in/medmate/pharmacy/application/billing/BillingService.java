@@ -109,17 +109,49 @@ public class BillingService {
       String channel,
       String tender,
       String paid) {
+    return list(page, size, q, from, to, channel, tender, paid, null, null, null, null, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public BillList list(
+      String page,
+      String size,
+      String q,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String paid,
+      String type,
+      String minPayable,
+      String maxPayable,
+      String discount,
+      String rx,
+      String productId) {
     UUID pharmacyId = open(BillRules.READ, BillRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
     BillRules.PageQuery query = check(() -> BillRules.page(page, size));
     BillRules.Dates dates = check(() -> BillRules.dates(from, to));
     List<String> channels = check(() -> BillRules.channels(channel));
-    String tenderFilter = check(() -> BillRules.tenderFilter(tender));
+    List<String> tenderFilter = check(() -> BillRules.tenderFilter(tender));
     String settlement = check(() -> BillRules.settlement(paid));
     String pattern = check(() -> BillRules.like(q));
     List<String> tenderHits = BillRules.tenderHits(q);
     BillRules.Window window = BillRules.window(dates, clock.zone());
-    Bound bound = bind(channels, window, pattern, tenderHits, tenderFilter, settlement);
+    Bound bound =
+        bind(
+            channels,
+            window,
+            pattern,
+            tenderHits,
+            tenderFilter,
+            settlement,
+            check(() -> BillRules.kind(type)),
+            check(() -> BillRules.amount(minPayable)),
+            check(() -> BillRules.amount(maxPayable)),
+            check(() -> BillRules.flag(discount)),
+            check(() -> BillRules.flag(rx)),
+            productId == null || productId.isBlank() ? null : productId.trim());
     // shortcut: offset paging, switch to a cursor if a shop walks far past the first pages.
     long offset = (long) (query.page() - 1) * query.size();
     List<Paper> papers = readPapers(loadPapers(pharmacyId, bound, query.size(), offset));
@@ -936,9 +968,19 @@ public class BillingService {
             bound.tenderHit(),
             bound.tenders(),
             bound.tenderOpen(),
-            bound.tender(),
+            bound.tenderList(),
             bound.paidOpen(),
             bound.paidStatus(),
+            bound.kindOpen(),
+            bound.kind(),
+            bound.minOpen(),
+            bound.minPayable(),
+            bound.maxOpen(),
+            bound.maxPayable(),
+            bound.discountOpen(),
+            bound.rxOpen(),
+            bound.productOpen(),
+            bound.productId(),
             limit,
             offset);
     return rows == null ? List.of() : rows;
@@ -957,9 +999,19 @@ public class BillingService {
         bound.tenderHit(),
         bound.tenders(),
         bound.tenderOpen(),
-        bound.tender(),
+        bound.tenderList(),
         bound.paidOpen(),
-        bound.paidStatus());
+        bound.paidStatus(),
+        bound.kindOpen(),
+        bound.kind(),
+        bound.minOpen(),
+        bound.minPayable(),
+        bound.maxOpen(),
+        bound.maxPayable(),
+        bound.discountOpen(),
+        bound.rxOpen(),
+        bound.productOpen(),
+        bound.productId());
   }
 
   private static Bound bind(
@@ -967,9 +1019,16 @@ public class BillingService {
       BillRules.Window window,
       String pattern,
       List<String> tenderHits,
-      String tender,
-      String paid) {
+      List<String> tender,
+      String paid,
+      String kind,
+      BigDecimal minPayable,
+      BigDecimal maxPayable,
+      Boolean discount,
+      Boolean rx,
+      String productId) {
     Instant open = Instant.EPOCH;
+    BigDecimal zero = BigDecimal.ZERO;
     return new Bound(
         channels,
         window.from() == null ? 1 : 0,
@@ -980,10 +1039,20 @@ public class BillingService {
         pattern == null ? "%" : pattern,
         tenderHits.isEmpty() ? 0 : 1,
         tenderHits.isEmpty() ? List.of("") : tenderHits,
-        tender == null ? 1 : 0,
-        tender == null ? "" : tender,
+        tender.isEmpty() ? 1 : 0,
+        tender.isEmpty() ? List.of("") : tender,
         paid == null ? 1 : 0,
-        paid == null ? "" : paid);
+        paid == null ? "" : paid,
+        kind == null ? 1 : 0,
+        kind == null ? "" : kind,
+        minPayable == null ? 1 : 0,
+        minPayable == null ? zero : minPayable,
+        maxPayable == null ? 1 : 0,
+        maxPayable == null ? zero : maxPayable,
+        Boolean.TRUE.equals(discount) ? 0 : 1,
+        Boolean.TRUE.equals(rx) ? 0 : 1,
+        productId == null ? 1 : 0,
+        productId == null ? "" : productId);
   }
 
   private static List<Paper> readPapers(List<Object[]> rows) {
@@ -1027,9 +1096,19 @@ public class BillingService {
       int tenderHit,
       List<String> tenders,
       int tenderOpen,
-      String tender,
+      List<String> tenderList,
       int paidOpen,
-      String paidStatus) {}
+      String paidStatus,
+      int kindOpen,
+      String kind,
+      int minOpen,
+      BigDecimal minPayable,
+      int maxOpen,
+      BigDecimal maxPayable,
+      int discountOpen,
+      int rxOpen,
+      int productOpen,
+      String productId) {}
 
   private record Paper(String kind, UUID id) {}
 

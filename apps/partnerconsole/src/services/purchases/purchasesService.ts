@@ -12,6 +12,7 @@ export type PurchaseQuery = {
   from?: string;
   to?: string;
   distributorId?: string;
+  type?: string;
   page: number;
   size: number;
 };
@@ -26,6 +27,7 @@ export function listPurchases(query: PurchaseQuery) {
       from: query.from,
       to: query.to,
       distributorId: query.distributorId,
+      type: query.type,
     }),
   );
 }

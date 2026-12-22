@@ -12,6 +12,6 @@ describe("FilterChip", () => {
     render(<FilterChip pressed={false}>Open</FilterChip>);
     const chip = screen.getByRole("button", { name: "Open" });
     expect(chip.getAttribute("aria-pressed")).toBe("false");
-    expect(chip.className).toContain("bg-paper");
+    expect(chip.className).toContain("bg-wash-2");
   });
 });

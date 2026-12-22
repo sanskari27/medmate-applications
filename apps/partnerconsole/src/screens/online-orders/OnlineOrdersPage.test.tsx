@@ -67,7 +67,7 @@ function order(patch: Partial<OnlineOrder> = {}): OnlineOrder {
   };
 }
 
-function renderPage(body: unknown, status = 200) {
+function renderPage(body: unknown, status = 200, path = "/") {
   const payload =
     status < 400 && Array.isArray(body)
       ? {
@@ -95,7 +95,7 @@ function renderPage(body: unknown, status = 200) {
   );
   render(
     <Provider store={createAppStore()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <OnlineOrdersPage />
       </MemoryRouter>
     </Provider>,
@@ -128,7 +128,48 @@ describe("OnlineOrdersPage", () => {
     expect(screen.getByText("Unknown customer")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
     fireEvent.click(screen.getAllByText("Home Delivery")[0]!);
-  });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assigning" }));
+    fireEvent.change(screen.getByLabelText("Search orders"), { target: { value: "Ada" } });
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.change(screen.getByLabelText("Delivery"), { target: { value: "INSTANT" } });
+    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "UPI" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "PAID" } });
+    fireEvent.change(screen.getByLabelText("Prescription"), { target: { value: "required" } });
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
+    fireEvent.change(screen.getByLabelText("City or pincode"), { target: { value: "560001" } });
+    fireEvent.change(screen.getByLabelText("Min payable"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Max payable"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assigning" }));
+    fireEvent.change(screen.getByLabelText("Delivery"), { target: { value: "INSTANT" } });
+    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "UPI" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "PAID" } });
+    fireEvent.change(screen.getByLabelText("Prescription"), { target: { value: "required" } });
+    fireEvent.change(screen.getByLabelText("City or pincode"), { target: { value: "560001" } });
+    fireEvent.change(screen.getByLabelText("Min payable"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Max payable"), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "AssigningRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "INSTANTRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "UPIRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "PAIDRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "requiredRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "560001Remove" }));
+    fireEvent.click(screen.getByText("Amount 1–50"));
+    fireEvent.change(screen.getByLabelText("Min payable"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max payable"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max payable"), { target: { value: "50" } });
+    expect(await screen.findByText("Amount …–50")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Max payable"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Delivery"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Payment method"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Prescription"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("City or pincode"), { target: { value: "" } });
+  }, 15_000);
 
   it("shows the empty queue and a load error", async () => {
     renderPage([order()]);
@@ -143,7 +184,7 @@ describe("OnlineOrdersPage", () => {
 
   it("reloads the queue on a timer", async () => {
     vi.useFakeTimers();
-    renderPage([]);
+    renderPage([], 200, "/?status=WEIRD");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10_000);
     });

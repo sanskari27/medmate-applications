@@ -20,6 +20,7 @@ import {
   Stack,
   Text,
 } from "@medmate/ui";
+import { FilterBar, FilterRange } from "@/components/organisms/FilterBar";
 
 import { IconCredit, IconHistory, IconReceipt } from "@/components/atoms/Icon";
 
@@ -61,11 +62,51 @@ export function PatientsPage() {
   const [phone, setPhone] = useState<string | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
   const needle = useDebounced(register.q.trim());
+  const credit = register.get("credit");
+  const rx = register.get("rx");
+  const chronic = register.get("chronic");
+  const tier = register.get("tier");
+  const lastVisit = register.get("lastVisit");
+  const minSpent = register.get("minSpent");
+  const maxSpent = register.get("maxSpent");
+  const minOrders = register.get("minOrders");
+  const maxOrders = register.get("maxOrders");
   const list = asyncView(useAppSelector(selectPatients));
   const detail = asyncView(useAppSelector(selectPatientDetail));
   useEffect(() => {
-    void dispatch(loadPatients({ page: register.page, q: needle, sort, segment }));
-  }, [dispatch, register.page, needle, sort, segment]);
+    void dispatch(
+      loadPatients({
+        page: register.page,
+        q: needle,
+        sort,
+        segment,
+        credit: credit || undefined,
+        rx: rx || undefined,
+        chronic: chronic || undefined,
+        tier: tier || undefined,
+        lastVisit: lastVisit || undefined,
+        minSpent: minSpent || undefined,
+        maxSpent: maxSpent || undefined,
+        minOrders: minOrders || undefined,
+        maxOrders: maxOrders || undefined,
+      }),
+    );
+  }, [
+    dispatch,
+    register.page,
+    needle,
+    sort,
+    segment,
+    credit,
+    rx,
+    chronic,
+    tier,
+    lastVisit,
+    minSpent,
+    maxSpent,
+    minOrders,
+    maxOrders,
+  ]);
   useEffect(() => {
     if (!phone) return;
     void dispatch(readPatientDetail(phone));
@@ -126,50 +167,139 @@ export function PatientsPage() {
           />
         ))}
       </Box>
-      <Stack direction="row" align="end" wrap className="gap-3">
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search customers"
-            placeholder="Search name or phone"
-            value={register.q}
-            onChange={(event) => register.setQuery({ q: event.target.value })}
-          />
-        </FilterField>
-        <FilterField label="Sort">
-          <Select
-            aria-label="Sort"
-            value={sort}
-            onChange={(event) => register.setQuery({ sort: event.target.value })}
-            className="min-w-[140px]"
-          >
-            <option value="spent">Lifetime</option>
-            <option value="orders">Orders</option>
-            <option value="recent">Recent</option>
-          </Select>
-        </FilterField>
-        <FilterField label="Segment">
-          <Select
-            aria-label="Segment"
-            value={segment}
-            onChange={(event) => register.setQuery({ segment: event.target.value })}
-            className="min-w-[160px]"
-          >
-            <option value="all">All</option>
-            <option value="high-value">High value</option>
-            <option value="lapsed">Lapsed / at-risk</option>
-            <option value="new">New</option>
-            <option value="credit">On credit</option>
-            <option value="regular">Regular</option>
-          </Select>
-        </FilterField>
-        {canUpdate ? (
+      <FilterBar
+        search={
+          <FilterField label="Search" className="w-[260px]">
+            <Input
+              aria-label="Search customers"
+              placeholder="Search name or phone"
+              value={register.q}
+              onChange={(event) => register.setQuery({ q: event.target.value })}
+            />
+          </FilterField>
+        }
+        primary={
           <>
+            <FilterField label="Sort">
+              <Select
+                aria-label="Sort"
+                value={sort}
+                onChange={(event) => register.setQuery({ sort: event.target.value })}
+                className="min-w-[140px]"
+              >
+                <option value="spent">Lifetime</option>
+                <option value="orders">Orders</option>
+                <option value="recent">Recent</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Segment">
+              <Select
+                aria-label="Segment"
+                value={segment}
+                onChange={(event) => register.setQuery({ segment: event.target.value })}
+                className="min-w-[160px]"
+              >
+                <option value="all">All</option>
+                <option value="high-value">High value</option>
+                <option value="lapsed">Lapsed / at-risk</option>
+                <option value="new">New</option>
+                <option value="credit">On credit</option>
+                <option value="regular">Regular</option>
+              </Select>
+            </FilterField>
+          </>
+        }
+        extraCount={
+          [
+            register.get("sort") && register.get("sort") !== "spent" ? "sort" : "",
+            credit,
+            rx,
+            chronic,
+            tier,
+            lastVisit,
+            minSpent,
+            maxSpent,
+            minOrders,
+            maxOrders,
+          ].filter(Boolean).length
+        }
+        extra={
+          <>
+            <FilterField label="Credit">
+              <Select
+                aria-label="Credit"
+                value={credit}
+                onChange={(event) => register.setQuery({ credit: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="due">Due</option>
+                <option value="clear">Clear</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Rx">
+              <Select
+                aria-label="Rx"
+                value={rx}
+                onChange={(event) => register.setQuery({ rx: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Chronic">
+              <Select
+                aria-label="Chronic"
+                value={chronic}
+                onChange={(event) => register.setQuery({ chronic: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Last visit (days)">
+              <Select
+                aria-label="Last visit"
+                value={lastVisit}
+                onChange={(event) => register.setQuery({ lastVisit: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="7">7</option>
+                <option value="30">30</option>
+                <option value="90">90</option>
+                <option value="365">365</option>
+              </Select>
+            </FilterField>
+            <FilterRange
+              label="Lifetime spent"
+              min={minSpent}
+              max={maxSpent}
+              minLabel="Min spent"
+              maxLabel="Max spent"
+              onMin={(value) => register.setQuery({ minSpent: value || null })}
+              onMax={(value) => register.setQuery({ maxSpent: value || null })}
+            />
+            <FilterRange
+              label="Orders"
+              min={minOrders}
+              max={maxOrders}
+              minLabel="Min orders"
+              maxLabel="Max orders"
+              onMin={(value) => register.setQuery({ minOrders: value || null })}
+              onMax={(value) => register.setQuery({ maxOrders: value || null })}
+            />
+          </>
+        }
+        chips={[]}
+        actions={
+          canUpdate ? (
             <Button type="button" variant="secondary" onClick={() => void downloadExport()}>
               CSV
             </Button>
-          </>
-        ) : null}
-      </Stack>
+          ) : null
+        }
+      />
       {list.isError ? (
         <Text className="text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load customers")}

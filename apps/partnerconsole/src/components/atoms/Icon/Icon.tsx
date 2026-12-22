@@ -334,6 +334,15 @@ export function IconCash(props: IconProps) {
   );
 }
 
+export function IconCalendar(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </Svg>
+  );
+}
+
 export function IconLogout({ size = 20 }: IconProps) {
   return (
     <svg

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Button, DataTable, DateFields, FilterField, Input, Stack, Text } from "@medmate/ui";
+import { Box, Button, DataTable, FilterField, Input, Text } from "@medmate/ui";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { dateRange, type DatePreset } from "@/libs/utils/dateRange";
 import { IconChart, IconDoc, IconPrint } from "@/components/atoms/Icon";
 
 import { PageBar } from "@/components/molecules/PageBar";
@@ -12,15 +14,12 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { REPORT_CATALOG } from "@/libs/utils/reportsUtils/catalog";
 import {
-  REPORT_PRESETS,
   SNAPSHOT_REPORTS,
   canExportReports,
   downloadFile,
   kolkataDate,
   reportCell,
-  reportRange,
   type ReportCell,
-  type ReportPreset,
 } from "@/libs/utils/reportsUtils/model";
 import {
   exportReportRequest,
@@ -36,18 +35,19 @@ export function ReportPage() {
   const canExport = canExportReports(session?.account.pharmacyRole, session?.account.permissions);
   const snapshot = SNAPSHOT_REPORTS.has(reportId);
   const today = kolkataDate(new Date());
-  const [preset, setPreset] = useState<ReportPreset>("month");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const month = dateRange("this-month", today);
+  const [preset, setPreset] = useState<DatePreset>("this-month");
+  const [customFrom, setCustomFrom] = useState(month.from);
+  const [customTo, setCustomTo] = useState(month.to);
   const [rowQuery, setRowQuery] = useState("");
   const [rowPage, setRowPage] = useState(1);
   const dispatch = useAppDispatch();
-  const range = snapshot ? null : reportRange(preset, today, customFrom, customTo);
+  const range = snapshot ? null : dateRange(preset, today, customFrom, customTo);
   const report = asyncView(useAppSelector(selectReport));
   const exported = asyncView(useAppSelector(selectReportExport));
   useEffect(() => {
-    const next = snapshot ? null : reportRange(preset, today, customFrom, customTo);
-    if (!meta || (!snapshot && !next)) return;
+    const next = snapshot ? null : dateRange(preset, today, customFrom, customTo);
+    if (!meta) return;
     void dispatch(loadReport({ id: reportId, ...(next ?? {}) }));
   }, [customFrom, customTo, dispatch, meta, preset, reportId, snapshot, today]);
   usePageChrome(meta?.name, meta ? "Report" : undefined);
@@ -72,28 +72,19 @@ export function ReportPage() {
         <Button variant="ghost" asChild>
           <Link to="/reports">← All reports</Link>
         </Button>
-        {snapshot ? null : (
-          <Box className="inline-flex max-w-full flex-wrap gap-0.5 rounded-sm border border-line bg-wash-2 p-0.5">
-            {REPORT_PRESETS.map((item) => (
-              <Button
-                key={item.key}
-                type="button"
-                variant="ghost"
-                aria-pressed={preset === item.key}
-                className={cn(
-                  "h-auto rounded-xs px-2.5 py-1.5 text-13",
-                  preset === item.key &&
-                    "border-dark bg-dark text-white hover:bg-dark hover:text-white",
-                )}
-                onClick={() => {
-                  setPreset(item.key);
-                  setRowPage(1);
-                }}
-              >
-                {item.label}
-              </Button>
-            ))}
-          </Box>
+        {snapshot || !range ? null : (
+          <DateRangePicker
+            preset={preset}
+            from={range.from}
+            to={range.to}
+            today={today}
+            onChange={(next) => {
+              setPreset(next.preset);
+              setCustomFrom(next.from);
+              setCustomTo(next.to);
+              setRowPage(1);
+            }}
+          />
         )}
         <Box className="flex-1" />
         {canExport ? (
@@ -117,11 +108,6 @@ export function ReportPage() {
           </>
         ) : null}
       </Box>
-      {preset === "custom" && !snapshot ? (
-        <Stack direction="row" align="end" wrap className="mb-4 gap-3 print:hidden">
-          <DateFields from={customFrom} to={customTo} onFrom={setCustomFrom} onTo={setCustomTo} />
-        </Stack>
-      ) : null}
       <Box className="mb-1.5 flex items-baseline gap-2.5">
         <Text className="text-xl font-extrabold">{meta.name}</Text>
         {body ? (
@@ -216,7 +202,6 @@ export function ReportPage() {
   );
 
   async function download() {
-    if (!range && !snapshot) return;
     const csv = await dispatch(exportReportRequest({ id: reportId, ...(range ?? {}) })).unwrap();
     downloadFile(`${reportId}.csv`, csv, "text/csv");
   }

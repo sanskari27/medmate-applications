@@ -180,11 +180,15 @@ describe("DashboardPage", () => {
     expect(screen.getByText("UPI · ₹4.00")).toBeTruthy();
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
-    await waitFor(() => expect(requested.some((url) => url.includes("range=7d"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "30D" }));
-    await waitFor(() => expect(requested.some((url) => url.includes("range=30d"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "12M" }));
-    await waitFor(() => expect(requested.some((url) => url.includes("range=12m"))).toBe(true));
+    await waitFor(() =>
+      expect(requested.some((url) => url.includes("range=this-month"))).toBe(true),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: /Last 30 Days/ }));
+    await waitFor(() => expect(requested.some((url) => url.includes("range=last-30"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: /Last 365 Days/ }));
+    await waitFor(() => expect(requested.some((url) => url.includes("range=last-365"))).toBe(true));
   });
 
   it("shows zeros when nothing has been posted", async () => {

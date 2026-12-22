@@ -144,6 +144,19 @@ public class StockService {
       String to,
       String productId,
       String distributorId) {
+    return listPurchases(page, size, q, from, to, productId, distributorId, null);
+  }
+
+  @Transactional(readOnly = true)
+  public PurchasePage listPurchases(
+      String page,
+      String size,
+      String q,
+      String from,
+      String to,
+      String productId,
+      String distributorId,
+      String type) {
     UUID pharmacyId = open(StockRules.PURCHASE_READ, StockRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
     PageQuery query = check(() -> StockRules.page(page, size));
@@ -165,7 +178,8 @@ public class StockService {
               allowed,
               distributor,
               q)
-          && StockRules.inDates(purchase.getInvoiceDate(), dates.from(), dates.to())) {
+          && StockRules.inDates(purchase.getInvoiceDate(), dates.from(), dates.to())
+          && (type == null || type.isBlank() || "purchase".equals(type))) {
         matched.add(new Paper(purchase.getRecordedAt(), purchase.getCode(), purchase, null));
       }
     }
@@ -180,7 +194,8 @@ public class StockService {
               allowed,
               distributor,
               q)
-          && StockRules.inDates(recorded, dates.from(), dates.to())) {
+          && StockRules.inDates(recorded, dates.from(), dates.to())
+          && (type == null || type.isBlank() || "return".equals(type))) {
         matched.add(new Paper(row.getRecordedAt(), row.getCode(), null, row));
       }
     }

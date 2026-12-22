@@ -31,14 +31,14 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
   @Query(
       """
       select sale from CustomerOrder sale
-      where sale.status = :status
+      where sale.status in :statuses
         and sale.id in (
           select shop.orderId from CustomerOrderPharmacy shop
           where shop.pharmacyId = :pharmacyId)
       order by sale.createdAt asc, sale.id asc
       """)
   List<CustomerOrder> forPharmacy(
-      @Param("pharmacyId") UUID pharmacyId, @Param("status") String status);
+      @Param("pharmacyId") UUID pharmacyId, @Param("statuses") Collection<String> statuses);
 
   @Query(
       """

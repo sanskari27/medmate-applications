@@ -6,6 +6,7 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { kolkataDay } from "@/libs/utils/dateUtils";
+import { dateRange } from "@/libs/utils/dateRange";
 import { filterSales, type SaleRow } from "@/libs/utils/salesUtils/model";
 import { canOpenSales } from ".";
 import { SalesPage } from "./SalesPage";
@@ -250,11 +251,13 @@ describe("SalesPage", () => {
   it("shows the bills and opens the invoice paper", async () => {
     renderPage(["sales:read", "sales:return"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
-    const day = kolkataDay();
+    const month = dateRange("this-month", kolkataDay());
     expect(
       requested.some(
         (url) =>
-          url.includes("size=25") && url.includes(`from=${day}`) && url.includes(`to=${day}`),
+          url.includes("size=25") &&
+          url.includes(`from=${month.from}`) &&
+          url.includes(`to=${month.to}`),
       ),
     ).toBe(true);
     expect(screen.getByRole("button", { name: "SRT-001" })).toBeTruthy();
@@ -280,13 +283,15 @@ describe("SalesPage", () => {
   it("opens with the patient number already in the search", async () => {
     renderPage(["sales:read"], "/sales?q=9886012345&from=2025-05-13&to=2025-05-13");
     expect(await screen.findByLabelText("Search sales")).toHaveProperty("value", "9886012345");
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
     expect(screen.getByLabelText("From")).toHaveProperty("value", "2025-05-13");
     expect(screen.getByLabelText("To")).toHaveProperty("value", "2025-05-13");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     await waitFor(() => {
@@ -341,10 +346,10 @@ describe("SalesPage", () => {
   it("asks the server for the chosen period, payment type, and payment status", async () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "1");
-    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "custom" } });
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
-    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Date range" }).textContent).toContain("This Month");
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
+    fireEvent.click(screen.getByRole("option", { name: "Custom" }));
+    fireEvent.click(screen.getByRole("option", { name: /Last 7 Days/ }));
     const today = kolkataDay();
     await waitFor(() => {
       expect(
@@ -353,6 +358,7 @@ describe("SalesPage", () => {
         ),
       ).toBe(true);
     });
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
     fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "cash" } });
     await waitFor(() => {
       expect(requested.some((url) => url.includes("tender=cash"))).toBe(true);
@@ -497,5 +503,49 @@ describe("SalesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(await screen.findByRole("button", { name: "INV-0002" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("applies extra amount, type, and flag filters", async () => {
+    renderPage(["sales:read"]);
+    expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.change(screen.getByLabelText("Sale channel"), { target: { value: "counter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sale" }));
+    fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "cash" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "paid" } });
+    fireEvent.change(screen.getByLabelText("Min amount"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Max amount"), { target: { value: "80" } });
+    fireEvent.change(screen.getByLabelText("Has discount"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Has Rx"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "DR100" } });
+    expect(await screen.findByText("Amount 10–80")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Min amount"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Max amount"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Has discount"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Has Rx"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Return" }));
+    fireEvent.change(screen.getByLabelText("Max amount"), { target: { value: "80" } });
+    expect(await screen.findByText("Amount …–80")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    fireEvent.change(screen.getByLabelText("Sale channel"), { target: { value: "counter" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sale" }));
+    fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "cash" } });
+    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "paid" } });
+    fireEvent.change(screen.getByLabelText("Min amount"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Max amount"), { target: { value: "80" } });
+    fireEvent.change(screen.getByLabelText("Has discount"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Has Rx"), { target: { value: "yes" } });
+    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "DR100" } });
+    expect(await screen.findByText("Amount 10–80")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "CounterRemove" }));
+    fireEvent.click(screen.getByText("Amount 10–80"));
+    fireEvent.click(screen.getByText("Discount"));
+    fireEvent.click(screen.getByText("Rx"));
+    fireEvent.click(screen.getByText("DR100"));
+    fireEvent.click(screen.getByRole("button", { name: "SaleRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "CashRemove" }));
+    fireEvent.click(screen.getByRole("button", { name: "paidRemove" }));
   });
 });

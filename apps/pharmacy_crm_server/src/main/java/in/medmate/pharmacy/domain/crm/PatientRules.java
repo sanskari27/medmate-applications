@@ -400,11 +400,39 @@ public final class PatientRules {
   }
 
   public static List<Derived> filter(List<Derived> rows, String q, String segment) {
+    return filter(rows, q, segment, null, null, null, null, null, null, null, null, null);
+  }
+
+  public static List<Derived> filter(
+      List<Derived> rows,
+      String q,
+      String segment,
+      String credit,
+      String rx,
+      String chronic,
+      String tier,
+      String lastVisit,
+      String minSpent,
+      String maxSpent,
+      String minOrders,
+      String maxOrders) {
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
     String phoneNeedle = q == null ? "" : q.trim();
+    List<String> segments = csv(segment);
+    String creditFilter = token(credit, List.of("due", "clear"), FILTER);
+    Boolean needsRx = flag(rx);
+    Boolean needsChronic = flag(chronic);
+    String tierFilter = tier == null || tier.isBlank() ? null : tier.trim();
+    Integer days = integerOrNull(lastVisit);
+    BigDecimal spentMin = moneyOrNull(minSpent);
+    BigDecimal spentMax = moneyOrNull(maxSpent);
+    Integer ordersMin = integerOrNull(minOrders);
+    Integer ordersMax = integerOrNull(maxOrders);
     List<Derived> matched = new ArrayList<>();
     for (Derived row : rows) {
-      if (!"all".equals(segment) && !row.segments().contains(segment)) {
+      if (!segments.isEmpty()
+          && !segments.contains("all")
+          && segments.stream().noneMatch(row.segments()::contains)) {
         continue;
       }
       if (!needle.isEmpty()
@@ -412,9 +440,112 @@ public final class PatientRules {
           && !row.phone().contains(phoneNeedle)) {
         continue;
       }
+      if ("due".equals(creditFilter) && row.outstanding().signum() <= 0) {
+        continue;
+      }
+      if ("clear".equals(creditFilter) && row.outstanding().signum() > 0) {
+        continue;
+      }
+      if (needsRx != null && row.rx() != needsRx) {
+        continue;
+      }
+      if (needsChronic != null && row.chronic() != needsChronic) {
+        continue;
+      }
+      if (tierFilter != null && !tierFilter.equalsIgnoreCase(row.tier())) {
+        continue;
+      }
+      if (days != null && row.daysSince() > days) {
+        continue;
+      }
+      if (spentMin != null && row.spent().compareTo(spentMin) < 0) {
+        continue;
+      }
+      if (spentMax != null && row.spent().compareTo(spentMax) > 0) {
+        continue;
+      }
+      if (ordersMin != null && row.orders() < ordersMin) {
+        continue;
+      }
+      if (ordersMax != null && row.orders() > ordersMax) {
+        continue;
+      }
       matched.add(row);
     }
     return matched;
+  }
+
+  private static List<String> csv(String raw) {
+    if (raw == null || raw.isBlank() || "all".equals(raw.trim())) {
+      return List.of();
+    }
+    List<String> values = new ArrayList<>();
+    for (String part : raw.split(",")) {
+      String value = part.trim();
+      if (value.isEmpty()) {
+        continue;
+      }
+      if (!SEGMENTS.contains(value)) {
+        throw new Invalid(FILTER);
+      }
+      values.add(value);
+    }
+    return values;
+  }
+
+  private static Boolean flag(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String value = raw.trim();
+    if ("1".equals(value) || "true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value)) {
+      return true;
+    }
+    if ("0".equals(value) || "false".equalsIgnoreCase(value) || "no".equalsIgnoreCase(value)) {
+      return false;
+    }
+    throw new Invalid(FILTER);
+  }
+
+  private static String token(String raw, List<String> allowed, String message) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String value = raw.trim();
+    if (!allowed.contains(value)) {
+      throw new Invalid(message);
+    }
+    return value;
+  }
+
+  private static Integer integerOrNull(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      int value = Integer.parseInt(raw.trim());
+      if (value < 0) {
+        throw new Invalid(FILTER);
+      }
+      return value;
+    } catch (NumberFormatException exception) {
+      throw new Invalid(FILTER);
+    }
+  }
+
+  private static BigDecimal moneyOrNull(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    try {
+      BigDecimal value = new BigDecimal(raw.trim());
+      if (value.signum() < 0) {
+        throw new Invalid(FILTER);
+      }
+      return value;
+    } catch (NumberFormatException exception) {
+      throw new Invalid(FILTER);
+    }
   }
 
   public static List<Derived> order(List<Derived> rows, String sort) {
@@ -457,9 +588,7 @@ public final class PatientRules {
       throw new Invalid(SORT);
     }
     String filtered = segment == null || segment.isBlank() ? "all" : segment.trim();
-    if (!SEGMENTS.contains(filtered)) {
-      throw new Invalid(FILTER);
-    }
+    csv(filtered);
     return new Query(q, ordered, filtered);
   }
 

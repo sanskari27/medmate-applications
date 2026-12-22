@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  Box,
-  Button,
-  DataTable,
-  DateFields,
-  FilterField,
-  Input,
-  Select,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { Box, Button, DataTable, FilterField, Input, Select, Stack, Text } from "@medmate/ui";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { FilterBar, FilterChoice, FilterRange } from "@/components/organisms/FilterBar";
+import { useDateFilter } from "@/libs/hooks/useDateFilter";
+import { csvValues, moneyParam, toggleCsv } from "@/libs/utils/filterQuery/filterQuery";
 
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
@@ -32,10 +26,7 @@ import {
   inr2,
   payLabel,
   saleDate,
-  salePeriod,
-  salePeriodRange,
   canReturnSale,
-  SALE_PERIODS,
   SALE_TENDERS,
 } from "@/libs/utils/salesUtils/model";
 import { cn } from "@/libs/utils/className";
@@ -60,32 +51,54 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
   const channel = lockedChannel ?? register.get("channel");
   const tender = register.get("tender");
   const paid = register.get("paid");
+  const type = register.get("type");
+  const minPayable = register.get("minPayable");
+  const maxPayable = register.get("maxPayable");
+  const discount = register.get("discount");
+  const rx = register.get("rx");
+  const productId = register.get("productId");
   const home = lockedChannel ? "/hospital-sales" : "/sales";
   const list = asyncView(useAppSelector(selectSales));
   const detail = asyncView(useAppSelector(selectSaleDetail));
   const returnState = asyncView(useAppSelector(selectSaleSave));
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
   const today = kolkataDay();
+  const dates = useDateFilter(today);
   useEffect(() => {
-    if (register.from || register.to) return;
-    const day = kolkataDay();
-    register.setQuery({ from: day, to: day });
-  }, [register, register.from, register.to]);
-  useEffect(() => {
-    if (!register.from && !register.to) return;
     void dispatch(
       loadSales({
         page: register.page,
         size: 25,
         q: needle || undefined,
-        from: register.from,
-        to: register.to,
+        from: dates.from,
+        to: dates.to,
         channel: channel || undefined,
         tender: tender || undefined,
         paid: paid || undefined,
+        type: type || undefined,
+        minPayable: moneyParam(minPayable) ?? undefined,
+        maxPayable: moneyParam(maxPayable) ?? undefined,
+        discount: discount || undefined,
+        rx: rx || undefined,
+        productId: productId || undefined,
       }),
     );
-  }, [channel, dispatch, needle, paid, register.from, register.page, register.to, tender]);
+  }, [
+    channel,
+    dates.from,
+    dates.to,
+    discount,
+    dispatch,
+    maxPayable,
+    minPayable,
+    needle,
+    paid,
+    productId,
+    register.page,
+    rx,
+    tender,
+    type,
+  ]);
   const held = useRef(list.data);
   if (list.data) held.current = list.data;
   const shown = list.data ?? held.current;
@@ -120,15 +133,18 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
     return <Text className="text-sm text-muted">Loading sales</Text>;
   }
 
-  const period =
-    register.get("period") === "custom" ? "custom" : salePeriod(register.from, register.to, today);
-  const filtered =
-    needle.length > 0 ||
-    (!lockedChannel && channel.length > 0) ||
-    tender.length > 0 ||
-    paid.length > 0 ||
-    register.from !== today ||
-    register.to !== today;
+  const extraCount = [
+    lockedChannel ? "" : channel,
+    tender,
+    paid,
+    type,
+    minPayable,
+    maxPayable,
+    discount,
+    rx,
+    productId,
+  ].filter(Boolean).length;
+  const filtered = needle.length > 0 || extraCount > 0 || dates.preset !== "this-month";
   const month = shown;
 
   return (
@@ -138,93 +154,196 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
           {problemMessage(list.error, "Could not load sales")}
         </Text>
       ) : null}
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <FilterField label="Date">
-          <Select
-            aria-label="Sale period"
-            value={period}
-            onChange={(event) => {
-              const next = event.target.value;
-              if (next === "custom") {
-                register.setQuery({ period: "custom" });
-                return;
+      <FilterBar
+        primary={
+          <>
+            <DateRangePicker
+              preset={dates.preset}
+              from={dates.from}
+              to={dates.to}
+              today={today}
+              onChange={(next) => dates.choose(next.preset, next.from, next.to)}
+            />
+            {lockedChannel ? null : (
+              <FilterField label="Channel">
+                <Select
+                  aria-label="Sale channel"
+                  value={csvValues(channel)[0] ?? ""}
+                  onChange={(event) => register.setQuery({ channel: event.target.value || null })}
+                  className="min-w-[140px]"
+                >
+                  <option value="">All</option>
+                  <option value="counter">Counter</option>
+                  <option value="online">Online</option>
+                  <option value="hospital">Hospital</option>
+                </Select>
+              </FilterField>
+            )}
+          </>
+        }
+        search={
+          <FilterField label="Search" className="w-[260px]">
+            <Input
+              aria-label="Search sales"
+              placeholder={
+                lockedChannel ? "Invoice, phone, hospital…" : "Invoice, phone, customer…"
               }
-              const range = salePeriodRange(Number(next), today);
-              register.setQuery({ period: null, from: range.from, to: range.to });
-            }}
-            className="min-w-[140px]"
-          >
-            {SALE_PERIODS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <DateFields
-          from={register.from}
-          to={register.to}
-          onFrom={(value) => register.setQuery({ period: "custom", from: value })}
-          onTo={(value) => register.setQuery({ period: "custom", to: value })}
-        />
-        {lockedChannel ? null : (
-          <FilterField label="Channel">
-            <Select
-              aria-label="Sale channel"
-              value={
-                channel === "online" || channel === "counter" || channel === "hospital"
-                  ? channel
-                  : ""
+              value={register.q}
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                register.setQuery({ q: event.target.value })
               }
-              onChange={(event) => register.setQuery({ channel: event.target.value || null })}
-              className="min-w-[140px]"
-            >
-              <option value="">All</option>
-              <option value="counter">Counter</option>
-              <option value="online">Online</option>
-              <option value="hospital">Hospital</option>
-            </Select>
+            />
           </FilterField>
-        )}
-        <FilterField label="Payment Type">
-          <Select
-            aria-label="Payment Type"
-            value={payLabel(tender) === "—" ? "" : tender}
-            onChange={(event) => register.setQuery({ tender: event.target.value || null })}
-            className="min-w-[160px]"
-          >
-            <option value="">All</option>
-            {SALE_TENDERS.map((item) => (
-              <option key={item} value={item}>
-                {payLabel(item)}
-              </option>
-            ))}
-          </Select>
-        </FilterField>
-        <FilterField label="Payment">
-          <Select
-            aria-label="Payment status"
-            value={paid}
-            onChange={(event) => register.setQuery({ paid: event.target.value || null })}
-            className="min-w-[160px]"
-          >
-            <option value="">All</option>
-            <option value="paid">Paid</option>
-            <option value="unpaid">Unpaid</option>
-            <option value="partial">Partially Paid</option>
-          </Select>
-        </FilterField>
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search sales"
-            placeholder="Invoice, phone, customer…"
-            value={register.q}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              register.setQuery({ q: event.target.value })
-            }
-          />
-        </FilterField>
-      </Stack>
+        }
+        extraCount={extraCount}
+        extra={
+          <>
+            <FilterChoice
+              label="Type"
+              selected={csvValues(type)}
+              onToggle={(value) => register.setQuery({ type: toggleCsv(type, value) })}
+              options={[
+                { value: "sale", label: "Sale" },
+                { value: "return", label: "Return" },
+              ]}
+            />
+            <FilterField label="Payment Type">
+              <Select
+                aria-label="Payment Type"
+                value={csvValues(tender).length === 1 ? tender : ""}
+                onChange={(event) => register.setQuery({ tender: event.target.value || null })}
+                className="min-w-[160px]"
+              >
+                <option value="">All</option>
+                {SALE_TENDERS.map((item) => (
+                  <option key={item} value={item}>
+                    {payLabel(item)}
+                  </option>
+                ))}
+              </Select>
+            </FilterField>
+            <FilterField label="Payment">
+              <Select
+                aria-label="Payment status"
+                value={paid}
+                onChange={(event) => register.setQuery({ paid: event.target.value || null })}
+                className="min-w-[160px]"
+              >
+                <option value="">All</option>
+                <option value="paid">Paid</option>
+                <option value="unpaid">Unpaid</option>
+                <option value="partial">Partially Paid</option>
+              </Select>
+            </FilterField>
+            <FilterRange
+              label="Amount"
+              min={minPayable}
+              max={maxPayable}
+              minLabel="Min amount"
+              maxLabel="Max amount"
+              onMin={(value) => register.setQuery({ minPayable: value || null })}
+              onMax={(value) => register.setQuery({ maxPayable: value || null })}
+            />
+            <FilterField label="Has discount">
+              <Select
+                aria-label="Has discount"
+                value={discount}
+                onChange={(event) => register.setQuery({ discount: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="yes">Yes</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Has Rx">
+              <Select
+                aria-label="Has Rx"
+                value={rx}
+                onChange={(event) => register.setQuery({ rx: event.target.value || null })}
+              >
+                <option value="">Any</option>
+                <option value="yes">Yes</option>
+              </Select>
+            </FilterField>
+            <FilterField label="Product">
+              <Input
+                aria-label="Product id"
+                placeholder="Product id"
+                value={productId}
+                onChange={(event) => register.setQuery({ productId: event.target.value || null })}
+              />
+            </FilterField>
+          </>
+        }
+        chips={[
+          ...csvValues(channel).map((value) => ({
+            key: `channel-${value}`,
+            label: channelLabel(value),
+            onRemove: () => register.setQuery({ channel: toggleCsv(channel, value) }),
+          })),
+          ...csvValues(type).map((value) => ({
+            key: `type-${value}`,
+            label: value === "return" ? "Return" : "Sale",
+            onRemove: () => register.setQuery({ type: toggleCsv(type, value) }),
+          })),
+          ...csvValues(tender).map((value) => ({
+            key: `tender-${value}`,
+            label: payLabel(value),
+            onRemove: () => register.setQuery({ tender: toggleCsv(tender, value) }),
+          })),
+          ...(paid
+            ? [
+                {
+                  key: "paid",
+                  label: paid,
+                  onRemove: () => register.setQuery({ paid: null }),
+                },
+              ]
+            : []),
+          ...(minPayable || maxPayable
+            ? [
+                {
+                  key: "amount",
+                  label: `Amount ${minPayable || "…"}–${maxPayable || "…"}`,
+                  onRemove: () => register.setQuery({ minPayable: null, maxPayable: null }),
+                },
+              ]
+            : []),
+          ...(discount
+            ? [
+                {
+                  key: "discount",
+                  label: "Discount",
+                  onRemove: () => register.setQuery({ discount: null }),
+                },
+              ]
+            : []),
+          ...(rx
+            ? [{ key: "rx", label: "Rx", onRemove: () => register.setQuery({ rx: null }) }]
+            : []),
+          ...(productId
+            ? [
+                {
+                  key: "product",
+                  label: productId,
+                  onRemove: () => register.setQuery({ productId: null }),
+                },
+              ]
+            : []),
+        ].filter((chip) => !(lockedChannel && chip.key.startsWith("channel-")))}
+        onClear={() =>
+          register.setQuery({
+            channel: lockedChannel ?? null,
+            tender: null,
+            paid: null,
+            type: null,
+            minPayable: null,
+            maxPayable: null,
+            discount: null,
+            rx: null,
+            productId: null,
+          })
+        }
+      />
       {!lockedChannel &&
       month?.salesThisMonth != null &&
       month.returnsThisMonth != null &&

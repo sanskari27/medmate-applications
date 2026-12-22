@@ -26,7 +26,22 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or bill.sold_at >= :from)
           and (:toOpen = 1 or bill.sold_at < :to)
-          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (:tenderOpen = 1 or bill.tender in (:tenderList))
+          and (:kindOpen = 1 or :kind = 'sale')
+          and (:minOpen = 1 or bill.payable >= :minPayable)
+          and (:maxOpen = 1 or bill.payable <= :maxPayable)
+          and (:discountOpen = 1 or bill.discount > 0)
+          and (
+            :rxOpen = 1
+            or (bill.prescription_number is not null and bill.prescription_number <> '')
+          )
+          and (
+            :productOpen = 1
+            or exists (
+              select 1 from bill_line line
+              where line.bill_id = bill.id and line.product_id = :productId
+            )
+          )
           and (
             :paidOpen = 1
             or (:paidStatus = 'paid' and bill.paid >= bill.payable)
@@ -49,7 +64,22 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
           and bill.channel in (:channels)
           and (:fromOpen = 1 or sale_return.recorded_at >= :from)
           and (:toOpen = 1 or sale_return.recorded_at < :to)
-          and (:tenderOpen = 1 or bill.tender = :tender)
+          and (:tenderOpen = 1 or bill.tender in (:tenderList))
+          and (:kindOpen = 1 or :kind = 'return')
+          and (:minOpen = 1 or sale_return.amount >= :minPayable)
+          and (:maxOpen = 1 or sale_return.amount <= :maxPayable)
+          and (:discountOpen = 1 or bill.discount > 0)
+          and (
+            :rxOpen = 1
+            or (bill.prescription_number is not null and bill.prescription_number <> '')
+          )
+          and (
+            :productOpen = 1
+            or exists (
+              select 1 from bill_line line
+              where line.bill_id = bill.id and line.product_id = :productId
+            )
+          )
           and (
             :paidOpen = 1
             or (:paidStatus = 'paid' and bill.paid >= bill.payable)
@@ -82,9 +112,19 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       @Param("tenderHit") int tenderHit,
       @Param("tenders") List<String> tenders,
       @Param("tenderOpen") int tenderOpen,
-      @Param("tender") String tender,
+      @Param("tenderList") List<String> tenderList,
       @Param("paidOpen") int paidOpen,
       @Param("paidStatus") String paidStatus,
+      @Param("kindOpen") int kindOpen,
+      @Param("kind") String kind,
+      @Param("minOpen") int minOpen,
+      @Param("minPayable") BigDecimal minPayable,
+      @Param("maxOpen") int maxOpen,
+      @Param("maxPayable") BigDecimal maxPayable,
+      @Param("discountOpen") int discountOpen,
+      @Param("rxOpen") int rxOpen,
+      @Param("productOpen") int productOpen,
+      @Param("productId") String productId,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
@@ -101,9 +141,19 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
       @Param("tenderHit") int tenderHit,
       @Param("tenders") List<String> tenders,
       @Param("tenderOpen") int tenderOpen,
-      @Param("tender") String tender,
+      @Param("tenderList") List<String> tenderList,
       @Param("paidOpen") int paidOpen,
-      @Param("paidStatus") String paidStatus);
+      @Param("paidStatus") String paidStatus,
+      @Param("kindOpen") int kindOpen,
+      @Param("kind") String kind,
+      @Param("minOpen") int minOpen,
+      @Param("minPayable") BigDecimal minPayable,
+      @Param("maxOpen") int maxOpen,
+      @Param("maxPayable") BigDecimal maxPayable,
+      @Param("discountOpen") int discountOpen,
+      @Param("rxOpen") int rxOpen,
+      @Param("productOpen") int productOpen,
+      @Param("productId") String productId);
 
   @Query(
       """

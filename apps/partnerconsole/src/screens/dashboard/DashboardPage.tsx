@@ -1,5 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Box, Button, Heading, Text } from "@medmate/ui";
+import { useEffect, type ReactNode } from "react";
+import { useDateFilter } from "@/libs/hooks/useDateFilter";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { Box, Heading, Text } from "@medmate/ui";
 import { countLabel } from "@/libs/utils/countLabel";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { asyncView } from "@/libs/types/asyncState";
@@ -14,16 +17,9 @@ import {
   margin,
   moneyNumber,
   percent,
-  type DashboardRange,
   type DashboardSnapshot,
 } from "@/libs/utils/dashboardUtils/model";
 import { HBar, PurchaseChart, SalesChart, Spark } from "./components/Charts";
-
-const RANGES: { id: DashboardRange; label: string }[] = [
-  { id: "7d", label: "7D" },
-  { id: "30d", label: "30D" },
-  { id: "12m", label: "12M" },
-];
 
 const EXPENSE_COLORS = [
   "var(--color-gold)",
@@ -36,12 +32,13 @@ const EXPENSE_COLORS = [
 
 export function DashboardPage() {
   const { session } = useAuthState();
-  const [range, setRange] = useState<DashboardRange>("7d");
+  const today = kolkataDay();
+  const dates = useDateFilter(today);
   const dispatch = useAppDispatch();
   const query = asyncView(useAppSelector(selectDashboard));
   useEffect(() => {
-    void dispatch(loadDashboard(range));
-  }, [dispatch, range]);
+    void dispatch(loadDashboard({ range: dates.preset, from: dates.from, to: dates.to }));
+  }, [dates.from, dates.preset, dates.to, dispatch]);
   const now = new Date();
 
   if (query.isLoading) return <Text className="text-sm text-muted">Loading dashboard</Text>;
@@ -99,20 +96,13 @@ export function DashboardPage() {
             <Text className="mt-2 text-13 text-muted">{view.disclaimer}</Text>
           ) : null}
         </Box>
-        <Box className="flex flex-wrap gap-2" role="group" aria-label="Date range">
-          {RANGES.map((item) => (
-            <Button
-              key={item.id}
-              type="button"
-              size="sm"
-              variant={range === item.id ? "primary" : "ghost"}
-              aria-pressed={range === item.id}
-              onClick={() => setRange(item.id)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </Box>
+        <DateRangePicker
+          preset={dates.preset}
+          from={dates.from}
+          to={dates.to}
+          today={today}
+          onChange={(next) => dates.choose(next.preset, next.from, next.to)}
+        />
       </Box>
 
       <Box className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">

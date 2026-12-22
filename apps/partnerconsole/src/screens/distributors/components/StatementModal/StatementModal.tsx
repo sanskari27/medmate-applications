@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   CardLine,
-  DateFields,
   FitText,
   Heading,
   AmountInput,
@@ -13,6 +12,9 @@ import {
   Text,
 } from "@medmate/ui";
 
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { resolveDateFilter } from "@/libs/utils/dateRange";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { PageBar } from "@/components/molecules/PageBar";
 import {
@@ -108,12 +110,13 @@ export function StatementModal({
           </Button>
         </Stack>
         <Box className="overflow-y-auto px-5 py-4">
-          <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-            <DateFields
-              from={from}
-              to={to}
-              onFrom={(value) => onRange?.(value, to)}
-              onTo={(value) => onRange?.(from, value)}
+          <Stack direction="row" align="center" wrap className="mb-4 gap-3">
+            <DateRangePicker
+              preset={resolveDateFilter("", from, to, kolkataDay()).preset}
+              from={from || resolveDateFilter("", from, to, kolkataDay()).from}
+              to={to || resolveDateFilter("", from, to, kolkataDay()).to}
+              today={kolkataDay()}
+              onChange={(next) => onRange?.(next.from, next.to)}
             />
           </Stack>
           <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2.5">

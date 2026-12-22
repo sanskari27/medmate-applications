@@ -5,16 +5,19 @@ import {
   Button,
   CardLine,
   DataTable,
-  DateFields,
   FilterField,
   FitText,
   Input,
+  Select,
   Stack,
   Text,
 } from "@medmate/ui";
 
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
 import { PageBar } from "@/components/molecules/PageBar";
+import { useDateFilter } from "@/libs/hooks/useDateFilter";
 import { useDebounced } from "@/libs/hooks/useDebounced";
+import { kolkataDay } from "@/libs/utils/dateUtils";
 import { countLabel } from "@/libs/utils/countLabel";
 import { displayDate } from "@/libs/utils/dateUtils";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
@@ -58,6 +61,9 @@ export function PurchasesPage() {
   const needle = useDebounced(register.q.trim());
   const distributorId = register.get("distributorId") || undefined;
   const productId = register.get("productId") || undefined;
+  const kind = register.get("type") || undefined;
+  const today = kolkataDay();
+  const dates = useDateFilter(today);
   const list = asyncView(useAppSelector(selectPurchases));
   const detail = asyncView(useAppSelector(selectPurchaseDetail));
   const saveState = asyncView(useAppSelector(selectPurchaseSave));
@@ -69,13 +75,14 @@ export function PurchasesPage() {
         page: register.page,
         size: 25,
         q: needle || undefined,
-        from: register.from || undefined,
-        to: register.to || undefined,
+        from: dates.from,
+        to: dates.to,
         distributorId,
         productId,
+        type: kind,
       }),
     );
-  }, [dispatch, register.page, needle, register.from, register.to, distributorId, productId]);
+  }, [dates.from, dates.to, dispatch, register.page, needle, distributorId, productId, kind]);
   const held = useRef(list.data);
   if (list.data) held.current = list.data;
   const [form, setForm] = useState<PurchaseDraft | null>(null);
@@ -170,11 +177,12 @@ export function PurchasesPage() {
         </Text>
       ) : null}
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <DateFields
-          from={register.from}
-          to={register.to}
-          onFrom={(value) => register.setQuery({ from: value })}
-          onTo={(value) => register.setQuery({ to: value })}
+        <DateRangePicker
+          preset={dates.preset}
+          from={dates.from}
+          to={dates.to}
+          today={today}
+          onChange={(next) => dates.choose(next.preset, next.from, next.to)}
         />
         <FilterField label="Search" className="w-[280px]">
           <Input
@@ -184,6 +192,33 @@ export function PurchasesPage() {
             onChange={(event: ChangeEvent<HTMLInputElement>) =>
               register.setQuery({ q: event.target.value })
             }
+          />
+        </FilterField>
+        <FilterField label="Type">
+          <Select
+            aria-label="Purchase type"
+            value={register.get("type")}
+            onChange={(event) => register.setQuery({ type: event.target.value || null })}
+          >
+            <option value="">All</option>
+            <option value="purchase">Purchase</option>
+            <option value="return">Return</option>
+          </Select>
+        </FilterField>
+        <FilterField label="Supplier code">
+          <Input
+            aria-label="Distributor id"
+            placeholder="Distributor code"
+            value={register.get("distributorId")}
+            onChange={(event) => register.setQuery({ distributorId: event.target.value || null })}
+          />
+        </FilterField>
+        <FilterField label="Product">
+          <Input
+            aria-label="Product id"
+            placeholder="Product id"
+            value={register.get("productId")}
+            onChange={(event) => register.setQuery({ productId: event.target.value || null })}
           />
         </FilterField>
         <Box className="flex-1" />

@@ -1,5 +1,5 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type { DashboardRange, DashboardSnapshot } from "@/libs/utils/dashboardUtils/model";
+import type { DashboardQuery, DashboardSnapshot } from "@/libs/utils/dashboardUtils/model";
 import { beginList, fail, rejectedText, succeed } from "@/libs/types/asyncState";
 import { attempt } from "@/store/attempt";
 import * as api from "@/services/dashboard";
@@ -7,10 +7,10 @@ import type { DashboardState } from "./dashboardSlice";
 
 export const loadDashboard = createAsyncThunk<
   DashboardSnapshot,
-  DashboardRange,
+  DashboardQuery | string,
   { rejectValue: string }
->("dashboard/loadDashboard", (range, thunkApi) =>
-  attempt(() => api.readDashboard(range), "Could not load dashboard", thunkApi.rejectWithValue),
+>("dashboard/loadDashboard", (query, thunkApi) =>
+  attempt(() => api.readDashboard(query), "Could not load dashboard", thunkApi.rejectWithValue),
 );
 
 export function bindDashboardState(builder: ActionReducerMapBuilder<DashboardState>) {

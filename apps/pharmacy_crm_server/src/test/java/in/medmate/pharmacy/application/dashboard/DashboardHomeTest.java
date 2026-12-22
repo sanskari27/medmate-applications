@@ -202,6 +202,20 @@ class DashboardHomeTest {
   }
 
   @Test
+  void monthAndLongRangesChooseDayOrMonthBuckets() {
+    DashboardHome.Snapshot month =
+        DashboardHome.build(ReportBooks.empty(), 0, DashboardRules.window("month", TODAY), TODAY);
+    assertThat(month.window().buckets()).isNotEmpty();
+    DashboardHome.Snapshot year =
+        DashboardHome.build(
+            ReportBooks.empty(),
+            0,
+            DashboardRules.window("custom", "2025-12-01", "2026-12-13", TODAY),
+            TODAY);
+    assertThat(year.window().buckets().size()).isGreaterThan(1);
+  }
+
+  @Test
   void aPartialCashBillCountsTowardUdhaar() {
     ReportBooks books =
         new ReportBooks(

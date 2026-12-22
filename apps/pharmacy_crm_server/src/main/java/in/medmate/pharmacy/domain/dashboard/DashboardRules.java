@@ -5,6 +5,8 @@ import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
 
 public final class DashboardRules {
 
@@ -31,14 +33,34 @@ public final class DashboardRules {
   }
 
   public static Window window(String raw, LocalDate today) {
+    return window(raw, null, null, today);
+  }
+
+  public static Window window(String raw, String from, String to, LocalDate today) {
+    if (from != null && !from.isBlank() && to != null && !to.isBlank()) {
+      try {
+        LocalDate start = LocalDate.parse(from.trim());
+        LocalDate end = LocalDate.parse(to.trim());
+        if (end.isBefore(start)) {
+          throw new ReportMoney.Invalid(ReportMoney.RANGE);
+        }
+        String key = raw == null || raw.isBlank() ? "custom" : raw.trim();
+        return new Window(key, start, end);
+      } catch (DateTimeParseException invalid) {
+        throw new ReportMoney.Invalid(ReportMoney.RANGE);
+      }
+    }
     String value = raw == null ? "" : raw.trim();
     if (value.isEmpty()) {
-      value = "7d";
+      value = "month";
     }
     return switch (value) {
       case "7d" -> new Window("7d", today.minusDays(6), today);
       case "30d" -> new Window("30d", today.minusDays(29), today);
       case "12m" -> year(today);
+      case "month" ->
+          new Window(
+              "month", today.withDayOfMonth(1), today.with(TemporalAdjusters.lastDayOfMonth()));
       default -> throw new ReportMoney.Invalid(ReportMoney.RANGE);
     };
   }

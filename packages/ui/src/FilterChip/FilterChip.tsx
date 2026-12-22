@@ -15,12 +15,13 @@ export function FilterChip({
     <Button
       type="button"
       variant="ghost"
+      size="sm"
       aria-pressed={pressed}
       className={cn(
-        "h-8 rounded-full border px-3 text-13 font-semibold shadow-none",
+        "h-7 rounded-full border-0 px-2.5 text-xs font-medium shadow-none",
         pressed
-          ? "border-dark bg-dark text-white hover:border-dark hover:bg-dark hover:text-white"
-          : "border-line-2 bg-paper text-ink-2 hover:border-line-2 hover:bg-wash",
+          ? "bg-wash text-mid hover:bg-wash hover:text-mid"
+          : "bg-wash-2 text-ink-2 hover:bg-line hover:text-ink-2",
         className,
       )}
       {...props}

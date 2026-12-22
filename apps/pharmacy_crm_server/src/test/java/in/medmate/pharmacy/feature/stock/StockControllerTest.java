@@ -37,7 +37,7 @@ class StockControllerTest {
     MedicineSearch search = new MedicineSearch(List.of());
     Validation validation = new Validation(List.of(), List.of(), List.of());
     var body = new ObjectMapper().readTree("{\"invoiceNo\":\"INV-1\"}");
-    when(stock.listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001"))
+    when(stock.listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001", null))
         .thenReturn(page);
     when(stock.getPurchase("PUR-001")).thenReturn(purchase);
     when(stock.createPurchase(body)).thenReturn(purchase);
@@ -57,12 +57,12 @@ class StockControllerTest {
 
     assertThat(
             controller
-                .listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001")
+                .listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001", null)
                 .getStatusCode())
         .isEqualTo(HttpStatus.OK);
     assertThat(
             controller
-                .listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001")
+                .listPurchases("1", "25", "inv", "2026-11-01", "2026-11-14", "DR", "DST-001", null)
                 .getBody()
                 .data())
         .isEqualTo(page);

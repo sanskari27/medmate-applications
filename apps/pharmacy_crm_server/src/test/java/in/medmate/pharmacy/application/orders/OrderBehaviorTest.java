@@ -374,11 +374,222 @@ class OrderBehaviorTest {
             List.of(),
             List.of()));
     when(orders.findByStatus(OrderRules.PRESCRIPTION_PENDING)).thenReturn(List.of());
-    when(orders.forPharmacy(pharmacyId, OrderRules.CONFIRMATION_PENDING)).thenReturn(List.of());
+    when(orders.forPharmacy(pharmacyId, List.of(OrderRules.CONFIRMATION_PENDING)))
+        .thenReturn(List.of());
     when(views.show(any(CustomerOrder.class), org.mockito.ArgumentMatchers.eq(false)))
         .thenReturn(null);
     when(views.showAll(any(), org.mockito.ArgumentMatchers.eq(false))).thenReturn(List.of());
+    when(views.desk(any(), org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(OrderViews.OrderList.blank(List.of()));
     pharmacy.list();
+    OrderViews.OrderView kept =
+        orderView(
+            orderId,
+            "UPI",
+            "PAID",
+            "HOME_DELIVERY",
+            "40.00",
+            true,
+            "Bengaluru",
+            "560001",
+            "Ada",
+            "9886012345",
+            Instant.parse("2026-12-10T00:00:00Z"));
+    OrderViews.OrderView dropped =
+        orderView(
+            UUID.randomUUID(),
+            "COD",
+            "PENDING",
+            "STANDARD",
+            "5.00",
+            false,
+            "Mysuru",
+            "570001",
+            "Bea",
+            "9000000000",
+            Instant.parse("2026-11-01T00:00:00Z"));
+    when(orders.forPharmacy(org.mockito.ArgumentMatchers.eq(pharmacyId), any()))
+        .thenReturn(List.of());
+    when(views.desk(any(), org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(OrderViews.OrderList.blank(List.of(kept, dropped)));
+    assertThat(
+            pharmacy
+                .list(
+                    "ada",
+                    OrderRules.CONFIRMATION_PENDING + ", " + OrderRules.CONFIRMATION_PENDING,
+                    "PAID",
+                    "UPI",
+                    "HOME_DELIVERY",
+                    "required",
+                    "2026-12-01",
+                    "2026-12-31",
+                    "10",
+                    "80",
+                    "560001")
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, " , ", null, null, null, "none", null, null, null, null, "mysuru")
+                .orders())
+        .containsExactly(dropped);
+    assertThat(
+            pharmacy
+                .list("zzz", null, null, null, null, "any", null, null, null, null, null)
+                .orders())
+        .isEmpty();
+    assertThat(
+            pharmacy
+                .list(null, null, "PAID", null, null, null, null, null, null, null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, "UPI", null, null, null, null, null, null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, "HOME_DELIVERY", null, null, null, null, null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, "2026-12-01", null, null, null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, null, "2026-11-15", null, null, null)
+                .orders())
+        .containsExactly(dropped);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, null, null, "20", null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, null, null, null, "10", null)
+                .orders())
+        .containsExactly(dropped);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, null, null, null, null, "nope")
+                .orders())
+        .isEmpty();
+    assertThat(pharmacy.list("  ", null, " ", " ", " ", "maybe", " ", " ", " ", " ", " ").orders())
+        .hasSize(2);
+    assertThat(
+            pharmacy
+                .list("98860", null, null, null, null, null, null, null, null, null, "Bengaluru")
+                .orders())
+        .containsExactly(kept);
+    OrderViews.OrderView bare =
+        new OrderViews.OrderView(
+            UUID.randomUUID(),
+            OrderRules.CONFIRMATION_PENDING,
+            null,
+            "UPI",
+            "PAID",
+            "HOME_DELIVERY",
+            null,
+            null,
+            null,
+            "10.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "0.00",
+            "40.00",
+            0,
+            "INR",
+            null,
+            false,
+            null,
+            List.of(),
+            List.of(),
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            List.of());
+    when(views.desk(any(), org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(OrderViews.OrderList.blank(List.of(bare)));
+    assertThat(
+            pharmacy
+                .list(
+                    "zzz",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    "2026-12-01",
+                    "2026-12-31",
+                    null,
+                    null,
+                    "560")
+                .orders())
+        .isEmpty();
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, " ", null, null, null, null, "560")
+                .orders())
+        .isEmpty();
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, null, null, null, null, null, null)
+                .orders())
+        .containsExactly(bare);
+    when(views.desk(any(), org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(OrderViews.OrderList.blank(List.of(kept, dropped)));
+    assertThat(
+            pharmacy
+                .list("Ada", " ", null, null, null, "required", null, null, null, null, null)
+                .orders())
+        .containsExactly(kept);
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, "any", null, null, null, null, null)
+                .orders())
+        .hasSize(2);
+    assertThat(
+            pharmacy
+                .list(
+                    kept.id().toString(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null)
+                .orders())
+        .containsExactly(kept);
+    when(views.desk(any(), org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(OrderViews.OrderList.blank(List.of(dropped)));
+    assertThat(
+            pharmacy
+                .list(null, null, null, null, null, "required", null, null, null, null, null)
+                .orders())
+        .isEmpty();
     CustomerOrder pending = order(OrderRules.CONFIRMATION_PENDING);
     CustomerOrderPharmacy shop =
         CustomerOrderPharmacy.open(
@@ -543,6 +754,72 @@ class OrderBehaviorTest {
         77.5946,
         "1234",
         NOW);
+  }
+
+  private static OrderViews.OrderView orderView(
+      UUID id,
+      String paymentMethod,
+      String paymentStatus,
+      String deliveryType,
+      String payable,
+      boolean rx,
+      String city,
+      String pincode,
+      String name,
+      String phone,
+      Instant createdAt) {
+    return new OrderViews.OrderView(
+        id,
+        OrderRules.CONFIRMATION_PENDING,
+        null,
+        paymentMethod,
+        paymentStatus,
+        deliveryType,
+        null,
+        null,
+        null,
+        "10.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        "0.00",
+        payable,
+        0,
+        "INR",
+        null,
+        false,
+        null,
+        List.of(
+            new OrderViews.LineView(
+                UUID.randomUUID(),
+                id,
+                UUID.randomUUID(),
+                "DR1",
+                "Crocin",
+                null,
+                1,
+                "10.00",
+                "10.00",
+                rx)),
+        List.of(),
+        new OrderViews.AddressView("Home", "1st", null, null, city, pincode, 0, 0, name, phone),
+        List.of(),
+        createdAt,
+        createdAt,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        List.of());
   }
 
   private static CustomerOrder addressId(CustomerOrder order, UUID addressId) {

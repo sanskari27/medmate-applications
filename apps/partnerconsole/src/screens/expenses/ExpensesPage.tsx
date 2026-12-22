@@ -4,7 +4,6 @@ import {
   Button,
   CardLine,
   DataTable,
-  DateFields,
   FilterField,
   FitText,
   Input,
@@ -14,6 +13,8 @@ import {
 } from "@medmate/ui";
 
 import { IconPlus } from "@/components/atoms/Icon";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker";
+import { useDateFilter } from "@/libs/hooks/useDateFilter";
 
 import { PageBar } from "@/components/molecules/PageBar";
 import { asyncView } from "@/libs/types/asyncState";
@@ -24,18 +25,16 @@ import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { ExpenseDialog } from "./components/ExpenseDialog";
 import {
-  EXPENSE_PRESETS,
+  PAYMENT_MODES,
   canCreateExpense,
   displayPartyName,
   downloadFile,
   expenseDate,
   expensePdf,
   expensesFromCsv,
-  expenseRange,
   inr,
   kolkataDate,
   payLabel,
-  type ExpensePreset,
 } from "@/libs/utils/expensesUtils/model";
 import {
   createExpenseRequest,
@@ -50,17 +49,12 @@ export function ExpensesPage() {
   const canCreate = canCreateExpense(session?.account.pharmacyRole, session?.account.permissions);
   const today = kolkataDate(new Date());
   const register = useRegisterQuery();
-  const stored = register.get("preset");
-  const preset: ExpensePreset = EXPENSE_PRESETS.some((item) => item.key === stored)
-    ? (stored as ExpensePreset)
-    : "last-365";
-  const [menuOpen, setMenuOpen] = useState(false);
+  const dates = useDateFilter(today);
   const category = register.get("category") || "all";
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dispatch = useAppDispatch();
   const needle = useDebounced(register.q.trim());
-  const range = expenseRange(preset, today, register.from, register.to);
   const list = asyncView(useAppSelector(selectExpenses));
   const createState = asyncView(useAppSelector(selectExpenseSave));
   useEffect(() => {
@@ -68,28 +62,23 @@ export function ExpensesPage() {
       loadExpenses({
         page: register.page,
         size: 25,
-        from: range.from,
-        to: range.to,
+        from: dates.from,
+        to: dates.to,
         category,
         q: needle || undefined,
       }),
     );
-  }, [category, dispatch, needle, range.from, range.to, register.page]);
+  }, [category, dates.from, dates.to, dispatch, needle, register.page]);
   const summary = list.data?.summary;
   const rows = list.data?.expenses ?? [];
   const categories = list.data?.categories ?? [];
-
-  function choosePreset(next: ExpensePreset) {
-    register.setQuery({ preset: next, from: null, to: null });
-    setMenuOpen(false);
-  }
 
   async function download(kind: "csv" | "pdf") {
     try {
       const saved = await dispatch(
         exportExpensesRequest({
-          from: range.from,
-          to: range.to,
+          from: dates.from,
+          to: dates.to,
           category,
           q: needle || undefined,
         }),
@@ -108,41 +97,13 @@ export function ExpensesPage() {
   return (
     <Box className="mx-auto max-w-[1680px]">
       <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <FilterField label="Period">
-          <Box className="relative">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Date range"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {range.label}
-            </Button>
-            {menuOpen ? (
-              <Box className="absolute top-[calc(100%+6px)] left-0 z-40 max-h-[340px] min-w-[300px] overflow-y-auto rounded-md border border-line bg-paper p-1.5 shadow-pop">
-                {EXPENSE_PRESETS.map((item) => (
-                  <Button
-                    key={item.key}
-                    type="button"
-                    variant="ghost"
-                    className="h-auto w-full justify-start"
-                    onClick={() => choosePreset(item.key)}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </Box>
-            ) : null}
-          </Box>
-        </FilterField>
-        {preset === "custom" ? (
-          <DateFields
-            from={register.from || range.from}
-            to={register.to || range.to}
-            onFrom={(value) => register.setQuery({ preset: "custom", from: value })}
-            onTo={(value) => register.setQuery({ preset: "custom", to: value })}
-          />
-        ) : null}
+        <DateRangePicker
+          preset={dates.preset}
+          from={dates.from}
+          to={dates.to}
+          today={today}
+          onChange={(next) => dates.choose(next.preset, next.from, next.to)}
+        />
         <FilterField label="Category">
           <Select
             aria-label="Expense category"
@@ -171,6 +132,20 @@ export function ExpensesPage() {
               register.setQuery({ q: event.target.value })
             }
           />
+        </FilterField>
+        <FilterField label="Payment">
+          <Select
+            aria-label="Payment mode"
+            value={register.get("paymentMode")}
+            onChange={(event) => register.setQuery({ paymentMode: event.target.value || null })}
+          >
+            <option value="">All modes</option>
+            {PAYMENT_MODES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
         </FilterField>
         <Box className="flex-1" />
         {canCreate ? (
