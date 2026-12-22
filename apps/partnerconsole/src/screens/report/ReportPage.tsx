@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, Button, DataTable, DateFields, FilterField, Input, Stack, Text } from "@medmate/ui";
+import { Box, Button, DataTable, Text } from "@medmate/ui";
+import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { IconChart, IconDoc, IconPrint } from "@/components/atoms/Icon";
 
 import { PageBar } from "@/components/molecules/PageBar";
@@ -69,32 +71,27 @@ export function ReportPage() {
 
   return (
     <Box className="print-area mx-auto max-w-[1680px]">
-      <Box className="mb-4 flex flex-wrap items-center gap-2.5 print:hidden">
+      <FilterBar label="Report range" className="print:hidden">
         <Button variant="ghost" asChild>
           <Link to="/reports">← All reports</Link>
         </Button>
         {snapshot ? null : (
-          <Box className="inline-flex max-w-full flex-wrap gap-0.5 rounded-sm border border-line bg-wash-2 p-0.5">
-            {REPORT_PRESETS.map((item) => (
-              <Button
-                key={item.key}
-                type="button"
-                variant="ghost"
-                aria-pressed={preset === item.key}
-                className={cn(
-                  "h-auto rounded-xs px-2.5 py-1.5 text-13",
-                  preset === item.key &&
-                    "border-dark bg-dark text-white hover:bg-dark hover:text-white",
-                )}
-                onClick={() => {
-                  setPreset(item.key);
-                  setRowPage(1);
-                }}
-              >
-                {item.label}
-              </Button>
-            ))}
-          </Box>
+          <DateRangePicker
+            value={preset}
+            from={customFrom || range?.from || ""}
+            to={customTo || range?.to || ""}
+            choices={REPORT_PRESETS.map((item) => {
+              if (item.key === "custom") return item;
+              const next = reportRange(item.key, today) as { from: string; to: string };
+              return { ...item, from: next.from, to: next.to };
+            })}
+            onChoice={(next) => {
+              setPreset(next as ReportPreset);
+              setRowPage(1);
+            }}
+            onFrom={setCustomFrom}
+            onTo={setCustomTo}
+          />
         )}
         <Box className="flex-1" />
         {canExport ? (
@@ -117,12 +114,7 @@ export function ReportPage() {
             </Button>
           </>
         ) : null}
-      </Box>
-      {preset === "custom" && !snapshot ? (
-        <Stack direction="row" align="end" wrap className="mb-4 gap-3 print:hidden">
-          <DateFields from={customFrom} to={customTo} onFrom={setCustomFrom} onTo={setCustomTo} />
-        </Stack>
-      ) : null}
+      </FilterBar>
       <Box className="mb-1.5 flex items-baseline gap-2.5">
         <Text className="text-xl font-extrabold">{meta.name}</Text>
         {body ? (
@@ -140,17 +132,17 @@ export function ReportPage() {
         {body ? ` · ${matched.length} rows` : ""}
       </Text>
       {body ? (
-        <FilterField label="Search" className="mb-3 w-[320px] print:hidden">
-          <Input
-            aria-label="Search report rows"
+        <FilterBar label="Report rows" className="print:hidden">
+          <SearchField
+            label="Search report rows"
             placeholder="Search these rows…"
             value={rowQuery}
-            onChange={(event) => {
-              setRowQuery(event.target.value);
+            onChange={(value) => {
+              setRowQuery(value);
               setRowPage(1);
             }}
           />
-        </FilterField>
+        </FilterBar>
       ) : null}
       {report.isLoading ? <Text className="text-13 text-muted">Loading report…</Text> : null}
       {report.isError ? (

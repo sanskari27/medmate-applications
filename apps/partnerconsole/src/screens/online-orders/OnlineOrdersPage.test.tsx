@@ -233,6 +233,8 @@ describe("OnlineOrdersPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Needs action (1)" }));
     expect(screen.getByText("Ada")).toBeTruthy();
     expect(screen.queryByText("Bea")).toBeNull();
+    fireEvent.click(screen.getByText("Accept or reject"));
+    fireEvent.click(screen.getByText("Still to collect"));
     fireEvent.click(screen.getByRole("button", { name: "Unpaid (1)" }));
     expect(screen.getByText("Ada")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search invoice, customer, phone"), {

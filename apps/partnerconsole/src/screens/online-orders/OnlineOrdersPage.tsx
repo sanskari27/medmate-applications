@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Box, Button, DataTable, FilterChip, Input, Stack, Text } from "@medmate/ui";
-import { IconPrint, IconRx, IconSearch, IconTruck } from "@/components/atoms/Icon";
+import { Box, Button, DataTable, FilterChip, Stack, Text } from "@medmate/ui";
+import { IconPrint, IconRx, IconTruck } from "@/components/atoms/Icon";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import {
@@ -174,29 +176,44 @@ export function OnlineOrdersPage() {
         </Text>
       ) : null}
 
-      <Stack direction="row" align="center" wrap className="mb-4 gap-2.5">
-        <FilterChip pressed={filter === "all"} onClick={() => setFilter("all")}>
-          All ({orders.length})
-        </FilterChip>
-        <FilterChip pressed={filter === "action"} onClick={() => setFilter("action")}>
-          Needs action ({actionCount})
-        </FilterChip>
-        <FilterChip pressed={filter === "unpaid"} onClick={() => setFilter("unpaid")}>
-          Unpaid ({unpaidCount})
-        </FilterChip>
-        <Box className="flex min-w-[240px] max-w-[360px] flex-1 items-center gap-2 rounded-[10px] border border-line-2 bg-paper px-3 py-2">
-          <Text as="span" className="text-mid">
-            <IconSearch size={17} />
-          </Text>
-          <Input
-            aria-label="Search invoice, customer, phone"
-            placeholder="Search invoice, customer, phone…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="border-0 bg-transparent px-0 shadow-none"
-          />
-        </Box>
-      </Stack>
+      <StatStrip
+        items={[
+          { label: "Waiting", value: String(orders.length), hint: "Until pickup" },
+          {
+            label: "Needs action",
+            value: String(actionCount),
+            hint: "Accept or reject",
+            valueClass: actionCount > 0 ? "text-gold-d" : undefined,
+            onClick: () => setFilter("action"),
+          },
+          {
+            label: "Unpaid",
+            value: String(unpaidCount),
+            hint: "Still to collect",
+            valueClass: unpaidCount > 0 ? "text-rose" : undefined,
+            onClick: () => setFilter("unpaid"),
+          },
+        ]}
+      />
+      <FilterBar label="Order filters">
+        <SearchField
+          label="Search invoice, customer, phone"
+          placeholder="Search invoice, customer, phone…"
+          value={query}
+          onChange={setQuery}
+        />
+        <Stack direction="row" wrap className="gap-1.5">
+          <FilterChip pressed={filter === "all"} onClick={() => setFilter("all")}>
+            All ({orders.length})
+          </FilterChip>
+          <FilterChip pressed={filter === "action"} onClick={() => setFilter("action")}>
+            Needs action ({actionCount})
+          </FilterChip>
+          <FilterChip pressed={filter === "unpaid"} onClick={() => setFilter("unpaid")}>
+            Unpaid ({unpaidCount})
+          </FilterChip>
+        </Stack>
+      </FilterBar>
 
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
         {orders.length === 0 && !list.isError ? (

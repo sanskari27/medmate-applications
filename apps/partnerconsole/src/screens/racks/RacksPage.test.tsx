@@ -131,7 +131,7 @@ describe("RacksPage", () => {
 
   it("opens assign locations for medicines with no rack", async () => {
     renderPage(["racks:read", "racks:update"]);
-    fireEvent.click(await screen.findByRole("button", { name: /Assign locations/ }));
+    fireEvent.click(await screen.findByText("need allocating"));
     expect(screen.getByLabelText("Rack")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Bulk Drops/ })).toBeNull();
     expect(screen.getByText("Bulk Drops")).toBeTruthy();

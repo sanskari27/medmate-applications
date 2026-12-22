@@ -1,19 +1,21 @@
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
-import { Box, FilterChip, Input, Text } from "@medmate/ui";
+import { Box, FilterChip, Text } from "@medmate/ui";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 
 import {
   IconBox,
   IconDoc,
   IconReceipt,
-  IconSearch,
   IconSparkle,
   IconStar,
   IconUsers,
 } from "@/components/atoms/Icon";
 import {
   COLUMN_LABEL,
+  REPORT_CATALOG,
   REPORT_COLUMNS,
   REPORT_FILTERS,
   columnReports,
@@ -43,14 +45,24 @@ export function ReportsPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4 flex flex-wrap items-center gap-2.5">
+      <StatStrip
+        items={[
+          { label: "Reports", value: String(REPORT_CATALOG.length) },
+          {
+            label: "Favourites",
+            value: String(REPORT_CATALOG.filter((report) => report.fav).length),
+          },
+          { label: "Showing", value: String(shown.length) },
+        ]}
+      />
+      <FilterBar label="Report catalog">
+        <SearchField
+          label="Find report"
+          placeholder="Find report…"
+          value={query}
+          onChange={setQuery}
+        />
         <Box className="flex flex-wrap items-center gap-1.5">
-          <Text
-            className="mr-0.5 text-xs font-bold tracking-[0.07em] text-muted uppercase"
-            as="span"
-          >
-            Filter by
-          </Text>
           {REPORT_FILTERS.map((name) => (
             <FilterChip
               key={name}
@@ -62,20 +74,7 @@ export function ReportsPage() {
             </FilterChip>
           ))}
         </Box>
-        <Box className="flex-1" />
-        <Box className="flex max-w-[360px] min-w-[240px] flex-1 items-center gap-2 rounded-sm border border-line-2 bg-paper px-3 py-2">
-          <Text className="text-green" as="span">
-            <IconSearch size={17} />
-          </Text>
-          <Input
-            variant="plain"
-            aria-label="Find report"
-            placeholder="Find report…"
-            value={query}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
-          />
-        </Box>
-      </Box>
+      </FilterBar>
       {searching && shown.length === 0 ? (
         <Text className="px-0.5 py-2 text-13 text-muted">No matches</Text>
       ) : (

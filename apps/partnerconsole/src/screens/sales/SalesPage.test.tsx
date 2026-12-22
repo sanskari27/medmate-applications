@@ -6,7 +6,7 @@ import { createAppStore } from "@/store";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import { kolkataDay } from "@/libs/utils/dateUtils";
-import { filterSales, type SaleRow } from "@/libs/utils/salesUtils/model";
+import { filterSales, salePeriodRange, type SaleRow } from "@/libs/utils/salesUtils/model";
 import { canOpenSales } from ".";
 import { SalesPage } from "./SalesPage";
 import { Header } from "@/components/organisms/Header/Header";
@@ -259,10 +259,13 @@ describe("SalesPage", () => {
     renderPage(["sales:read", "sales:return"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     const day = kolkataDay();
+    const month = salePeriodRange(30, day);
     expect(
       requested.some(
         (url) =>
-          url.includes("size=25") && url.includes(`from=${day}`) && url.includes(`to=${day}`),
+          url.includes("size=25") &&
+          url.includes(`from=${month.from}`) &&
+          url.includes(`to=${month.to}`),
       ),
     ).toBe(true);
     expect(screen.getByRole("button", { name: "RET-001" })).toBeTruthy();
@@ -288,11 +291,12 @@ describe("SalesPage", () => {
   it("opens with the patient number already in the search", async () => {
     renderPage(["sales:read"], "/sales?q=9886012345&from=2025-05-13&to=2025-05-13");
     expect(await screen.findByLabelText("Search sales")).toHaveProperty("value", "9886012345");
+    fireEvent.click(screen.getByRole("button", { name: "Sale period" }));
     expect(screen.getByLabelText("From")).toHaveProperty("value", "2025-05-13");
     expect(screen.getByLabelText("To")).toHaveProperty("value", "2025-05-13");
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-01-02" } });
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
+    expect(screen.getByRole("button", { name: "Custom" })).toHaveProperty("ariaPressed", "true");
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-31" } });
@@ -349,10 +353,11 @@ describe("SalesPage", () => {
   it("asks the server for the chosen period, payment type, and payment status", async () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "1");
-    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "custom" } });
-    expect(screen.getByLabelText("Sale period")).toHaveProperty("value", "custom");
-    fireEvent.change(screen.getByLabelText("Sale period"), { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Sale period" }).textContent).toContain("30 days");
+    fireEvent.click(screen.getByRole("button", { name: "Sale period" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(screen.getByRole("button", { name: "Custom" })).toHaveProperty("ariaPressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "2 days" }));
     const today = kolkataDay();
     await waitFor(() => {
       expect(

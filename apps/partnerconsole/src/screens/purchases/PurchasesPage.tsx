@@ -1,27 +1,24 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  DateFields,
-  FilterField,
-  FitText,
-  Input,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { Box, Button, DataTable, Text } from "@medmate/ui";
 
+import {
+  DateRangePicker,
+  matchDateRange,
+} from "@/components/molecules/DateRangePicker/DateRangePicker";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageBar } from "@/components/molecules/PageBar";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { countLabel } from "@/libs/utils/countLabel";
-import { displayDate } from "@/libs/utils/dateUtils";
+import { displayDate, kolkataDay } from "@/libs/utils/dateUtils";
+import { EXPENSE_PRESETS, expenseRange } from "@/libs/utils/expensesUtils/model";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -61,12 +58,30 @@ export function PurchasesPage() {
   const needle = useDebounced(register.q.trim());
   const distributorId = register.get("distributorId") || undefined;
   const productId = register.get("productId") || undefined;
+  const today = kolkataDay();
+  const purchaseChoices = EXPENSE_PRESETS.map((item) =>
+    item.key === "custom" ? item : { ...item, ...expenseRange(item.key, today) },
+  );
+  const period = register.get("period");
+  const purchasePeriod =
+    period === "custom"
+      ? "custom"
+      : period === "all"
+        ? "all"
+        : matchDateRange(register.from, register.to, purchaseChoices);
   const list = asyncView(useAppSelector(selectPurchases));
   const detail = asyncView(useAppSelector(selectPurchaseDetail));
   const saveState = asyncView(useAppSelector(selectPurchaseSave));
   const createState = saveState;
   const returnState = saveState;
   useEffect(() => {
+    if (register.from || register.to) return;
+    if (period === "custom" || period === "all") return;
+    const range = expenseRange("this-month", today);
+    register.setQuery({ from: range.from, to: range.to });
+  }, [period, register, register.from, register.to, today]);
+  useEffect(() => {
+    if (!register.from && !register.to && period !== "all") return;
     void dispatch(
       loadPurchases({
         page: register.page,
@@ -78,7 +93,16 @@ export function PurchasesPage() {
         productId,
       }),
     );
-  }, [dispatch, register.page, needle, register.from, register.to, distributorId, productId]);
+  }, [
+    dispatch,
+    period,
+    register.page,
+    needle,
+    register.from,
+    register.to,
+    distributorId,
+    productId,
+  ]);
   const held = useRef(list.data);
   if (list.data) held.current = list.data;
   const [form, setForm] = useState<PurchaseDraft | null>(null);
@@ -179,7 +203,14 @@ export function PurchasesPage() {
     return kept.map((line) => draftFromCsv(line, known.get(line.productId) ?? line.productId));
   }
 
-  if (!shown && list.isLoading)
+  if (
+    !shown &&
+    (list.isLoading ||
+      (!register.from &&
+        !register.to &&
+        register.get("period") !== "all" &&
+        register.get("period") !== "custom"))
+  )
     return <Text className="text-sm text-muted">Loading purchases</Text>;
 
   return (
@@ -189,25 +220,8 @@ export function PurchasesPage() {
           {problemMessage(list.error, "Could not load purchases")}
         </Text>
       ) : null}
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-        <DateFields
-          from={register.from}
-          to={register.to}
-          onFrom={(value) => register.setQuery({ from: value })}
-          onTo={(value) => register.setQuery({ to: value })}
-        />
-        <FilterField label="Search" className="w-[280px]">
-          <Input
-            aria-label="Search purchases"
-            placeholder="Reference, invoice, distributor…"
-            value={register.q}
-            onChange={(event: ChangeEvent<HTMLInputElement>) =>
-              register.setQuery({ q: event.target.value })
-            }
-          />
-        </FilterField>
-        <Box className="flex-1" />
-        {access.create ? (
+      {access.create ? (
+        <PageActions>
           <Button
             type="button"
             onClick={() => {
@@ -217,27 +231,57 @@ export function PurchasesPage() {
           >
             New purchase entry
           </Button>
-        ) : null}
-      </Stack>
-      {stats ? (
-        <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-3">
-          <Stat
-            label="Purchases this month"
-            value={inr2(stats.purchasesThisMonth)}
-            hint={countLabel(stats.purchaseCount, "bill")}
-          />
-          <Stat
-            label="Total outstanding payable"
-            value={inr(stats.outstanding)}
-            valueClass={moneyTone(stats.outstanding)}
-          />
-          <Stat
-            label="Returns this month"
-            value={inr2(stats.returnsThisMonth)}
-            hint={countLabel(stats.returnCount, "return")}
-          />
-        </Box>
+        </PageActions>
       ) : null}
+      {stats ? (
+        <StatStrip
+          items={[
+            {
+              label: "Purchases this month",
+              value: inr2(stats.purchasesThisMonth),
+              hint: countLabel(stats.purchaseCount, "bill"),
+            },
+            {
+              label: "Total outstanding payable",
+              value: inr(stats.outstanding),
+              valueClass: moneyTone(stats.outstanding),
+            },
+            {
+              label: "Returns this month",
+              value: inr2(stats.returnsThisMonth),
+              hint: countLabel(stats.returnCount, "return"),
+            },
+          ]}
+        />
+      ) : null}
+      <FilterBar label="Purchase filters">
+        <SearchField
+          label="Search purchases"
+          placeholder="Reference, invoice, distributor…"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
+        />
+        <DateRangePicker
+          value={purchasePeriod}
+          from={register.from}
+          to={register.to}
+          choices={purchaseChoices}
+          onChoice={(next) => {
+            if (next === "custom") {
+              register.setQuery({ period: "custom" });
+              return;
+            }
+            if (next === "all") {
+              register.setQuery({ period: "all", from: null, to: null });
+              return;
+            }
+            const range = expenseRange(next as (typeof EXPENSE_PRESETS)[number]["key"], today);
+            register.setQuery({ period: null, from: range.from, to: range.to });
+          }}
+          onFrom={(value) => register.setQuery({ period: "custom", from: value })}
+          onTo={(value) => register.setQuery({ period: "custom", to: value })}
+        />
+      </FilterBar>
       <DataTable
         rows={documents}
         rowKey={(row) => row.id}
@@ -354,26 +398,6 @@ export function PurchasesPage() {
           }}
         />
       ) : null}
-    </Box>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-  valueClass = "text-dark",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  valueClass?: string;
-}) {
-  return (
-    <Box className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper p-4">
-      <CardLine className="text-xs font-bold text-muted uppercase">{label}</CardLine>
-      <FitText className={`text-2xl font-bold ${valueClass}`}>{value}</FitText>
-      {hint ? <CardLine className="text-xs text-muted">{hint}</CardLine> : null}
     </Box>
   );
 }

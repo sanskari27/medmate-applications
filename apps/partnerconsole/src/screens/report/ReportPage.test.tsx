@@ -98,7 +98,7 @@ describe("ReportPage", () => {
     expect(await screen.findByText("18%")).toBeTruthy();
     expect(screen.getAllByText("₹236.00").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Excel" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "This month" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Date range" }).textContent).toContain("This month");
 
     cleanup();
     renderAt("/reports/gstr1", ["reports:read"], empty);
@@ -174,7 +174,9 @@ describe("ReportPage", () => {
     );
     expect(await screen.findByText("18%")).toBeTruthy();
     expect(screen.getByText(/Includes adjustments/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     fireEvent.click(screen.getByRole("button", { name: "Excel" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });

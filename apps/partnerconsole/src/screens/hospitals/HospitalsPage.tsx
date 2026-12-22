@@ -15,6 +15,9 @@ import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
+import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -32,7 +35,6 @@ import {
   Box,
   Button,
   DataTable,
-  FilterField,
   Heading,
   Input,
   Label,
@@ -74,21 +76,34 @@ export function HospitalsPage() {
 
   return (
     <Stack gap={3}>
-      <Stack direction="row" align="end" wrap className="gap-3">
-        <FilterField label="Search" className="w-[260px]">
-          <Input
-            aria-label="Search hospitals"
-            placeholder="Name, phone, or contact"
-            value={register.q}
-            onChange={(event) => register.setQuery({ q: event.target.value })}
-          />
-        </FilterField>
-        {canCreate ? (
+      {canCreate ? (
+        <PageActions>
           <Button type="button" onClick={() => setEditing("new")}>
             Add hospital
           </Button>
-        ) : null}
-      </Stack>
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          { label: "Hospitals", value: String(rows.length) },
+          {
+            label: "Outstanding",
+            value: inr(rows.reduce((sum, row) => sum + Number(row.outstanding), 0)),
+          },
+          {
+            label: "Advance",
+            value: inr(rows.reduce((sum, row) => sum + Number(row.advance), 0)),
+          },
+        ]}
+      />
+      <FilterBar label="Hospital filters">
+        <SearchField
+          label="Search hospitals"
+          placeholder="Name, phone, or contact"
+          value={register.q}
+          onChange={(value) => register.setQuery({ q: value })}
+        />
+      </FilterBar>
       {list.isError ? (
         <Text className="text-13 font-bold text-rose" role="alert">
           {problemMessage(list.error, "Could not load hospitals")}

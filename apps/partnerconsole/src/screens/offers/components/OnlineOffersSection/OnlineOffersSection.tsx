@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Box, Button, FilterField, Heading, Input, Select, Stack, Text, Toggle } from "@medmate/ui";
+import { Box, Button, Heading, Stack, Text, Toggle } from "@medmate/ui";
 
 import { IconPlus, IconTag } from "@/components/atoms/Icon";
 
 import { apiFileUrl } from "@/config/env";
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
@@ -79,7 +81,7 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
 
   return (
     <Box className="mt-10">
-      <Stack direction="row" align="end" wrap className="mb-4 gap-3">
+      <Stack className="mb-4 gap-3">
         <Stack className="gap-1">
           <Heading level={2} className="text-base">
             Online offers
@@ -88,35 +90,29 @@ export function OnlineOffersSection({ access }: { access: OfferAccess }) {
             Coupons customers can apply on online orders from this pharmacy.
           </Text>
         </Stack>
-        <Box className="flex-1" />
-        <search>
-          <Stack direction="row" align="end" wrap className="gap-3">
-            <FilterField label="Search" className="w-[240px]">
-              <Input
-                aria-label="Search online offers"
-                placeholder="Search title or code…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </FilterField>
-            <FilterField label="Status">
-              <Select
-                aria-label="Online offer status"
-                value={status}
-                onChange={(event) => setStatus(event.target.value as "all" | "active" | "paused")}
-                className="min-w-[140px]"
-              >
-                <option value="all">All</option>
-                <option value="active">Active</option>
-                <option value="paused">Paused</option>
-              </Select>
-            </FilterField>
-          </Stack>
-        </search>
+        <FilterBar label="Online offer filters" className="mb-0">
+          <SearchField
+            label="Search online offers"
+            placeholder="Search title or code…"
+            value={query}
+            onChange={setQuery}
+          />
+          <FilterSelect
+            aria-label="Online offer status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as "all" | "active" | "paused")}
+          >
+            <option value="all">All</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+          </FilterSelect>
+        </FilterBar>
         {access.create ? (
-          <Button type="button" onClick={() => setDialog("create")}>
-            <IconPlus size={16} /> Create coupon
-          </Button>
+          <PageActions>
+            <Button type="button" onClick={() => setDialog("create")}>
+              <IconPlus size={16} /> Create coupon
+            </Button>
+          </PageActions>
         ) : null}
       </Stack>
       {list.isLoading ? <Text className="text-sm text-muted">Loading online offers</Text> : null}

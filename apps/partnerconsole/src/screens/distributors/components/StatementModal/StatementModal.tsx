@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   CardLine,
-  DateFields,
   FitText,
   Heading,
   AmountInput,
@@ -14,6 +13,12 @@ import {
 } from "@medmate/ui";
 
 import { displayPhone } from "@/libs/utils/phoneUtils";
+import { kolkataDay } from "@/libs/utils/dateUtils";
+import { EXPENSE_PRESETS, expenseRange } from "@/libs/utils/expensesUtils/model";
+import {
+  DateRangePicker,
+  matchDateRange,
+} from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { PageBar } from "@/components/molecules/PageBar";
 import {
   PAYMENT_MODES,
@@ -66,6 +71,16 @@ export function StatementModal({
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<PaymentMode>("cash");
   const [note, setNote] = useState("");
+  const [customRange, setCustomRange] = useState(false);
+  const today = kolkataDay();
+  const statementChoices = EXPENSE_PRESETS.map((item) =>
+    item.key === "custom" ? item : { ...item, ...expenseRange(item.key, today) },
+  );
+  const statementPeriod = customRange
+    ? "custom"
+    : !from && !to
+      ? "this-month"
+      : matchDateRange(from, to, statementChoices);
   const pageTotals = ledgerTotals(distributor);
   const totals = {
     opening: pageTotals.opening,
@@ -108,14 +123,36 @@ export function StatementModal({
           </Button>
         </Stack>
         <Box className="overflow-y-auto px-5 py-4">
-          <Stack direction="row" align="end" wrap className="mb-4 gap-3">
-            <DateFields
+          <Box className="mb-4">
+            <DateRangePicker
+              value={statementPeriod}
               from={from}
               to={to}
-              onFrom={(value) => onRange?.(value, to)}
-              onTo={(value) => onRange?.(from, value)}
+              choices={statementChoices}
+              onChoice={(next) => {
+                if (next === "custom") {
+                  setCustomRange(true);
+                  return;
+                }
+                setCustomRange(false);
+                if (next === "all") {
+                  const range = expenseRange("all", today);
+                  onRange?.(range.from, range.to);
+                  return;
+                }
+                const range = expenseRange(next as (typeof EXPENSE_PRESETS)[number]["key"], today);
+                onRange?.(range.from, range.to);
+              }}
+              onFrom={(value) => {
+                setCustomRange(true);
+                onRange?.(value, to);
+              }}
+              onTo={(value) => {
+                setCustomRange(true);
+                onRange?.(from, value);
+              }}
             />
-          </Stack>
+          </Box>
           <Box className="mb-4 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2.5">
             <Figure label="Opening" value={inr(totals.opening)} />
             <Figure label="Purchases" value={inr(totals.purchases)} />

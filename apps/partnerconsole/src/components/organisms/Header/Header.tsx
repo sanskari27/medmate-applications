@@ -1,5 +1,6 @@
 import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { IconMenu } from "@/components/atoms/Icon";
+import { useSetPageActionsHost } from "@/components/organisms/PageChrome/PageChromeContext";
 import { ExportCsvButton } from "./ExportCsvButton";
 import { NewSaleButton } from "./NewSaleButton";
 import { NotificationBell } from "./NotificationBell";
@@ -13,6 +14,7 @@ export type HeaderProps = {
 };
 
 export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) {
+  const setActionsHost = useSetPageActionsHost();
   return (
     <Stack
       data-slot="app-header"
@@ -62,6 +64,7 @@ export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) 
         </Text>
       </Stack>
       <Stack direction="row" align="center" className="ml-auto shrink-0 gap-2">
+        <div ref={setActionsHost ?? undefined} className="flex items-center gap-2 empty:hidden" />
         <NotificationBell />
         <ExportCsvButton />
         <NewSaleButton />

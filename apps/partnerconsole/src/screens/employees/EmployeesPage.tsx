@@ -1,17 +1,9 @@
-import { useEffect, useState, type ChangeEvent } from "react";
-import {
-  Box,
-  Button,
-  CardLine,
-  DataTable,
-  FitText,
-  Heading,
-  Input,
-  Select,
-  Stack,
-  Text,
-} from "@medmate/ui";
+import { useEffect, useState } from "react";
+import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
 
+import { FilterBar, FilterSelect, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { problemMessage } from "@/libs/utils/problemMessage";
@@ -131,46 +123,8 @@ export function EmployeesPage() {
           {problemMessage(list.error, "Could not load employees")}
         </Text>
       ) : null}
-      <Stack direction="row" align="center" wrap className="mb-4 gap-2">
-        <Select
-          aria-label="Position"
-          className="w-[170px] text-13"
-          value={position}
-          onChange={(event: ChangeEvent<HTMLSelectElement>) => setPosition(event.target.value)}
-        >
-          <option value="all">All positions</option>
-          {POSITIONS.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Status"
-          className="w-[130px] text-13"
-          value={status}
-          onChange={(event: ChangeEvent<HTMLSelectElement>) => setStatus(event.target.value)}
-        >
-          <option value="all">All status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </Select>
-        <Stack
-          direction="row"
-          align="center"
-          className="min-w-[240px] max-w-[360px] flex-1 gap-2 rounded-sm border border-line-2 bg-paper px-3 py-[10.5px]"
-        >
-          <Input
-            variant="plain"
-            aria-label="Search employees"
-            placeholder="Search name, code, phone…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="!py-0"
-          />
-        </Stack>
-        <Box className="flex-1" />
-        {access.create ? (
+      {access.create ? (
+        <PageActions>
           <Button
             type="button"
             onClick={() => {
@@ -180,29 +134,61 @@ export function EmployeesPage() {
           >
             Add Employee
           </Button>
-        ) : null}
-      </Stack>
-
-      <Box className="mb-[22px] grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,168px),1fr))] gap-4">
-        <Stat
-          label="Team size"
-          value={String(employees.length)}
-          hint={`${active} active · ${employees.length - active} inactive`}
+        </PageActions>
+      ) : null}
+      <StatStrip
+        items={[
+          {
+            label: "Team size",
+            value: String(employees.length),
+            hint: `${active} active · ${employees.length - active} inactive`,
+          },
+          { label: "Monthly payroll", value: inr(payroll), hint: `${inr(payroll * 12)}/yr` },
+          { label: "Avg salary", value: inr(average), hint: "per active staff" },
+          {
+            label: "Documents on file",
+            value: String(documents.total),
+            hint: `${documents.missing} staff with none`,
+          },
+          {
+            label: "Full-time",
+            value: String(employmentCount(employees, "Full-time")),
+            hint: `${employmentCount(employees, "Part-time")} PT · ${employmentCount(employees, "Contract")} contract`,
+          },
+          { label: "Positions", value: String(byPosition.length), hint: "roles across team" },
+        ]}
+      />
+      <FilterBar label="Team filters">
+        <SearchField
+          label="Search employees"
+          placeholder="Search name, code, phone…"
+          value={query}
+          onChange={setQuery}
         />
-        <Stat label="Monthly payroll" value={inr(payroll)} hint={`${inr(payroll * 12)}/yr`} />
-        <Stat label="Avg salary" value={inr(average)} hint="per active staff" />
-        <Stat
-          label="Documents on file"
-          value={String(documents.total)}
-          hint={`${documents.missing} staff with none`}
-        />
-        <Stat
-          label="Full-time"
-          value={String(employmentCount(employees, "Full-time"))}
-          hint={`${employmentCount(employees, "Part-time")} PT · ${employmentCount(employees, "Contract")} contract`}
-        />
-        <Stat label="Positions" value={String(byPosition.length)} hint="roles across team" />
-      </Box>
+        <FilterSelect
+          aria-label="Position"
+          className="w-[170px]"
+          value={position}
+          onChange={(event) => setPosition(event.target.value)}
+        >
+          <option value="all">All positions</option>
+          {POSITIONS.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          aria-label="Status"
+          className="w-[130px]"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          <option value="all">All status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </FilterSelect>
+      </FilterBar>
 
       <Box className="mb-4 rounded-md border border-line bg-paper shadow-sm">
         <Stack
@@ -342,19 +328,5 @@ export function EmployeesPage() {
         />
       ) : null}
     </Box>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <Stack className="min-w-0 max-w-full overflow-hidden rounded-md border border-line bg-paper px-[18px] py-4 shadow-sm">
-      <Text variant="label" className="mt-3 break-words uppercase">
-        {label}
-      </Text>
-      <FitText className="text-2xl font-extrabold text-dark">{value}</FitText>
-      <CardLine className="mt-auto border-t border-line pt-[9px] text-xs text-muted">
-        {hint}
-      </CardLine>
-    </Stack>
   );
 }
