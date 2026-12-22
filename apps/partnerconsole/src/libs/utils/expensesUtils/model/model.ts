@@ -45,7 +45,6 @@ export const PAYMENT_MODES: { value: PaymentMode; label: string }[] = [
   { value: "cash", label: "Cash" },
   { value: "upi", label: "UPI" },
   { value: "card", label: "Card" },
-  { value: "cod", label: "Cash on Delivery" },
 ];
 
 export const GST_RATES = [0, 5, 12, 18, 28];
@@ -85,6 +84,7 @@ export function canCreateExpense(
 }
 
 export function payLabel(mode: PaymentMode) {
+  if (mode === "cod") return "Cash on Delivery";
   return PAYMENT_MODES.find((item) => item.value === mode)?.label ?? mode;
 }
 

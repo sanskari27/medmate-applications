@@ -1,5 +1,5 @@
 import { Button, Heading, Stack, Text } from "@medmate/ui";
-import { IconMenu } from "@/components/atoms/Icon";
+import { IconMenu, IconSidebarCollapse, IconSidebarExpand } from "@/components/atoms/Icon";
 import { useSetPageActionsHost } from "@/components/organisms/PageChrome/PageChromeContext";
 import { ExportCsvButton } from "./ExportCsvButton";
 import { NewSaleButton } from "./NewSaleButton";
@@ -29,20 +29,7 @@ export function Header({ title, sub, rail, onMenu, onToggleRail }: HeaderProps) 
         className="hidden h-9 w-9 rounded-sm border-line p-0 text-ink-2 hover:border-line-2 hover:bg-wash-2 min-[1100px]:grid"
         onClick={onToggleRail}
       >
-        <svg
-          width={18}
-          height={18}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-        >
-          <rect x="3" y="4" width="7" height="16" rx="1.5" />
-          <path d="M14 8h7M14 12h7M14 16h5" />
-        </svg>
+        {rail ? <IconSidebarExpand size={18} /> : <IconSidebarCollapse size={18} />}
       </Button>
       <Button
         variant="ghost"

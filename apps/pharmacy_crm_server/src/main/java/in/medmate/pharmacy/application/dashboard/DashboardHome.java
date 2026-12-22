@@ -56,6 +56,8 @@ public final class DashboardHome {
       Purchases purchases,
       String expenses,
       String netSales,
+      String counterSales,
+      String onlineSales,
       String cash,
       String udhaar,
       String averageBill,
@@ -151,10 +153,26 @@ public final class DashboardHome {
         bought(PurchaseLines.sum(betweenPurchases(purchases, day, day))),
         expenses(books, day, day),
         money(net),
+        money(channelSales(moves, false)),
+        money(channelSales(moves, true)),
         money(tender(moves, false)),
         money(tender(moves, true)),
         money(average),
         money(returned(books, day, day)));
+  }
+
+  private static BigDecimal channelSales(List<SaleLines.Move> moves, boolean online) {
+    BigDecimal total = ReportMoney.ZERO;
+    for (SaleLines.Move move : moves) {
+      if (online == onlineChannel(move.channel())) {
+        total = ReportMoney.money(total.add(move.inclusive()));
+      }
+    }
+    return total;
+  }
+
+  private static boolean onlineChannel(String channel) {
+    return "online".equalsIgnoreCase(channel);
   }
 
   private static Sales sold(SaleLines.Totals totals) {

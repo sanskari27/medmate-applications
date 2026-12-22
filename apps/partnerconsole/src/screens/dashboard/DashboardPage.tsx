@@ -118,37 +118,19 @@ export function DashboardPage() {
 
       <Box className="rounded-xl border border-line bg-wash-2 p-4 shadow-sm">
         <SectionLabel title="Today" />
-        <Box className="mb-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Box className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <TodayStat
-            label="Sales"
-            value={inr(view.today.sales.inclusive)}
-            hint={`${countLabel(view.today.sales.qty, "unit")} sold · tax ${inr(view.today.sales.tax)}`}
-          />
-          <TodayStat
-            label="Sales (incl. GST, net of returns)"
+            label="Net Sales"
             value={inr(view.today.netSales ?? view.today.sales.inclusive)}
-            hint={`COGS ${inr(view.today.sales.cogs)}`}
           />
-          <TodayStat label="Cash" value={inr(view.today.cash ?? "0.00")} hint="Collected today" />
+          <TodayStat label="Counter Sales" value={inr(view.today.counterSales ?? "0.00")} />
+          <TodayStat label="Online Sales" value={inr(view.today.onlineSales ?? "0.00")} />
+          <TodayStat label="Udhaar" value={inr(view.today.udhaar ?? "0.00")} />
           <TodayStat
-            label="Udhaar"
-            value={inr(view.today.udhaar ?? "0.00")}
-            hint={`Average bill ${inr(view.today.averageBill ?? "0.00")}`}
+            label="Returns"
+            value={inr(view.today.returns ?? view.window.returns ?? "0.00")}
           />
         </Box>
-        <StatStrip
-          className="mb-0 bg-paper"
-          items={[
-            { label: "Purchases", value: inr(view.today.purchases.total) },
-            { label: "Expenses", value: inr(view.today.expenses) },
-            {
-              label: "Returns",
-              value: inr(view.today.returns ?? view.window.returns ?? "0.00"),
-            },
-            { label: "Taxable sales", value: inr(view.today.sales.taxable) },
-            { label: "Sales tax", value: inr(view.today.sales.tax) },
-          ]}
-        />
       </Box>
 
       <Box>
@@ -424,12 +406,11 @@ function SectionLabel({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-function TodayStat({ label, value, hint }: { label: string; value: string; hint: string }) {
+function TodayStat({ label, value }: { label: string; value: string }) {
   return (
     <Box className="rounded-lg border border-line bg-paper px-4 py-3">
       <Text className="text-[11px] font-bold tracking-[0.06em] text-muted uppercase">{label}</Text>
       <FitText className="mt-1 text-2xl font-extrabold text-dark tabular-nums">{value}</FitText>
-      <Text className="mt-1 text-xs text-muted">{hint}</Text>
     </Box>
   );
 }

@@ -26,6 +26,11 @@ describe("ExpenseDialog", () => {
     fireEvent.change(screen.getByLabelText("Paid to (party)"), { target: { value: "Landlord" } });
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "Miscellaneous" } });
     fireEvent.change(screen.getByLabelText("Or a new category"), { target: { value: "Tea" } });
+    expect(
+      [...(screen.getByLabelText("Payment mode") as HTMLSelectElement).options].map(
+        (option) => option.value,
+      ),
+    ).toEqual(["cash", "upi", "card"]);
     fireEvent.change(screen.getByLabelText("Payment mode"), { target: { value: "upi" } });
     fireEvent.change(screen.getByLabelText("Amount ₹ (incl. GST)"), { target: { value: "118" } });
     fireEvent.change(screen.getByLabelText("GST %"), { target: { value: "18" } });

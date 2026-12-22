@@ -26,6 +26,8 @@ export {
   IconRx,
   IconSearch,
   IconSettings,
+  IconSidebarCollapse,
+  IconSidebarExpand,
   IconSparkle,
   IconStar,
   IconStore,
