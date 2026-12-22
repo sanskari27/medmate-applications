@@ -7,6 +7,7 @@ import {
   filterSales,
   inr2,
   payLabel,
+  tenderTone,
   refundAmount,
   returnBlockReason,
   returnDraft,
@@ -54,9 +55,16 @@ describe("sale labels", () => {
     expect(channelLabel("counter")).toBe("Counter");
     expect(channelLabel(null)).toBe("Counter");
     expect(channelLabel(undefined)).toBe("Counter");
-    expect(channelTone("online")).toContain("bg-wash");
-    expect(channelTone("hospital")).toContain("bg-wash");
-    expect(channelTone(null)).toContain("bg-gray-pill");
+    expect(channelTone("online")).toBe("blue");
+    expect(channelTone("hospital")).toBe("teal");
+    expect(channelTone("counter")).toBe("gray");
+    expect(channelTone(null)).toBe("gray");
+    expect(tenderTone("cash")).toBe("gray");
+    expect(tenderTone("udhaar")).toBe("amber");
+    expect(tenderTone("card")).toBe("blue");
+    expect(tenderTone("upi")).toBe("blue");
+    expect(tenderTone("cod")).toBe("teal");
+    expect(tenderTone(null)).toBe("gray");
     expect(payLabel("cash")).toBe("Cash");
     expect(payLabel("udhaar")).toBe("Udhaar");
     expect(payLabel("upi")).toBe("UPI");

@@ -177,6 +177,7 @@ export function ReportPage() {
                         "border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] font-extrabold text-ink",
                         (columns[index]?.money || columns[index]?.num) && "text-right tabular-nums",
                         columns[index]?.money && "whitespace-nowrap",
+                        columns[index]?.money && negativeAmount(cell) && "text-rose",
                       )}
                     >
                       {reportCell(cell as ReportCell, columns[index]?.money === true)}
@@ -189,10 +190,13 @@ export function ReportPage() {
               key: column.key,
               header: column.label,
               align: column.money || column.num ? ("right" as const) : ("left" as const),
-              cellClassName: cn(
-                (column.money || column.num) && "font-semibold text-ink tabular-nums",
-                column.money && "whitespace-nowrap",
-              ),
+              cellClassName: (row: { index: number; cells: ReportCell[] }) =>
+                cn(
+                  cellIndex === 0 && "font-bold text-ink",
+                  (column.money || column.num) && "font-semibold text-ink tabular-nums",
+                  column.money && "whitespace-nowrap",
+                  column.money && negativeAmount(row.cells[cellIndex]) && "text-rose",
+                ),
               render: (row: { index: number; cells: ReportCell[] }) =>
                 reportCell(row.cells[cellIndex], column.money === true),
             }))}
@@ -213,4 +217,9 @@ export function ReportPage() {
     const csv = await dispatch(exportReportRequest({ id: reportId, ...(range ?? {}) })).unwrap();
     downloadFile(`${reportId}.csv`, csv, "text/csv");
   }
+}
+
+function negativeAmount(value: ReportCell) {
+  const text = String(value).trim();
+  return text.startsWith("-") || (text.startsWith("(") && text.endsWith(")"));
 }

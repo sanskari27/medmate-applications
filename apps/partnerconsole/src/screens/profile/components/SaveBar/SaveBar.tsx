@@ -1,5 +1,6 @@
-import { Box, Button, Stack, Text } from "@medmate/ui";
+import { Button, Stack, Text } from "@medmate/ui";
 import { IconCheck } from "@/components/atoms/Icon";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 
 export function SaveBar({
   dirty,
@@ -13,24 +14,31 @@ export function SaveBar({
   onSave: () => void;
 }) {
   return (
-    <Box className="sticky bottom-0 z-20 border-t border-line bg-paper/95 pt-4 backdrop-blur">
-      <Stack direction="row" align="center" justify="center" wrap className="gap-2.5">
-        {problem ? (
-          <Text as="span" className="text-13 font-bold text-rose" role="alert">
-            {problem}
-          </Text>
-        ) : dirty ? (
+    <PageActions>
+      <Stack direction="row" align="center" wrap className="gap-2">
+        {dirty ? (
           <Text as="span" variant="caption">
             Unsaved changes
           </Text>
         ) : null}
-        <Button type="button" variant="ghost" disabled={!dirty} onClick={onDiscard}>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={!dirty}
+          className="max-[767px]:h-11"
+          onClick={onDiscard}
+        >
           Discard
         </Button>
-        <Button type="button" disabled={!dirty || Boolean(problem)} onClick={onSave}>
+        <Button
+          type="button"
+          disabled={!dirty || Boolean(problem)}
+          className="max-[767px]:h-11"
+          onClick={onSave}
+        >
           <IconCheck size={16} /> Save changes
         </Button>
       </Stack>
-    </Box>
+    </PageActions>
   );
 }

@@ -175,6 +175,36 @@ describe("OnlineOrdersPage", () => {
         id: "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee",
         address: null,
       }),
+      order({
+        id: "dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "CANCELLED",
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Cara",
+          receiverPhone: "9886011111",
+        },
+      }),
+      order({
+        id: "eeeeeeee-bbbb-cccc-dddd-eeeeeeeeeeee",
+        status: "ON_HOLD",
+        paymentMethod: "UPI",
+        paymentStatus: null,
+        address: {
+          label: "Home",
+          line1: "12 Market",
+          line2: null,
+          landmark: null,
+          city: "Bengaluru",
+          pincode: "560001",
+          receiverName: "Dev",
+          receiverPhone: "9886022222",
+        },
+      }),
     ]);
     expect(await screen.findByText("Ada")).toBeTruthy();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:orders");
@@ -185,6 +215,9 @@ describe("OnlineOrdersPage", () => {
     expect(screen.getByText(/\+91 99999 99999/)).toBeTruthy();
     expect(screen.getByText("Bea")).toBeTruthy();
     expect(screen.getByText("Unknown customer")).toBeTruthy();
+    expect(screen.getByText("Cancelled")).toBeTruthy();
+    expect(screen.getByText("On Hold")).toBeTruthy();
+    expect(screen.getAllByText("Home Delivery").length).toBeGreaterThan(0);
     expect(screen.getByText("—")).toBeTruthy();
     fireEvent.click(screen.getAllByText("Crocin")[0]!);
     expect(await screen.findByRole("dialog")).toBeTruthy();
@@ -206,7 +239,8 @@ describe("OnlineOrdersPage", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "View and print invoice" })[0]!);
     expect(await screen.findByRole("dialog")).toBeTruthy();
     fireEvent.click(screen.getByText("Close"));
-    fireEvent.click(screen.getByRole("button", { name: "All (3)" }));
+    expect(screen.getByText("Dev")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All (5)" }));
   });
 
   it("filters needs action and unpaid rows", async () => {

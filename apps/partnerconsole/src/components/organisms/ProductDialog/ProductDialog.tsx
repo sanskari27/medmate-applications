@@ -12,6 +12,7 @@ import {
   Toggle,
 } from "@medmate/ui";
 import { PageBar } from "@/components/molecules/PageBar";
+import { TonePill } from "@/components/molecules/TonePill/TonePill";
 import { cn } from "@/libs/utils/className";
 import { asyncView } from "@/libs/types/asyncState";
 import { displayDate } from "@/libs/utils/dateUtils";
@@ -34,6 +35,7 @@ import {
   selectInventoryReorder,
 } from "@/store/slices/inventory";
 import { loadPurchases, selectPurchases } from "@/store/slices/purchases";
+import { typeLabel } from "@/libs/utils/purchasesUtils/model";
 import {
   batchStock,
   canSellLoose,
@@ -541,6 +543,7 @@ export function ProductDialog({
                       <td className={cn(footCell, "text-right tabular-nums")}>{stock}</td>
                       <td className={footCell} />
                       <td className={footCell} />
+                      <td className={footCell} />
                       <td className={cn(footCell, "text-right whitespace-nowrap tabular-nums")}>
                         {inr(cost(product))}
                       </td>
@@ -581,6 +584,13 @@ export function ProductDialog({
                     render: (batch) => inr(Number(batch.mrp)),
                   },
                   {
+                    key: "gst",
+                    header: "GST",
+                    align: "right",
+                    cellClassName: "font-semibold whitespace-nowrap tabular-nums",
+                    render: (batch) => (batch.gst == null ? "—" : `${batch.gst}%`),
+                  },
+                  {
                     key: "value",
                     header: "Value",
                     align: "right",
@@ -612,8 +622,16 @@ export function ProductDialog({
                   {
                     key: "type",
                     header: "Type",
-                    cellClassName: "font-semibold capitalize",
-                    render: (row) => row.type,
+                    render: (row) => (
+                      <TonePill tone={row.type === "return" ? "rose" : "green"}>
+                        {typeLabel(row.type)}
+                      </TonePill>
+                    ),
+                  },
+                  {
+                    key: "distributor",
+                    header: "Distributor",
+                    render: (row) => row.distributorName || "—",
                   },
                   {
                     key: "invoice",

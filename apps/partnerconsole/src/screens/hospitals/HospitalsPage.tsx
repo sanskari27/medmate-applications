@@ -16,6 +16,7 @@ import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
 import { withQuery } from "@/services/http";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { NameCell, TonePill } from "@/components/molecules/TonePill/TonePill";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
@@ -125,18 +126,12 @@ export function HospitalsPage() {
             {
               key: "hospital",
               header: "Hospital",
-              cellClassName: "font-semibold",
-              render: (row) => row.name,
-            },
-            {
-              key: "phone",
-              header: "Phone",
-              render: (row) => displayPhone(row.phone),
-            },
-            {
-              key: "contact",
-              header: "Contact",
-              render: (row) => row.contactName,
+              render: (row) => (
+                <NameCell
+                  title={row.name}
+                  subtitle={`${row.contactName} · ${displayPhone(row.phone)}`}
+                />
+              ),
             },
             {
               key: "outstanding",
@@ -144,7 +139,23 @@ export function HospitalsPage() {
               align: "right",
               cellClassName: "whitespace-nowrap tabular-nums",
               render: (row) =>
-                Number(row.advance) > 0 ? `Advance ${inr(row.advance)}` : inr(row.outstanding),
+                Number(row.outstanding) > 0 ? (
+                  <TonePill tone="rose">{inr(row.outstanding)}</TonePill>
+                ) : (
+                  <Text className="text-muted">{inr(row.outstanding)}</Text>
+                ),
+            },
+            {
+              key: "advance",
+              header: "Advance",
+              align: "right",
+              cellClassName: "whitespace-nowrap tabular-nums",
+              render: (row) =>
+                Number(row.advance) > 0 ? (
+                  <TonePill tone="green">{`Advance ${inr(row.advance)}`}</TonePill>
+                ) : (
+                  <Text className="text-muted">{inr(row.advance)}</Text>
+                ),
             },
             {
               key: "actions",

@@ -267,4 +267,13 @@ describe("ProfilePage", () => {
       target: { files: [new File(["a"], "a.png", { type: "image/png" })] },
     });
   });
+
+  it("shows a PAN error under the field and keeps Save off", async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("PAN Number"), { target: { value: "ABC" } });
+    expect(screen.getByText("Enter a 10-character PAN, such as ABCDE1234F.")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
 });

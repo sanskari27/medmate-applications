@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Box, Button, DataTable, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { InvoicePaper, type InvoiceSale } from "@/components/organisms/InvoicePaper";
 import { IconPrint, IconRx, IconX } from "@/components/atoms/Icon";
+import { TonePill } from "@/components/molecules/TonePill/TonePill";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
 import { onlineAdjustments } from "@/libs/utils/invoiceSettingsUtils/invoice";
@@ -260,12 +261,9 @@ export function OrderDialog({
                         <>
                           <Text className="font-bold text-ink">{line.name}</Text>
                           {line.requiresPrescription ? (
-                            <Text
-                              as="span"
-                              className="mt-1 inline-flex items-center rounded-full bg-amber-bg px-[9px] py-[3px] text-xs font-bold text-gold-d"
-                            >
+                            <TonePill tone="amber" className="mt-1">
                               Rx required
-                            </Text>
+                            </TonePill>
                           ) : null}
                         </>
                       ),

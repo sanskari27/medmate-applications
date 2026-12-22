@@ -248,6 +248,30 @@ describe("InventoryPage", () => {
     requested.length = 0;
     inventoryMode = "ok";
     vi.unstubAllGlobals();
+    const crocin = inventory.products[0]!;
+    const drops = inventory.products[1]!;
+    const costly = inventory.products[2]!;
+    const empty = inventory.products[3]!;
+    delete crocin.prescriptionRequired;
+    crocin.batches = [
+      { batchNo: "B1", expiry: "2027-03", qty: 5, rate: "10.00", mrp: "18.00" },
+      { batchNo: "OLD", expiry: "2026-01", qty: 0, rate: "10.00", mrp: "18.00" },
+    ];
+    delete drops.onlineSellable;
+    delete drops.onlineMrp;
+    delete drops.onlinePrice;
+    costly.form = "Tablet";
+    costly.pack = "Strip";
+    costly.marketer = "Abbott";
+    costly.composition = "Atorvastatin";
+    delete costly.qtyAmount;
+    delete costly.qtyUnit;
+    empty.form = "Bottle";
+    empty.pack = "1";
+    empty.marketer = "None";
+    empty.composition = "";
+    delete empty.qtyAmount;
+    delete empty.qtyUnit;
   });
 
   it("shows the stock cards, filters, and batches", async () => {
@@ -276,7 +300,7 @@ describe("InventoryPage", () => {
     expect(screen.getByRole("button", { name: "Expiring" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText(`${longComposition.slice(0, 50)} · GSK`)).toBeTruthy();
+    expect(screen.getByText(`Tablet · Strip · ${longComposition.slice(0, 50)} · GSK`)).toBeTruthy();
     expect(screen.queryByText(longComposition)).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Search inventory"), {
@@ -311,9 +335,9 @@ describe("InventoryPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Batches" }));
     expect(await screen.findByText("PUR-1")).toBeTruthy();
     expect(screen.getByText("Purchase history")).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Batch" })).toBeTruthy();
+    expect(screen.getAllByRole("columnheader", { name: "Batch" }).length).toBeGreaterThan(0);
     expect(screen.getByRole("columnheader", { name: "Rate" })).toBeTruthy();
-    expect(screen.getByText(/B1/)).toBeTruthy();
+    expect(screen.getAllByText(/B1/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/OLD/)).toBeNull();
   });
 
@@ -355,6 +379,52 @@ describe("InventoryPage", () => {
     );
     fireEvent.click(screen.getByRole("switch", { name: "Online Sellable for Crocin Advance" }));
     expect(await screen.findByText("Could not update online sellable")).toBeTruthy();
+  });
+
+  it("shows catalogue pills, quantity fallback, and extra batches", async () => {
+    const crocin = inventory.products[0]!;
+    const drops = inventory.products[1]!;
+    const empty = inventory.products[3]!;
+    crocin.prescriptionRequired = true;
+    crocin.batches = [
+      ...crocin.batches,
+      { batchNo: "", expiry: "2027-01", qty: 1, rate: "10.00", mrp: "18.00" },
+    ];
+    drops.onlineSellable = false;
+    drops.onlinePrice = "90.00";
+    empty.form = null;
+    empty.pack = null;
+    empty.qtyAmount = "12";
+    empty.qtyUnit = "ml";
+    empty.marketer = null;
+    empty.composition = "";
+    const costly = inventory.products[2]!;
+    costly.form = null;
+    costly.pack = null;
+    costly.qtyAmount = null;
+    costly.qtyUnit = null;
+    costly.marketer = null;
+    costly.composition = "";
+    renderPage();
+    expect(await screen.findByText("Rx")).toBeTruthy();
+    expect(screen.getByText("— · 2")).toBeTruthy();
+    expect(screen.getByText("12 ml")).toBeTruthy();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Unassigned").length).toBeGreaterThan(0);
+    expect(screen.queryByText("₹90.00")).toBeNull();
+    delete crocin.prescriptionRequired;
+    crocin.batches = crocin.batches.filter((batch) => batch.batchNo !== "");
+    delete drops.onlineSellable;
+    delete drops.onlinePrice;
+    empty.form = "Bottle";
+    empty.pack = "1";
+    delete empty.qtyAmount;
+    delete empty.qtyUnit;
+    empty.marketer = "None";
+    costly.form = "Tablet";
+    costly.pack = "Strip";
+    costly.marketer = "Abbott";
+    costly.composition = "Atorvastatin";
   });
 
   it("shows the location and saves it with racks:update", async () => {

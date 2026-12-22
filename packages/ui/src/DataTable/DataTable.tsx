@@ -5,8 +5,8 @@ import { cn } from "../cn";
 const CONTROL = "a, button, input, select, textarea, label, [data-row-action]";
 
 const headCell =
-  "sticky top-0 z-[1] border-b border-line bg-wash-2 px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-muted uppercase";
-const bodyCell = "border-t border-line px-3.5 py-[11px] align-middle text-13 text-ink-2";
+  "sticky top-0 z-[1] border-b border-line bg-wash px-3.5 py-[11px] text-xs font-bold tracking-[0.07em] whitespace-nowrap text-mid uppercase";
+const bodyCell = "border-t border-line px-3.5 py-[12px] align-middle text-13 text-ink-2";
 
 export type DataTableColumn<T> = {
   key: string;
@@ -90,7 +90,7 @@ export function DataTable<T>({
                   <tr
                     key={rowKey(row)}
                     className={cn(
-                      "transition-colors duration-100 hover:bg-wash-2",
+                      "transition-colors duration-100 even:bg-wash-2/70 hover:bg-wash",
                       interactive && "cursor-pointer",
                     )}
                     tabIndex={interactive ? 0 : undefined}

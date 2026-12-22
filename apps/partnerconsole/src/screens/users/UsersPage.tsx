@@ -3,7 +3,8 @@ import { EmptyState } from "@/components/molecules/EmptyState";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 
-import { Box, Button, DataTable, LoadingState, Stack, Text, Toggle } from "@medmate/ui";
+import { Box, Button, DataTable, LoadingState, Text, Toggle } from "@medmate/ui";
+import { TonePill } from "@/components/molecules/TonePill/TonePill";
 
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
@@ -131,19 +132,28 @@ export function UsersPage() {
               render: (member) => (
                 <>
                   <Text className="text-ink-2">{displayPhone(member.phone)}</Text>
-                  <Text className="text-xs text-muted">{member.pinSet ? "PIN set" : "No PIN"}</Text>
+                  <TonePill tone={member.pinSet ? "green" : "amber"}>
+                    {member.pinSet ? "PIN set" : "No PIN"}
+                  </TonePill>
                 </>
               ),
             },
             {
               key: "access",
               header: "Access",
-              cellClassName: "text-ink-2",
-              render: (member) => (
-                <span title={`${accessLabel(member.permissions)} permissions enabled`}>
-                  {accessShortLabel(member.permissions)}
-                </span>
-              ),
+              render: (member) => {
+                const label = accessShortLabel(member.permissions);
+                return (
+                  <TonePill
+                    tone={
+                      label === "Full access" ? "green" : label === "No access" ? "rose" : "blue"
+                    }
+                    title={`${accessLabel(member.permissions)} permissions enabled`}
+                  >
+                    {label}
+                  </TonePill>
+                );
+              },
             },
             {
               key: "status",
@@ -154,28 +164,6 @@ export function UsersPage() {
                   aria-label={`Status for ${member.displayName}`}
                   onChange={(active) => void setDisabled(member, !active)}
                 />
-              ),
-            },
-            {
-              key: "actions",
-              header: "Actions",
-              align: "right",
-              render: (member) => (
-                <Stack direction="row" className="justify-end gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit ${member.displayName}`}
-                    onClick={() => {
-                      setError(null);
-                      setRevealedPin(null);
-                      setEditing(member);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                </Stack>
               ),
             },
           ]}

@@ -20,6 +20,7 @@ import {
   matchDateRange,
 } from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { PageBar } from "@/components/molecules/PageBar";
+import { TonePill, type PillTone } from "@/components/molecules/TonePill/TonePill";
 import {
   PAYMENT_MODES,
   inr,
@@ -191,7 +192,9 @@ export function StatementModal({
                   {rows.map((row) => (
                     <tr key={row.id} className="border-t border-line">
                       <td className="border-t border-line px-3.5 py-3 text-muted">{row.when}</td>
-                      <td className="border-t border-line px-3.5 py-3 font-semibold">{row.type}</td>
+                      <td className="border-t border-line px-3.5 py-3 font-semibold">
+                        <TonePill tone={statementTypeTone(row.type)}>{row.type}</TonePill>
+                      </td>
                       <td className="border-t border-line px-3.5 py-3 text-xs">
                         {row.href ? (
                           <Button variant="link" asChild>
@@ -202,7 +205,9 @@ export function StatementModal({
                         )}
                       </td>
                       <td className="border-t border-line px-3.5 py-3 text-muted">{row.details}</td>
-                      <td className="border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums">
+                      <td
+                        className={`border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums ${statementAmountTone(row.amount)}`}
+                      >
                         {row.amount}
                       </td>
                       <td className="border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums">
@@ -276,6 +281,19 @@ export function StatementModal({
       </Box>
     </Box>
   );
+}
+
+function statementTypeTone(type: string): PillTone {
+  if (type === "Purchase bill") return "blue";
+  if (type === "Payment") return "green";
+  if (type === "Return") return "amber";
+  return "gray";
+}
+
+function statementAmountTone(amount: string): string {
+  if (amount.startsWith("+")) return "text-rose";
+  if (amount.startsWith("−") || amount.startsWith("-")) return "text-green";
+  return "";
 }
 
 function Figure({

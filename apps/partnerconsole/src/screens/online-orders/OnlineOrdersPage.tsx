@@ -4,10 +4,11 @@ import { Box, Button, DataTable, FilterChip, Stack, Text } from "@medmate/ui";
 import { IconPrint, IconRx, IconTruck } from "@/components/atoms/Icon";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
+import { NameCell, TonePill, type PillTone } from "@/components/molecules/TonePill/TonePill";
 import { displayPhone } from "@/libs/utils/phoneUtils";
-import { cn } from "@/libs/utils/className";
 import {
   canDecideOnlineOrders,
+  deliveryLabel,
   itemSummary,
   matchesQuery,
   money,
@@ -17,7 +18,6 @@ import {
   relativeWhen,
   shortOrderId,
   statusLabel,
-  statusTone,
   unitCount,
   unpaid,
 } from "@/libs/utils/onlineOrdersUtils/model";
@@ -42,18 +42,34 @@ import { OrderDialog } from "./OrderDialog";
 
 type DeskFilter = "all" | "action" | "unpaid";
 
+function orderStatusTone(status: string): PillTone {
+  switch (status) {
+    case "CONFIRMATION_PENDING":
+    case "PRESCRIPTION_PENDING":
+    case "PAYMENT_PENDING":
+      return "amber";
+    case "CANCELLED":
+      return "rose";
+    case "ASSIGNING_RIDER":
+    case "RIDER_ASSIGNED":
+    case "RIDER_ARRIVED_PHARMACY":
+      return "green";
+    default:
+      return "gray";
+  }
+}
+
+function paymentTone(method: string): PillTone {
+  if (method === "COD" || method === "CASH_ON_DELIVERY") return "teal";
+  if (method === "UPI" || method === "CARD") return "blue";
+  return "gray";
+}
+
 function StatusPill({ status }: { status: string }) {
   return (
-    <Text
-      as="span"
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-xs font-bold whitespace-nowrap",
-        statusTone(status),
-      )}
-    >
-      <Box className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+    <TonePill tone={orderStatusTone(status)} dot>
       {statusLabel(status)}
-    </Text>
+    </TonePill>
   );
 }
 
@@ -244,12 +260,9 @@ export function OnlineOrdersPage() {
                       {shortOrderId(row.id)}
                     </Text>
                     {needsRx(row) ? (
-                      <Text
-                        as="span"
-                        className="inline-flex items-center gap-1 rounded-md bg-rose-bg px-[7px] py-[2px] text-[10.5px] font-bold text-rose"
-                      >
+                      <TonePill tone="rose">
                         <IconRx size={11} /> Rx
-                      </Text>
+                      </TonePill>
                     ) : null}
                   </Stack>
                 ),
@@ -258,13 +271,10 @@ export function OnlineOrdersPage() {
                 key: "customer",
                 header: "Customer",
                 render: (row) => (
-                  <>
-                    <Text className="font-semibold text-ink">{customerName(row)}</Text>
-                    <Text className="mt-0.5 text-[11.5px] text-muted">
-                      {relativeWhen(row.createdAt)}
-                      {customerPhone(row) ? ` · ${customerPhone(row)}` : ""}
-                    </Text>
-                  </>
+                  <NameCell
+                    title={customerName(row)}
+                    subtitle={`${relativeWhen(row.createdAt)}${customerPhone(row) ? ` · ${customerPhone(row)}` : ""}`}
+                  />
                 ),
               },
               {
@@ -283,7 +293,23 @@ export function OnlineOrdersPage() {
                 key: "payment",
                 header: "Payment",
                 cellClassName: "text-ink-2",
-                render: (row) => paymentLabel(row.paymentMethod),
+                render: (row) => (
+                  <Stack direction="row" wrap className="gap-1.5">
+                    <TonePill tone={paymentTone(row.paymentMethod)}>
+                      {paymentLabel(row.paymentMethod)}
+                    </TonePill>
+                    {row.paymentStatus != null || unpaid(row) ? (
+                      <TonePill tone={unpaid(row) ? "rose" : "green"}>
+                        {unpaid(row) ? "Unpaid" : "Paid"}
+                      </TonePill>
+                    ) : null}
+                  </Stack>
+                ),
+              },
+              {
+                key: "delivery",
+                header: "Delivery",
+                render: (row) => <TonePill tone="teal">{deliveryLabel(row.deliveryType)}</TonePill>,
               },
               {
                 key: "status",

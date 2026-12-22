@@ -1,5 +1,5 @@
 import type { Session } from "@/libs/types";
-import type { StaffMember } from "@/libs/utils/usersUtils/catalog";
+import { PERMISSION_KEYS, type StaffMember } from "@/libs/utils/usersUtils/catalog";
 import { writeSession } from "@/services/storage";
 import { createAppStore } from "@/store";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -214,7 +214,7 @@ describe("UsersPage", () => {
       if (request.method === "GET") return json([member]);
       return json(member);
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Counter" }));
+    fireEvent.click(await screen.findByText("Counter"));
     fireEvent.change(screen.getByLabelText("4-digit PIN"), { target: { value: "2468" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("2468")).toBeTruthy();
@@ -223,9 +223,23 @@ describe("UsersPage", () => {
       if (request.method === "GET") return json([member]);
       return json(member);
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Counter" }));
+    fireEvent.click(await screen.findByText("Counter"));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows full and empty access pills", async () => {
+    renderPage(async (request) => {
+      if (request.method === "GET") {
+        return json([
+          { ...member, id: "staff-full", displayName: "Owner", permissions: PERMISSION_KEYS },
+          { ...member, id: "staff-none", displayName: "Guest", permissions: [] },
+        ]);
+      }
+      return json(member);
+    });
+    expect(await screen.findByText("Full access")).toBeTruthy();
+    expect(screen.getByText("No access")).toBeTruthy();
   });
 
   it("shows an empty team and a load failure", async () => {

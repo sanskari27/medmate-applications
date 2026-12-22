@@ -83,6 +83,30 @@ const list = {
       items: 1,
       payable: "18.00",
     },
+    {
+      type: "sale",
+      number: "INV-W",
+      patientName: "Walk-in",
+      patientPhone: "9000000001",
+      tender: "cash",
+      paid: "5.00",
+      channel: "counter",
+      soldAt: "2026-11-12T09:00:00Z",
+      items: 1,
+      payable: "5.00",
+    },
+    {
+      type: "sale",
+      number: "INV-D",
+      patientName: "Guest",
+      patientPhone: "9999999999",
+      tender: "cash",
+      paid: "5.00",
+      channel: "counter",
+      soldAt: "2026-11-12T10:00:00Z",
+      items: 1,
+      payable: "5.00",
+    },
   ],
 };
 
@@ -269,6 +293,11 @@ describe("SalesPage", () => {
       ),
     ).toBe(true);
     expect(screen.getByRole("button", { name: "RET-001" })).toBeTruthy();
+    expect(screen.getByText("Return")).toBeTruthy();
+    expect(screen.getByText("Walk-in")).toBeTruthy();
+    expect(screen.getByText("Guest")).toBeTruthy();
+    expect(screen.queryByText("+91 90000 00001")).toBeNull();
+    expect(screen.queryByText("+91 99999 99999")).toBeNull();
     expect(screen.getByText(/Sales this month/)).toBeTruthy();
     expect(screen.getByText(/Returns this month/)).toBeTruthy();
     expect(screen.getByText(/Net this month/)).toBeTruthy();

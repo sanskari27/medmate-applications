@@ -306,6 +306,36 @@ NOPE,B2,2027-06,1,0,5,10,99
     expect(await screen.findByRole("dialog", { name: "PUR-001 receipt" })).toBeTruthy();
   });
 
+  it("shows return reason, recorded date, and line count without units", async () => {
+    const original = purchases.purchases[0]!;
+    purchases.purchases[0] = {
+      ...original,
+      type: "return",
+      reason: "Damaged",
+      recordedAt: "2026-11-12T04:00:00Z",
+      units: undefined as unknown as number,
+    } as typeof original;
+    renderPage();
+    expect(await screen.findByText("Return")).toBeTruthy();
+    expect(screen.getByText("Damaged")).toBeTruthy();
+    expect(screen.getAllByText("1").length).toBeGreaterThan(0);
+    cleanup();
+    purchases.purchases[0] = {
+      ...original,
+      type: "return",
+      reason: null,
+      recordedAt: "2026-11-01T04:00:00Z",
+    } as typeof original;
+    renderPage();
+    expect(await screen.findByText("Return")).toBeTruthy();
+    expect(screen.queryByText("Damaged")).toBeNull();
+    cleanup();
+    purchases.purchases[0] = { ...original, recordedAt: undefined as unknown as string };
+    renderPage();
+    expect(await screen.findByText("INV-1")).toBeTruthy();
+    purchases.purchases[0] = original;
+  });
+
   it("hides Create return without purchases:return", async () => {
     renderPage("staff", ["purchases:read"]);
     fireEvent.click(await screen.findByRole("button", { name: "PUR-001" }));
