@@ -27,11 +27,16 @@ public class DashboardService {
 
   @Transactional(readOnly = true)
   public Snapshot read(String range) {
+    return read(range, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public Snapshot read(String range, String from, String to) {
     Principal actor = CurrentPrincipal.require();
     if (!DashboardRules.member(actor)) {
       throw ApiException.forbidden(DashboardRules.CANNOT_READ);
     }
-    Window window = check(() -> DashboardRules.window(range, clock.today()));
+    Window window = check(() -> DashboardRules.window(range, from, to, clock.today()));
     ReportHome home = reports.home();
     return DashboardHome.build(home.books(), home.distributorRupees(), window, clock.today());
   }

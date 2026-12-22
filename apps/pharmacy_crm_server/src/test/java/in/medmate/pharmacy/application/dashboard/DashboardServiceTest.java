@@ -59,6 +59,15 @@ class DashboardServiceTest {
     assertThat(service.read("30d").from()).hasToString("2026-11-14");
     assertThat(service.read("12m").from()).hasToString("2026-01-01");
     assertThat(service.read("12m").to()).hasToString("2026-12-31");
+    assertThat(service.read("today").from()).hasToString("2026-12-13");
+    DashboardHome.Snapshot custom = service.read("custom", "2026-12-01", "2026-12-04");
+    assertThat(custom.range()).isEqualTo("custom");
+    assertThat(custom.from()).hasToString("2026-12-01");
+    assertThat(custom.to()).hasToString("2026-12-04");
+    assertThat(custom.window().buckets()).hasSize(4);
+    assertThat(service.read("custom", "2026-09-01", "2026-12-13").window().buckets()).hasSize(4);
+    assertThat(service.read("custom", "2026-12-01", "2026-12-10").window().buckets()).hasSize(10);
+    assertThat(service.read("custom", "2026-09-15", "2026-12-13").window().buckets()).hasSize(4);
   }
 
   @Test

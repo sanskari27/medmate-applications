@@ -59,7 +59,15 @@ function snapshot(filled: boolean): DashboardSnapshot {
     to: "2026-11-13",
     today: {
       ...period(filled),
-      ...(filled ? { cash: "50.00", udhaar: "10.00", averageBill: "30.00", returns: "1.00" } : {}),
+      ...(filled
+        ? {
+            cash: "50.00",
+            udhaar: "10.00",
+            averageBill: "30.00",
+            returns: "1.00",
+            netSales: "59.00",
+          }
+        : {}),
     },
     window: {
       ...period(filled),
@@ -114,7 +122,14 @@ function snapshot(filled: boolean): DashboardSnapshot {
     },
     ...(filled
       ? {
-          recent: [{ number: "INV-9", patient: "Ada", tender: "cash", payable: "12.00" }],
+          recent: [
+            { number: "INV-9", patient: "Ada", tender: "cash", payable: "12.00" },
+            { number: "INV-8", patient: "Bea", tender: "udhaar", payable: "8.00" },
+            { number: "INV-7", patient: "Cara", tender: "credit", payable: "7.00" },
+            { number: "INV-6", patient: "Dev", tender: "upi", payable: "6.00" },
+            { number: "INV-5", patient: "Eve", tender: "card", payable: "5.00" },
+            { number: "INV-4", patient: "Fay", tender: "wallet", payable: "4.00" },
+          ],
           topSellers: [{ name: "Crocin", qty: 3, amount: "30.00" }],
         }
       : {}),
@@ -155,8 +170,9 @@ afterEach(() => {
 describe("DashboardPage", () => {
   it("shows today's sales, dues, and stock, then reloads the range", async () => {
     const requested = renderPage(snapshot(true));
-    expect(await screen.findByText("Figures follow the worksheet.")).toBeTruthy();
-    expect(screen.getByText(/Good (morning|afternoon|evening), Ada/)).toBeTruthy();
+    expect(await screen.findByText(/Good (morning|afternoon|evening), Ada/)).toBeTruthy();
+    expect(screen.queryByText("Figures follow the worksheet.")).toBeNull();
+    expect(screen.queryByText("2026-11-07 to 2026-11-13")).toBeNull();
     expect(screen.getAllByText("₹60.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹80.00").length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹20.00").length).toBeGreaterThan(0);
@@ -168,7 +184,12 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Expiring")).toBeTruthy();
     expect(screen.getByText("Expired")).toBeTruthy();
     expect(screen.getByText("INV-9")).toBeTruthy();
-    expect(screen.getByText("Ada · cash")).toBeTruthy();
+    expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.getAllByText("Cash").length).toBeGreaterThan(0);
+    expect(screen.getByText("₹59.00")).toBeTruthy();
+    expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
+    expect(screen.getByText("Purchase tax")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dashboard period" })).toBeTruthy();
     expect(screen.getByText("Crocin")).toBeTruthy();
     expect(screen.getByText("3 units")).toBeTruthy();
     expect(screen.getByText("Rent")).toBeTruthy();
@@ -181,10 +202,46 @@ describe("DashboardPage", () => {
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     await waitFor(() => expect(requested.some((url) => url.includes("range=7d"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "30D" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard period" }));
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    await waitFor(() =>
+      expect(
+        requested.some(
+          (url) => url.includes("range=today") && url.includes("from=") && url.includes("to="),
+        ),
+      ).toBe(true),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard period" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 30 Days" }));
     await waitFor(() => expect(requested.some((url) => url.includes("range=30d"))).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "12M" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard period" }));
+    fireEvent.click(screen.getByRole("button", { name: "Last 12 Months" }));
     await waitFor(() => expect(requested.some((url) => url.includes("range=12m"))).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Dashboard period" }));
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(screen.getByText("Pick a start and end date")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-10" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-01" } });
+    expect(screen.getByText("Pick a start and end date")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-10" } });
+    await waitFor(() =>
+      expect(
+        requested.some(
+          (url) =>
+            url.includes("range=custom") &&
+            url.includes("from=2026-11-01") &&
+            url.includes("to=2026-11-10"),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("marks a negative net in rose", async () => {
+    const body = snapshot(true);
+    body.window.profit = { gross: "40.00", net: "-5.00", margin: "66.67" };
+    renderPage(body);
+    expect(await screen.findByText("-₹5.00")).toBeTruthy();
   });
 
   it("shows zeros when nothing has been posted", async () => {

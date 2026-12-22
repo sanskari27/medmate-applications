@@ -18,7 +18,10 @@ public class DashboardController {
   }
 
   @GetMapping("/pharmacy/dashboard")
-  public ResponseEntity<ApiResponse<Snapshot>> read(@RequestParam(required = false) String range) {
-    return ResponseEntity.ok(ApiResponse.ok(dashboard.read(range)));
+  public ResponseEntity<ApiResponse<Snapshot>> read(
+      @RequestParam(required = false) String range,
+      @RequestParam(required = false) String from,
+      @RequestParam(required = false) String to) {
+    return ResponseEntity.ok(ApiResponse.ok(dashboard.read(range, from, to)));
   }
 }

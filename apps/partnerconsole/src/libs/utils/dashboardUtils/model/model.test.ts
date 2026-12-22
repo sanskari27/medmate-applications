@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { greeting, gross, inr, kolkataDate, margin, moneyNumber, payLabel, percent } from "./model";
+import {
+  dashboardWindow,
+  greeting,
+  gross,
+  inr,
+  kolkataDate,
+  margin,
+  moneyNumber,
+  payLabel,
+  percent,
+  shiftDay,
+} from "./model";
 
 describe("dashboard model", () => {
   it("formats money, payment labels, and the Kolkata greeting", () => {
@@ -51,5 +62,17 @@ describe("dashboard model", () => {
     ).toBeCloseTo(66.666, 2);
     expect(percent(12.5)).toBe("12.50%");
     expect(percent("83.61")).toBe("83.61%");
+    expect(shiftDay("2026-12-13", -6)).toBe("2026-12-07");
+    expect(dashboardWindow("today", "2026-12-13")).toEqual({
+      from: "2026-12-13",
+      to: "2026-12-13",
+    });
+    expect(dashboardWindow("7d", "2026-12-13")).toEqual({ from: "2026-12-07", to: "2026-12-13" });
+    expect(dashboardWindow("30d", "2026-12-13")).toEqual({ from: "2026-11-14", to: "2026-12-13" });
+    expect(dashboardWindow("12m", "2026-12-13")).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    expect(dashboardWindow("custom", "2026-12-13")).toEqual({
+      from: "2026-12-07",
+      to: "2026-12-13",
+    });
   });
 });

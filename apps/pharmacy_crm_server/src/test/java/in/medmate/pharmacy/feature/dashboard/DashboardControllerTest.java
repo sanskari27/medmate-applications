@@ -22,9 +22,9 @@ class DashboardControllerTest {
     LocalDate today = LocalDate.of(2026, 12, 13);
     DashboardHome.Snapshot snapshot =
         DashboardHome.build(ReportBooks.empty(), 0, DashboardRules.window("7d", today), today);
-    when(dashboard.read("7d")).thenReturn(snapshot);
+    when(dashboard.read("7d", null, null)).thenReturn(snapshot);
 
-    var response = controller.read("7d");
+    var response = controller.read("7d", null, null);
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getBody().success()).isTrue();
     assertThat(response.getBody().data().worksheet()).isTrue();
