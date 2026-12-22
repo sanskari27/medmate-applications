@@ -330,8 +330,22 @@ public final class ReportMoney {
     add(rows, "gstr1", "GSTR-1 (sales)", "Outward supplies by HSN, slab-wise", false);
     add(rows, "gstr2", "GSTR-2 (purchase)", "Inward supplies, slab-wise", false);
     add(rows, "gstr3b", "GSTR-3B", "Output vs input — net GST", false);
+    add(
+        rows,
+        "sales-register",
+        "Sales register",
+        "Invoice-wise outward supplies for the CA",
+        false);
+    add(
+        rows,
+        "purchase-register",
+        "Purchase register",
+        "Invoice-wise inward supplies with supplier GSTIN",
+        false);
+    add(rows, "credit-notes", "Credit notes", "Sale returns with original invoice", false);
+    add(rows, "debit-notes", "Debit notes", "Purchase returns with original GRN", false);
     add(rows, "pnl", "Profit and loss report", "Income, COGS & gross profit", false);
-    add(rows, "sales-summary", "Sales summary", "Sales dashboard & trends", false);
+    add(rows, "sales-summary", "Sales summary", "Cash, UPI, card, credit, and online sales", false);
     add(rows, "audit-trail", "Audit trail", "Every document, time-stamped", false);
     add(rows, "bill-wise-profit", "Bill wise profit", "Profit & margin per invoice", false);
     add(rows, "cash-bank", "Cash and bank report (all payments)", "Collections by mode", false);
@@ -354,6 +368,12 @@ public final class ReportMoney {
     add(rows, "receivable-ageing", "Receivable ageing report", "Outstanding by age bucket", true);
     add(rows, "party-ledger", "Party statement (ledger)", "Billed, paid & outstanding", false);
     add(rows, "party-outstanding", "Party wise outstanding", "Dues per party", true);
+    add(
+        rows,
+        "payable-outstanding",
+        "Supplier outstanding",
+        "Amount owed to each distributor",
+        true);
     add(
         rows,
         "sales-category-wise",

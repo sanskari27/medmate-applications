@@ -431,5 +431,63 @@ class ReportLoadTest {
     assertThat(books.bills().get(3).channel()).isEqualTo("hospital");
     assertThat(books.bills().get(3).hospitalId()).isNull();
     assertThat(books.bills().get(0).soldOn()).isEqualTo(LocalDate.of(2026, 11, 13));
+    BillLine tagged =
+        BillLine.create(pharmacyId, bill.getId(), priced, new BigDecimal("50.00"), "300490", 2, 0);
+    BillLine blankBatch = org.mockito.Mockito.mock(BillLine.class);
+    org.mockito.Mockito.when(blankBatch.getBillId()).thenReturn(bill.getId());
+    org.mockito.Mockito.when(blankBatch.getPosition()).thenReturn(1);
+    org.mockito.Mockito.when(blankBatch.getProductId()).thenReturn("med-a");
+    org.mockito.Mockito.when(blankBatch.getName()).thenReturn("Crocin");
+    org.mockito.Mockito.when(blankBatch.getQty()).thenReturn(1);
+    org.mockito.Mockito.when(blankBatch.getReturnedQty()).thenReturn(0);
+    org.mockito.Mockito.when(blankBatch.getGst()).thenReturn(18);
+    org.mockito.Mockito.when(blankBatch.getAmount()).thenReturn(new BigDecimal("10.00"));
+    org.mockito.Mockito.when(blankBatch.getRate()).thenReturn(new BigDecimal("10.00"));
+    org.mockito.Mockito.when(blankBatch.getHsn()).thenReturn(null);
+    org.mockito.Mockito.when(blankBatch.getBatchNo()).thenReturn(null);
+    Distributor coded =
+        Distributor.create(
+            pharmacyId,
+            1,
+            new Draft(
+                "Coded",
+                null,
+                "9999999999",
+                null,
+                "29ABCDE1234F1Z5",
+                null,
+                null,
+                null,
+                null,
+                "30 days credit",
+                0,
+                true,
+                true));
+    ReportBooks filled =
+        ReportLoad.books(
+            new Rows(
+                List.of(bill),
+                List.of(tagged, blankBatch),
+                List.of(),
+                List.of(),
+                List.of(purchase),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(coded),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of()),
+            CLOCK);
+    assertThat(filled.bills().get(0).lines().get(0).hsn()).isEqualTo("300490");
+    assertThat(filled.bills().get(0).lines().get(1).batchNo()).isEmpty();
+    assertThat(filled.purchases().get(0).gstin()).isEqualTo("29ABCDE1234F1Z5");
+    assertThat(filled.suppliers().get(0).phone()).isEqualTo("9999999999");
   }
 }

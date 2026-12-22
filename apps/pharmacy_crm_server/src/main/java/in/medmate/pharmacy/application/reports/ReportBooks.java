@@ -18,7 +18,35 @@ public record ReportBooks(
     List<Product> products,
     List<Offer> offers,
     List<Udhaar> udhaar,
-    List<HospitalReceipt> hospitalReceipts) {
+    List<HospitalReceipt> hospitalReceipts,
+    List<Supplier> suppliers) {
+
+  public ReportBooks(
+      List<Bill> bills,
+      List<SaleReturn> saleReturns,
+      List<Purchase> purchases,
+      List<PurchaseReturn> purchaseReturns,
+      List<Expense> expenses,
+      List<Repayment> repayments,
+      List<Payment> payments,
+      List<Product> products,
+      List<Offer> offers,
+      List<Udhaar> udhaar,
+      List<HospitalReceipt> hospitalReceipts) {
+    this(
+        bills,
+        saleReturns,
+        purchases,
+        purchaseReturns,
+        expenses,
+        repayments,
+        payments,
+        products,
+        offers,
+        udhaar,
+        hospitalReceipts,
+        List.of());
+  }
 
   public record Bill(
       UUID id,
@@ -69,7 +97,21 @@ public record ReportBooks(
       int returnedQty,
       int gst,
       BigDecimal amount,
-      BigDecimal rate) {}
+      BigDecimal rate,
+      String hsn,
+      String batchNo) {
+    public Line(
+        int position,
+        String productId,
+        String name,
+        int qty,
+        int returnedQty,
+        int gst,
+        BigDecimal amount,
+        BigDecimal rate) {
+      this(position, productId, name, qty, returnedQty, gst, amount, rate, "", "");
+    }
+  }
 
   public record SaleReturn(
       UUID billId,
@@ -92,7 +134,20 @@ public record ReportBooks(
       Instant at,
       LocalDate on,
       int ledger,
-      List<PurchaseLine> lines) {}
+      List<PurchaseLine> lines,
+      String gstin,
+      LocalDate invoiceDate) {
+    public Purchase(
+        String code,
+        String supplier,
+        String invoiceNo,
+        Instant at,
+        LocalDate on,
+        int ledger,
+        List<PurchaseLine> lines) {
+      this(code, supplier, invoiceNo, at, on, ledger, lines, "", on);
+    }
+  }
 
   public record PurchaseLine(
       int position, String productId, int qty, int freeQty, BigDecimal rate, int gst) {}
@@ -156,9 +211,12 @@ public record ReportBooks(
       BigDecimal payable,
       BigDecimal returned) {}
 
+  public record Supplier(
+      String code, String name, String gstin, String phone, int outstandingRupees) {}
+
   public static ReportBooks empty() {
     return new ReportBooks(
         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-        List.of(), List.of(), List.of());
+        List.of(), List.of(), List.of(), List.of());
   }
 }

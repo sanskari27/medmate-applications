@@ -17,8 +17,12 @@ describe("report catalog", () => {
       "GSTR-1 (sales)",
       "Profit and loss report",
       "Sales summary",
+      "Sales register",
       "GSTR-2 (purchase)",
       "GSTR-3B",
+      "Purchase register",
+      "Credit notes",
+      "Debit notes",
       "Audit trail",
       "Bill wise profit",
       "Cash and bank report (all payments)",
@@ -36,20 +40,27 @@ describe("report catalog", () => {
       "Party report by item",
       "Party statement (ledger)",
       "Party wise outstanding",
+      "Supplier outstanding",
       "Sales summary - category wise",
     ]);
     expect(REPORT_COLUMNS).toEqual(["favourite", "gst", "transaction", "item", "party"]);
     const favourite = columnReports(REPORT_CATALOG, "favourite").map((report) => report.name);
-    expect(favourite).toEqual(["GSTR-1 (sales)", "Profit and loss report", "Sales summary"]);
+    expect(favourite).toEqual([
+      "GSTR-1 (sales)",
+      "Profit and loss report",
+      "Sales summary",
+      "Sales register",
+    ]);
     expect(columnReports(REPORT_CATALOG, "gst").map((report) => report.id)).not.toContain("gstr1");
   });
 
-  it("filters by party, category, payment, item, invoice, and summary", () => {
+  it("filters by party, category, payment, item, invoice, summary, and CA pack", () => {
     expect(ids("Party")).toEqual([
       "receivable-ageing",
       "party-by-item",
       "party-ledger",
       "party-outstanding",
+      "payable-outstanding",
       "sales-category-wise",
     ]);
     expect(ids("Category")).toEqual([
@@ -67,6 +78,7 @@ describe("report catalog", () => {
       "receivable-ageing",
       "party-ledger",
       "party-outstanding",
+      "payable-outstanding",
     ]);
     expect(ids("Item")).toEqual([
       "item-by-party",
@@ -79,6 +91,10 @@ describe("report catalog", () => {
     expect(ids("Invoice Details")).toEqual([
       "gstr1",
       "sales-summary",
+      "sales-register",
+      "purchase-register",
+      "credit-notes",
+      "debit-notes",
       "audit-trail",
       "bill-wise-profit",
       "purchase-summary",
@@ -87,11 +103,21 @@ describe("report catalog", () => {
       "gstr1",
       "pnl",
       "sales-summary",
+      "sales-register",
       "purchase-summary",
       "item-sales-purchase",
       "low-stock",
       "stock-summary",
       "sales-category-wise",
+    ]);
+    expect(ids("CA pack")).toEqual([
+      "gstr1",
+      "sales-register",
+      "gstr2",
+      "gstr3b",
+      "purchase-register",
+      "credit-notes",
+      "debit-notes",
     ]);
     expect(ids(null, "slab-wise")).toEqual(["gstr1", "gstr2"]);
   });
