@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.reports;
 
 import in.medmate.pharmacy.domain.reports.ReportMoney;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,12 +20,67 @@ public record ReportSheet(
     List<Column> columns,
     List<Map<String, Object>> rows,
     Map<String, Object> totals,
-    String note) {
+    String note,
+    Firm firm,
+    Instant generatedAt,
+    List<Kpi> kpis) {
+
+  public ReportSheet(
+      boolean worksheet,
+      String disclaimer,
+      String id,
+      String name,
+      String description,
+      LocalDate from,
+      LocalDate to,
+      String label,
+      boolean asOfToday,
+      List<Column> columns,
+      List<Map<String, Object>> rows,
+      Map<String, Object> totals,
+      String note) {
+    this(
+        worksheet,
+        disclaimer,
+        id,
+        name,
+        description,
+        from,
+        to,
+        label,
+        asOfToday,
+        columns,
+        rows,
+        totals,
+        note,
+        null,
+        null,
+        List.of());
+  }
 
   public record Column(String key, String label, boolean money, boolean num) {}
 
+  public record Firm(String name, String gstin, String pan, String address, String drugLicenceNo) {}
+
+  public record Kpi(String label, String value, boolean money) {}
+
   public String csv() {
     StringBuilder out = new StringBuilder();
+    if (firm != null) {
+      out.append(line(List.of("Field", "Value")));
+      out.append(line(List.of("Pharmacy", text(firm.name()))));
+      out.append(line(List.of("GSTIN", text(firm.gstin()))));
+      out.append(line(List.of("PAN", text(firm.pan()))));
+      out.append(line(List.of("Address", text(firm.address()))));
+      out.append(line(List.of("Drug licence", text(firm.drugLicenceNo()))));
+      out.append(line(List.of("Report", text(name))));
+      out.append(line(List.of("Period", text(label))));
+      if (generatedAt != null) {
+        out.append(line(List.of("Generated", generatedAt.toString())));
+      }
+      out.append(line(List.of("Disclaimer", text(disclaimer))));
+      out.append('\n');
+    }
     out.append(line(labels()));
     for (Map<String, Object> row : rows) {
       out.append(line(values(row)));
@@ -62,5 +118,9 @@ public record ReportSheet(
     }
     out.append('\n');
     return out.toString();
+  }
+
+  private static String text(String value) {
+    return value == null ? "" : value;
   }
 }

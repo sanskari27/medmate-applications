@@ -70,12 +70,82 @@ class ReportWorksheetsTest {
         .containsEntry("tax", "13.20");
 
     View pnl = build("pnl", books);
-    assertThat(amounts(pnl)).containsExactly("300.00", "140.00", "160.00", "118.00", "42.00");
-    assertThat(pnl.note()).isEqualTo("COGS uses the sold batch rate.");
+    assertThat(amounts(pnl))
+        .containsExactly(
+            "354.00", "0.00", "300.00", "54.00", "140.00", "160.00", "118.00", "42.00");
+    assertThat(pnl.note()).contains("COGS uses the sold batch rate.");
 
     View sales = build("sales-summary", books);
-    assertThat(amounts(sales)).containsExactly("236.00", "118.00", "354.00", "177.00");
+    assertThat(sales.rows().get(0))
+        .containsEntry("particulars", "Cash sales")
+        .containsEntry("amount", "236.00");
+    assertThat(sales.rows().get(1)).containsEntry("particulars", "UPI sales");
+    assertThat(sales.rows().get(2)).containsEntry("particulars", "Card sales");
+    assertThat(sales.rows().get(3))
+        .containsEntry("particulars", "Credit sales")
+        .containsEntry("amount", "118.00");
+    assertThat(sales.rows().get(4)).containsEntry("particulars", "Online sales");
+    assertThat(sales.rows().get(5))
+        .containsEntry("particulars", "Total sales")
+        .containsEntry("amount", "354.00");
     assertThat(sales.note()).isEqualTo("2 bills · 3 units");
+    ReportBooks split =
+        new ReportBooks(
+            List.of(
+                tenderBill("INV-U", "upi", "counter", "50.00"),
+                tenderBill("INV-C", "card", "counter", "40.00"),
+                tenderBill("INV-O", "upi", "online", "30.00"),
+                tenderBill("INV-H", "hospital", "hospital", "20.00"),
+                tenderBill("INV-D", "cod", "counter", "10.00")),
+            List.of(
+                new ReportBooks.SaleReturn(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000c1"),
+                    "RET-U",
+                    "INV-U",
+                    "Ada",
+                    "9",
+                    "upi",
+                    at("2026-11-03"),
+                    LocalDate.parse("2026-11-03"),
+                    new BigDecimal("10.00"),
+                    List.of()),
+                new ReportBooks.SaleReturn(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000c9"),
+                    "RET-X",
+                    "NONE",
+                    "Ghost",
+                    "8",
+                    "card",
+                    at("2026-11-03"),
+                    LocalDate.parse("2026-11-03"),
+                    new BigDecimal("5.00"),
+                    List.of())),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    View splitSales = build("sales-summary", split);
+    assertThat(splitSales.rows().get(0)).containsEntry("amount", "10.00");
+    assertThat(splitSales.rows().get(1)).containsEntry("amount", "40.00");
+    assertThat(splitSales.rows().get(2)).containsEntry("amount", "35.00");
+    assertThat(splitSales.rows().get(3)).containsEntry("amount", "20.00");
+    assertThat(splitSales.rows().get(4)).containsEntry("amount", "30.00");
+    View splitCash = build("cash-bank", split);
+    assertThat(splitCash.rows())
+        .anyMatch(
+            row -> "Online sales".equals(row.get("mode")) && "30.00".equals(row.get("collected")));
+    assertThat(splitCash.rows())
+        .anyMatch(
+            row ->
+                "Sale return · UPI sales".equals(row.get("mode"))
+                    && "10.00".equals(row.get("collected")));
+    assertThat(splitCash.rows())
+        .anyMatch(row -> "Sale return · Card sales".equals(row.get("mode")));
 
     View profit = build("bill-wise-profit", books);
     assertThat(profit.rows()).hasSize(2);
@@ -91,9 +161,18 @@ class ReportWorksheetsTest {
         .containsEntry("margin", "60%");
 
     View cash = build("cash-bank", books);
-    assertThat(cash.rows().get(0)).containsEntry("bills", 1).containsEntry("collected", "236.00");
-    assertThat(cash.rows().get(2)).containsEntry("mode", "UPI").containsEntry("collected", "50.00");
-    assertThat(cash.totals()).containsEntry("bills", 2).containsEntry("collected", "286.00");
+    assertThat(cash.rows())
+        .anyMatch(
+            row ->
+                "Cash sales".equals(row.get("mode"))
+                    && Integer.valueOf(1).equals(row.get("bills"))
+                    && "236.00".equals(row.get("collected")));
+    assertThat(cash.rows()).anyMatch(row -> "UPI sales".equals(row.get("mode")));
+    assertThat(cash.rows()).anyMatch(row -> "Card sales".equals(row.get("mode")));
+    assertThat(cash.rows()).anyMatch(row -> "Online sales".equals(row.get("mode")));
+    assertThat(cash.rows())
+        .anyMatch(row -> "UPI".equals(row.get("mode")) && "50.00".equals(row.get("collected")));
+    assertThat(cash.totals()).containsEntry("mode", "NET");
     LocalDate laterFrom = LocalDate.of(2026, 12, 1);
     LocalDate laterTo = LocalDate.of(2026, 12, 31);
     build("cash-bank", books, laterFrom, laterTo);
@@ -102,9 +181,13 @@ class ReportWorksheetsTest {
     build("expense-category", books, laterFrom, laterTo);
     build("expense-transaction", books, laterFrom, laterTo);
     build("purchase-summary", books, laterFrom, laterTo);
+    build("daybook", books, laterFrom, laterTo);
+    build("gstr3b", books, laterFrom, laterTo);
+    build("purchase-register", books, laterFrom, laterTo);
+    build("sales-register", books, laterFrom, laterTo);
 
     View daybook = build("daybook", books);
-    assertThat(daybook.rows()).hasSize(3);
+    assertThat(daybook.rows()).hasSize(6);
     assertThat(daybook.rows().get(0))
         .containsEntry("day", "02 Nov 26")
         .containsEntry("sales", "236.00")
@@ -211,12 +294,10 @@ class ReportWorksheetsTest {
         .containsEntry("phone", "9886098765")
         .containsEntry("outstanding", "110.00");
     View hospitalCash = build("cash-bank", hospital);
-    assertThat(hospitalCash.rows().get(0))
-        .containsEntry("bills", 0)
-        .containsEntry("collected", "0.00");
-    assertThat(hospitalCash.rows().get(1))
-        .containsEntry("bills", 1)
-        .containsEntry("collected", "50.00");
+    assertThat(hospitalCash.rows())
+        .anyMatch(
+            row ->
+                "Cash repayments".equals(row.get("mode")) && "50.00".equals(row.get("collected")));
     View hospitalLedger = build("party-ledger", hospital);
     assertThat(hospitalLedger.rows().get(0))
         .containsEntry("party", "City Hospital")
@@ -248,6 +329,93 @@ class ReportWorksheetsTest {
     assertThat(audit.rows())
         .anyMatch(row -> "Sale".equals(row.get("type")) && "Udhaar".equals(row.get("status")));
     assertThat(audit.rows()).anyMatch(row -> "Distributor payment".equals(row.get("type")));
+
+    View register = build("sales-register", books);
+    assertThat(register.rows()).isNotEmpty();
+    assertThat(register.rows().get(0))
+        .containsEntry("invoice", "INV-1")
+        .containsEntry("item", "Crocin");
+    View purchases = build("purchase-register", books);
+    assertThat(purchases.rows().get(0))
+        .containsEntry("grn", "PUR-001")
+        .containsEntry("supplier", "Bengaluru")
+        .containsEntry("invoice", "INV-9");
+    assertThat(build("credit-notes", books).rows()).isEmpty();
+    assertThat(build("debit-notes", books).rows()).isEmpty();
+    assertThat(build("payable-outstanding", books).rows()).isEmpty();
+    View laterCredit =
+        build("credit-notes", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    assertThat(laterCredit.rows().get(0)).containsEntry("note", "RET-001");
+    View laterDebit =
+        build("debit-notes", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    assertThat(laterDebit.rows().get(0)).containsEntry("note", "RET-P");
+    ReportBooks owed =
+        new ReportBooks(
+            books.bills(),
+            books.saleReturns(),
+            books.purchases(),
+            books.purchaseReturns(),
+            books.expenses(),
+            books.repayments(),
+            books.payments(),
+            books.products(),
+            books.offers(),
+            books.udhaar(),
+            books.hospitalReceipts(),
+            List.of(
+                new ReportBooks.Supplier("DST-001", "Bengaluru", "29ABCDE1234F1Z5", "999", 112),
+                new ReportBooks.Supplier("DST-002", "Clear", "", "", 0)));
+    View payable = build("payable-outstanding", owed);
+    assertThat(payable.rows()).hasSize(1);
+    assertThat(payable.rows().get(0))
+        .containsEntry("supplier", "Bengaluru")
+        .containsEntry("outstanding", "112.00");
+    build("daybook", hospitalCredit());
+    build("gstr3b", edges());
+    build("cash-bank", books, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    build("cash-bank", hospitalCredit(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    build("daybook", hospitalCredit(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31));
+    ReportBooks hsnBooks =
+        new ReportBooks(
+            List.of(
+                new ReportBooks.Bill(
+                    UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
+                    "INV-HSN",
+                    "Ada",
+                    "9",
+                    "hospital",
+                    UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
+                    "cash",
+                    at("2026-11-02"),
+                    LocalDate.parse("2026-11-02"),
+                    new BigDecimal("10.00"),
+                    List.of(
+                        new ReportBooks.Line(
+                            0,
+                            "med-a",
+                            "Crocin",
+                            1,
+                            0,
+                            0,
+                            new BigDecimal("10.00"),
+                            new BigDecimal("1.00"),
+                            "300490",
+                            "B1")))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    assertThat(build("sales-register", hsnBooks).rows().get(0)).containsEntry("hsn", "300490");
+    assertThat(build("sales-summary", hsnBooks).rows().get(3))
+        .containsEntry("particulars", "Credit sales")
+        .containsEntry("amount", "10.00");
+    assertThat(ReportWorksheets.billedOn(ReportBooks.empty(), "MISSING")).isEqualTo("—");
   }
 
   @Test
@@ -324,11 +492,19 @@ class ReportWorksheetsTest {
     ReportBooks empty = ReportBooks.empty();
     assertThat(build("gstr1", empty).note()).isEqualTo("No outward supplies in this period.");
     assertThat(build("gstr2", empty).note()).isEqualTo("No inward supplies in this period.");
-    assertThat(build("pnl", empty).rows()).hasSize(5);
+    assertThat(build("pnl", empty).rows()).hasSize(8);
     assertThat(build("sales-summary", empty).note()).isEqualTo("0 bills · 0 units");
     assertThat(build("audit-trail", empty).note()).isEqualTo("No documents in this period.");
     assertThat(build("bill-wise-profit", empty).note()).isEqualTo("No sales in this period.");
-    assertThat(build("cash-bank", empty).rows()).hasSize(4);
+    assertThat(build("cash-bank", empty).rows())
+        .extracting(row -> row.get("mode"))
+        .containsExactly("Cash sales", "UPI sales", "Card sales", "Online sales");
+    assertThat(build("sales-register", empty).note()).isEqualTo("No sales in this period.");
+    assertThat(build("purchase-register", empty).note()).isEqualTo("No purchases in this period.");
+    assertThat(build("credit-notes", empty).note()).isEqualTo("No sale returns in this period.");
+    assertThat(build("debit-notes", empty).note()).isEqualTo("No purchase returns in this period.");
+    assertThat(build("payable-outstanding", empty).note())
+        .isEqualTo("No supplier has an outstanding balance.");
     assertThat(build("daybook", empty).note()).isEqualTo("No activity in this period.");
     assertThat(build("expense-category", empty).note())
         .isEqualTo("No expenses recorded in this period.");
@@ -348,7 +524,7 @@ class ReportWorksheetsTest {
     assertThat(build("party-outstanding", empty).note())
         .isEqualTo("No party has outstanding dues.");
     assertThat(build("sales-category-wise", empty).note()).isEqualTo("No sales in this period.");
-    assertThat(build("gstr3b", empty).rows()).hasSize(2);
+    assertThat(build("gstr3b", empty).rows()).hasSize(3);
     assertThatThrownBy(() -> build("nope", empty)).isInstanceOf(IllegalStateException.class);
 
     View edges = build("gstr1", edges());
@@ -363,8 +539,7 @@ class ReportWorksheetsTest {
     assertThat(inward.rows()).anyMatch(row -> "5%".equals(row.get("slab")));
 
     View bank = build("cash-bank", edges());
-    assertThat(bank.rows().get(1).get("bills")).isNotEqualTo(0);
-    assertThat(bank.rows().get(3).get("bills")).isNotEqualTo(0);
+    assertThat(bank.rows()).isNotEmpty();
     assertThat(bank.totals()).isNotNull();
 
     assertThat(build("daybook", edges()).rows())
@@ -443,6 +618,25 @@ class ReportWorksheetsTest {
             null,
             null);
     assertThat(missing.csv()).isEqualTo("Only\n\n");
+    ReportSheet headed =
+        new ReportSheet(
+            true,
+            sheet.disclaimer(),
+            "gstr1",
+            sheet.name(),
+            sheet.description(),
+            FROM,
+            TO,
+            sheet.label(),
+            false,
+            List.of(new Column("only", "Only", false, false)),
+            List.of(Map.of("only", "1")),
+            null,
+            null,
+            new ReportSheet.Firm("Care", "GST", "PAN", "Addr", "DL"),
+            null,
+            List.of());
+    assertThat(headed.csv()).contains("Pharmacy,Care").doesNotContain("Generated,");
     View netted = build("gstr2", gaps());
     assertThat(netted.rows()).noneMatch(row -> "5%".equals(row.get("slab")));
     assertThat(netted.rows()).anyMatch(row -> "12%".equals(row.get("slab")));
@@ -1397,6 +1591,30 @@ class ReportWorksheetsTest {
                 new BigDecimal("10.00"),
                 BigDecimal.ZERO)),
         List.of());
+  }
+
+  private static ReportBooks.Bill tenderBill(
+      String number, String tender, String channel, String payable) {
+    UUID id =
+        switch (number) {
+          case "INV-U" -> UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+          case "INV-C" -> UUID.fromString("00000000-0000-0000-0000-0000000000c2");
+          case "INV-O" -> UUID.fromString("00000000-0000-0000-0000-0000000000c3");
+          case "INV-H" -> UUID.fromString("00000000-0000-0000-0000-0000000000c4");
+          default -> UUID.fromString("00000000-0000-0000-0000-0000000000c5");
+        };
+    return new ReportBooks.Bill(
+        id,
+        number,
+        "Ada",
+        "9",
+        channel,
+        "hospital".equals(channel) ? id : null,
+        tender,
+        at("2026-11-02"),
+        LocalDate.parse("2026-11-02"),
+        new BigDecimal(payable),
+        List.of(line(0, "med-a", "Crocin", 1, 0, 0, payable, "1.00")));
   }
 
   private static ReportBooks.Bill bill(

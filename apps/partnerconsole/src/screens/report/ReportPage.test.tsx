@@ -34,6 +34,15 @@ const gstr: ReportBody = {
   from: "2026-11-01",
   to: "2026-11-30",
   label: "01 Nov 2026 – 30 Nov 2026",
+  disclaimer: "These figures are a management worksheet, not a filed return.",
+  firm: {
+    name: "Care Pharmacy",
+    gstin: "29ABCDE1234F1Z5",
+    pan: "ABCDE1234F",
+    address: "Bengaluru",
+    drugLicenceNo: "KA-123",
+  },
+  kpis: [{ label: "Taxable", value: "200.00", money: true }],
   columns: [
     { key: "k", label: "GST slab", money: false, num: false },
     { key: "qty", label: "Qty", money: false, num: true },
@@ -97,6 +106,11 @@ describe("ReportPage", () => {
     renderAt("/reports/gstr1", ["reports:read", "reports:export"], gstr);
     expect(await screen.findByText("18%")).toBeTruthy();
     expect(screen.getAllByText("₹236.00").length).toBeGreaterThan(0);
+    expect(screen.getByText(/GSTIN 29ABCDE1234F1Z5/)).toBeTruthy();
+    expect(
+      screen.getByText("These figures are a management worksheet, not a filed return."),
+    ).toBeTruthy();
+    expect(screen.getByText("Taxable")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excel" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Date range" }).textContent).toContain("This month");
 
@@ -143,6 +157,23 @@ describe("ReportPage", () => {
   it("says an unknown report is not available", () => {
     renderAt("/reports/balance-sheet", ["reports:read"], gstr);
     expect(screen.getByText("This report is not available.")).toBeTruthy();
+  });
+
+  it("shows a sparse firm header and a count KPI", async () => {
+    renderAt("/reports/gstr1", ["reports:read"], {
+      ...gstr,
+      firm: {
+        name: "Care Pharmacy",
+        gstin: null,
+        pan: null,
+        address: null,
+        drugLicenceNo: null,
+      },
+      kpis: [{ label: "Documents", value: "4", money: false }],
+    });
+    expect(await screen.findByText("Care Pharmacy")).toBeTruthy();
+    expect(screen.getByText("Documents")).toBeTruthy();
+    expect(screen.getByText("4")).toBeTruthy();
   });
 
   it("filters rows, pages, prints, and downloads", async () => {

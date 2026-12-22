@@ -157,8 +157,23 @@ class ReportServiceTest {
     assertThat(today.label()).isEqualTo("As of today");
     assertThat(today.from()).hasToString("2026-01-01");
     String csv = service.export("gstr1", "2026-11-13", "2026-11-13");
-    assertThat(csv).startsWith("HSN,GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
-    assertThat(csv).doesNotContain("worksheet");
+    assertThat(csv)
+        .contains("GSTIN,")
+        .contains("HSN,GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
+    assertThat(csv).contains("These figures are a management worksheet, not a filed return.");
+    assertThat(sheet.firm()).isNotNull();
+    Pharmacy named = mock(Pharmacy.class);
+    when(named.getName()).thenReturn("Care");
+    when(named.getGstin()).thenReturn("29ABCDE1234F1Z5");
+    when(named.getPan()).thenReturn("ABCDE1234F");
+    when(named.getAddress()).thenReturn("MG Road");
+    when(named.getCity()).thenReturn(" ");
+    when(named.getState()).thenReturn("KA");
+    when(named.getPincode()).thenReturn(null);
+    when(named.getDrugLicenceNo()).thenReturn("DL-1");
+    when(pharmacies.findById(any())).thenReturn(Optional.of(named));
+    assertThat(service.read("gstr1", null, null).firm().address()).isEqualTo("MG Road, KA");
+    assertThat(sheet.kpis()).isNotNull();
   }
 
   @Test

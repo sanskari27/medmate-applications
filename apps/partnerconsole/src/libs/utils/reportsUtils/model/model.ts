@@ -20,6 +20,7 @@ export const SNAPSHOT_REPORTS = new Set([
   "stock-summary",
   "receivable-ageing",
   "party-outstanding",
+  "payable-outstanding",
 ]);
 
 export type ReportPreset =
@@ -45,6 +46,20 @@ export type ReportColumn = {
   num: boolean;
 };
 
+export type ReportFirm = {
+  name: string | null;
+  gstin: string | null;
+  pan: string | null;
+  address: string | null;
+  drugLicenceNo: string | null;
+};
+
+export type ReportKpi = {
+  label: string;
+  value: string;
+  money: boolean;
+};
+
 export type ReportBody = {
   id: string;
   name: string;
@@ -56,6 +71,10 @@ export type ReportBody = {
   rows: ReportCell[][];
   totals: ReportCell[] | null;
   note: string | null;
+  disclaimer?: string | null;
+  firm?: ReportFirm | null;
+  generatedAt?: string | null;
+  kpis?: ReportKpi[] | null;
 };
 
 type ReportRecord = Record<string, unknown>;

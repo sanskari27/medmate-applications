@@ -6,6 +6,7 @@ import in.medmate.pharmacy.domain.billing.Bill;
 import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.expenses.ExpenseRules;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Meta;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Window;
@@ -136,7 +137,8 @@ public class ReportService {
 
   private ReportSheet sheet(String id, String from, String to, String key, String denied) {
     UUID pharmacyId = open(key, denied);
-    if (pharmacies.findById(pharmacyId).isEmpty()) {
+    java.util.Optional<Pharmacy> pharmacy = pharmacies.findById(pharmacyId);
+    if (pharmacy.isEmpty()) {
       throw ApiException.notFound(ReportMoney.PHARMACY_MISSING);
     }
     Meta meta = ReportMoney.meta(id);
@@ -152,6 +154,8 @@ public class ReportService {
         ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales), clock);
     View view =
         ReportWorksheets.build(id, books, window.from(), window.to(), clock.today(), clock.zone());
+    Pharmacy firm = pharmacy.get();
+    String address = join(firm.getAddress(), firm.getCity(), firm.getState(), firm.getPincode());
     return new ReportSheet(
         true,
         ReportMoney.DISCLAIMER,
@@ -165,7 +169,25 @@ public class ReportService {
         view.columns(),
         view.rows(),
         view.totals(),
-        view.note());
+        view.note(),
+        new ReportSheet.Firm(
+            firm.getName(), firm.getGstin(), firm.getPan(), address, firm.getDrugLicenceNo()),
+        clock.instant(),
+        view.kpis());
+  }
+
+  private static String join(String... parts) {
+    StringBuilder out = new StringBuilder();
+    for (String part : parts) {
+      if (part == null || part.isBlank()) {
+        continue;
+      }
+      if (out.length() > 0) {
+        out.append(", ");
+      }
+      out.append(part.trim());
+    }
+    return out.toString();
   }
 
   private Rows rows(UUID pharmacyId, LocalDate from, LocalDate to, boolean fullSales) {

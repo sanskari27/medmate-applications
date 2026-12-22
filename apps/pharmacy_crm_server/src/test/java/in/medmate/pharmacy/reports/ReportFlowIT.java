@@ -114,7 +114,10 @@ class ReportFlowIT {
         .isEqualTo("These figures are a management worksheet, not a filed return.");
     assertThat(sales.path("asOfToday").asBoolean()).isFalse();
     assertThat(amount(sales, "Cash sales")).isEqualTo("90.00");
+    assertThat(amount(sales, "UPI sales")).isEqualTo("0.00");
+    assertThat(amount(sales, "Card sales")).isEqualTo("0.00");
     assertThat(amount(sales, "Credit sales")).isEqualTo("30.00");
+    assertThat(amount(sales, "Online sales")).isEqualTo("0.00");
     assertThat(sales.path("note").asText()).contains("3 bills");
 
     JsonNode dues =

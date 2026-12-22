@@ -70,7 +70,9 @@ public final class ReportLoad {
                 line.getReturnedQty(),
                 line.getGst(),
                 line.getAmount(),
-                line.getRate()));
+                line.getRate(),
+                line.getHsn() == null ? "" : line.getHsn(),
+                line.getBatchNo() == null ? "" : line.getBatchNo()));
       }
       saleBills.add(
           new ReportBooks.Bill(
@@ -113,9 +115,12 @@ public final class ReportLoad {
               List.copyOf(taken)));
     }
     Map<String, String> supplierByCode = new LinkedHashMap<>();
+    Map<String, String> gstinByCode = new LinkedHashMap<>();
     Map<UUID, String> supplierById = new LinkedHashMap<>();
     for (Distributor distributor : rows.distributors()) {
       supplierByCode.put(distributor.getCode(), distributor.getName());
+      String gstin = distributor.draft().gstin();
+      gstinByCode.put(distributor.getCode(), gstin == null ? "" : gstin);
       supplierById.put(distributor.getId(), distributor.getName());
     }
     Map<UUID, List<PurchaseLine>> purchaseLines = new LinkedHashMap<>();
@@ -136,6 +141,7 @@ public final class ReportLoad {
                 line.getGst()));
       }
       String supplier = supplierByCode.get(purchase.getDistributorCode());
+      String gstin = gstinByCode.getOrDefault(purchase.getDistributorCode(), "");
       purchases.add(
           new ReportBooks.Purchase(
               purchase.getCode(),
@@ -144,7 +150,11 @@ public final class ReportLoad {
               purchase.getRecordedAt(),
               clock.date(purchase.getRecordedAt()),
               purchase.getLedgerAmount(),
-              List.copyOf(taken)));
+              List.copyOf(taken),
+              gstin,
+              purchase.getInvoiceDate() == null
+                  ? clock.date(purchase.getRecordedAt())
+                  : purchase.getInvoiceDate()));
     }
     Map<String, String> purchaseCode = new LinkedHashMap<>();
     for (Purchase purchase : rows.purchases()) {
@@ -298,6 +308,25 @@ public final class ReportLoad {
               repayment.getAmount(),
               repayment.getMode()));
     }
+    Map<UUID, List<DistributorRules.Line>> ledger = new LinkedHashMap<>();
+    for (DistributorTransaction transaction : rows.transactions()) {
+      ledger
+          .computeIfAbsent(transaction.getDistributorId(), ignored -> new ArrayList<>())
+          .add(new DistributorRules.Line(transaction.getType(), transaction.getAmountRupees()));
+    }
+    List<ReportBooks.Supplier> suppliers = new ArrayList<>();
+    for (Distributor distributor : rows.distributors()) {
+      String gstin = distributor.draft().gstin();
+      suppliers.add(
+          new ReportBooks.Supplier(
+              distributor.getCode(),
+              distributor.getName(),
+              gstin == null ? "" : gstin,
+              distributor.draft().phone() == null ? "" : distributor.draft().phone(),
+              DistributorRules.outstanding(
+                  distributor.draft().openingBalanceRupees(),
+                  ledger.getOrDefault(distributor.getId(), List.of()))));
+    }
     return new ReportBooks(
         List.copyOf(saleBills),
         List.copyOf(saleReturns),
@@ -309,7 +338,8 @@ public final class ReportLoad {
         List.copyOf(products),
         List.copyOf(offers),
         List.copyOf(udhaar),
-        List.copyOf(hospitalReceipts));
+        List.copyOf(hospitalReceipts),
+        List.copyOf(suppliers));
   }
 
   private static Map<UUID, List<BillLine>> groupLines(List<BillLine> lines) {

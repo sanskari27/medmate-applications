@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { Box, Button, DataTable, Text } from "@medmate/ui";
 import { DateRangePicker } from "@/components/molecules/DateRangePicker/DateRangePicker";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
+import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 import { IconChart, IconDoc, IconPrint } from "@/components/atoms/Icon";
 
 import { PageBar } from "@/components/molecules/PageBar";
@@ -127,10 +128,32 @@ export function ReportPage() {
           </Text>
         ) : null}
       </Box>
-      <Text className="mb-3.5 text-13 text-muted">
+      <Text className="mb-2 text-13 text-muted">
         {meta.desc}
         {body ? ` · ${matched.length} rows` : ""}
       </Text>
+      {body?.firm ? (
+        <Text className="mb-2 text-13 text-ink">
+          {[
+            body.firm.name,
+            body.firm.gstin ? `GSTIN ${body.firm.gstin}` : null,
+            body.firm.pan ? `PAN ${body.firm.pan}` : null,
+            body.firm.drugLicenceNo ? `DL ${body.firm.drugLicenceNo}` : null,
+            body.firm.address,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      ) : null}
+      {body?.disclaimer ? <Text className="mb-3 text-xs text-muted">{body.disclaimer}</Text> : null}
+      {body?.kpis && body.kpis.length > 0 ? (
+        <StatStrip
+          items={body.kpis.map((kpi) => ({
+            label: kpi.label,
+            value: kpi.money ? reportCell(kpi.value, true) : kpi.value,
+          }))}
+        />
+      ) : null}
       {body ? (
         <FilterBar label="Report rows" className="print:hidden">
           <SearchField
@@ -215,7 +238,8 @@ export function ReportPage() {
   async function download() {
     if (!range && !snapshot) return;
     const csv = await dispatch(exportReportRequest({ id: reportId, ...(range ?? {}) })).unwrap();
-    downloadFile(`${reportId}.csv`, csv, "text/csv");
+    const stamp = range ? `${range.from}_${range.to}` : "as-of-today";
+    downloadFile(`${reportId}-${stamp}.csv`, csv, "text/csv");
   }
 }
 
