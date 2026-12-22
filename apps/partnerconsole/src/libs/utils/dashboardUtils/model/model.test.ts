@@ -29,7 +29,7 @@ describe("dashboard model", () => {
     expect(kolkataDate(new Date("2026-01-15T08:30:00Z"))).toContain("January");
     expect(
       gross({
-        taxable: "0",
+        taxable: "50.00",
         cgst: "0",
         sgst: "0",
         tax: "0",
@@ -37,7 +37,7 @@ describe("dashboard model", () => {
         cogs: "20.00",
         qty: 1,
       }),
-    ).toBe(40);
+    ).toBe(30);
     expect(
       margin({
         taxable: "0",
@@ -51,7 +51,7 @@ describe("dashboard model", () => {
     ).toBe(0);
     expect(
       margin({
-        taxable: "0",
+        taxable: "50.00",
         cgst: "0",
         sgst: "0",
         tax: "0",
@@ -59,7 +59,7 @@ describe("dashboard model", () => {
         cogs: "20.00",
         qty: 1,
       }),
-    ).toBeCloseTo(66.666, 2);
+    ).toBe(60);
     expect(percent(12.5)).toBe("12.50%");
     expect(percent("83.61")).toBe("83.61%");
     expect(shiftDay("2026-12-13", -6)).toBe("2026-12-07");
@@ -70,6 +70,7 @@ describe("dashboard model", () => {
     expect(dashboardWindow("7d", "2026-12-13")).toEqual({ from: "2026-12-07", to: "2026-12-13" });
     expect(dashboardWindow("30d", "2026-12-13")).toEqual({ from: "2026-11-14", to: "2026-12-13" });
     expect(dashboardWindow("12m", "2026-12-13")).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    expect(dashboardWindow("12m", "2026-07-15")).toEqual({ from: "2025-08-01", to: "2026-07-31" });
     expect(dashboardWindow("custom", "2026-12-13")).toEqual({
       from: "2026-12-07",
       to: "2026-12-13",

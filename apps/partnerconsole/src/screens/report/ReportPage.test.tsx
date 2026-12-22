@@ -104,7 +104,7 @@ afterEach(() => {
 describe("ReportPage", () => {
   it("renders a GSTR-1 row and the empty note", async () => {
     renderAt("/reports/gstr1", ["reports:read", "reports:export"], gstr);
-    expect(await screen.findByText("18%")).toBeTruthy();
+    expect((await screen.findAllByText("18%")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("₹236.00").length).toBeGreaterThan(0);
     expect(screen.getByText(/GSTIN 29ABCDE1234F1Z5/)).toBeTruthy();
     expect(
@@ -135,7 +135,7 @@ describe("ReportPage", () => {
       note: null,
       totals: ["", "", "", ""],
     });
-    expect(await screen.findByText("No data for this period.")).toBeTruthy();
+    expect((await screen.findAllByText("No data for this period.")).length).toBeGreaterThan(0);
   });
 
   it("marks negative money cells", async () => {
@@ -147,11 +147,11 @@ describe("ReportPage", () => {
       ],
       totals: ["TOTAL", 2, "-20.00"],
     });
-    expect(await screen.findByText("-₹12.00")).toBeTruthy();
-    expect(screen.getByText("-₹12.00").closest("td")?.className).toContain("text-rose");
-    expect(screen.getByText("adjust").closest("tr")?.textContent).toContain("₹0.00");
-    expect(screen.getByText("₹0.00").closest("td")?.className).toContain("text-rose");
-    expect(screen.getByText("-₹20.00").closest("td")?.className).toContain("text-rose");
+    expect((await screen.findAllByText("-₹12.00")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("-₹12.00")[0]?.closest("td")?.className).toContain("text-rose");
+    expect(screen.getAllByText("adjust")[0]?.closest("tr")?.textContent).toContain("₹0.00");
+    expect(screen.getAllByText("₹0.00")[0]?.closest("td")?.className).toContain("text-rose");
+    expect(screen.getAllByText("-₹20.00")[0]?.closest("td")?.className).toContain("text-rose");
   });
 
   it("says an unknown report is not available", () => {
@@ -219,7 +219,7 @@ describe("ReportPage", () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(await screen.findByText("18%")).toBeTruthy();
+    expect((await screen.findAllByText("18%")).length).toBeGreaterThan(0);
     expect(screen.getByText(/Includes adjustments/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Date range" }));
     fireEvent.click(screen.getByRole("button", { name: "Today" }));
@@ -231,10 +231,14 @@ describe("ReportPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Excel" }));
     fireEvent.click(screen.getByRole("button", { name: "PDF" }));
     expect(print).toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Channel"), { target: { value: "hospital" } });
+    fireEvent.change(screen.getByLabelText("Tender"), { target: { value: "cash" } });
+    fireEvent.change(screen.getByLabelText("Item"), { target: { value: "med-a" } });
+    fireEvent.change(screen.getByLabelText("Party"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Search report rows"), { target: { value: "missing" } });
     expect(await screen.findByText("No rows match this search.")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search report rows"), { target: { value: "18%" } });
-    expect(await screen.findByText("18%")).toBeTruthy();
+    expect((await screen.findAllByText("18%")).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("Search report rows"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
   });
@@ -289,7 +293,7 @@ describe("ReportPage", () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(await screen.findByText("Crocin")).toBeTruthy();
+    expect((await screen.findAllByText("Crocin")).length).toBeGreaterThan(0);
     expect(screen.getByText(/Watch these/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Excel" }));
   });

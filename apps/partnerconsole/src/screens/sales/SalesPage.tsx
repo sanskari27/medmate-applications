@@ -165,9 +165,9 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
       month.netThisMonth != null ? (
         <StatStrip
           items={[
-            { label: "Sales this month", value: inr2(month.salesThisMonth) },
-            { label: "Returns this month", value: inr2(month.returnsThisMonth) },
-            { label: "Net this month", value: inr2(month.netThisMonth) },
+            { label: "This calendar month sales", value: inr2(month.salesThisMonth) },
+            { label: "This calendar month returns", value: inr2(month.returnsThisMonth) },
+            { label: "This calendar month net", value: inr2(month.netThisMonth) },
           ]}
         />
       ) : null}

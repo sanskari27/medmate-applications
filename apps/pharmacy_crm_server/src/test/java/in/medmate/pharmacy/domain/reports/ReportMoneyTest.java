@@ -68,6 +68,26 @@ class ReportMoneyTest {
     assertThat(ReportMoney.kept(new BigDecimal("118.00"), 1, 0)).isEqualByComparingTo("118.00");
     assertThat(ReportMoney.kept(new BigDecimal("118.00"), 1, 1)).isEqualByComparingTo("0.00");
     assertThat(ReportMoney.kept(new BigDecimal("118.00"), 0, 0)).isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.kept(new BigDecimal("11.80"), 0, 0, 2, 0)).isEqualByComparingTo("11.80");
+    assertThat(ReportMoney.kept(new BigDecimal("17.70"), 1, 0, 2, 1)).isEqualByComparingTo("11.80");
+    assertThat(ReportMoney.kept(new BigDecimal("11.80"), 0, 0, 2, 1)).isEqualByComparingTo("5.90");
+    assertThat(ReportMoney.kept(new BigDecimal("118.00"), 2, 0, 0, 1))
+        .isEqualByComparingTo("59.00");
+    assertThat(ReportMoney.cogs(new BigDecimal("50.00"), 1, 2, null)).isEqualByComparingTo("50.00");
+    assertThat(ReportMoney.cogs(new BigDecimal("50.00"), 1, 2, 0)).isEqualByComparingTo("50.00");
+    assertThat(ReportMoney.stockValue(1, new BigDecimal("10.00"), 2, false, 10))
+        .isEqualByComparingTo("10.00");
+    assertThat(ReportMoney.stockValue(1, new BigDecimal("10.00"), 2, true, null))
+        .isEqualByComparingTo("10.00");
+    assertThat(ReportMoney.stockValue(1, new BigDecimal("10.00"), 2, true, 0))
+        .isEqualByComparingTo("10.00");
+    assertThat(ReportMoney.stockValue(1, null, 2, true, 10)).isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.mode("return")).isEqualTo("Return");
+    assertThat(ReportMoney.cogs(new BigDecimal("50.00"), 0, 2, 10)).isEqualByComparingTo("10.00");
+    assertThat(ReportMoney.stockValue(0, new BigDecimal("539.00"), 0, false, 10))
+        .isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.stockValue(0, new BigDecimal("50.00"), 62, true, 10))
+        .isEqualByComparingTo("310.00");
     assertThat(ReportMoney.money(null)).isEqualByComparingTo("0.00");
     assertThat(ReportMoney.text(new BigDecimal("1.005"))).isEqualTo("1.01");
   }

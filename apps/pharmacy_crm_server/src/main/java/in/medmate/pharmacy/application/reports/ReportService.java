@@ -7,6 +7,7 @@ import in.medmate.pharmacy.domain.billing.SaleReturn;
 import in.medmate.pharmacy.domain.expenses.ExpenseRules;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.reports.PharmacyCashOpening;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Meta;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Window;
@@ -23,7 +24,9 @@ import in.medmate.pharmacy.persistence.hospital.HospitalRepaymentRepository;
 import in.medmate.pharmacy.persistence.hospital.HospitalRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
+import in.medmate.pharmacy.persistence.reports.PharmacyCashOpeningRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryMovementRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.persistence.stock.PurchaseLineRepository;
 import in.medmate.pharmacy.persistence.stock.PurchaseRepository;
@@ -35,7 +38,11 @@ import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
@@ -63,6 +70,8 @@ public class ReportService {
   private final PatientUdhaarRepository udhaar;
   private final HospitalRepository hospitals;
   private final HospitalRepaymentRepository hospitalRepayments;
+  private final InventoryMovementRepository movements;
+  private final PharmacyCashOpeningRepository cashOpenings;
   private final AppClock clock;
 
   public ReportService(
@@ -85,6 +94,8 @@ public class ReportService {
       PatientUdhaarRepository udhaar,
       HospitalRepository hospitals,
       HospitalRepaymentRepository hospitalRepayments,
+      InventoryMovementRepository movements,
+      PharmacyCashOpeningRepository cashOpenings,
       AppClock clock) {
     this.pharmacies = pharmacies;
     this.bills = bills;
@@ -105,37 +116,103 @@ public class ReportService {
     this.udhaar = udhaar;
     this.hospitals = hospitals;
     this.hospitalRepayments = hospitalRepayments;
+    this.movements = movements;
+    this.cashOpenings = cashOpenings;
     this.clock = clock;
   }
 
   @Transactional(readOnly = true)
   public ReportSheet read(String id, String from, String to) {
-    return sheet(id, from, to, ReportMoney.READ, ReportMoney.CANNOT_READ);
+    return read(id, from, to, null, null, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public ReportSheet read(
+      String id,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String productId,
+      String party) {
+    return sheet(
+        id, from, to, channel, tender, productId, party, ReportMoney.READ, ReportMoney.CANNOT_READ);
   }
 
   @Transactional(readOnly = true)
   public String export(String id, String from, String to) {
-    return sheet(id, from, to, ReportMoney.EXPORT, ReportMoney.CANNOT_EXPORT).csv();
+    return export(id, from, to, null, null, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public String export(
+      String id,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String productId,
+      String party) {
+    return sheet(
+            id,
+            from,
+            to,
+            channel,
+            tender,
+            productId,
+            party,
+            ReportMoney.EXPORT,
+            ReportMoney.CANNOT_EXPORT)
+        .csv();
   }
 
   @Transactional(readOnly = true)
   public ReportHome home() {
-    return load(CurrentPrincipal.require().requirePharmacyId());
+    LocalDate today = clock.today();
+    YearMonth month = YearMonth.from(today);
+    return home(month.minusMonths(11).atDay(1), month.atEndOfMonth());
+  }
+
+  @Transactional(readOnly = true)
+  public ReportHome home(LocalDate from, LocalDate to) {
+    return load(CurrentPrincipal.require().requirePharmacyId(), from, to);
   }
 
   @Transactional(readOnly = true)
   public ReportHome load(UUID pharmacyId) {
+    LocalDate today = clock.today();
+    YearMonth month = YearMonth.from(today);
+    return load(pharmacyId, month.minusMonths(11).atDay(1), month.atEndOfMonth());
+  }
+
+  @Transactional(readOnly = true)
+  public ReportHome load(UUID pharmacyId, LocalDate from, LocalDate to) {
     if (pharmacies.findById(pharmacyId).isEmpty()) {
       throw ApiException.notFound(ReportMoney.PHARMACY_MISSING);
     }
     LocalDate today = clock.today();
-    Rows loaded = rows(pharmacyId, today.minusMonths(12).withDayOfMonth(1), today, false);
+    LocalDate start = from;
+    LocalDate monthStart = YearMonth.from(today).atDay(1);
+    if (monthStart.isBefore(start)) {
+      start = monthStart;
+    }
+    LocalDate end = to.isBefore(today) ? today : to;
+    Rows loaded = rows(pharmacyId, start, end, true);
     return new ReportHome(
         ReportLoad.books(loaded, clock),
         DistributorDues.owed(loaded.distributors(), loaded.transactions()));
   }
 
-  private ReportSheet sheet(String id, String from, String to, String key, String denied) {
+  private ReportSheet sheet(
+      String id,
+      String from,
+      String to,
+      String channel,
+      String tender,
+      String productId,
+      String party,
+      String key,
+      String denied) {
     UUID pharmacyId = open(key, denied);
     java.util.Optional<Pharmacy> pharmacy = pharmacies.findById(pharmacyId);
     if (pharmacy.isEmpty()) {
@@ -151,7 +228,12 @@ public class ReportService {
     Window window = check(() -> ReportMoney.window(from, to, clock.today()));
     boolean fullSales = meta.snapshot() || "party-ledger".equals(id);
     ReportBooks books =
-        ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales), clock);
+        ReportSlice.keep(
+            ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales), clock),
+            channel,
+            tender,
+            productId,
+            party);
     View view =
         ReportWorksheets.build(id, books, window.from(), window.to(), clock.today(), clock.zone());
     Pharmacy firm = pharmacy.get();
@@ -194,44 +276,61 @@ public class ReportService {
     Instant start = from.atStartOfDay(clock.zone()).toInstant();
     Instant end = to.plusDays(1).atStartOfDay(clock.zone()).toInstant();
     List<Bill> saleRows =
-        fullSales
-            ? bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)
-            : bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
-                pharmacyId, start, end);
-    if (!fullSales) {
-      for (Bill recent : bills.findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)) {
-        boolean present = false;
-        for (Bill sale : saleRows) {
-          if (sale.getId().equals(recent.getId())) {
-            present = true;
-            break;
-          }
-        }
-        if (!present) {
-          saleRows = new java.util.ArrayList<>(saleRows);
-          saleRows.add(recent);
-        }
-      }
-    }
-    List<UUID> billIds = saleRows.stream().map(Bill::getId).toList();
+        new ArrayList<>(
+            fullSales
+                ? bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(pharmacyId)
+                : bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
+                    pharmacyId, start, end));
     List<SaleReturn> returned =
         fullSales
             ? saleReturns.findByPharmacyId(pharmacyId)
             : saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
                 pharmacyId, start, end);
+    if (!fullSales) {
+      Set<UUID> have = new LinkedHashSet<>();
+      for (Bill sale : saleRows) {
+        have.add(sale.getId());
+      }
+      Set<UUID> missing = new LinkedHashSet<>();
+      for (SaleReturn row : returned) {
+        if (!have.contains(row.getBillId())) {
+          missing.add(row.getBillId());
+        }
+      }
+      if (!missing.isEmpty()) {
+        saleRows.addAll(bills.findByPharmacyIdAndIdIn(pharmacyId, missing));
+      }
+    }
+    List<UUID> billIds = saleRows.stream().map(Bill::getId).toList();
     List<UUID> returnIds = returned.stream().map(SaleReturn::getId).toList();
     List<in.medmate.pharmacy.domain.stock.Purchase> bought =
-        fullSales
-            ? purchases.findByPharmacyId(pharmacyId)
-            : purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
-                pharmacyId, start, end);
-    List<UUID> purchaseIds =
-        bought.stream().map(in.medmate.pharmacy.domain.stock.Purchase::getId).toList();
+        new ArrayList<>(
+            fullSales
+                ? purchases.findByPharmacyId(pharmacyId)
+                : purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                    pharmacyId, start, end));
     List<in.medmate.pharmacy.domain.stock.PurchaseReturn> purchaseReturned =
         fullSales
             ? purchaseReturns.findByPharmacyId(pharmacyId)
             : purchaseReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
                 pharmacyId, start, end);
+    if (!fullSales) {
+      Set<String> have = new LinkedHashSet<>();
+      for (in.medmate.pharmacy.domain.stock.Purchase purchase : bought) {
+        have.add(purchase.getCode());
+      }
+      Set<String> missing = new LinkedHashSet<>();
+      for (in.medmate.pharmacy.domain.stock.PurchaseReturn row : purchaseReturned) {
+        if (!have.contains(row.getPurchaseCode())) {
+          missing.add(row.getPurchaseCode());
+        }
+      }
+      if (!missing.isEmpty()) {
+        bought.addAll(purchases.findByPharmacyIdAndCodeIn(pharmacyId, missing));
+      }
+    }
+    List<UUID> purchaseIds =
+        bought.stream().map(in.medmate.pharmacy.domain.stock.Purchase::getId).toList();
     List<UUID> purchaseReturnIds =
         purchaseReturned.stream()
             .map(in.medmate.pharmacy.domain.stock.PurchaseReturn::getId)
@@ -261,7 +360,16 @@ public class ReportService {
         offers.findByPharmacyIdOrderByCreatedAtDescCodeDesc(pharmacyId),
         udhaar.findByPharmacyId(pharmacyId),
         hospitals.findByPharmacyIdOrderByNameAsc(pharmacyId),
-        hospitalRepayments.findByPharmacyId(pharmacyId));
+        hospitalRepayments.findByPharmacyId(pharmacyId),
+        fullSales
+            ? movements.findByPharmacyId(pharmacyId)
+            : movements.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                pharmacyId, start, end),
+        cashOpenings
+            .findById(pharmacyId)
+            .map(PharmacyCashOpening::getAmount)
+            .orElse(ReportMoney.ZERO),
+        cashOpenings.existsById(pharmacyId));
   }
 
   private UUID open(String key, String denied) {

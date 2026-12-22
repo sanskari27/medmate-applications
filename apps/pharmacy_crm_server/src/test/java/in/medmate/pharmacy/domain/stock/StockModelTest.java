@@ -137,6 +137,7 @@ class StockModelTest {
             purchase.getCode(),
             actorId,
             now);
+    assertThat(movement.getActorAccountId()).isEqualTo(actorId);
     Rack rack = Rack.create(pharmacyId, "A1");
 
     assertThat(purchase.getPharmacyId()).isEqualTo(pharmacyId);

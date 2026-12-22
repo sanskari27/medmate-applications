@@ -975,7 +975,7 @@ class BillingServiceTest {
     assertThat(list.bills()).hasSize(6);
     assertThat(list.bills().get(0).number()).isEqualTo("RET-010");
     assertThat(list.bills().get(0).type()).isEqualTo("return");
-    assertThat(list.bills().get(0).tender()).isNull();
+    assertThat(list.bills().get(0).tender()).isEqualTo("return");
     assertThat(list.bills().get(0).items()).isZero();
     assertThat(list.bills().get(0).payable()).isEqualTo("1.00");
     assertThat(list.bills().get(0).channel()).isEqualTo("counter");

@@ -64,7 +64,7 @@ const list = {
       number: "RET-001",
       patientName: "Ada",
       patientPhone: "9886012345",
-      tender: null,
+      tender: "return",
       tenderReference: "UTR-9",
       channel: "counter",
       soldAt: "2026-11-12T07:00:00Z",
@@ -293,14 +293,14 @@ describe("SalesPage", () => {
       ),
     ).toBe(true);
     expect(screen.getByRole("button", { name: "RET-001" })).toBeTruthy();
-    expect(screen.getByText("Return")).toBeTruthy();
+    expect(screen.getAllByText("Return").length).toBeGreaterThan(1);
     expect(screen.getByText("Walk-in")).toBeTruthy();
     expect(screen.getByText("Guest")).toBeTruthy();
     expect(screen.queryByText("+91 90000 00001")).toBeNull();
     expect(screen.queryByText("+91 99999 99999")).toBeNull();
-    expect(screen.getByText(/Sales this month/)).toBeTruthy();
-    expect(screen.getByText(/Returns this month/)).toBeTruthy();
-    expect(screen.getByText(/Net this month/)).toBeTruthy();
+    expect(screen.getByText(/This calendar month sales/)).toBeTruthy();
+    expect(screen.getByText(/This calendar month returns/)).toBeTruthy();
+    expect(screen.getByText(/This calendar month net/)).toBeTruthy();
     expect(screen.getAllByText("Udhaar").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Counter").some((node) => node.tagName !== "OPTION")).toBe(true);
     expect(screen.getAllByText("Online").some((node) => node.tagName !== "OPTION")).toBe(true);
@@ -375,7 +375,7 @@ describe("SalesPage", () => {
       target: { value: "nobody" },
     });
     expect(await screen.findByText("No sales match your search.")).toBeTruthy();
-    expect(screen.getByText(/Sales this month/)).toBeTruthy();
+    expect(screen.getByText(/This calendar month sales/)).toBeTruthy();
     expect(screen.getByText("₹48.00")).toBeTruthy();
   });
 
@@ -401,6 +401,13 @@ describe("SalesPage", () => {
     });
     expect(screen.getByRole("button", { name: "INV-0001" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "INV-0002" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "RET-001" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "return" } });
+    await waitFor(() => {
+      expect(requested.some((url) => url.includes("tender=return"))).toBe(true);
+    });
+    expect(await screen.findByRole("button", { name: "RET-001" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "INV-0001" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Payment Type"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "paid" } });
     expect(screen.getByLabelText("Payment status")).toHaveProperty("value", "paid");
@@ -480,7 +487,7 @@ describe("SalesPage", () => {
     );
     expect(screen.getAllByText("Hospital").length).toBeGreaterThan(0);
     expect(screen.queryByLabelText("Sale channel")).toBeNull();
-    expect(screen.queryByText(/Sales this month/)).toBeNull();
+    expect(screen.queryByText(/This calendar month sales/)).toBeNull();
     expect(screen.getByRole("link", { name: "+91 98860 12345" }).getAttribute("href")).toBe(
       "/hospitals?q=9886012345",
     );

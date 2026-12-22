@@ -36,16 +36,17 @@ class ReportControllerTest {
             List.of(Map.of("particulars", "Cash sales", "amount", "0.00")),
             null,
             "0 bills · 0 units");
-    when(reports.read("sales-summary", null, null)).thenReturn(sheet);
-    when(reports.export("sales-summary", null, null)).thenReturn("Particulars,Amount\n");
+    when(reports.read("sales-summary", null, null, null, null, null, null)).thenReturn(sheet);
+    when(reports.export("sales-summary", null, null, null, null, null, null))
+        .thenReturn("Particulars,Amount\n");
 
-    var read = controller.read("sales-summary", null, null);
+    var read = controller.read("sales-summary", null, null, null, null, null, null);
     assertThat(read.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(read.getBody().success()).isTrue();
     assertThat(read.getBody().data().worksheet()).isTrue();
     assertThat(read.getBody().data().disclaimer()).isEqualTo(ReportMoney.DISCLAIMER);
 
-    var exported = controller.export("sales-summary", null, null);
+    var exported = controller.export("sales-summary", null, null, null, null, null, null);
     assertThat(exported.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(exported.getHeaders().getContentType().toString()).contains("text/csv");
     assertThat(exported.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))

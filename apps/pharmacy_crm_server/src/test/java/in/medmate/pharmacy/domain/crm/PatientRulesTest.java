@@ -253,7 +253,7 @@ class PatientRulesTest {
             List.of(recent, owed, lapsed, clearedBill, over),
             List.of(oldBill, newBill, other, overReturned(), lapsedBill, overBill, openBill),
             NOW);
-    assertThat(buckets).hasSize(3);
+    assertThat(buckets).hasSize(4);
     assertThat(buckets.get(0).key()).isEqualTo("cur");
     assertThat(buckets.get(0).label()).isEqualTo("0\u201330 days");
     assertThat(buckets.get(0).amount()).isEqualByComparingTo("30.00");
@@ -261,9 +261,12 @@ class PatientRulesTest {
     assertThat(buckets.get(1).key()).isEqualTo("d60");
     assertThat(buckets.get(1).amount()).isEqualByComparingTo("0.00");
     assertThat(buckets.get(1).count()).isZero();
-    assertThat(buckets.get(2).key()).isEqualTo("d60p");
+    assertThat(buckets.get(2).key()).isEqualTo("d90");
     assertThat(buckets.get(2).amount()).isEqualByComparingTo("20.00");
     assertThat(buckets.get(2).count()).isEqualTo(1);
+    assertThat(buckets.get(3).key()).isEqualTo("d90p");
+    assertThat(buckets.get(3).amount()).isEqualByComparingTo("0.00");
+    assertThat(buckets.get(3).count()).isZero();
 
     Derived mid =
         derive("9000000011", "Kay", 1, "10.00", "0.00", 0, "10.00", "0.00", "0.00", 0, false);
@@ -287,6 +290,19 @@ class PatientRulesTest {
     assertThat(spread.get(2).amount()).isEqualByComparingTo("10.00");
     assertThat(spread.get(2).count()).isEqualTo(1);
 
+    Derived ancient =
+        derive("9000000014", "Old", 1, "10.00", "0.00", 0, "15.00", "0.00", "0.00", 0, false);
+    var agedFar =
+        PatientRules.aging(
+            List.of(ancient),
+            List.of(
+                new UdhaarBill(
+                    "9000000014", "OLD", NOW.minusMillis(91 * DAY), money("15.00"), money("0.00"))),
+            NOW);
+    assertThat(agedFar.get(3).key()).isEqualTo("d90p");
+    assertThat(agedFar.get(3).amount()).isEqualByComparingTo("15.00");
+    assertThat(agedFar.get(3).count()).isEqualTo(1);
+
     Derived split =
         derive("9000000015", "Asha", 2, "80.00", "0.00", 5, "80.00", "0.00", "10.00", 0, false);
     var aged =
@@ -304,6 +320,8 @@ class PatientRulesTest {
     assertThat(aged.get(1).count()).isEqualTo(1);
     assertThat(aged.get(2).amount()).isEqualByComparingTo("0.00");
     assertThat(aged.get(2).count()).isZero();
+    assertThat(aged.get(3).amount()).isEqualByComparingTo("0.00");
+    assertThat(aged.get(3).count()).isZero();
 
     Instant runAt = NOW;
     SaleHit before = sale("9000000001", "S1", NOW.minusMillis(DAY), "40.00");

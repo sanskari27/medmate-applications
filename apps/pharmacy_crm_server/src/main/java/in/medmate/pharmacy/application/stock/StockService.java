@@ -862,7 +862,15 @@ public class StockService {
   public record PurchaseBody(DocumentView purchase) {}
 
   public record BatchView(
-      String batchNo, String expiry, int qty, String rate, String mrp, int gst, int looseQty) {}
+      String batchNo,
+      String expiry,
+      int qty,
+      String rate,
+      String mrp,
+      int gst,
+      int looseQty,
+      int paidQty,
+      boolean loosePaid) {}
 
   public record ProductView(
       String productId,
@@ -1350,7 +1358,9 @@ public class StockService {
               fact.mrp(),
               fact.gst(),
               costs,
-              fact.looseQty()));
+              fact.looseQty(),
+              fact.paidQty(),
+              fact.loosePaid()));
     }
     return productView(product, views);
   }
@@ -1368,7 +1378,9 @@ public class StockService {
               batch.getMrp(),
               batch.getGst(),
               costs,
-              batch.getLooseQty()));
+              batch.getLooseQty(),
+              batch.getPaidQty(),
+              batch.isLoosePaid()));
     }
     return productView(product, views);
   }
@@ -1409,7 +1421,9 @@ public class StockService {
       BigDecimal mrp,
       int gst,
       boolean costs,
-      int looseQty) {
+      int looseQty,
+      int paidQty,
+      boolean loosePaid) {
     return new BatchView(
         batchNo,
         expiry,
@@ -1417,7 +1431,9 @@ public class StockService {
         costs ? StockRules.money(rate) : null,
         StockRules.money(mrp),
         gst,
-        looseQty);
+        looseQty,
+        paidQty,
+        loosePaid);
   }
 
   private RackPage rackPage(UUID pharmacyId, String page, String size) {
@@ -1548,7 +1564,7 @@ public class StockService {
   }
 
   private static BatchView emptyBatch() {
-    return new BatchView("", "", 0, "", "", 0, 0);
+    return new BatchView("", "", 0, "", "", 0, 0, 0, false);
   }
 
   private static int monthIndex(String expiry) {

@@ -108,6 +108,22 @@ public class InventoryMovement {
     return row;
   }
 
+  public String getProductId() {
+    return productId;
+  }
+
+  public String getBatchNo() {
+    return batchNo;
+  }
+
+  public Instant getRecordedAt() {
+    return recordedAt;
+  }
+
+  public UUID getActorAccountId() {
+    return actorAccountId;
+  }
+
   public String getKind() {
     return kind;
   }

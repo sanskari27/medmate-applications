@@ -59,7 +59,7 @@ describe("ReportsPage", () => {
     fireEvent.click(party);
     expect(party.getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByRole("link", { name: /Profit and loss report/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /GSTR-1/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /GSTR-1 \(sales\)/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /GSTR-2 \(purchase\)/ })).toBeTruthy();
   });
 });

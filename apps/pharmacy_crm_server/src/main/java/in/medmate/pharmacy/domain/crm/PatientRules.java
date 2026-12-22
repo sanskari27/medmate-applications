@@ -355,9 +355,11 @@ public final class PatientRules {
     BigDecimal current = ZERO;
     BigDecimal middle = ZERO;
     BigDecimal older = ZERO;
+    BigDecimal oldest = ZERO;
     int currentCount = 0;
     int middleCount = 0;
     int olderCount = 0;
+    int oldestCount = 0;
     for (Derived row : rows) {
       if (row.outstanding().signum() <= 0) {
         continue;
@@ -388,16 +390,20 @@ public final class PatientRules {
         } else if ("d60".equals(key)) {
           middle = middle.add(left);
           middleCount++;
-        } else {
+        } else if ("d90".equals(key)) {
           older = older.add(left);
           olderCount++;
+        } else {
+          oldest = oldest.add(left);
+          oldestCount++;
         }
       }
     }
     return List.of(
         new Bucket("cur", "0\u201330 days", current, currentCount),
         new Bucket("d60", "31\u201360 days", middle, middleCount),
-        new Bucket("d60p", "60+ days", older, olderCount));
+        new Bucket("d90", "61\u201390 days", older, olderCount),
+        new Bucket("d90p", "90+ days", oldest, oldestCount));
   }
 
   public static List<Derived> filter(List<Derived> rows, String q, String segment) {
@@ -813,7 +819,10 @@ public final class PatientRules {
     if (days <= 60) {
       return "d60";
     }
-    return "d60p";
+    if (days <= 90) {
+      return "d90";
+    }
+    return "d90p";
   }
 
   private static int integer(String raw) {

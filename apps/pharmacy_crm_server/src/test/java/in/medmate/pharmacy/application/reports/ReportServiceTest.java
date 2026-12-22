@@ -22,7 +22,9 @@ import in.medmate.pharmacy.persistence.hospital.HospitalRepaymentRepository;
 import in.medmate.pharmacy.persistence.hospital.HospitalRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.offers.OfferRepository;
+import in.medmate.pharmacy.persistence.reports.PharmacyCashOpeningRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryMovementRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.persistence.stock.PurchaseLineRepository;
 import in.medmate.pharmacy.persistence.stock.PurchaseRepository;
@@ -68,6 +70,9 @@ class ReportServiceTest {
   private final HospitalRepository hospitals = mock(HospitalRepository.class);
   private final HospitalRepaymentRepository hospitalRepayments =
       mock(HospitalRepaymentRepository.class);
+  private final InventoryMovementRepository movements = mock(InventoryMovementRepository.class);
+  private final PharmacyCashOpeningRepository cashOpenings =
+      mock(PharmacyCashOpeningRepository.class);
   private final AppClock clock =
       new AppClock(Clock.fixed(Instant.parse("2026-11-13T08:00:00Z"), ZoneId.of("Asia/Kolkata")));
   private final ReportService service =
@@ -91,6 +96,8 @@ class ReportServiceTest {
           udhaar,
           hospitals,
           hospitalRepayments,
+          movements,
+          cashOpenings,
           clock);
   private final UUID pharmacyId = UUID.randomUUID();
 
@@ -101,6 +108,8 @@ class ReportServiceTest {
     when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
         .thenReturn(List.of());
     when(bills.findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
+    when(bills.findByPharmacyIdAndIdIn(any(), any())).thenReturn(List.of());
+    when(purchases.findByPharmacyIdAndCodeIn(any(), any())).thenReturn(List.of());
     when(billLines.findByPharmacyId(any())).thenReturn(List.of());
     when(billLines.findByPharmacyIdAndBillIdIn(any(), any())).thenReturn(List.of());
     when(saleReturns.findByPharmacyId(any())).thenReturn(List.of());
@@ -134,6 +143,12 @@ class ReportServiceTest {
     when(udhaar.findByPharmacyId(any())).thenReturn(List.of());
     when(hospitals.findByPharmacyIdOrderByNameAsc(any())).thenReturn(List.of());
     when(hospitalRepayments.findByPharmacyId(any())).thenReturn(List.of());
+    when(movements.findByPharmacyId(any())).thenReturn(List.of());
+    when(movements.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of());
+    when(cashOpenings.findById(any())).thenReturn(Optional.empty());
+    when(cashOpenings.existsById(any())).thenReturn(false);
   }
 
   @AfterEach
@@ -217,7 +232,7 @@ class ReportServiceTest {
     when(recent.getSoldAt()).thenReturn(Instant.parse("2020-01-01T00:00:00Z"));
     when(recent.getPayable()).thenReturn(java.math.BigDecimal.ONE);
     when(recent.getPaid()).thenReturn(java.math.BigDecimal.ONE);
-    when(bills.findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of(recent));
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of(recent));
     assertThat(service.home().books().bills()).hasSize(1);
     when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
         .thenReturn(List.of(recent));
@@ -255,6 +270,127 @@ class ReportServiceTest {
     assertThat(service.home().books().bills()).hasSize(1);
     when(pharmacies.findById(any())).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.home()).hasMessage(ReportMoney.PHARMACY_MISSING);
+    when(pharmacies.findById(any())).thenReturn(Optional.of(mock(Pharmacy.class)));
+    when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
+    when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
+        .thenReturn(List.of());
+    when(purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of());
+    when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of());
+    when(purchaseReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of());
+    assertThat(service.load(pharmacyId).books().bills()).isEmpty();
+    assertThat(
+            service
+                .home(java.time.LocalDate.of(2026, 1, 1), java.time.LocalDate.of(2026, 1, 31))
+                .books()
+                .bills())
+        .isEmpty();
+    in.medmate.pharmacy.domain.billing.SaleReturn orphan =
+        mock(in.medmate.pharmacy.domain.billing.SaleReturn.class);
+    UUID orphanBillId = UUID.randomUUID();
+    when(orphan.getId()).thenReturn(UUID.randomUUID());
+    when(orphan.getBillId()).thenReturn(orphanBillId);
+    when(orphan.getCode()).thenReturn("RET-MISS");
+    when(orphan.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(orphan.getAmount()).thenReturn(java.math.BigDecimal.ONE);
+    when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of(orphan));
+    when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
+        .thenReturn(List.of());
+    in.medmate.pharmacy.domain.billing.Bill original =
+        mock(in.medmate.pharmacy.domain.billing.Bill.class);
+    when(original.getId()).thenReturn(orphanBillId);
+    when(original.getNumber()).thenReturn("INV-OLD");
+    when(original.getPatientName()).thenReturn("Ada");
+    when(original.getPatientPhone()).thenReturn("9999999999");
+    when(original.getChannel()).thenReturn("counter");
+    when(original.getTender()).thenReturn("cash");
+    when(original.getSoldAt()).thenReturn(Instant.parse("2026-10-01T00:00:00Z"));
+    when(original.getPayable()).thenReturn(java.math.BigDecimal.ONE);
+    when(original.getPaid()).thenReturn(java.math.BigDecimal.ONE);
+    when(bills.findByPharmacyIdAndIdIn(any(), any())).thenReturn(List.of(original));
+    in.medmate.pharmacy.domain.stock.PurchaseReturn missingGrn =
+        mock(in.medmate.pharmacy.domain.stock.PurchaseReturn.class);
+    when(missingGrn.getId()).thenReturn(UUID.randomUUID());
+    when(missingGrn.getCode()).thenReturn("PRET-MISS");
+    when(missingGrn.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(missingGrn.getPurchaseCode()).thenReturn("PUR-OLD");
+    when(missingGrn.getLedgerAmount()).thenReturn(1);
+    when(purchaseReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of(missingGrn));
+    when(purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of());
+    in.medmate.pharmacy.domain.stock.Purchase oldBuy =
+        mock(in.medmate.pharmacy.domain.stock.Purchase.class);
+    when(oldBuy.getId()).thenReturn(UUID.randomUUID());
+    when(oldBuy.getCode()).thenReturn("PUR-OLD");
+    when(oldBuy.getDistributorCode()).thenReturn("DST-001");
+    when(oldBuy.getInvoiceNo()).thenReturn("INV");
+    when(oldBuy.getRecordedAt()).thenReturn(Instant.parse("2026-10-01T00:00:00Z"));
+    when(oldBuy.getLedgerAmount()).thenReturn(1);
+    when(purchases.findByPharmacyIdAndCodeIn(any(), any())).thenReturn(List.of(oldBuy));
+    in.medmate.pharmacy.domain.reports.PharmacyCashOpening opening =
+        mock(in.medmate.pharmacy.domain.reports.PharmacyCashOpening.class);
+    when(opening.getAmount()).thenReturn(new java.math.BigDecimal("75.00"));
+    when(cashOpenings.findById(any())).thenReturn(Optional.of(opening));
+    when(cashOpenings.existsById(any())).thenReturn(true);
+    owner();
+    assertThat(service.read("cash-book", "2026-11-01", "2026-11-30").note())
+        .contains("Opening cash is the stored");
+    in.medmate.pharmacy.domain.billing.Bill periodBill =
+        mock(in.medmate.pharmacy.domain.billing.Bill.class);
+    UUID periodBillId = UUID.randomUUID();
+    when(periodBill.getId()).thenReturn(periodBillId);
+    when(periodBill.getNumber()).thenReturn("INV-P");
+    when(periodBill.getPatientName()).thenReturn("Ada");
+    when(periodBill.getPatientPhone()).thenReturn("9999999999");
+    when(periodBill.getChannel()).thenReturn("counter");
+    when(periodBill.getTender()).thenReturn("cash");
+    when(periodBill.getSoldAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(periodBill.getPayable()).thenReturn(java.math.BigDecimal.ONE);
+    when(periodBill.getPaid()).thenReturn(java.math.BigDecimal.ONE);
+    when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
+        .thenReturn(List.of(periodBill));
+    in.medmate.pharmacy.domain.billing.SaleReturn periodReturn =
+        mock(in.medmate.pharmacy.domain.billing.SaleReturn.class);
+    when(periodReturn.getId()).thenReturn(UUID.randomUUID());
+    when(periodReturn.getBillId()).thenReturn(periodBillId);
+    when(periodReturn.getCode()).thenReturn("RET-P");
+    when(periodReturn.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(periodReturn.getAmount()).thenReturn(java.math.BigDecimal.ONE);
+    when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of(periodReturn));
+    in.medmate.pharmacy.domain.stock.Purchase periodBuy =
+        mock(in.medmate.pharmacy.domain.stock.Purchase.class);
+    when(periodBuy.getId()).thenReturn(UUID.randomUUID());
+    when(periodBuy.getCode()).thenReturn("PUR-P");
+    when(periodBuy.getDistributorCode()).thenReturn("DST-001");
+    when(periodBuy.getInvoiceNo()).thenReturn("INV");
+    when(periodBuy.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(periodBuy.getLedgerAmount()).thenReturn(1);
+    when(purchases.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of(periodBuy));
+    in.medmate.pharmacy.domain.stock.PurchaseReturn periodPret =
+        mock(in.medmate.pharmacy.domain.stock.PurchaseReturn.class);
+    when(periodPret.getId()).thenReturn(UUID.randomUUID());
+    when(periodPret.getCode()).thenReturn("PRET-P");
+    when(periodPret.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
+    when(periodPret.getPurchaseCode()).thenReturn("PUR-P");
+    when(periodPret.getLedgerAmount()).thenReturn(1);
+    when(purchaseReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+            any(), any(), any()))
+        .thenReturn(List.of(periodPret));
+    assertThat(service.read("gstr1", "2026-11-01", "2026-11-30").id()).isEqualTo("gstr1");
   }
 
   @Test

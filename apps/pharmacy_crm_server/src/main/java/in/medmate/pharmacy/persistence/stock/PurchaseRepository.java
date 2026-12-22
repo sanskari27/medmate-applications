@@ -13,6 +13,8 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID> {
 
   Optional<Purchase> findByPharmacyIdAndCode(UUID pharmacyId, String code);
 
+  List<Purchase> findByPharmacyIdAndCodeIn(UUID pharmacyId, Collection<String> codes);
+
   List<Purchase> findByPharmacyId(UUID pharmacyId);
 
   List<Purchase> findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(

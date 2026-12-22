@@ -83,7 +83,8 @@ public final class BillRules {
           "udhaar", "Udhaar",
           "card", "Card",
           "upi", "UPI",
-          "cod", "Cash on delivery");
+          "cod", "Cash on delivery",
+          "return", "Return");
   private static final List<String> ONLINE_TENDERS = List.of("card", "upi", "cod");
   private static final Set<Integer> GST_SLABS = Set.of(0, 5, 12, 18);
   private static final BigDecimal HUNDRED = new BigDecimal("100");
@@ -455,7 +456,7 @@ public final class BillRules {
     if (tender == null || tender.isBlank()) {
       return null;
     }
-    if (COUNTER_TENDERS.contains(tender)) {
+    if (COUNTER_TENDERS.contains(tender) || "return".equals(tender)) {
       return tender;
     }
     throw new Invalid(TENDER);

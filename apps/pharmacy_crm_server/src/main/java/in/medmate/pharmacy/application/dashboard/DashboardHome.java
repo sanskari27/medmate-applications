@@ -130,8 +130,8 @@ public final class DashboardHome {
             ReportMoney.text(ReportWorksheets.hospitalOutstanding(books, today)),
             distributorRupees),
         stock(books, month),
-        recent(books),
-        sellers(sales));
+        recent(books, window.from(), window.to()),
+        sellers(between(sales, window.from(), window.to())));
   }
 
   private static Today today(
@@ -197,12 +197,12 @@ public final class DashboardHome {
   }
 
   private static Profit profit(Sales sales, String expenses) {
-    BigDecimal inclusive = new BigDecimal(sales.inclusive());
-    BigDecimal gross = ReportMoney.money(inclusive.subtract(new BigDecimal(sales.cogs())));
+    BigDecimal taxable = new BigDecimal(sales.taxable());
+    BigDecimal gross = ReportMoney.money(taxable.subtract(new BigDecimal(sales.cogs())));
     BigDecimal net = ReportMoney.money(gross.subtract(new BigDecimal(expenses)));
     BigDecimal margin = ReportMoney.ZERO;
-    if (inclusive.signum() > 0) {
-      margin = gross.multiply(new BigDecimal("100")).divide(inclusive, 2, RoundingMode.HALF_UP);
+    if (taxable.signum() > 0) {
+      margin = gross.multiply(new BigDecimal("100")).divide(taxable, 2, RoundingMode.HALF_UP);
     }
     return new Profit(money(gross), money(net), money(margin));
   }
@@ -315,11 +315,11 @@ public final class DashboardHome {
     for (Product product : books.products()) {
       long units = 0;
       for (Batch batch : product.batches()) {
-        units += batch.qty();
-        if (StockRules.expiring(batch.qty(), batch.expiry(), month)) {
+        units += batch.units();
+        if (StockRules.expiring(batch.units(), batch.expiry(), month)) {
           expiring++;
         }
-        if (StockRules.expired(batch.qty(), batch.expiry(), month)) {
+        if (StockRules.expired(batch.units(), batch.expiry(), month)) {
           expired++;
         }
       }
@@ -384,8 +384,13 @@ public final class DashboardHome {
         money(purchaseTotal(betweenPurchases(purchases, from, to))));
   }
 
-  private static List<RecentBill> recent(ReportBooks books) {
-    List<Bill> bills = new ArrayList<>(books.bills());
+  private static List<RecentBill> recent(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Bill> bills = new ArrayList<>();
+    for (Bill bill : books.bills()) {
+      if (inside(bill.soldOn(), from, to)) {
+        bills.add(bill);
+      }
+    }
     bills.sort(
         Comparator.comparing(Bill::soldAt)
             .reversed()

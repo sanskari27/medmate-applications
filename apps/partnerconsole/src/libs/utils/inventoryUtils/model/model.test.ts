@@ -8,6 +8,7 @@ import {
   reorderProblem,
   quantityLabel,
   tableComposition,
+  cost,
   type InventoryProduct,
 } from "./model";
 
@@ -98,5 +99,71 @@ describe("inventory stock rules", () => {
     expect(quantityLabel({ qtyAmount: "10", qtyUnit: null, pack: "Strip" })).toBe("10");
     expect(quantityLabel({ qtyAmount: null, qtyUnit: null, pack: "Strip" })).toBe("Strip");
     expect(quantityLabel({ qtyAmount: null, qtyUnit: null, pack: null })).toBe("—");
+  });
+
+  it("values paid packs and paid loose units and ignores free stock", () => {
+    expect(
+      cost({
+        ...product([
+          {
+            batchNo: "B",
+            expiry: "2027-03",
+            qty: 5,
+            paidQty: 3,
+            rate: "10.00",
+            mrp: "12.00",
+            looseQty: 4,
+            loosePaid: true,
+          },
+        ]),
+        unitsPerPack: 10,
+      }),
+    ).toBe(34);
+    expect(
+      cost(
+        product([
+          {
+            batchNo: "B",
+            expiry: "2027-03",
+            qty: 2,
+            rate: "10.00",
+            mrp: "12.00",
+            looseQty: 4,
+            loosePaid: false,
+          },
+        ]),
+      ),
+    ).toBe(20);
+    expect(
+      cost({
+        ...product([
+          {
+            batchNo: "B",
+            expiry: "2027-03",
+            qty: 2,
+            rate: "10.00",
+            mrp: "12.00",
+            looseQty: 4,
+            loosePaid: true,
+          },
+        ]),
+        unitsPerPack: 0,
+      }),
+    ).toBe(20);
+    expect(
+      cost({
+        ...product([
+          {
+            batchNo: "B",
+            expiry: "2027-03",
+            qty: 2,
+            rate: "10.00",
+            mrp: "12.00",
+            loosePaid: true,
+          },
+        ]),
+        unitsPerPack: 10,
+      }),
+    ).toBe(20);
   });
 });

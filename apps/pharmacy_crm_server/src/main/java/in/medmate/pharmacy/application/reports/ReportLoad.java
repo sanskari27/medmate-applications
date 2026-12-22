@@ -14,6 +14,7 @@ import in.medmate.pharmacy.domain.expenses.Expense;
 import in.medmate.pharmacy.domain.hospital.Hospital;
 import in.medmate.pharmacy.domain.hospital.HospitalRepayment;
 import in.medmate.pharmacy.domain.offers.Offer;
+import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.stock.InventoryBatch;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
 import in.medmate.pharmacy.domain.stock.Purchase;
@@ -21,6 +22,8 @@ import in.medmate.pharmacy.domain.stock.PurchaseLine;
 import in.medmate.pharmacy.domain.stock.PurchaseReturn;
 import in.medmate.pharmacy.domain.stock.PurchaseReturnLine;
 import in.medmate.pharmacy.shared.clock.AppClock;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +50,53 @@ public final class ReportLoad {
       List<Offer> offers,
       List<PatientUdhaar> udhaar,
       List<Hospital> hospitals,
-      List<HospitalRepayment> hospitalRepayments) {}
+      List<HospitalRepayment> hospitalRepayments,
+      List<in.medmate.pharmacy.domain.stock.InventoryMovement> movements,
+      java.math.BigDecimal cashOpening,
+      boolean cashOpeningSet) {
+    public Rows(
+        List<Bill> bills,
+        List<BillLine> lines,
+        List<SaleReturn> saleReturns,
+        List<SaleReturnLine> saleReturnLines,
+        List<Purchase> purchases,
+        List<PurchaseLine> purchaseLines,
+        List<PurchaseReturn> purchaseReturns,
+        List<PurchaseReturnLine> purchaseReturnLines,
+        List<Expense> expenses,
+        List<CreditRepayment> repayments,
+        List<Distributor> distributors,
+        List<DistributorTransaction> transactions,
+        List<InventoryProduct> products,
+        List<InventoryBatch> batches,
+        List<Offer> offers,
+        List<PatientUdhaar> udhaar,
+        List<Hospital> hospitals,
+        List<HospitalRepayment> hospitalRepayments) {
+      this(
+          bills,
+          lines,
+          saleReturns,
+          saleReturnLines,
+          purchases,
+          purchaseLines,
+          purchaseReturns,
+          purchaseReturnLines,
+          expenses,
+          repayments,
+          distributors,
+          transactions,
+          products,
+          batches,
+          offers,
+          udhaar,
+          hospitals,
+          hospitalRepayments,
+          List.of(),
+          ReportMoney.ZERO,
+          false);
+    }
+  }
 
   ReportLoad() {}
 
@@ -57,10 +106,18 @@ public final class ReportLoad {
     for (Bill bill : rows.bills()) {
       bills.put(bill.getId(), bill);
     }
+    Map<String, InventoryBatch> batchByKey = new LinkedHashMap<>();
+    for (InventoryBatch batch : rows.batches()) {
+      batchByKey.put(batch.getProductId() + "\n" + batch.getBatchNo(), batch);
+    }
     List<ReportBooks.Bill> saleBills = new ArrayList<>();
+    Map<UUID, List<ReportBooks.Line>> medicineByBill = new LinkedHashMap<>();
     for (Bill bill : rows.bills()) {
       List<ReportBooks.Line> saleLines = new ArrayList<>();
       for (BillLine line : lines.getOrDefault(bill.getId(), List.of())) {
+        InventoryBatch batch =
+            batchByKey.get(
+                line.getProductId() + "\n" + (line.getBatchNo() == null ? "" : line.getBatchNo()));
         saleLines.add(
             new ReportBooks.Line(
                 line.getPosition(),
@@ -72,8 +129,15 @@ public final class ReportLoad {
                 line.getAmount(),
                 line.getRate(),
                 line.getHsn() == null ? "" : line.getHsn(),
-                line.getBatchNo() == null ? "" : line.getBatchNo()));
+                line.getBatchNo() == null ? "" : line.getBatchNo(),
+                line.getLooseQty(),
+                line.getReturnedLooseQty(),
+                batch == null ? null : batch.getUnitsPerPack(),
+                line.getDiscount() == null ? ReportMoney.ZERO : line.getDiscount(),
+                line.getOfferId() == null ? "" : line.getOfferId()));
       }
+      List<ReportBooks.Line> medicine = unbundle(saleLines, bill.getFee());
+      medicineByBill.put(bill.getId(), medicine);
       saleBills.add(
           new ReportBooks.Bill(
               bill.getId(),
@@ -87,7 +151,11 @@ public final class ReportLoad {
               clock.date(bill.getSoldAt()),
               bill.getPayable(),
               bill.getPaid(),
-              List.copyOf(saleLines)));
+              List.copyOf(medicine),
+              bill.getFee() == null ? ReportMoney.ZERO : bill.getFee(),
+              bill.getDiscount() == null ? ReportMoney.ZERO : bill.getDiscount(),
+              bill.getPrescribedBy() == null ? "" : bill.getPrescribedBy(),
+              bill.getActorAccountId()));
     }
     Map<UUID, List<SaleReturnLine>> returnLines = new LinkedHashMap<>();
     for (SaleReturnLine line : rows.saleReturnLines()) {
@@ -97,9 +165,16 @@ public final class ReportLoad {
     for (SaleReturn returned : rows.saleReturns()) {
       Bill bill = bills.get(returned.getBillId());
       List<ReportBooks.ReturnLine> taken = new ArrayList<>();
+      List<ReportBooks.Line> medicine =
+          medicineByBill.getOrDefault(returned.getBillId(), List.of());
+      List<BillLine> original = lines.getOrDefault(returned.getBillId(), List.of());
       for (SaleReturnLine line : returnLines.getOrDefault(returned.getId(), List.of())) {
         taken.add(
-            new ReportBooks.ReturnLine(line.getBillPosition(), line.getQty(), line.getAmount()));
+            new ReportBooks.ReturnLine(
+                line.getBillPosition(),
+                line.getQty(),
+                medicineReturn(line, medicine, original),
+                line.getLooseQty()));
       }
       saleReturns.add(
           new ReportBooks.SaleReturn(
@@ -181,7 +256,10 @@ public final class ReportLoad {
               returned.getRecordedAt(),
               clock.date(returned.getRecordedAt()),
               returned.getLedgerAmount(),
-              List.copyOf(taken)));
+              List.copyOf(taken),
+              returned.getTaxable() == null ? ReportMoney.ZERO : returned.getTaxable(),
+              returned.getGst() == null ? ReportMoney.ZERO : returned.getGst(),
+              returned.getTotal() == null ? ReportMoney.ZERO : returned.getTotal()));
     }
     List<ReportBooks.Expense> expenses = new ArrayList<>();
     for (Expense expense : rows.expenses()) {
@@ -236,7 +314,11 @@ public final class ReportLoad {
                 batch.getQty(),
                 batch.getRate(),
                 batch.getMrp(),
-                batch.getGst()));
+                batch.getGst(),
+                batch.getPaidQty(),
+                batch.getLooseQty(),
+                batch.isLoosePaid(),
+                batch.getUnitsPerPack()));
       }
       products.add(
           new ReportBooks.Product(
@@ -327,6 +409,22 @@ public final class ReportLoad {
                   distributor.draft().openingBalanceRupees(),
                   ledger.getOrDefault(distributor.getId(), List.of()))));
     }
+    List<ReportBooks.Movement> movements = new ArrayList<>();
+    for (in.medmate.pharmacy.domain.stock.InventoryMovement movement : rows.movements()) {
+      movements.add(
+          new ReportBooks.Movement(
+              clock.date(movement.getRecordedAt()),
+              movement.getRecordedAt(),
+              movement.getProductId(),
+              movement.getBatchNo(),
+              movement.getKind(),
+              movement.getQty(),
+              movement.getFreeQty(),
+              movement.getLoosePaidQty(),
+              movement.getLooseFreeQty(),
+              movement.getRate(),
+              movement.getDocumentCode()));
+    }
     return new ReportBooks(
         List.copyOf(saleBills),
         List.copyOf(saleReturns),
@@ -339,7 +437,91 @@ public final class ReportLoad {
         List.copyOf(offers),
         List.copyOf(udhaar),
         List.copyOf(hospitalReceipts),
-        List.copyOf(suppliers));
+        List.copyOf(suppliers),
+        List.copyOf(movements),
+        rows.cashOpening() == null ? ReportMoney.ZERO : rows.cashOpening(),
+        rows.cashOpeningSet());
+  }
+
+  private static List<ReportBooks.Line> unbundle(List<ReportBooks.Line> lines, BigDecimal fee) {
+    BigDecimal take = fee == null ? ReportMoney.ZERO : ReportMoney.money(fee);
+    if (take.signum() <= 0 || lines.isEmpty()) {
+      return lines;
+    }
+    List<BigDecimal> weights = new ArrayList<>();
+    for (ReportBooks.Line line : lines) {
+      weights.add(ReportMoney.money(line.amount()));
+    }
+    List<BigDecimal> shares = shares(weights, take);
+    List<ReportBooks.Line> medicine = new ArrayList<>();
+    for (int index = 0; index < lines.size(); index++) {
+      ReportBooks.Line line = lines.get(index);
+      medicine.add(
+          new ReportBooks.Line(
+              line.position(),
+              line.productId(),
+              line.name(),
+              line.qty(),
+              line.returnedQty(),
+              line.gst(),
+              ReportMoney.money(line.amount().subtract(shares.get(index))),
+              line.rate(),
+              line.hsn(),
+              line.batchNo(),
+              line.looseQty(),
+              line.returnedLooseQty(),
+              line.unitsPerPack(),
+              line.discount(),
+              line.offerId()));
+    }
+    return medicine;
+  }
+
+  private static BigDecimal medicineReturn(
+      SaleReturnLine line, List<ReportBooks.Line> medicine, List<BillLine> original) {
+    BigDecimal amount = ReportMoney.money(line.getAmount());
+    ReportBooks.Line sold = null;
+    for (ReportBooks.Line row : medicine) {
+      if (row.position() == line.getBillPosition()) {
+        sold = row;
+        break;
+      }
+    }
+    BillLine billed = null;
+    for (BillLine row : original) {
+      if (row.getPosition() == line.getBillPosition()) {
+        billed = row;
+        break;
+      }
+    }
+    if (sold == null || billed.getAmount() == null || billed.getAmount().signum() == 0) {
+      return amount;
+    }
+    return ReportMoney.money(
+        amount.multiply(sold.amount()).divide(billed.getAmount(), 2, RoundingMode.HALF_UP));
+  }
+
+  private static List<BigDecimal> shares(List<BigDecimal> weights, BigDecimal total) {
+    BigDecimal sum = ReportMoney.ZERO;
+    for (BigDecimal weight : weights) {
+      sum = ReportMoney.money(sum.add(weight));
+    }
+    List<BigDecimal> amounts = new ArrayList<>();
+    BigDecimal used = ReportMoney.ZERO;
+    for (int index = 0; index < weights.size(); index++) {
+      if (index == weights.size() - 1) {
+        amounts.add(ReportMoney.money(total.subtract(used)));
+      } else if (sum.signum() == 0) {
+        amounts.add(ReportMoney.ZERO);
+      } else {
+        BigDecimal share =
+            ReportMoney.money(
+                total.multiply(weights.get(index)).divide(sum, 2, RoundingMode.HALF_UP));
+        used = ReportMoney.money(used.add(share));
+        amounts.add(share);
+      }
+    }
+    return amounts;
   }
 
   private static Map<UUID, List<BillLine>> groupLines(List<BillLine> lines) {

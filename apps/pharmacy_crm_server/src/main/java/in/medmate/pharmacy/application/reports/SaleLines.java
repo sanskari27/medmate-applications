@@ -26,7 +26,45 @@ public final class SaleLines {
       int gst,
       BigDecimal inclusive,
       BigDecimal frozenRate,
-      BigDecimal collected) {}
+      BigDecimal collected,
+      int looseQty,
+      Integer unitsPerPack,
+      String channel) {
+    public Move(
+        LocalDate day,
+        String number,
+        String phone,
+        String party,
+        String tender,
+        String productId,
+        String name,
+        int qty,
+        int gst,
+        BigDecimal inclusive,
+        BigDecimal frozenRate,
+        BigDecimal collected) {
+      this(
+          day,
+          number,
+          phone,
+          party,
+          tender,
+          productId,
+          name,
+          qty,
+          gst,
+          inclusive,
+          frozenRate,
+          collected,
+          0,
+          null,
+          "");
+    }
+
+    public int units() {
+      return qty + looseQty;
+    }
+  }
 
   public record Totals(
       BigDecimal taxable,
@@ -41,7 +79,7 @@ public final class SaleLines {
 
   public static List<Move> moves(ReportBooks books) {
     List<Move> moves = new ArrayList<>();
-    for (Bill bill : books.bills()) {
+    for (Bill bill : books.postedSales()) {
       for (Line line : bill.lines()) {
         moves.add(move(bill, line));
       }
@@ -63,7 +101,10 @@ public final class SaleLines {
                 0,
                 inclusive,
                 null,
-                collected(bill, inclusive)));
+                collected(bill, inclusive),
+                0,
+                null,
+                bill == null ? "" : bill.channel()));
         continue;
       }
       for (ReturnLine line : returned.lines()) {
@@ -82,7 +123,10 @@ public final class SaleLines {
                 sold == null ? 0 : sold.gst(),
                 inclusive,
                 sold == null ? null : sold.rate(),
-                collected(bill, inclusive)));
+                collected(bill, inclusive),
+                -line.looseQty(),
+                sold == null ? null : sold.unitsPerPack(),
+                bill == null ? "" : bill.channel()));
       }
     }
     return List.copyOf(moves);
@@ -96,8 +140,8 @@ public final class SaleLines {
         split.sgst(),
         split.tax(),
         split.total(),
-        ReportMoney.cogs(move.frozenRate(), move.qty()),
-        move.qty());
+        ReportMoney.cogs(move.frozenRate(), move.qty(), move.looseQty(), move.unitsPerPack()),
+        move.units());
   }
 
   public static Totals sum(List<Move> moves) {
@@ -132,7 +176,10 @@ public final class SaleLines {
         line.gst(),
         line.amount(),
         line.rate(),
-        collected(bill, line.amount()));
+        collected(bill, line.amount()),
+        line.looseQty(),
+        line.unitsPerPack(),
+        bill.channel());
   }
 
   private static BigDecimal collected(Bill bill, BigDecimal inclusive) {

@@ -91,8 +91,7 @@ export function DashboardPage() {
     moneyNumber(view.window.collected.cash) +
     moneyNumber(view.window.collected.upi) +
     moneyNumber(view.window.collected.card) +
-    moneyNumber(view.window.collected.other) +
-    moneyNumber(view.window.collected.udhaar);
+    moneyNumber(view.window.collected.other);
 
   return (
     <Box className="mx-auto flex max-w-[1680px] flex-col gap-5">
@@ -126,7 +125,7 @@ export function DashboardPage() {
             hint={`${countLabel(view.today.sales.qty, "unit")} sold · tax ${inr(view.today.sales.tax)}`}
           />
           <TodayStat
-            label="Net sales"
+            label="Sales (incl. GST, net of returns)"
             value={inr(view.today.netSales ?? view.today.sales.inclusive)}
             hint={`COGS ${inr(view.today.sales.cogs)}`}
           />
