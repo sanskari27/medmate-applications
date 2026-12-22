@@ -551,7 +551,8 @@ class StockFlowIT {
         .andExpect(status().isOk());
     mvc.perform(get("/pharmacy/inventory").header(HttpHeaders.AUTHORIZATION, bearer(owner.token())))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.products[0].looselySellable").value(false));
+        .andExpect(jsonPath("$.data.products[0].looselySellable").value(false))
+        .andExpect(jsonPath("$.data.products[0].sellLoose").value(false));
     mvc.perform(
             put("/pharmacy/inventory/" + productId + "/sell-loose")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))

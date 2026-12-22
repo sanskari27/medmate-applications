@@ -87,6 +87,14 @@ class StockModelTest {
     product.catalog("Strip", new BigDecimal("8"), "count", true, false, false);
     assertThat(product.getUnitsPerPack()).isEqualTo(8);
     assertThat(product.isSellLoose()).isTrue();
+    product.catalog("Strip", new BigDecimal("8"), "count", false, false, false);
+    assertThat(product.isLooselySellable()).isFalse();
+    assertThat(product.isSellLoose()).isFalse();
+    product.catalog("Strip", new BigDecimal("8"), "count", true, false, false);
+    product.sellLoose(true);
+    product.catalog("Strip", new BigDecimal("1"), "count", true, false, false);
+    assertThat(product.getUnitsPerPack()).isNull();
+    assertThat(product.isSellLoose()).isFalse();
     InventoryProduct sealed =
         InventoryProduct.create(
             pharmacyId,

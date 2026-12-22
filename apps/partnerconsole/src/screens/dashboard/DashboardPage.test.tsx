@@ -189,6 +189,10 @@ describe("DashboardPage", () => {
     expect(screen.getByText("₹59.00")).toBeTruthy();
     expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
     expect(screen.getByText("Purchase tax")).toBeTruthy();
+    expect(screen.getByText("Cash ₹50.00")).toBeTruthy();
+    expect(screen.getByText("Sold 2 units")).toBeTruthy();
+    expect(screen.getByText("2 units sold · tax ₹10.00")).toBeTruthy();
+    expect(screen.getByText("4 units purchased · tax ₹10.00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dashboard period" })).toBeTruthy();
     expect(screen.getByText("Crocin")).toBeTruthy();
     expect(screen.getByText("3 units")).toBeTruthy();

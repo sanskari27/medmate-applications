@@ -819,6 +819,7 @@ class StockServiceTest {
     when(catalogProducts.many(any()))
         .thenReturn(new PublicProducts(List.of(drug("DR100", false)), List.of(), List.of()));
     assertThat(service.getInventory("DR100").product().looselySellable()).isFalse();
+    assertThat(service.getInventory("DR100").product().sellLoose()).isFalse();
     assertThatThrownBy(() -> service.sellLoose("DR100", JSON.readTree("{\"sellLoose\":true}")))
         .hasMessage("This product cannot be sold loose");
     when(catalogProducts.many(any()))
@@ -829,6 +830,12 @@ class StockServiceTest {
     assertThat(
             service.sellLoose("DR100", JSON.readTree("{\"sellLoose\":true}")).product().sellLoose())
         .isTrue();
+    when(products.findByProductId("DR100")).thenAnswer(invocation -> List.copyOf(productRows));
+    service.followCatalogLoose("DR100", false);
+    assertThat(productRows.get(0).isSellLoose()).isFalse();
+    assertThat(productRows.get(0).isLooselySellable()).isFalse();
+    service.followCatalogLoose("DR100", true);
+    assertThat(productRows.get(0).isSellLoose()).isFalse();
     assertThatThrownBy(() -> service.returnPurchase("missing", JSON.readTree("{\"lines\":[]}")))
         .hasMessage("Purchase was not found");
     assertThat(

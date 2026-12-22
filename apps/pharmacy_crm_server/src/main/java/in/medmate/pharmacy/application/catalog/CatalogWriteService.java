@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.catalog;
 
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.StaffProducts;
+import in.medmate.pharmacy.application.stock.StockService;
 import in.medmate.pharmacy.domain.catalog.CatalogProduct;
 import in.medmate.pharmacy.domain.catalog.CatalogRules;
 import in.medmate.pharmacy.domain.catalog.Drug;
@@ -28,16 +29,19 @@ public class CatalogWriteService {
   private final FmcgRepository fmcg;
   private final CatalogProductRepository products;
   private final AppClock clock;
+  private final StockService stock;
 
   public CatalogWriteService(
       DrugRepository drugs,
       FmcgRepository fmcg,
       CatalogProductRepository products,
-      AppClock clock) {
+      AppClock clock,
+      StockService stock) {
     this.drugs = drugs;
     this.fmcg = fmcg;
     this.products = products;
     this.clock = clock;
+    this.stock = stock;
   }
 
   @Transactional(transactionManager = "catalogTransactionManager")
@@ -64,7 +68,10 @@ public class CatalogWriteService {
           Drug drug =
               drugs.findById(id).orElseThrow(() -> ApiException.notFound("Product was not found"));
           drug.replace(draft, principal.accountId(), clock.instant());
-          return new StaffProducts(List.of(CatalogViews.staffDrug(drugs.save(drug))), List.of());
+          StaffProducts saved =
+              new StaffProducts(List.of(CatalogViews.staffDrug(drugs.save(drug))), List.of());
+          stock.followCatalogLoose(id, draft.looselySellable());
+          return saved;
         });
   }
 
@@ -92,7 +99,10 @@ public class CatalogWriteService {
           Fmcg row =
               fmcg.findById(id).orElseThrow(() -> ApiException.notFound("Product was not found"));
           row.replace(draft, principal.accountId(), clock.instant());
-          return new StaffProducts(List.of(), List.of(CatalogViews.staffFmcg(fmcg.save(row))));
+          StaffProducts saved =
+              new StaffProducts(List.of(), List.of(CatalogViews.staffFmcg(fmcg.save(row))));
+          stock.followCatalogLoose(id, draft.looselySellable());
+          return saved;
         });
   }
 

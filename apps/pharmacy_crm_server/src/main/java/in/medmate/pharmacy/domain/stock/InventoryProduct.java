@@ -136,6 +136,8 @@ public class InventoryProduct {
     }
     if (firstImport) {
       this.sellLoose = looselySellable && this.unitsPerPack != null;
+    } else if (!looselySellable || this.unitsPerPack == null) {
+      this.sellLoose = false;
     }
   }
 
