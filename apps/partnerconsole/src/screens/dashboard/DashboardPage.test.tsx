@@ -66,6 +66,8 @@ function snapshot(filled: boolean): DashboardSnapshot {
             averageBill: "30.00",
             returns: "1.00",
             netSales: "59.00",
+            counterSales: "41.00",
+            onlineSales: "18.00",
           }
         : {}),
     },
@@ -187,11 +189,19 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Ada")).toBeTruthy();
     expect(screen.getAllByText("Cash").length).toBeGreaterThan(0);
     expect(screen.getByText("₹59.00")).toBeTruthy();
+    expect(screen.getByText("Net Sales")).toBeTruthy();
+    expect(screen.getByText("Counter Sales")).toBeTruthy();
+    expect(screen.getByText("Online Sales")).toBeTruthy();
+    expect(screen.getByText("₹41.00")).toBeTruthy();
+    expect(screen.getByText("₹18.00")).toBeTruthy();
+    expect(screen.getAllByText("Returns").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Udhaar").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Taxable sales")).toBeNull();
+    expect(screen.queryByText("Collected today")).toBeNull();
     expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
     expect(screen.getByText("Purchase tax")).toBeTruthy();
     expect(screen.getByText("Cash ₹50.00")).toBeTruthy();
     expect(screen.getByText("Sold 2 units")).toBeTruthy();
-    expect(screen.getByText("2 units sold · tax ₹10.00")).toBeTruthy();
     expect(screen.getByText("4 units purchased · tax ₹10.00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dashboard period" })).toBeTruthy();
     expect(screen.getByText("Crocin")).toBeTruthy();

@@ -110,6 +110,8 @@ export type DashboardSnapshot = {
   to: string;
   today: DashboardPeriod & {
     netSales?: string;
+    counterSales?: string;
+    onlineSales?: string;
     cash?: string;
     udhaar?: string;
     averageBill?: string;

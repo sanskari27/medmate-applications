@@ -123,6 +123,8 @@ class DashboardHomeTest {
         .extracting(DashboardHome.ExpenseLine::category, DashboardHome.ExpenseLine::amount)
         .containsExactly(tuple("Rent", "15.00"), tuple("Utilities", "5.00"));
     assertThat(snapshot.today().netSales()).isEqualTo("112.00");
+    assertThat(snapshot.today().counterSales()).isEqualTo("112.00");
+    assertThat(snapshot.today().onlineSales()).isEqualTo("0.00");
     assertThat(snapshot.today().cash()).isEqualTo("112.00");
     assertThat(snapshot.today().udhaar()).isEqualTo("0.00");
     assertThat(snapshot.today().averageBill()).isEqualTo("112.00");
@@ -199,6 +201,50 @@ class DashboardHomeTest {
     assertThat(snapshot.today().cash()).isEqualTo("0.00");
     assertThat(snapshot.window().collected().cash()).isEqualTo("40.00");
     assertThat(snapshot.window().collected().udhaar()).isEqualTo("130.00");
+    assertThat(snapshot.today().counterSales()).isEqualTo("130.00");
+    assertThat(snapshot.today().onlineSales()).isEqualTo("0.00");
+  }
+
+  @Test
+  void todaySplitsCounterAndOnlineSales() {
+    ReportBooks books =
+        new ReportBooks(
+            List.of(
+                bill(
+                    "INV-C",
+                    "Ada",
+                    "9886001111",
+                    "cash",
+                    "2026-12-13",
+                    "40.00",
+                    line(1, 0, "40.00", null)),
+                new Bill(
+                    UUID.randomUUID(),
+                    "INV-O",
+                    "Bea",
+                    "9886003333",
+                    "online",
+                    null,
+                    "upi",
+                    instant("2026-12-13"),
+                    TODAY,
+                    new BigDecimal("25.00"),
+                    List.of(line(1, 0, "25.00", null)))),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    DashboardHome.Snapshot snapshot =
+        DashboardHome.build(books, 0, DashboardRules.window("7d", TODAY), TODAY);
+    assertThat(snapshot.today().netSales()).isEqualTo("65.00");
+    assertThat(snapshot.today().counterSales()).isEqualTo("40.00");
+    assertThat(snapshot.today().onlineSales()).isEqualTo("25.00");
   }
 
   @Test
