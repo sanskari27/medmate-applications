@@ -2,7 +2,7 @@ import { inr as formatInr } from "@/libs/utils/moneyUtils";
 
 export const inr = formatInr;
 
-export type DashboardRange = "today" | "7d" | "30d" | "12m" | "custom";
+export type DashboardRange = "today" | "month" | "7d" | "30d" | "12m" | "custom";
 
 export type DashboardQuery = {
   range: DashboardRange;
@@ -12,6 +12,7 @@ export type DashboardQuery = {
 
 export const DASHBOARD_PRESETS: { key: DashboardRange; label: string }[] = [
   { key: "today", label: "Today" },
+  { key: "month", label: "This Month" },
   { key: "7d", label: "Last 7 Days" },
   { key: "30d", label: "Last 30 Days" },
   { key: "12m", label: "Last 12 Months" },
@@ -25,6 +26,12 @@ export function shiftDay(day: string, delta: number) {
 
 export function dashboardWindow(preset: DashboardRange, today: string) {
   if (preset === "today") return { from: today, to: today };
+  if (preset === "month") {
+    const [year, month] = today.split("-").map(Number);
+    const from = new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);
+    const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    return { from, to };
+  }
   if (preset === "30d") return { from: shiftDay(today, -29), to: today };
   if (preset === "12m") {
     const [year, month] = today.split("-").map(Number);

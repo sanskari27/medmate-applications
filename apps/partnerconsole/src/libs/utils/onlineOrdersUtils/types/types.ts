@@ -20,6 +20,12 @@ export type OrderAddress = {
   receiverPhone: string;
 };
 
+export type OrderRider = {
+  accountId: string;
+  phone: string | null;
+  displayName: string | null;
+};
+
 export type OnlineOrder = {
   id: string;
   status: string;
@@ -33,6 +39,7 @@ export type OnlineOrder = {
   taxTotal?: string | null;
   lines: OrderLine[];
   address: OrderAddress | null;
+  rider?: OrderRider | null;
   merchandise: string;
   deliveryFee: string;
   discount: string;

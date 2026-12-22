@@ -14,6 +14,7 @@ import {
   needsRx,
   paymentLabel,
   shortOrderId,
+  showsRider,
   statusLabel,
   statusTone,
   unitCount,
@@ -230,6 +231,15 @@ export function OrderDialog({
                   value={`${unitCount(order)} units · ${order.lines.length} lines`}
                 />
                 <Fact label="GST" value={money(order.taxTotal)} />
+                {showsRider(order.status) ? (
+                  <>
+                    <Fact label="Rider" value={order.rider?.displayName?.trim() || "—"} />
+                    <Fact
+                      label="Rider phone"
+                      value={order.rider?.phone ? displayPhone(order.rider.phone) : "—"}
+                    />
+                  </>
+                ) : null}
               </Box>
               {address ? <Text className="text-13 text-muted">Deliver to: {address}</Text> : null}
               {order.deliveryInstructions ? (

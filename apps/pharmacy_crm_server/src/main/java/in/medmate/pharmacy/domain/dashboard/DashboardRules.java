@@ -45,6 +45,7 @@ public final class DashboardRules {
       ReportMoney.Window dates = ReportMoney.window(start, end, today);
       String label = value.isEmpty() ? "custom" : value;
       if (!label.equals("today")
+          && !label.equals("month")
           && !label.equals("7d")
           && !label.equals("30d")
           && !label.equals("12m")
@@ -54,15 +55,21 @@ public final class DashboardRules {
       return new Window(label, dates.from(), dates.to());
     }
     if (value.isEmpty()) {
-      value = "7d";
+      value = "month";
     }
     return switch (value) {
       case "today" -> new Window("today", today, today);
+      case "month" -> month(today);
       case "7d" -> new Window("7d", today.minusDays(6), today);
       case "30d" -> new Window("30d", today.minusDays(29), today);
       case "12m" -> year(today);
       default -> throw new ReportMoney.Invalid(ReportMoney.RANGE);
     };
+  }
+
+  private static Window month(LocalDate today) {
+    YearMonth current = YearMonth.from(today);
+    return new Window("month", current.atDay(1), current.atEndOfMonth());
   }
 
   private static Window year(LocalDate today) {

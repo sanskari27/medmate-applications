@@ -17,6 +17,7 @@ import {
   paymentLabel,
   relativeWhen,
   shortOrderId,
+  showsRider,
   statusLabel,
   unitCount,
   unpaid,
@@ -314,7 +315,17 @@ export function OnlineOrdersPage() {
               {
                 key: "status",
                 header: "Status",
-                render: (row) => <StatusPill status={row.status} />,
+                render: (row) => (
+                  <>
+                    <StatusPill status={row.status} />
+                    {showsRider(row.status) ? (
+                      <Text className="mt-0.5 max-w-[180px] truncate text-[11.5px] text-muted">
+                        {row.rider?.displayName?.trim() || "Rider"}
+                        {row.rider?.phone ? ` · ${displayPhone(row.rider.phone)}` : ""}
+                      </Text>
+                    ) : null}
+                  </>
+                ),
               },
               {
                 key: "amount",

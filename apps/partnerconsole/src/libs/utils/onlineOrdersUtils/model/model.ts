@@ -62,6 +62,10 @@ export function needsAction(status: string): boolean {
   return status === "CONFIRMATION_PENDING" || status === "PRESCRIPTION_PENDING";
 }
 
+export function showsRider(status: string): boolean {
+  return status === "RIDER_ASSIGNED" || status === "RIDER_ARRIVED_PHARMACY";
+}
+
 export function unpaid(order: OnlineOrder): boolean {
   const pay = order.paymentStatus;
   if (pay === "PAID" || pay === "NOT_REQUIRED" || pay === "REFUNDED") return false;

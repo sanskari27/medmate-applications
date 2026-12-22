@@ -284,7 +284,7 @@ describe("SalesPage", () => {
     renderPage(["sales:read", "sales:return"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
     const day = kolkataDay();
-    const month = expenseRange("last-30", day);
+    const month = expenseRange("this-month", day);
     expect(
       requested.some(
         (url) =>
@@ -383,9 +383,7 @@ describe("SalesPage", () => {
   it("asks the server for the chosen period, payment type, and payment status", async () => {
     renderPage(["sales:read"]);
     expect(await screen.findByRole("button", { name: "INV-0001" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sale period" }).textContent).toContain(
-      "Last 30 Days",
-    );
+    expect(screen.getByRole("button", { name: "Sale period" }).textContent).toContain("This Month");
     fireEvent.click(screen.getByRole("button", { name: "Sale period" }));
     fireEvent.click(screen.getByRole("button", { name: "Custom" }));
     expect(screen.getByRole("button", { name: "Custom" })).toHaveProperty("ariaPressed", "true");
@@ -395,11 +393,14 @@ describe("SalesPage", () => {
     expect(screen.getByRole("button", { name: "Previous Fiscal Year" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Last 365 Days" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yesterday" }));
-    const today = kolkataDay();
+    const yesterday = expenseRange("yesterday", kolkataDay());
     await waitFor(() => {
       expect(
         requested.some(
-          (url) => url.includes("from=") && url.includes(`to=${today}`) && url.includes("size=25"),
+          (url) =>
+            url.includes(`from=${yesterday.from}`) &&
+            url.includes(`to=${yesterday.to}`) &&
+            url.includes("size=25"),
         ),
       ).toBe(true);
     });
