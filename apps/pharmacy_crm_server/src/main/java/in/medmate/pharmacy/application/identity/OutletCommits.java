@@ -84,6 +84,8 @@ public class OutletCommits {
       return;
     }
     hours.deleteByPharmacyId(pharmacyId);
+    // Hibernate flushes inserts before deletes, which collides with pharmacy_hours_once.
+    hours.flush();
     for (PharmacyChecks.DayHours day : opening) {
       hours.save(
           new PharmacyHour(
