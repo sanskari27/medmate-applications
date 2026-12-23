@@ -22,15 +22,28 @@ public class CustomerOrderEvent {
   @Column(name = "occurred_at", nullable = false)
   private Instant occurredAt;
 
+  @Column(name = "actor_account_id")
+  private UUID actorAccountId;
+
+  @Column(columnDefinition = "text")
+  private String note;
+
   protected CustomerOrderEvent() {}
 
-  public static CustomerOrderEvent open(UUID orderId, String status, Instant occurredAt) {
+  public static CustomerOrderEvent open(
+      UUID orderId, String status, String note, UUID actorAccountId, Instant occurredAt) {
     CustomerOrderEvent row = new CustomerOrderEvent();
     row.id = UUID.randomUUID();
     row.orderId = orderId;
     row.status = status;
     row.occurredAt = occurredAt;
+    row.note = note;
+    row.actorAccountId = actorAccountId;
     return row;
+  }
+
+  public UUID getOrderId() {
+    return orderId;
   }
 
   public String getStatus() {

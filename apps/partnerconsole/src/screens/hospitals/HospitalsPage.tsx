@@ -51,7 +51,7 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-const emptyDraft: HospitalDraft = { name: "", phone: "", contactName: "" };
+const emptyDraft: HospitalDraft = { name: "", phone: "", contactName: "", gstin: "" };
 const historyPageSize = 5;
 
 export function HospitalsPage() {
@@ -248,6 +248,7 @@ function HospitalForm({
           name: hospital.name,
           phone: phoneDigits(hospital.phone),
           contactName: hospital.contactName,
+          gstin: hospital.gstin ?? "",
         }
       : emptyDraft,
   );
@@ -255,7 +256,10 @@ function HospitalForm({
 
   async function submit() {
     const saved = await dispatch(
-      saveHospitalRequest({ id: hospital?.id, body: { ...draft, phone: draft.phone } }),
+      saveHospitalRequest({
+        id: hospital?.id,
+        body: { ...draft, gstin: draft.gstin.trim().toUpperCase() },
+      }),
     );
     if (saveHospitalRequest.fulfilled.match(saved)) onClose();
   }
@@ -291,6 +295,11 @@ function HospitalForm({
             label="Person of contact"
             value={draft.contactName}
             onChange={(contactName) => setDraft({ ...draft, contactName })}
+          />
+          <Field
+            label="GSTIN"
+            value={draft.gstin}
+            onChange={(gstin) => setDraft({ ...draft, gstin })}
           />
           {save.isError ? (
             <Text className="text-13 font-bold text-rose" role="alert">
@@ -335,6 +344,8 @@ function Ledger({
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<"cash" | "upi" | "card">("cash");
   const [note, setNote] = useState("");
+  // One key per payment, so a retry after a lost answer is not saved twice.
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const [tab, setTab] = useState<"repayment" | "history">("repayment");
   const [historyPage, setHistoryPage] = useState(1);
 
@@ -356,10 +367,11 @@ function Ledger({
   );
 
   async function settle() {
-    const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note }));
+    const paid = await dispatch(repayHospitalRequest({ id, amount, mode, note, key }));
     if (repayHospitalRequest.fulfilled.match(paid)) {
       setAmount("");
       setNote("");
+      setKey(crypto.randomUUID());
     }
   }
 

@@ -50,7 +50,7 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
   Page<InventoryProduct> shelf(
       @Param("pharmacyId") UUID pharmacyId, @Param("month") String month, Pageable pageable);
 
-  @Query(
+  String LISTED =
       """
       select distinct batch.productId
       from InventoryBatch batch, InventoryProduct product, Pharmacy pharmacy
@@ -63,13 +63,23 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
         and pharmacy.id = product.pharmacyId
         and pharmacy.verificationStatus = 'approved'
         and pharmacy.acceptOnlineOrders = true
-      """)
+        and exists (
+          select owner.id from Account owner
+          where owner.id = pharmacy.ownerAccountId and owner.disabled = false)
+      """;
+
+  @Query(LISTED)
   List<String> listedOnline(@Param("month") String month);
+
+  @Query(LISTED + " and product.productId in :productIds")
+  List<String> listedOnline(
+      @Param("month") String month, @Param("productIds") Collection<String> productIds);
 
   @Query(
       """
       select new in.medmate.pharmacy.domain.stock.OnlineOffer(
-          product.pharmacyId, product.productId, product.onlineMrp, product.onlinePrice)
+          product.pharmacyId, product.productId, product.onlineMrp, product.onlinePrice,
+          product.prescriptionRequired)
       from InventoryProduct product
       where product.pharmacyId in :pharmacyIds
         and product.productId in :productIds

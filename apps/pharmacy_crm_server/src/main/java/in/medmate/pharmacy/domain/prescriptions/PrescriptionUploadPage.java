@@ -41,10 +41,6 @@ public class PrescriptionUploadPage {
     return row;
   }
 
-  public UUID getUploadId() {
-    return uploadId;
-  }
-
   public int getPageIndex() {
     return pageIndex;
   }
@@ -55,6 +51,10 @@ public class PrescriptionUploadPage {
 
   public String getContentType() {
     return contentType;
+  }
+
+  public UUID getUploadId() {
+    return uploadId;
   }
 
   public String getObjectKey() {

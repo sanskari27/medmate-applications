@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTableQuery } from "@/libs/hooks/useTableQuery";
-import { Box, FilterChip, Text } from "@medmate/ui";
+import { Box, Button, FilterChip, Text } from "@medmate/ui";
 import { FilterBar, SearchField } from "@/components/molecules/FilterBar/FilterBar";
 import { StatStrip } from "@/components/molecules/StatStrip/StatStrip";
 
@@ -55,10 +55,15 @@ export function ReportsPage() {
           { label: "Showing", value: String(shown.length) },
         ]}
       />
-      <Text className="mb-3 px-0.5 text-13 text-muted">
-        Worksheets for GST filing, books, stock, and investigation. Export CSV includes pharmacy
-        GSTIN, period, and the line items a CA can reuse.
-      </Text>
+      <Box className="mb-3 flex flex-wrap items-center justify-between gap-3 px-0.5">
+        <Text className="text-13 text-muted">
+          Working papers for GST, books, stock, and investigation. They are not for filing. Export
+          CSV includes pharmacy GSTIN, period, and the line items a CA can reuse.
+        </Text>
+        <Button variant="secondary" size="sm" asChild>
+          <Link to="/reports/payouts">Payout statement</Link>
+        </Button>
+      </Box>
       <FilterBar label="Report catalog">
         <SearchField
           label="Find report"

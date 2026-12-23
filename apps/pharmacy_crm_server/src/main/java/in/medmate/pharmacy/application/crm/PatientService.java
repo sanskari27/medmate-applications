@@ -3,6 +3,7 @@ package in.medmate.pharmacy.application.crm;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.domain.crm.CreditRepayment;
 import in.medmate.pharmacy.domain.crm.CreditRepaymentCounter;
 import in.medmate.pharmacy.domain.crm.CrmCampaign;
@@ -24,6 +25,7 @@ import in.medmate.pharmacy.domain.crm.PatientSale;
 import in.medmate.pharmacy.domain.crm.PatientUdhaar;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.privacy.HealthAccess;
 import in.medmate.pharmacy.persistence.crm.CreditRepaymentCounterRepository;
 import in.medmate.pharmacy.persistence.crm.CreditRepaymentRepository;
 import in.medmate.pharmacy.persistence.crm.CrmCampaignRepository;
@@ -71,6 +73,7 @@ public class PatientService {
   private final CrmCampaignRepository campaigns;
   private final PatientExportRepository exports;
   private final PharmacyRepository pharmacies;
+  private final HealthAccessLog access;
   private final AppClock clock;
 
   public PatientService(
@@ -85,6 +88,7 @@ public class PatientService {
       CrmCampaignRepository campaigns,
       PatientExportRepository exports,
       PharmacyRepository pharmacies,
+      HealthAccessLog access,
       AppClock clock) {
     this.patients = patients;
     this.sales = sales;
@@ -97,6 +101,7 @@ public class PatientService {
     this.campaigns = campaigns;
     this.exports = exports;
     this.pharmacies = pharmacies;
+    this.access = access;
     this.clock = clock;
   }
 
@@ -153,11 +158,13 @@ public class PatientService {
         .orElse(new CounterCustomer(false, phone, null, "0.00", "0.00"));
   }
 
-  @Transactional(readOnly = true)
+  @Transactional
   public PatientBody get(String phone) {
     UUID pharmacyId = open(PatientRules.READ, PatientRules.CANNOT_READ).pharmacyId();
     pharmacy(pharmacyId, false);
-    return new PatientBody(detail(pharmacyId, require(pharmacyId, phone)));
+    Patient patient = require(pharmacyId, phone);
+    access.viewed(HealthAccess.PATIENT, patient.getCustomerAccountId(), patient.getId().toString());
+    return new PatientBody(detail(pharmacyId, patient));
   }
 
   @Transactional
@@ -420,8 +427,9 @@ public class PatientService {
         });
   }
 
+  /** Returns how much of the amount lowered the dues of this bill. */
   @Transactional
-  public void recordReturn(
+  public BigDecimal recordReturn(
       UUID pharmacyId,
       String patientName,
       String patientPhone,
@@ -429,25 +437,26 @@ public class PatientService {
       String number,
       BigDecimal amount) {
     if (!PatientRules.included(patientName)) {
-      return;
+      return BigDecimal.ZERO.setScale(2);
     }
     Optional<PatientUdhaar> bill = udhaar.findByPharmacyIdAndNumber(pharmacyId, number);
     if (bill.isEmpty()) {
-      return;
+      return BigDecimal.ZERO.setScale(2);
     }
     Optional<Patient> patient = patients.findByPharmacyIdAndPhone(pharmacyId, patientPhone);
     if (patient.isEmpty()) {
-      return;
+      return BigDecimal.ZERO.setScale(2);
     }
     BigDecimal open = bill.get().getPayable().subtract(bill.get().getReturned());
     if (open.signum() <= 0) {
-      return;
+      return BigDecimal.ZERO.setScale(2);
     }
     BigDecimal applied = amount.compareTo(open) > 0 ? open : amount;
     bill.get().addReturned(applied);
     patient.get().addReturned(applied);
     udhaar.save(bill.get());
     patients.save(patient.get());
+    return applied;
   }
 
   @Transactional
@@ -458,6 +467,12 @@ public class PatientService {
     }
     patient.get().link(customerAccountId);
     patients.save(patient.get());
+  }
+
+  /** The pharmacy keeps its own record. It only loses the link to the app account. */
+  @Transactional
+  public void unlinkAccount(UUID customerAccountId) {
+    patients.unlink(customerAccountId);
   }
 
   @Transactional
@@ -650,6 +665,7 @@ public class PatientService {
     Patient patient =
         existing.orElseGet(
             () -> Patient.open(pharmacyId, patientPhone, patientName, number, soldAt));
+    check(() -> PatientRules.withinCredit(patient, split.udhaar()));
     patient.addSale(
         patientName,
         number,

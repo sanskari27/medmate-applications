@@ -410,9 +410,11 @@ export function PurchasesPage() {
             setError(null);
             setReturnFor(null);
           }}
-          onReturn={async (payload) => {
+          onReturn={async (payload, key) => {
             setError(null);
-            const result = await dispatch(createPurchaseReturn({ id: selected.id, body: payload }));
+            const result = await dispatch(
+              createPurchaseReturn({ id: selected.id, body: payload, key }),
+            );
             const fault = actionError(result, "Could not save this return");
             if (fault) setError(fault);
             else closeReceipt();

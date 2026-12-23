@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.feature.customer;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy.application.customer.AccountErasure;
 import in.medmate.pharmacy.application.customer.CustomerAddressService;
 import in.medmate.pharmacy.application.customer.CustomerAddressService.AddressBody;
 import in.medmate.pharmacy.application.customer.CustomerAddressService.AddressList;
@@ -31,16 +32,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustomerController {
 
   private final CustomerProfileService profiles;
+  private final AccountErasure erasure;
   private final CustomerAddressService addresses;
   private final CustomerWalletService wallets;
   private final CustomerShopService shop;
 
   public CustomerController(
       CustomerProfileService profiles,
+      AccountErasure erasure,
       CustomerAddressService addresses,
       CustomerWalletService wallets,
       CustomerShopService shop) {
     this.profiles = profiles;
+    this.erasure = erasure;
     this.addresses = addresses;
     this.wallets = wallets;
     this.shop = shop;
@@ -59,7 +63,7 @@ public class CustomerController {
 
   @DeleteMapping("/api/v1/customer/profile")
   public ResponseEntity<ApiResponse<Void>> erase() {
-    profiles.erase();
+    erasure.erase();
     return ResponseEntity.ok(ApiResponse.ok(null));
   }
 

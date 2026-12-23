@@ -10,6 +10,7 @@ import in.medmate.pharmacy.domain.riders.RiderRules.Invalid;
 import in.medmate.pharmacy.domain.riders.RiderRules.Limited;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,9 +36,7 @@ class RiderRulesTest {
     assertThatThrownBy(() -> RiderRules.online(null, false, true))
         .isInstanceOf(Conflict.class)
         .hasMessage(RiderRules.NOT_APPROVED);
-    assertThatThrownBy(() -> RiderRules.online("approved", true, true))
-        .isInstanceOf(Conflict.class)
-        .hasMessage(RiderRules.RIDE);
+    assertThat(RiderRules.online("approved", true, true)).isTrue();
     assertThatThrownBy(() -> RiderRules.online("approved", true, false))
         .isInstanceOf(Conflict.class)
         .hasMessage(RiderRules.RIDE);
@@ -337,18 +336,48 @@ class RiderRulesTest {
     assertThatThrownBy(
             () -> RiderRules.rates(JSON.readTree("{\"perKmRupees\":100001,\"dailyBonuses\":[]}")))
         .hasMessage(RiderRules.RATE_RANGE);
-    assertThat(RiderRules.cashoutAmount(null, 35)).isEqualTo(35);
-    assertThat(RiderRules.cashoutAmount(JSON.readTree("null"), 35)).isEqualTo(35);
-    assertThat(RiderRules.cashoutAmount(JSON.readTree("{}"), 35)).isEqualTo(35);
-    assertThat(RiderRules.cashoutAmount(JSON.readTree("{\"amount\":null}"), 35)).isEqualTo(35);
-    assertThat(RiderRules.cashoutAmount(JSON.readTree("{\"amount\":\"20.00\"}"), 35)).isEqualTo(20);
-    assertThatThrownBy(() -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":1}"), 0))
+    assertThat(RiderRules.cashoutAmount(null, 35, BigDecimal.ZERO)).isEqualTo(35);
+    assertThat(RiderRules.cashoutAmount(null, 35, new BigDecimal("10.50"))).isEqualTo(24);
+    assertThatThrownBy(() -> RiderRules.cashoutAmount(null, 35, new BigDecimal("35")))
+        .hasMessage(RiderRules.CASH_HELD);
+    assertThatThrownBy(
+            () -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":30}"), 35, BigDecimal.TEN))
+        .hasMessage(RiderRules.CASH_HELD);
+    assertThat(
+            RiderRules.deposit(
+                JSON.readTree("{\"amount\":\"10.50\"}"), BigDecimal.TEN.add(BigDecimal.ONE)))
+        .isEqualByComparingTo("10.50");
+    for (String amount : new String[] {"\"\"", "0", "-1", "1.234", "\"x\""}) {
+      assertThatThrownBy(
+              () ->
+                  RiderRules.deposit(JSON.readTree("{\"amount\":" + amount + "}"), BigDecimal.TEN))
+          .hasMessage(RiderRules.AMOUNT);
+    }
+    assertThatThrownBy(() -> RiderRules.deposit(null, BigDecimal.TEN))
+        .hasMessage(RiderRules.AMOUNT);
+    assertThatThrownBy(
+            () -> RiderRules.deposit(JSON.readTree("{\"amount\":\"10.01\"}"), BigDecimal.TEN))
+        .hasMessage(RiderRules.DEPOSIT_HIGH);
+    assertThat(RiderRules.cashoutAmount(JSON.readTree("null"), 35, BigDecimal.ZERO)).isEqualTo(35);
+    assertThat(RiderRules.cashoutAmount(JSON.readTree("{}"), 35, BigDecimal.ZERO)).isEqualTo(35);
+    assertThat(RiderRules.cashoutAmount(JSON.readTree("{\"amount\":null}"), 35, BigDecimal.ZERO))
+        .isEqualTo(35);
+    assertThat(
+            RiderRules.cashoutAmount(JSON.readTree("{\"amount\":\"20.00\"}"), 35, BigDecimal.ZERO))
+        .isEqualTo(20);
+    assertThatThrownBy(
+            () -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":1}"), 0, BigDecimal.ZERO))
         .hasMessage(RiderRules.WALLET_ZERO);
-    assertThatThrownBy(() -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":0}"), 35))
+    assertThatThrownBy(
+            () -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":0}"), 35, BigDecimal.ZERO))
         .hasMessage(RiderRules.AMOUNT);
-    assertThatThrownBy(() -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":\"20.50\"}"), 35))
+    assertThatThrownBy(
+            () ->
+                RiderRules.cashoutAmount(
+                    JSON.readTree("{\"amount\":\"20.50\"}"), 35, BigDecimal.ZERO))
         .hasMessage(RiderRules.AMOUNT);
-    assertThatThrownBy(() -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":36}"), 35))
+    assertThatThrownBy(
+            () -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":36}"), 35, BigDecimal.ZERO))
         .hasMessage(RiderRules.AMOUNT_HIGH);
     RiderRules.payoutReady("bank", true, "Asha Rao", "123456789", "HDFC0001234", null);
     RiderRules.payoutReady("upi", true, null, null, null, "asha@okaxis");

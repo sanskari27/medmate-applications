@@ -41,7 +41,7 @@ class StockControllerTest {
         .thenReturn(page);
     when(stock.getPurchase("PUR-001")).thenReturn(purchase);
     when(stock.createPurchase(body)).thenReturn(purchase);
-    when(stock.returnPurchase("PUR-001", body)).thenReturn(purchase);
+    when(stock.returnPurchase("PUR-001", "key", body)).thenReturn(purchase);
     when(stock.listInventory("1", "25", "para", "low")).thenReturn(inventory);
     when(stock.getInventory("DR")).thenReturn(product);
     when(stock.reorder("DR", body)).thenReturn(product);
@@ -70,7 +70,7 @@ class StockControllerTest {
         .isEqualTo(page);
     assertThat(controller.getPurchase("PUR-001").getBody().success()).isTrue();
     assertThat(controller.createPurchase(body).getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(controller.returnPurchase("PUR-001", body).getStatusCode())
+    assertThat(controller.returnPurchase("PUR-001", "key", body).getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
     assertThat(controller.listInventory("1", "25", "para", "low").getBody().data().summary().cost())
         .isEqualTo("0.00");

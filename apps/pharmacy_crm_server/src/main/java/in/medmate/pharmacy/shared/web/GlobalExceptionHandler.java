@@ -9,14 +9,25 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -25,6 +36,8 @@ public class GlobalExceptionHandler {
 
   static final String UNEXPECTED =
       "The pharmacy server failed while handling this request. Try again.";
+
+  public static final String BUSY = "The server is busy. Try again in a moment.";
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -75,6 +88,56 @@ public class GlobalExceptionHandler {
     return json(
         HttpStatus.BAD_REQUEST,
         ApiResponse.error("BAD_REQUEST", "That action is not available on this address."));
+  }
+
+  @ExceptionHandler({
+    MethodArgumentTypeMismatchException.class,
+    ServletRequestBindingException.class,
+    MissingServletRequestPartException.class
+  })
+  public ResponseEntity<ApiResponse<?>> handleArgument(Exception exception) {
+    log.debug("Request value was not accepted: {}", exception.getMessage());
+    return json(
+        HttpStatus.BAD_REQUEST,
+        ApiResponse.error("VALIDATION_ERROR", "A value in the request is missing or not valid."));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ApiResponse<?>> handleMediaType(
+      HttpMediaTypeNotSupportedException exception) {
+    log.debug("Content type not supported: {}", exception.getMessage());
+    return json(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        ApiResponse.error("UNSUPPORTED_MEDIA_TYPE", "That content type is not supported."));
+  }
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ApiResponse<?>> handleUploadSize(MaxUploadSizeExceededException exception) {
+    log.debug("Upload too large: {}", exception.getMessage());
+    return json(
+        HttpStatus.PAYLOAD_TOO_LARGE,
+        ApiResponse.error("PAYLOAD_TOO_LARGE", "The file is too large."));
+  }
+
+  @ExceptionHandler({
+    DataIntegrityViolationException.class,
+    OptimisticLockingFailureException.class
+  })
+  public ResponseEntity<ApiResponse<?>> handleConflict(DataAccessException exception) {
+    log.warn("Write conflict", exception);
+    return json(
+        HttpStatus.CONFLICT,
+        ApiResponse.error("CONFLICT", "This was changed at the same time. Refresh and try again."));
+  }
+
+  @ExceptionHandler({
+    CannotCreateTransactionException.class,
+    DataAccessResourceFailureException.class,
+    TransientDataAccessException.class
+  })
+  public ResponseEntity<ApiResponse<?>> handleBusy(Exception exception) {
+    log.error("Database is not available", exception);
+    return json(HttpStatus.SERVICE_UNAVAILABLE, ApiResponse.error("UNAVAILABLE", BUSY));
   }
 
   @ExceptionHandler(Exception.class)

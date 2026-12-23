@@ -24,6 +24,8 @@ export type PinRequest = {
 
 export type PinSetRequest = {
   pin: string;
+  // Keeps this device signed in when the server ends the other sessions.
+  refreshToken?: string;
 };
 
 export type SignOutRequest = {

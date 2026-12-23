@@ -130,9 +130,11 @@ class ReportServiceTest {
         .thenReturn(List.of());
     when(purchaseReturnLines.findByPharmacyId(any())).thenReturn(List.of());
     when(purchaseReturnLines.findByReturnIdIn(any())).thenReturn(List.of());
-    when(expenses.findByPharmacyIdOrderBySpentOnDescSeqDesc(any())).thenReturn(List.of());
-    when(expenses.findByPharmacyIdAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
-            any(), any(), any()))
+    when(expenses.findByPharmacyIdAndVoidedAtIsNullOrderBySpentOnDescSeqDesc(any()))
+        .thenReturn(List.of());
+    when(expenses
+            .findByPharmacyIdAndVoidedAtIsNullAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
+                any(), any(), any()))
         .thenReturn(List.of());
     when(repayments.findByPharmacyId(any())).thenReturn(List.of());
     when(distributors.findByPharmacyIdOrderByCodeNumberAsc(any())).thenReturn(List.of());
@@ -148,7 +150,6 @@ class ReportServiceTest {
             any(), any(), any()))
         .thenReturn(List.of());
     when(cashOpenings.findById(any())).thenReturn(Optional.empty());
-    when(cashOpenings.existsById(any())).thenReturn(false);
   }
 
   @AfterEach
@@ -233,6 +234,8 @@ class ReportServiceTest {
     when(recent.getPayable()).thenReturn(java.math.BigDecimal.ONE);
     when(recent.getPaid()).thenReturn(java.math.BigDecimal.ONE);
     when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of(recent));
+    assertThat(service.home().books().bills()).isEmpty();
+    when(bills.onCredit(any())).thenReturn(List.of(recent));
     assertThat(service.home().books().bills()).hasSize(1);
     when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
         .thenReturn(List.of(recent));
@@ -254,9 +257,11 @@ class ReportServiceTest {
     when(returned.getCode()).thenReturn("RET-OLD");
     when(returned.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
     when(returned.getAmount()).thenReturn(java.math.BigDecimal.ONE);
+    when(returned.getRefunded()).thenReturn(java.math.BigDecimal.ONE);
     when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
             any(), any(), any()))
         .thenReturn(List.of(returned));
+    when(saleReturns.onCredit(any())).thenReturn(List.of(returned));
     in.medmate.pharmacy.domain.stock.PurchaseReturn purchaseReturn =
         mock(in.medmate.pharmacy.domain.stock.PurchaseReturn.class);
     when(purchaseReturn.getId()).thenReturn(UUID.randomUUID());
@@ -271,6 +276,7 @@ class ReportServiceTest {
     when(pharmacies.findById(any())).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.home()).hasMessage(ReportMoney.PHARMACY_MISSING);
     when(pharmacies.findById(any())).thenReturn(Optional.of(mock(Pharmacy.class)));
+    when(bills.onCredit(any())).thenReturn(List.of());
     when(bills.findByPharmacyIdOrderBySoldAtDescNumberDesc(any())).thenReturn(List.of());
     when(bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(any(), any(), any()))
         .thenReturn(List.of());
@@ -298,6 +304,7 @@ class ReportServiceTest {
     when(orphan.getCode()).thenReturn("RET-MISS");
     when(orphan.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
     when(orphan.getAmount()).thenReturn(java.math.BigDecimal.ONE);
+    when(orphan.getRefunded()).thenReturn(java.math.BigDecimal.ONE);
     when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
             any(), any(), any()))
         .thenReturn(List.of(orphan));
@@ -341,7 +348,6 @@ class ReportServiceTest {
         mock(in.medmate.pharmacy.domain.reports.PharmacyCashOpening.class);
     when(opening.getAmount()).thenReturn(new java.math.BigDecimal("75.00"));
     when(cashOpenings.findById(any())).thenReturn(Optional.of(opening));
-    when(cashOpenings.existsById(any())).thenReturn(true);
     owner();
     assertThat(service.read("cash-book", "2026-11-01", "2026-11-30").note())
         .contains("Opening cash is the stored");
@@ -366,6 +372,7 @@ class ReportServiceTest {
     when(periodReturn.getCode()).thenReturn("RET-P");
     when(periodReturn.getRecordedAt()).thenReturn(Instant.parse("2026-11-13T00:00:00Z"));
     when(periodReturn.getAmount()).thenReturn(java.math.BigDecimal.ONE);
+    when(periodReturn.getRefunded()).thenReturn(java.math.BigDecimal.ONE);
     when(saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
             any(), any(), any()))
         .thenReturn(List.of(periodReturn));

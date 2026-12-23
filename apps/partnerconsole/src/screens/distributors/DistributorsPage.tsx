@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Button, DataTable, Stack, Text } from "@medmate/ui";
 
 import { IconEdit, IconMail, IconPhone, IconTruck } from "@/components/atoms/Icon";
@@ -17,6 +17,7 @@ import { withQuery } from "@/services/http";
 import { usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
+import { ReasonDialog } from "@/components/molecules/ReasonDialog";
 import { DistributorForm } from "./components/DistributorForm";
 import { StatementModal } from "./components/StatementModal";
 import {
@@ -25,6 +26,7 @@ import {
   loadLedger,
   loadStatement,
   recordPaymentRequest,
+  reversePaymentRequest,
   selectDistributorPayment,
   selectDistributorSave,
   selectDistributors,
@@ -64,6 +66,9 @@ export function DistributorsPage() {
   const [statementId, setStatementId] = useState<string | null>(null);
   const [paymentPage, setPaymentPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [reversing, setReversing] = useState<string | null>(null);
+  // One key per payment, so a retry after a lost answer is not saved twice.
+  const payKey = useRef(crypto.randomUUID());
   useEffect(() => {
     if (!statementId) return;
     if (register.from || register.to) return;
@@ -127,6 +132,7 @@ export function DistributorsPage() {
   function openStatement(distributor: Distributor) {
     setError(null);
     setPaymentPage(1);
+    payKey.current = crypto.randomUUID();
     setStatementId(distributor.id);
   }
 
@@ -134,8 +140,9 @@ export function DistributorsPage() {
     setError(null);
     try {
       const saved = await dispatch(
-        recordPaymentRequest({ code: statement!.id, body: payment }),
+        recordPaymentRequest({ code: statement!.id, body: payment, key: payKey.current }),
       ).unwrap();
+      payKey.current = crypto.randomUUID();
       const count = saved.distributor.transactions?.length ?? (payments.data?.total ?? 0) + 1;
       setPaymentPage(Math.max(1, Math.ceil(count / 25)));
     } catch (error) {
@@ -364,6 +371,32 @@ export function DistributorsPage() {
           onPage={setPaymentPage}
           onClose={() => setStatementId(null)}
           onPay={(payment) => void pay(payment)}
+          onReverse={(paymentId) => {
+            setError(null);
+            setReversing(paymentId);
+          }}
+        />
+      ) : null}
+      {statement && reversing ? (
+        <ReasonDialog
+          title={`Reverse ${reversing}`}
+          body="The payment stays in the list. An opposite entry puts the amount back on the outstanding."
+          action="Reverse payment"
+          saving={payState.isLoading}
+          error={error}
+          onClose={() => {
+            setError(null);
+            setReversing(null);
+          }}
+          onConfirm={async (reason) => {
+            setError(null);
+            const result = await dispatch(
+              reversePaymentRequest({ code: statement.id, paymentId: reversing, reason }),
+            );
+            const fault = actionError(result, "Could not reverse the payment");
+            if (fault) setError(fault);
+            else setReversing(null);
+          }}
         />
       ) : null}
     </Box>

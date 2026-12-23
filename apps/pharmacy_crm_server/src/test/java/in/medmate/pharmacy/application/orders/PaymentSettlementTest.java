@@ -25,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,10 +43,10 @@ class PaymentSettlementTest {
   private final Payments payments = mock(Payments.class);
   private final OrderRefunds refunds = new OrderRefunds(payments, orders);
   private final OrderBook book = mock(OrderBook.class);
-  private final OrderRewards rewards = mock(OrderRewards.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final PaymentSettlement settlement =
-      new PaymentSettlement(orders, lines, shops, prescriptions, refunds, book, rewards, clock);
+      new PaymentSettlement(
+          orders, lines, shops, new PrescriptionCover(lines, prescriptions), refunds, book, clock);
 
   private final UUID orderId = UUID.fromString("00000000-0000-4000-8000-000000000010");
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
@@ -53,7 +54,8 @@ class PaymentSettlementTest {
   @BeforeEach
   void lines() {
     when(lines.findByOrderIdOrderByIdAsc(any())).thenReturn(List.of());
-    when(prescriptions.of(any(), any())).thenReturn("none");
+    when(prescriptions.covers(any(), any(), any(), any()))
+        .thenAnswer(invocation -> invocation.<Map<String, Integer>>getArgument(3).isEmpty());
     when(orders.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(shops.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
   }
@@ -65,7 +67,7 @@ class PaymentSettlementTest {
     settlement.apply(orderId, new BigDecimal("100.00"), OrderRules.PAID);
     ArgumentCaptor<Refund> refund = ArgumentCaptor.forClass(Refund.class);
     verify(payments).refund(refund.capture());
-    assertThat(refund.getValue().amount()).isEqualByComparingTo("90.00");
+    assertThat(refund.getValue().amount()).isEqualByComparingTo("100.00");
     assertThat(refund.getValue().refundId()).isEqualTo(OrderRules.refundId(orderId));
     assertThat(order.getPaymentStatus()).isEqualTo(OrderRules.REFUNDED);
     assertThat(order.getStatus()).isEqualTo(OrderRules.CANCELLED);
@@ -112,7 +114,7 @@ class PaymentSettlementTest {
                     BigDecimal.ONE,
                     BigDecimal.ONE,
                     true)));
-    when(prescriptions.of(accountId, null)).thenReturn("approved");
+    when(prescriptions.covers(accountId, null, orderId, Map.of("P1", 1))).thenReturn(true);
     settlement.apply(orderId, new BigDecimal("100.00"), OrderRules.PAID);
     verify(book).move(pending, OrderRules.CONFIRMATION_PENDING, null);
 
@@ -151,7 +153,6 @@ class PaymentSettlementTest {
             invocation ->
                 orderId.equals(invocation.getArgument(0)) ? List.of(kept, moved) : List.of());
     settlement.apply(orderId, new BigDecimal("100.00"), OrderRules.PAID);
-    verify(rewards).schedule(any());
     verify(book).move(pending, OrderRules.CONFIRMATION_PENDING, null);
     assertThat(second.getOrderId()).isNotEqualTo(orderId);
   }
@@ -163,14 +164,14 @@ class PaymentSettlementTest {
     CustomerOrder payer = card(OrderRules.PAYMENT_PENDING, OrderRules.PAID);
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "key"))
         .thenReturn(List.of(sibling, payer));
-    refunds.refundCapture(sibling);
+    refunds.refundCapture(sibling, true);
     verify(payments).refund(any());
 
     CustomerOrder alone = card(OrderRules.CANCELLED, OrderRules.PAID);
     alone.setCashfreeOrderId(null);
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "key"))
         .thenReturn(List.of(alone));
-    assertThatThrownBy(() -> refunds.refundCapture(alone))
+    assertThatThrownBy(() -> refunds.refundCapture(alone, true))
         .isInstanceOf(ApiException.class)
         .hasMessage("Order has no Cashfree payment");
 
@@ -182,11 +183,11 @@ class PaymentSettlementTest {
         BigDecimal.ZERO,
         new BigDecimal("10.00"),
         0);
-    refunds.refundCapture(feeOnly);
+    refunds.refundCapture(feeOnly, true);
     assertThat(feeOnly.getPaymentStatus()).isEqualTo(OrderRules.REFUNDED);
 
     CustomerOrder cod = cod();
-    refunds.refundCapture(cod);
+    refunds.refundCapture(cod, true);
     assertThat(cod.getPaymentStatus()).isEqualTo(OrderRules.PENDING);
   }
 

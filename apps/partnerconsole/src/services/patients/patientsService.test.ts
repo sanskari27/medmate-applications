@@ -78,7 +78,7 @@ describe("repayPatient", () => {
         return json({ repayment: { code: "CR-1" } }, 201);
       }),
     );
-    await repayPatient("9886012345", { amount: "10.00", mode: "cash" });
-    expect(key).toBeTruthy();
+    await repayPatient("9886012345", { amount: "10.00", mode: "cash" }, "pay-1");
+    expect(key).toBe("pay-1");
   });
 });

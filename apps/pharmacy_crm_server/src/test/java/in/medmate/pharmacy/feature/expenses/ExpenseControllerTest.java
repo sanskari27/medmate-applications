@@ -34,14 +34,15 @@ class ExpenseControllerTest {
             "cash",
             "118.00",
             18,
+            null,
             null);
     ExpensePage page =
         new ExpensePage(
             List.of(row), new Summary(1, "118.00", "18.00"), List.of("Rent Expense"), 1, 25, 1);
     ExpenseBody body = new ExpenseBody(row);
     String csv =
-        "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\n"
-            + "EXP-1001,2026-11-13,Example Vendor,Rent Expense,cash,118.00,18,18.00,\n";
+        "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note,voidReason\n"
+            + "EXP-1001,2026-11-13,Example Vendor,Rent Expense,cash,118.00,18,18.00,,\n";
     JsonNode node = new ObjectMapper().readTree("{\"amount\":\"118.00\"}");
     when(expenses.list("1", "25", "2026-11-01", "2026-11-13", "Rent Expense", "vendor"))
         .thenReturn(page);

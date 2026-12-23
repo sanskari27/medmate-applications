@@ -2,6 +2,7 @@ package in.medmate.pharmacy.infrastructure.identity;
 
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import java.net.URI;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -37,7 +38,14 @@ public final class S3StorageClients {
             .chunkedEncodingEnabled(!customEndpoint)
             .build();
     S3ClientBuilder client =
-        S3Client.builder().region(awsRegion).serviceConfiguration(configuration);
+        S3Client.builder()
+            .region(awsRegion)
+            .serviceConfiguration(configuration)
+            .overrideConfiguration(
+                limits ->
+                    limits
+                        .apiCallAttemptTimeout(Duration.ofSeconds(10))
+                        .apiCallTimeout(Duration.ofSeconds(25)));
     S3Presigner.Builder presigner =
         S3Presigner.builder().region(awsRegion).serviceConfiguration(configuration);
     if (!blank(uploads.accessKey()) && !blank(uploads.secretKey())) {

@@ -17,11 +17,30 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
 
   List<InventoryBatch> findByPharmacyId(UUID pharmacyId);
 
+  /** A sum and not rows, so it is current even when the cart already loaded the batches. */
+  @Query(
+      """
+      select coalesce(sum(batch.qty), 0) from InventoryBatch batch
+      where batch.pharmacyId = :pharmacyId and batch.productId = :productId
+        and batch.expiry >= :month
+      """)
+  long sellable(
+      @Param("pharmacyId") UUID pharmacyId,
+      @Param("productId") String productId,
+      @Param("month") String month);
+
   List<InventoryBatch> findByPharmacyIdAndProductIdOrderByBatchNoAsc(
       UUID pharmacyId, String productId);
 
   List<InventoryBatch> findByPharmacyIdAndProductIdIn(
       UUID pharmacyId, Collection<String> productIds);
+
+  @Query(
+      """
+      select distinct batch.pharmacyId from InventoryBatch batch
+      where batch.productId = :productId and batch.looseQty > 0
+      """)
+  List<UUID> openLoose(@Param("productId") String productId);
 
   @Query(
       """

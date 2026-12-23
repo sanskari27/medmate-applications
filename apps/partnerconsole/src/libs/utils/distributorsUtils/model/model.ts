@@ -33,7 +33,7 @@ const PLACE_MAX = 80;
 const OPENING_MAX = 2147483647;
 
 export type PaymentMode = (typeof PAYMENT_MODES)[number]["value"];
-export type TransactionType = "purchase" | "payment" | "return";
+export type TransactionType = "purchase" | "payment" | "return" | "reversal";
 
 export type DistributorTransaction = {
   id: string;
@@ -115,6 +115,8 @@ export type PaymentPayload = {
   amountRupees: number;
   mode: PaymentMode;
   note: string | null;
+  // The server refuses a payment above the outstanding unless this is true.
+  advance?: true;
 };
 
 export type DistributorAccess = {
@@ -322,6 +324,7 @@ export function modeLabel(mode: string | null): string {
 export function typeLabel(type: TransactionType): string {
   if (type === "purchase") return "Purchase bill";
   if (type === "return") return "Return";
+  if (type === "reversal") return "Payment reversed";
   return "Payment";
 }
 
@@ -334,6 +337,7 @@ export type StatementRow = {
   amount: string;
   balance: string;
   href?: string;
+  reversible?: boolean;
 };
 
 export function statementRows(distributor: Distributor): StatementRow[] {
@@ -350,7 +354,7 @@ export function statementRows(distributor: Distributor): StatementRow[] {
     },
   ];
   for (const line of lines) {
-    const increase = line.type === "purchase";
+    const increase = line.type === "purchase" || line.type === "reversal";
     const detail = [modeLabel(line.mode), line.note].filter(Boolean).join(" · ");
     rows.push({
       id: line.id,
@@ -364,6 +368,9 @@ export function statementRows(distributor: Distributor): StatementRow[] {
         (line.type === "purchase" || line.type === "return") && line.reference
           ? `/purchases?id=${encodeURIComponent(line.reference)}`
           : undefined,
+      reversible:
+        line.type === "payment" &&
+        !lines.some((item) => item.type === "reversal" && item.reference === line.id),
     });
   }
   return rows;

@@ -70,14 +70,35 @@ describe("ordersService", () => {
       sort: "newest",
     });
     await ordersService.orderDetail("order-1");
-    await ordersService.readPrescriptionFile("file-1");
+    await ordersService.readPrescriptionFile("file-1", 2);
     await ordersService.readParcelPhoto("photo-1");
     expect(urls[0]).toContain("q=ada");
     expect(urls[0]).toContain("prescription=required");
     expect(urls[0]).toContain("sort=oldest");
     expect(urls[1]).not.toContain("sort=");
     expect(urls[1]).not.toContain("prescription=");
-    expect(urls[3]).toContain("/file");
+    expect(urls[3]).toContain("/api/v1/admin/order-prescriptions/file-1/file/2");
     expect(urls[4]).toContain("/parcel-photo");
+  });
+
+  it("cancels, finds another rider, and makes a new code", async () => {
+    const calls: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = input instanceof Request ? input : new Request(input);
+        const text = await next.text();
+        calls.push([next.method, new URL(next.url).pathname, text ? JSON.parse(text) : null]);
+        return json({});
+      }),
+    );
+    await ordersService.cancelOrder("order-1", "Shop closed");
+    await ordersService.reassignOrder("order-1", "Bike broke down");
+    await ordersService.newDeliveryCode("order-1");
+    expect(calls).toEqual([
+      ["POST", "/api/v1/admin/orders/order-1/cancel", { reason: "Shop closed" }],
+      ["POST", "/api/v1/admin/orders/order-1/reassign", { reason: "Bike broke down" }],
+      ["POST", "/api/v1/admin/orders/order-1/delivery-code", null],
+    ]);
   });
 });

@@ -246,7 +246,7 @@ describe("request", () => {
     expect(seen.some((line) => line.includes("relative"))).toBe(true);
   });
 
-  it("clears the session when refresh returns a non-session or the network fails", async () => {
+  it("keeps the session when refresh returns a non-session, a server error, or the network fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -256,7 +256,18 @@ describe("request", () => {
     );
     const store = makeStore();
     await expect(request("/pharmacy/purchases?page=1")).rejects.toMatchObject({ status: 401 });
-    expect(store.getState().auth.session).toBeNull();
+    expect(store.getState().auth.session?.refreshToken).toBe("refresh");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes("/auth/refresh")) return json({ title: "Down" }, 503);
+        return json({ title: "Unauthorized" }, 401);
+      }),
+    );
+    const down = makeStore();
+    await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
+    expect(down.getState().auth.session?.refreshToken).toBe("refresh");
 
     vi.stubGlobal(
       "fetch",
@@ -267,7 +278,7 @@ describe("request", () => {
     );
     const textSession = makeStore();
     await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
-    expect(textSession.getState().auth.session).toBeNull();
+    expect(textSession.getState().auth.session?.refreshToken).toBe("refresh");
 
     vi.stubGlobal(
       "fetch",
@@ -278,7 +289,7 @@ describe("request", () => {
     );
     const again = makeStore();
     await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
-    expect(again.getState().auth.session).toBeNull();
+    expect(again.getState().auth.session?.refreshToken).toBe("refresh");
   });
 
   it("clears the session when there is no refresh token", async () => {

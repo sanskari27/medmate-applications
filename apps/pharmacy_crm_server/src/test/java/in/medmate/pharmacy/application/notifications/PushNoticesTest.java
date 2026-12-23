@@ -1,7 +1,7 @@
 package in.medmate.pharmacy.application.notifications;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,126 +9,91 @@ import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.customer.CustomerProfileService;
 import in.medmate.pharmacy.application.notifications.ports.Fcm;
-import in.medmate.pharmacy.domain.care.CareReminder;
 import in.medmate.pharmacy.domain.notifications.Audience;
-import in.medmate.pharmacy.infrastructure.notifications.LoggingFcm;
+import in.medmate.pharmacy.domain.notifications.DevicePushToken;
+import in.medmate.pharmacy.persistence.notifications.DevicePushTokenRepository;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class PushNoticesTest {
 
-  private static final Instant RUN_AT = Instant.parse("2026-12-13T04:30:00Z");
-
   private final CustomerProfileService profiles = mock(CustomerProfileService.class);
+  private final DevicePushTokenRepository tokens = mock(DevicePushTokenRepository.class);
+  private final Fcm fcm = mock(Fcm.class);
+  private final PushNotices notices = new PushNotices(profiles, tokens, fcm, Runnable::run);
   private final UUID accountId = UUID.randomUUID();
 
   @AfterEach
   void clear() {
     MDC.clear();
-  }
-
-  @Test
-  void missingCredentialDoesNotMarkTheReminderAndOptOutIsSkipped() {
-    Notice notice = reminder(accountId);
-    when(profiles.allowsPush(accountId)).thenReturn(true);
-    PushNotices notices = new PushNotices(profiles, new LoggingFcm(""), job -> job.run());
-    CareReminder reminder = CareReminder.queue(accountId, UUID.randomUUID(), RUN_AT);
-    assertThatCode(
-            () -> {
-              if (notices.send(notice)) {
-                reminder.markSent(RUN_AT);
-              }
-            })
-        .doesNotThrowAnyException();
-    assertThat(reminder.getSentAt()).isNull();
-
-    PushNotices logged = new PushNotices(profiles, new LoggingFcm("{ }"), job -> job.run());
-    CareReminder third = CareReminder.queue(accountId, UUID.randomUUID(), RUN_AT);
-    if (logged.send(notice)) {
-      third.markSent(RUN_AT);
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.clearSynchronization();
     }
-    assertThat(third.getSentAt()).isNull();
-
-    Fcm live = mock(Fcm.class);
-    when(live.configured()).thenReturn(true);
-    when(profiles.allowsPush(accountId)).thenReturn(false);
-    PushNotices opted = new PushNotices(profiles, live, job -> job.run());
-    CareReminder second = CareReminder.queue(accountId, UUID.randomUUID(), RUN_AT);
-    if (opted.send(notice)) {
-      second.markSent(RUN_AT);
-    }
-    assertThat(second.getSentAt()).isNull();
-    verify(live, never()).send(org.mockito.ArgumentMatchers.any());
-    verify(live, never()).configured();
   }
 
   @Test
-  void anAcceptedSendCopiesTheLoggingContext() {
-    Notice notice = reminder(accountId);
-    AtomicReference<String> during = new AtomicReference<>();
-    Fcm fcm =
-        new Fcm() {
-          @Override
-          public boolean configured() {
-            return true;
-          }
-
-          @Override
-          public boolean send(Notice sent) {
-            during.set(MDC.get("request_id") + "|" + MDC.get("account_id"));
-            return true;
-          }
-        };
-    when(profiles.allowsPush(accountId)).thenReturn(true);
-    MDC.put("request_id", "req-1");
-    MDC.put("account_id", accountId.toString());
-    PushNotices notices = new PushNotices(profiles, fcm, job -> job.run());
-    assertThat(notices.send(notice)).isTrue();
-    assertThat(during.get()).isEqualTo("req-1|" + accountId);
-    assertThat(MDC.get("request_id")).isEqualTo("req-1");
-  }
-
-  @Test
-  void aRiderNoticeSkipsPrivacyAndAFailedSendDoesNotEscape() {
-    Fcm fcm = mock(Fcm.class);
+  void everyDeviceGetsTheMessageAndADeadOneIsForgotten() {
+    DevicePushToken broken = device("broken");
+    DevicePushToken gone = device("gone");
+    DevicePushToken good = device("good");
+    Notice notice = notice(Audience.RIDER);
     when(fcm.configured()).thenReturn(true);
-    when(fcm.send(org.mockito.ArgumentMatchers.any())).thenReturn(true);
-    PushNotices notices = new PushNotices(profiles, fcm, job -> job.run());
-    Notice rider =
-        new Notice(
-            accountId, Audience.RIDER, "rider_verification", "You're approved", "ok", "rider-1");
-    assertThat(notices.send(rider)).isTrue();
-    verify(profiles, never()).allowsPush(accountId);
-    verify(fcm).send(rider);
-
-    Fcm failing =
-        new Fcm() {
-          @Override
-          public boolean configured() {
-            return true;
-          }
-
-          @Override
-          public boolean send(Notice sent) {
-            throw new IllegalStateException("down");
-          }
-        };
-    when(profiles.allowsPush(accountId)).thenReturn(true);
-    PushNotices customer = new PushNotices(profiles, failing, job -> job.run());
-    assertThat(customer.send(reminder(accountId))).isFalse();
+    when(tokens.findByAccountIdAndAudience(accountId, "RIDER"))
+        .thenReturn(List.of(broken, gone, good));
+    when(fcm.send(notice, "broken")).thenThrow(new IllegalStateException("down"));
+    when(fcm.send(notice, "gone")).thenReturn(false);
+    when(fcm.send(notice, "good")).thenReturn(true);
+    notices.send(notice);
+    verify(tokens).delete(gone);
+    verify(tokens, never()).delete(good);
+    verify(tokens, never()).delete(broken);
+    verify(profiles, never()).allowsPush(any());
   }
 
-  private static Notice reminder(UUID accountId) {
-    return new Notice(
-        accountId,
-        Audience.CUSTOMER,
-        "care_reminder",
-        "Time for your medicine",
-        "A dose is due.",
-        accountId.toString());
+  @Test
+  void aCustomerWhoSaidNoGetsNothing() {
+    Notice notice = notice(Audience.CUSTOMER);
+    notices.send(notice);
+    verify(profiles, never()).allowsPush(any());
+    when(fcm.configured()).thenReturn(true);
+    notices.send(notice);
+    verify(tokens, never()).findByAccountIdAndAudience(any(), any());
+    when(profiles.allowsPush(accountId)).thenReturn(true);
+    notices.send(notice);
+    verify(tokens).findByAccountIdAndAudience(accountId, "CUSTOMER");
+  }
+
+  @Test
+  void theMessageWaitsForTheCommitAndKeepsTheRequestId() {
+    List<String> seen = new ArrayList<>();
+    when(fcm.configured()).thenReturn(true);
+    when(tokens.findByAccountIdAndAudience(accountId, "RIDER"))
+        .thenAnswer(
+            call -> {
+              seen.add(MDC.get("request_id"));
+              return List.of();
+            });
+    MDC.put("request_id", "req-1");
+    TransactionSynchronizationManager.initSynchronization();
+    notices.send(notice(Audience.RIDER));
+    assertThat(seen).isEmpty();
+    TransactionSynchronizationManager.getSynchronizations()
+        .forEach(TransactionSynchronization::afterCommit);
+    assertThat(seen).containsExactly("req-1");
+  }
+
+  private DevicePushToken device(String token) {
+    return DevicePushToken.create(accountId, "RIDER", "ANDROID", token, Instant.EPOCH);
+  }
+
+  private Notice notice(Audience audience) {
+    return new Notice(accountId, audience, "order", "Order update", "On the way", "order-1");
   }
 }

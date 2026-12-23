@@ -1,6 +1,8 @@
 package in.medmate.pharmacy.domain.employees;
 
+import in.medmate.pharmacy.shared.security.SecretText;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
@@ -88,9 +90,11 @@ public class Employee {
   private String status;
 
   @Column(columnDefinition = "text")
+  @Convert(converter = SecretText.class)
   private String pan;
 
   @Column(columnDefinition = "text")
+  @Convert(converter = SecretText.class)
   private String aadhaar;
 
   @Column(name = "bank_name", columnDefinition = "text")
@@ -100,6 +104,7 @@ public class Employee {
   private String accountName;
 
   @Column(name = "account_number", columnDefinition = "text")
+  @Convert(converter = SecretText.class)
   private String accountNumber;
 
   @Column(columnDefinition = "text")

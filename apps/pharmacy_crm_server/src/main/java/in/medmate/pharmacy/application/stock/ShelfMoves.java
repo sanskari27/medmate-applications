@@ -11,6 +11,7 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,13 +38,14 @@ public class ShelfMoves {
     this.movements = movements;
   }
 
-  public List<ShelfBatch> list(UUID pharmacyId) {
+  public List<ShelfBatch> list(UUID pharmacyId, Collection<String> productIds) {
     Map<String, InventoryProduct> byProduct = new HashMap<>();
-    for (InventoryProduct product : products.findByPharmacyId(pharmacyId)) {
+    for (InventoryProduct product :
+        products.findByPharmacyIdAndProductIdIn(pharmacyId, productIds)) {
       byProduct.put(product.getProductId(), product);
     }
     List<ShelfBatch> rows = new ArrayList<>();
-    for (InventoryBatch batch : batches.findByPharmacyId(pharmacyId)) {
+    for (InventoryBatch batch : batches.findByPharmacyIdAndProductIdIn(pharmacyId, productIds)) {
       InventoryProduct product = byProduct.get(batch.getProductId());
       if (product == null) {
         continue;

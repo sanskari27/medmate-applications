@@ -32,6 +32,7 @@ const older = {
   phone: "+919111111111",
   status: "pending_admin",
   submittedAt: "2026-11-01T10:00:00Z",
+  live: false,
 };
 
 const newer = {
@@ -40,6 +41,7 @@ const newer = {
   phone: "+919222222222",
   status: "pending_compliance",
   submittedAt: "2026-11-10T10:00:00Z",
+  live: false,
 };
 
 function requestUrl(input: RequestInfo | URL) {
@@ -112,6 +114,19 @@ describe("ReviewsPage", () => {
 
     fireEvent.click(links[0]!);
     expect(await screen.findByText("Opened older")).toBeTruthy();
+  });
+
+  it("marks a live shop that is only being rechecked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({ applications: [older, { ...newer, live: true }], page: 1, size: 25, total: 2 }),
+      ),
+    );
+    renderPage();
+    const live = await screen.findByRole("link", { name: "Newer Pharmacy. Live, recheck" });
+    expect(live.textContent).toContain("Live, recheck");
+    expect(screen.getAllByText("Live, recheck")).toHaveLength(1);
   });
 
   it("says when nothing is waiting", async () => {

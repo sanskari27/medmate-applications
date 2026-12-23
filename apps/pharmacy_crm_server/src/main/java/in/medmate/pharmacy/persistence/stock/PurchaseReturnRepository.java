@@ -13,6 +13,8 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
 
   Optional<PurchaseReturn> findByPharmacyIdAndCode(UUID pharmacyId, String code);
 
+  Optional<PurchaseReturn> findByPharmacyIdAndIdempotencyKey(UUID pharmacyId, String key);
+
   List<PurchaseReturn> findByPharmacyId(UUID pharmacyId);
 
   List<PurchaseReturn> findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(

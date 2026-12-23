@@ -35,6 +35,7 @@ const row = {
   contactName: "Neel",
   outstanding: "40.00",
   advance: "0.00",
+  gstin: "29ABCDE1234F1Z5",
 };
 
 const detail = {
@@ -72,6 +73,8 @@ const detail = {
 
 let mode: "ok" | "hang" | "error" | "empty" | "advance" | "blank" | "many" = "ok";
 let saveFails = false;
+const saved: Array<{ gstin?: string }> = [];
+const paymentKeys: Array<string | null> = [];
 let repayFails = false;
 
 function json(body: unknown, status = 200) {
@@ -100,7 +103,9 @@ function renderPage(permissions: string[] | null) {
           headers: { "content-type": "text/csv" },
         });
       }
+      if (init?.body && !url.includes("/repayments")) saved.push(JSON.parse(String(init.body)));
       if (url.includes("/repayments") && method === "POST") {
+        paymentKeys.push(new Headers(init?.headers).get("Idempotency-Key"));
         if (repayFails) return json({ detail: "Too much" }, 400);
         return json({ repayment: { code: "HR-001", outstanding: "0.00" } }, 201);
       }
@@ -112,7 +117,9 @@ function renderPage(permissions: string[] | null) {
         return json({ hospital: { ...row, name: "City Care" } });
       }
       if (url.includes("/pharmacy/hospitals/h1")) {
-        if (mode === "blank") return json({ hospital: row, transactions: [] });
+        if (mode === "blank") {
+          return json({ hospital: { ...row, gstin: null }, transactions: [] });
+        }
         if (mode === "many") {
           return json({
             hospital: row,
@@ -166,6 +173,8 @@ afterEach(() => {
   mode = "ok";
   saveFails = false;
   repayFails = false;
+  saved.length = 0;
+  paymentKeys.length = 0;
 });
 
 describe("HospitalsPage", () => {
@@ -220,8 +229,10 @@ describe("HospitalsPage", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Hospital" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     fireEvent.change(screen.getByLabelText("Person of contact"), { target: { value: "Neel" } });
+    fireEvent.change(screen.getByLabelText("GSTIN"), { target: { value: "29abcde1234f1z5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved.at(-1)?.gstin).toBe("29ABCDE1234F1Z5");
 
     fireEvent.click(screen.getByText("City Hospital"));
     expect(await screen.findByRole("dialog", { name: "Hospital ledger" })).toBeTruthy();
@@ -246,12 +257,26 @@ describe("HospitalsPage", () => {
       expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe(""),
     );
     expect((screen.getByLabelText("Note") as HTMLInputElement).value).toBe("");
+    expect(paymentKeys[1]).toBe(paymentKeys[0]);
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "5.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await waitFor(() => expect(paymentKeys).toHaveLength(3));
+    expect(paymentKeys[2]).not.toBe(paymentKeys[1]);
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("dialog", { name: "Edit hospital" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City Care" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(saved.at(-1)?.gstin).toBe("29ABCDE1234F1Z5");
+  });
+
+  it("edits a hospital that has no GSTIN yet", async () => {
+    mode = "blank";
+    renderPage(["hospitals:read", "hospitals:update"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Credit for City Hospital" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect((screen.getByLabelText("GSTIN") as HTMLInputElement).value).toBe("");
   });
 
   it("keeps a settlement above the outstanding balance as advance", async () => {

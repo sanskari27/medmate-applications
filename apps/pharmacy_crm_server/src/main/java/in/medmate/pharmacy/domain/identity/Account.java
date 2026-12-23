@@ -62,6 +62,17 @@ public class Account {
     return createdAt;
   }
 
+  /** The phone is freed, so the same person can sign up again as somebody new. */
+  public void erase() {
+    releasePhone();
+    this.displayName = null;
+    this.disabled = true;
+  }
+
+  public void releasePhone() {
+    this.phone = "deleted-" + id.toString().replace("-", "").substring(0, 12);
+  }
+
   public void setPhone(String phone) {
     this.phone = phone;
   }

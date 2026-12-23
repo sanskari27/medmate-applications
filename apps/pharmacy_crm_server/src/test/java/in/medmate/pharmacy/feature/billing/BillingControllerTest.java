@@ -54,6 +54,8 @@ class BillingControllerTest {
             "0.00",
             "0.00",
             "Ada",
+            null,
+            false,
             List.of(line));
     BillSummary summary =
         new BillSummary(
@@ -84,7 +86,7 @@ class BillingControllerTest {
     when(billing.get("INV-0001")).thenReturn(new BillBody(bill));
     when(billing.get("RET-001")).thenReturn(new BillBody(null, saleReturn));
     when(billing.create("bill-1", node)).thenReturn(new BillBody(bill));
-    when(billing.refund("INV-0001", node)).thenReturn(new ReturnBody(saleReturn));
+    when(billing.refund("INV-0001", "key", node)).thenReturn(new ReturnBody(saleReturn));
 
     assertThat(
             controller.list(null, null, null, null, null, null, null, null, null).getStatusCode())
@@ -112,8 +114,9 @@ class BillingControllerTest {
     assertThat(controller.create("bill-1", node).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(controller.create("bill-1", node).getBody().data().bill().tender())
         .isEqualTo("cash");
-    assertThat(controller.refund("INV-0001", node).getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(controller.refund("INV-0001", node).getBody().data().saleReturn().number())
+    assertThat(controller.refund("INV-0001", "key", node).getStatusCode())
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(controller.refund("INV-0001", "key", node).getBody().data().saleReturn().number())
         .isEqualTo("RET-001");
 
     ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());

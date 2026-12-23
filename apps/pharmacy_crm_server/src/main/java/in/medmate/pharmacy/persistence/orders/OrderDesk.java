@@ -1,6 +1,5 @@
 package in.medmate.pharmacy.persistence.orders;
 
-import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
@@ -34,7 +33,8 @@ public class OrderDesk {
     Root<CustomerOrder> root = query.from(CustomerOrder.class);
     query.where(filters(builder, query, root, desk, true));
     if ("oldest".equals(desk.sort())) {
-      query.orderBy(builder.asc(root.get("createdAt")), builder.asc(root.get("id")));
+      String since = OrderRules.STUCK.equals(desk.status()) ? "updatedAt" : "createdAt";
+      query.orderBy(builder.asc(root.get(since)), builder.asc(root.get("id")));
     } else if ("payable".equals(desk.sort())) {
       query.orderBy(builder.desc(root.get("payable")), builder.desc(root.get("id")));
     } else {
@@ -100,7 +100,12 @@ public class OrderDesk {
       DeskQuery desk,
       boolean status) {
     List<Predicate> predicates = new ArrayList<>();
-    if (status && desk.status() != null) {
+    if (status && OrderRules.STUCK.equals(desk.status())) {
+      predicates.add(builder.not(order.get("status").in(OrderRules.finished())));
+      predicates.add(
+          builder.lessThan(
+              order.<Instant>get("updatedAt"), Instant.now().minus(OrderRules.STUCK_AFTER)));
+    } else if (status && desk.status() != null) {
       predicates.add(builder.equal(order.get("status"), desk.status()));
     }
     if (desk.paymentStatus() != null) {
@@ -136,12 +141,6 @@ public class OrderDesk {
       shops.where(
           builder.equal(shop.get("orderId"), order.get("id")),
           builder.like(builder.lower(shop.get("name")), pattern, '\\'));
-      Subquery<Integer> addresses = query.subquery(Integer.class);
-      Root<DeliveryAddress> address = addresses.from(DeliveryAddress.class);
-      addresses.select(builder.literal(1));
-      addresses.where(
-          builder.equal(address.get("id"), order.get("addressId")),
-          builder.like(builder.lower(address.get("receiverPhone")), pattern, '\\'));
       predicates.add(
           builder.or(
               builder.like(
@@ -155,7 +154,12 @@ public class OrderDesk {
                   pattern,
                   '\\'),
               builder.exists(shops),
-              builder.exists(addresses)));
+              builder.like(
+                  builder.lower(
+                      builder.coalesce(
+                          order.get("shipTo").get("receiverPhone"), builder.literal(""))),
+                  pattern,
+                  '\\')));
     }
     return predicates.toArray(Predicate[]::new);
   }

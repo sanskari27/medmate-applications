@@ -1,9 +1,12 @@
 package in.medmate.pharmacy.domain.hospital;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public final class HospitalRules {
 
@@ -22,12 +25,15 @@ public final class HospitalRules {
   public static final String CONTACT = "Person of contact is required";
   public static final String PHONE_USED = "Phone is already used";
   public static final String REPAYMENT = "Repayment is not valid";
+  public static final String GSTIN_WRONG = "GSTIN is not valid";
   public static final String KEY_REQUIRED = "Idempotency key is required";
   public static final String KEY_LONG = "Idempotency key is too long";
 
   private static final List<String> MODES = List.of("cash", "upi", "card");
   private static final BigDecimal ZERO = new BigDecimal("0.00");
   private static final int KEY_MAX = 64;
+  private static final Pattern GSTIN =
+      Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
 
   public static final class Invalid extends RuntimeException {
     public Invalid(String message) {
@@ -35,7 +41,7 @@ public final class HospitalRules {
     }
   }
 
-  public record Draft(String name, String phone, String contactName) {}
+  public record Draft(String name, String phone, String contactName, String gstin) {}
 
   public record Repayment(BigDecimal amount, String mode, String note) {}
 
@@ -66,7 +72,8 @@ public final class HospitalRules {
     return new Draft(
         required(body.get("name"), NAME),
         phone(body.get("phone")),
-        required(body.get("contactName"), CONTACT));
+        required(body.get("contactName"), CONTACT),
+        gstin(body.get("gstin")));
   }
 
   public static Repayment repayment(Map<String, Object> fields) {
@@ -122,6 +129,18 @@ public final class HospitalRules {
     return trimmed.isEmpty() ? null : trimmed;
   }
 
+  private static String gstin(Object value) {
+    String raw = optional(value);
+    if (raw == null) {
+      return null;
+    }
+    String gstin = raw.toUpperCase(Locale.ROOT);
+    if (!GSTIN.matcher(gstin).matches()) {
+      throw new Invalid(GSTIN_WRONG);
+    }
+    return gstin;
+  }
+
   private static String oneOf(Object value) {
     if (!(value instanceof String raw) || !MODES.contains(raw)) {
       throw new Invalid(REPAYMENT);
@@ -170,6 +189,6 @@ public final class HospitalRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

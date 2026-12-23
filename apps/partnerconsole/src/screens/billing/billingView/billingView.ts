@@ -16,10 +16,16 @@ export function rupee(value: number) {
   return inr(round2(value));
 }
 
+/** Purchase rates are stored without GST. A hospital pays the rate plus GST, rounded as the server does. */
+function hospitalPrice(batch: InventoryBatch) {
+  const paise = Math.round(Number(batch.rate) * 100);
+  return Math.round((paise * (100 + (batch.gst ?? 0))) / 100) / 100;
+}
+
 export function batchLabel(batch: InventoryBatch, cost = false, sellLoose = false) {
   const open = batch.looseQty ?? 0;
   const loose = sellLoose && open > 0 ? ` + ${open}` : "";
-  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ${inr(cost ? batch.rate : batch.mrp)}`;
+  return `${batch.batchNo} · ${batch.expiry} · ${batch.qty}${loose} · ${inr(cost ? hospitalPrice(batch) : batch.mrp)}`;
 }
 
 export function shortComposition(value: string | null | undefined) {
@@ -37,7 +43,7 @@ export function lineFigures(
   basis: "mrp" | "cost" = "mrp",
 ) {
   if (!product || !batch || batch.gst == null) return null;
-  const selling = basis === "cost" ? Number(batch.rate) : Number(batch.mrp);
+  const selling = basis === "cost" ? hospitalPrice(batch) : Number(batch.mrp);
   if (basis === "cost" && !(selling > 0)) return null;
   const priced = priceLine(basis === "cost" ? [] : offers, line.productId, selling, line.qty, {
     type: basis === "cost" ? "none" : line.discountType,

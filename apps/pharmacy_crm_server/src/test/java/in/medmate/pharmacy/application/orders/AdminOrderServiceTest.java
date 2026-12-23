@@ -8,15 +8,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import in.medmate.pharmacy.application.identity.ports.DocumentStore;
-import in.medmate.pharmacy.domain.customer.DeliveryAddress;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionFiles;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDownload;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderParcelPhoto;
 import in.medmate.pharmacy.domain.orders.OrderRules;
+import in.medmate.pharmacy.domain.orders.ShipTo;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
-import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
@@ -45,17 +45,17 @@ class AdminOrderServiceTest {
   private final CustomerOrderRepository orders = mock(CustomerOrderRepository.class);
   private final CustomerOrderLineRepository lines = mock(CustomerOrderLineRepository.class);
   private final CustomerOrderPharmacyRepository shops = mock(CustomerOrderPharmacyRepository.class);
-  private final DeliveryAddressRepository addresses = mock(DeliveryAddressRepository.class);
   private final OrderParcelPhotoRepository photos = mock(OrderParcelPhotoRepository.class);
   private final PrescriptionUploadRepository uploads = mock(PrescriptionUploadRepository.class);
   private final OrderDesk desk = mock(OrderDesk.class);
-  private final DocumentStore documents = mock(DocumentStore.class);
+  private final PrescriptionFiles files = mock(PrescriptionFiles.class);
   private final OrderBook book = mock(OrderBook.class);
-  private final OrderRefunds refunds = mock(OrderRefunds.class);
+  private final OrderCancellation cancellation = mock(OrderCancellation.class);
+  private final OfferDispatch dispatch = mock(OfferDispatch.class);
   private final OrderViews views = mock(OrderViews.class);
   private final AdminOrderService service =
       new AdminOrderService(
-          orders, lines, shops, addresses, photos, uploads, desk, documents, book, refunds, views);
+          orders, lines, shops, photos, uploads, desk, files, book, cancellation, dispatch, views);
 
   @AfterEach
   void clear() {
@@ -101,11 +101,7 @@ class AdminOrderServiceTest {
                     BigDecimal.ZERO,
                     0,
                     BigDecimal.TEN)));
-    DeliveryAddress address = mock(DeliveryAddress.class);
-    when(address.getId()).thenReturn(addressId);
-    when(address.getCity()).thenReturn("Bengaluru");
-    when(address.getPincode()).thenReturn("560001");
-    when(addresses.findAllById(any())).thenReturn(List.of(address));
+    order.setShipTo(new ShipTo("Home", "1", "2", null, "Bengaluru", "560001", "A", "9"));
     assertThat(
             service.list(null, null, null, null, null, null, null, null, null, null, null).orders())
         .hasSize(2);
@@ -136,13 +132,9 @@ class AdminOrderServiceTest {
 
     PrescriptionUpload upload =
         PrescriptionUpload.pending(uploadId, accountId, "rx.pdf", "application/pdf", "key", NOW);
-    when(uploads.findById(uploadId)).thenReturn(Optional.of(upload));
-    when(documents.get("key")).thenReturn(Optional.of(new byte[] {9}));
-    assertThat(service.prescriptionFile(orderId).contentType()).isEqualTo("application/pdf");
-    when(documents.get("key")).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.prescriptionFile(orderId)).isInstanceOf(ApiException.class);
-    when(uploads.findById(uploadId)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.prescriptionFile(orderId)).isInstanceOf(ApiException.class);
+    when(uploads.lock(uploadId)).thenReturn(Optional.of(upload));
+    when(files.page(uploadId, 1)).thenReturn(new FileDownload(new byte[] {9}, "application/pdf"));
+    assertThat(service.prescriptionFile(orderId, 1).contentType()).isEqualTo("application/pdf");
 
     OrderParcelPhoto empty =
         OrderParcelPhoto.open(orderId, "image/jpeg", "parcel.jpg", new byte[0], NOW);
@@ -167,18 +159,21 @@ class AdminOrderServiceTest {
     when(orders.lock(orderId)).thenReturn(Optional.of(order));
     order.setPaymentStatus(OrderRules.PAID);
     assertThat(
-            service.decide(orderId, JSON.readTree("{\"decision\":\"verify\",\"reason\":\"ok\"}")))
+            service.decide(
+                orderId,
+                JSON.readTree(
+                    "{\"decision\":\"verify\",\"reason\":\"ok\",\"prescribedBy\":\"Dr Rao\"}")))
         .isNull();
-    verify(book).move(order, OrderRules.CONFIRMATION_PENDING, null);
+    verify(book).move(order, OrderRules.CONFIRMATION_PENDING, null, accountId);
+    assertThat(upload.getPrescribedBy()).isEqualTo("Dr Rao");
     order.setStatus(OrderRules.PRESCRIPTION_PENDING);
     assertThat(
             service.decide(orderId, JSON.readTree("{\"decision\":\"reject\",\"reason\":\"no\"}")))
         .isNull();
-    verify(refunds).refundCapture(order);
+    verify(cancellation).byOthers(order, "no", accountId);
     order.setStatus(OrderRules.PRESCRIPTION_PENDING);
     order.setPaymentStatus(OrderRules.PENDING);
     service.decide(orderId, JSON.readTree("{\"decision\":\"reject\",\"reason\":\"no\"}"));
-    verify(book, org.mockito.Mockito.atLeastOnce()).move(order, OrderRules.CANCELLED, "no");
     order.setStatus(OrderRules.PRESCRIPTION_PENDING);
     service.decide(orderId, JSON.readTree("{\"decision\":\"approve\",\"reason\":1}"));
     order.setStatus(OrderRules.PRESCRIPTION_PENDING);
@@ -253,7 +248,9 @@ class AdminOrderServiceTest {
                     BigDecimal.ONE,
                     BigDecimal.ONE,
                     true)));
-    assertThatThrownBy(() -> service.prescriptionFile(noUpload.getId()))
+    when(orders.lock(noUpload.getId())).thenReturn(Optional.of(noUpload));
+    assertThatThrownBy(
+            () -> service.decide(noUpload.getId(), JSON.readTree("{\"decision\":\"approve\"}")))
         .isInstanceOf(ApiException.class);
 
     CurrentPrincipal.set(new Principal(accountId, AccountKind.CUSTOMER, null));

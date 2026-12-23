@@ -14,7 +14,7 @@ function ApplicationRow({ row }: { row: ApplicationSummary }) {
   return (
     <Link
       to={`/reviews/${row.pharmacyId}`}
-      aria-label={row.name}
+      aria-label={row.live ? `${row.name}. Live, recheck` : row.name}
       className="grid gap-2 rounded-lg border border-line bg-paper px-4 py-3.5 transition-colors hover:border-mid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
     >
       <span className="min-w-0">
@@ -24,6 +24,14 @@ function ApplicationRow({ row }: { row: ApplicationSummary }) {
         </Text>
       </span>
       <span className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {row.live ? (
+          <Text
+            as="span"
+            className="rounded-full bg-amber-bg px-2.5 py-1 text-[11px] font-bold tracking-wide text-gold-d uppercase"
+          >
+            Live, recheck
+          </Text>
+        ) : null}
         <Text
           as="span"
           className="rounded-full bg-wash px-2.5 py-1 text-[11px] font-bold tracking-wide text-dark uppercase"

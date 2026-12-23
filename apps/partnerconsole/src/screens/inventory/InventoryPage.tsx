@@ -12,6 +12,8 @@ import {
   expiryPillTone,
 } from "@/components/molecules/TonePill/TonePill";
 import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialog";
+import { AdjustmentsDialog } from "./components/AdjustmentsDialog";
+import { AdjustStockDialog } from "./components/AdjustStockDialog";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
 import { asyncView } from "@/libs/types/asyncState";
@@ -72,6 +74,8 @@ export function InventoryPage() {
   const filter: InventoryFilter = FILTER_IDS.includes(stored as InventoryFilter)
     ? (stored as InventoryFilter)
     : "all";
+  const [showPast, setShowPast] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const needle = useDebounced(register.q.trim());
   const dispatch = useAppDispatch();
@@ -145,6 +149,18 @@ export function InventoryPage() {
         <Text className="mb-3 text-13 font-bold text-rose" role="alert">
           {problemMessage(onlineSellableState.error, "Could not update online sellable")}
         </Text>
+      ) : null}
+      <PageActions>
+        <Button type="button" variant="ghost" onClick={() => setShowPast(true)}>
+          Past adjustments
+        </Button>
+      </PageActions>
+      {access.adjust ? (
+        <PageActions>
+          <Button type="button" variant="secondary" onClick={() => setAdjusting(true)}>
+            Adjust stock
+          </Button>
+        </PageActions>
       ) : null}
       {access.purchase ? (
         <PageActions>
@@ -362,6 +378,8 @@ export function InventoryPage() {
         total={list.data?.total ?? products.length}
         onPage={(next) => register.setQuery({ page: next })}
       />
+      {showPast ? <AdjustmentsDialog onClose={() => setShowPast(false)} /> : null}
+      {adjusting ? <AdjustStockDialog onClose={() => setAdjusting(false)} /> : null}
       {selected ? (
         <ProductDialog
           product={products.find((product) => product.productId === selected) ?? null}

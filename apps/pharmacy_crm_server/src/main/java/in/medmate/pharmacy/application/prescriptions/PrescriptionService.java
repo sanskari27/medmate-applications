@@ -39,6 +39,7 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -65,6 +66,7 @@ public class PrescriptionService {
   private final InventoryBatchRepository batches;
   private final CartService cart;
   private final DocumentStore documents;
+  private final PrescriptionFiles stored;
   private final UploadSwap swap;
   private final PrescriptionWrites writes;
   private final Notices notices;
@@ -81,6 +83,7 @@ public class PrescriptionService {
       InventoryBatchRepository batches,
       CartService cart,
       DocumentStore documents,
+      PrescriptionFiles stored,
       UploadSwap swap,
       PrescriptionWrites writes,
       Notices notices,
@@ -95,6 +98,7 @@ public class PrescriptionService {
     this.batches = batches;
     this.cart = cart;
     this.documents = documents;
+    this.stored = stored;
     this.swap = swap;
     this.writes = writes;
     this.notices = notices;
@@ -112,6 +116,11 @@ public class PrescriptionService {
     }
     if (files.size() > PrescriptionRules.MAX_PAGES) {
       throw ApiException.badRequest(PrescriptionRules.TOO_MANY_FILES);
+    }
+    if (uploads.countByAccountIdAndCreatedAtAfter(
+            accountId, clock.instant().minus(Duration.ofDays(1)))
+        >= PrescriptionRules.UPLOADS_A_DAY) {
+      throw ApiException.tooManyRequests(PrescriptionRules.TOO_MANY_UPLOADS);
     }
     UUID id = UUID.randomUUID();
     List<String> keys = new ArrayList<>();
@@ -167,12 +176,10 @@ public class PrescriptionService {
         pages.findByUploadIdOrderByPageIndexAsc(id));
   }
 
-  @Transactional(readOnly = true)
   public FileDownload file(UUID id) {
     return file(id, 0);
   }
 
-  @Transactional(readOnly = true)
   public FileDownload file(UUID id, int page) {
     Principal actor = CurrentPrincipal.require();
     PrescriptionUpload row = uploads.findById(id).orElseThrow(PrescriptionService::missingUpload);
@@ -182,24 +189,7 @@ public class PrescriptionService {
       }
       throw ApiException.forbidden(CustomerAccess.DENIED);
     }
-    if (page < 0 || page >= PrescriptionRules.MAX_PAGES) {
-      throw missingUpload();
-    }
-    PrescriptionUploadPage stored = pages.findByUploadIdAndPageIndex(id, page).orElse(null);
-    String key;
-    String type;
-    if (stored == null) {
-      if (page != 0) {
-        throw missingUpload();
-      }
-      key = row.getObjectKey();
-      type = row.getContentType();
-    } else {
-      key = stored.getObjectKey();
-      type = stored.getContentType();
-    }
-    byte[] body = documents.get(key).orElseThrow(PrescriptionService::missingUpload);
-    return new FileDownload(body, type);
+    return stored.page(id, page);
   }
 
   @Transactional
@@ -441,6 +431,7 @@ public class PrescriptionService {
     }
     requireStock(ids);
     row.approve(reviewerId, clock.instant(), decision.expiresOn());
+    row.prescriber(decision.prescribedBy());
     List<PrescriptionLine> stored = new ArrayList<>();
     for (Chosen line : decision.lines()) {
       stored.add(

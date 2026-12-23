@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,6 +99,10 @@ class EmployeeFlowIT {
             .path(0)
             .path("id")
             .asText();
+    for (String column : List.of("pan", "aadhaar", "account_number")) {
+      assertThat(jdbc.queryForObject("select " + column + " from employee", String.class))
+          .startsWith("enc1:");
+    }
 
     String list =
         mvc.perform(get("/pharmacy/employees").header(HttpHeaders.AUTHORIZATION, bearer(token)))
@@ -241,8 +246,6 @@ class EmployeeFlowIT {
         .andExpect(jsonPath("$.data.employee.phone").value("9886012346"))
         .andExpect(jsonPath("$.data.employee.pan").value("ABCDE1234F"))
         .andExpect(jsonPath("$.data.employee.department").value("Night counter"));
-    assertThat(jdbc.queryForObject("select pan from employee where code = 'EMP-001'", String.class))
-        .isEqualTo("ABCDE1234F");
     assertThat(
             jdbc.queryForObject("select phone from employee where code = 'EMP-001'", String.class))
         .isEqualTo("9886012346");

@@ -18,7 +18,9 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
 import { useDebounced } from "@/libs/hooks/useDebounced";
 import { useRegisterQuery } from "@/libs/hooks/useRegisterQuery";
+import { ReasonDialog } from "@/components/molecules/ReasonDialog";
 import { ExpenseDialog } from "./components/ExpenseDialog";
+import { OpeningCashDialog } from "./components/OpeningCashDialog";
 import {
   EXPENSE_PRESETS,
   canCreateExpense,
@@ -32,13 +34,16 @@ import {
   kolkataDate,
   payLabel,
   type ExpensePreset,
+  type ExpenseRow,
 } from "@/libs/utils/expensesUtils/model";
 import {
   createExpenseRequest,
   exportExpensesRequest,
   loadExpenses,
+  saveOpeningCashRequest,
   selectExpenseSave,
   selectExpenses,
+  voidExpenseRequest,
 } from "@/store/slices/expenses";
 
 export function ExpensesPage() {
@@ -52,6 +57,8 @@ export function ExpensesPage() {
     : "this-month";
   const category = register.get("category") || "all";
   const [creating, setCreating] = useState(false);
+  const [counting, setCounting] = useState(false);
+  const [voiding, setVoiding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dispatch = useAppDispatch();
   const needle = useDebounced(register.q.trim());
@@ -109,6 +116,9 @@ export function ExpensesPage() {
     <Box className="mx-auto max-w-[1680px]">
       {canCreate ? (
         <PageActions>
+          <Button type="button" variant="secondary" onClick={() => setCounting(true)}>
+            Opening cash
+          </Button>
           <Button type="button" onClick={() => setCreating(true)}>
             <IconPlus size={16} /> Create expense
           </Button>
@@ -178,6 +188,7 @@ export function ExpensesPage() {
               <td className="border-t-2 border-t-line-2 bg-wash-2 px-3.5 py-[11px] text-right font-extrabold whitespace-nowrap tabular-nums">
                 {inr(summary?.total ?? "0.00")}
               </td>
+              {canCreate ? <td className="border-t-2 border-t-line-2 bg-wash-2" /> : null}
             </tr>
           ) : null
         }
@@ -201,7 +212,11 @@ export function ExpensesPage() {
               <NameCell
                 title={displayPartyName(row.party)}
                 subtitle={
-                  row.note ? (
+                  row.voidReason ? (
+                    <span className="block max-w-[18rem] truncate" title={row.voidReason}>
+                      Voided · {row.voidReason}
+                    </span>
+                  ) : row.note ? (
                     <span className="block max-w-[18rem] truncate" title={row.note}>
                       {row.note}
                     </span>
@@ -244,8 +259,37 @@ export function ExpensesPage() {
             header: "Amount",
             align: "right",
             cellClassName: "font-extrabold whitespace-nowrap tabular-nums",
-            render: (row) => inr(row.amount),
+            render: (row) =>
+              row.voidReason ? (
+                <span className="text-muted line-through">{inr(row.amount)}</span>
+              ) : (
+                inr(row.amount)
+              ),
           },
+          ...(canCreate
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right" as const,
+                  render: (row: ExpenseRow) =>
+                    row.voidReason ? null : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Void ${row.number}`}
+                        onClick={() => {
+                          setError(null);
+                          setVoiding(row.number);
+                        }}
+                      >
+                        Void
+                      </Button>
+                    ),
+                },
+              ]
+            : []),
         ]}
       />
       <PageBar
@@ -273,12 +317,50 @@ export function ExpensesPage() {
             setError(null);
             setCreating(false);
           }}
-          onSave={async (draft) => {
+          onSave={async (draft, key) => {
             setError(null);
-            const result = await dispatch(createExpenseRequest(draft));
+            const result = await dispatch(createExpenseRequest({ ...draft, key }));
             const fault = actionError(result, "Could not record the expense");
             if (fault) setError(fault);
             else setCreating(false);
+          }}
+        />
+      ) : null}
+      {counting ? (
+        <OpeningCashDialog
+          today={today}
+          saving={createState.isLoading}
+          error={error}
+          onClose={() => {
+            setError(null);
+            setCounting(false);
+          }}
+          onSave={async (body) => {
+            setError(null);
+            const result = await dispatch(saveOpeningCashRequest(body));
+            const fault = actionError(result, "Could not save the opening cash");
+            if (fault) setError(fault);
+            else setCounting(false);
+          }}
+        />
+      ) : null}
+      {voiding ? (
+        <ReasonDialog
+          title={`Void ${voiding}`}
+          body="The expense stays in the list and is left out of the totals. This cannot be undone."
+          action="Void expense"
+          saving={createState.isLoading}
+          error={error}
+          onClose={() => {
+            setError(null);
+            setVoiding(null);
+          }}
+          onConfirm={async (reason) => {
+            setError(null);
+            const result = await dispatch(voidExpenseRequest({ number: voiding, reason }));
+            const fault = actionError(result, "Could not void the expense");
+            if (fault) setError(fault);
+            else setVoiding(null);
           }}
         />
       ) : null}

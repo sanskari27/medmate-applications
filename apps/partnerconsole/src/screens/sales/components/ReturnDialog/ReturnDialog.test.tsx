@@ -98,7 +98,12 @@ describe("ReturnDialog", () => {
     expect(screen.queryByText("Enter how many units to return.")).toBeNull();
     fireEvent.change(screen.getByLabelText("Return tablets Crocin"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(onReturn).toHaveBeenCalledWith([{ position: 0, qty: 1, looseQty: 1 }]);
+    expect(onReturn).toHaveBeenCalledWith(
+      [{ position: 0, qty: 1, looseQty: 1 }],
+      expect.any(String),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save return" }));
+    expect(onReturn.mock.calls[1][1]).toBe(onReturn.mock.calls[0][1]);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("dialog").parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);

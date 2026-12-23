@@ -25,11 +25,15 @@ class CartFeeConfigTest {
                     new BigDecimal("2.00"),
                     new BigDecimal("3.00"),
                     new BigDecimal("4.00"),
-                    new BigDecimal("5.00")));
+                    new BigDecimal("5.00")),
+                true,
+                new BigDecimal("5000"));
     assertThat(fees.handling()).isEqualByComparingTo("1.00");
     assertThat(fees.platform()).isEqualByComparingTo("2.00");
     assertThat(fees.tax()).isEqualByComparingTo("3.00");
     assertThat(fees.cod()).isEqualByComparingTo("4.00");
+    assertThat(fees.online()).isTrue();
+    assertThat(fees.codLimit()).isEqualByComparingTo("5000");
     assertThat(fees.instant()).isEqualByComparingTo("5.00");
   }
 }

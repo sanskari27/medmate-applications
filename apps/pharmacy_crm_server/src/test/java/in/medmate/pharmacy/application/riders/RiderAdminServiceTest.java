@@ -175,7 +175,6 @@ class RiderAdminServiceTest {
     assertThat(detail.submittedAt()).isEqualTo(NOW);
     assertThat(detail.policeConsent()).isTrue();
     assertThat(detail.payoutAccepted()).isTrue();
-    when(notices.send(any())).thenReturn(false);
     RiderAdminService.ReviewResult approved =
         service.review(id, JSON.readTree("{\"decision\":\"approve\"}"));
     assertThat(approved.verificationStatus()).isEqualTo("approved");

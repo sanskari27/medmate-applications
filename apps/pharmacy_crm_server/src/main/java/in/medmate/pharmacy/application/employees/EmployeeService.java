@@ -135,6 +135,7 @@ public class EmployeeService {
     List<Employee> rows = new ArrayList<>(employees.findByPharmacyId(pharmacyId));
     rows.sort(Comparator.comparingInt(row -> EmployeeRules.sequence(row.getCode())));
     List<EmployeeRules.EmployeeCsvRow> csv = new ArrayList<>();
+    boolean reveal = reveal(actor);
     for (Employee row : rows) {
       if (!"all".equals(chosenPosition) && !chosenPosition.equals(row.getPosition())) {
         continue;
@@ -174,11 +175,11 @@ public class EmployeeService {
               day(row.getDob()),
               day(row.getJoinedOn()),
               row.getSalary(),
-              row.getPan(),
-              row.getAadhaar(),
+              reveal ? row.getPan() : null,
+              reveal ? row.getAadhaar() : null,
               row.getBankName(),
               row.getAccountName(),
-              row.getAccountNumber(),
+              reveal ? row.getAccountNumber() : null,
               row.getIfsc(),
               row.getUpi(),
               emergency,
@@ -396,8 +397,9 @@ public class EmployeeService {
     return actor;
   }
 
+  /** Reading the staff list is common. Identity and bank numbers are for those who edit them. */
   private static boolean reveal(Principal actor) {
-    return AccessPolicy.pharmacy(actor, actor.pharmacyId(), EmployeeRules.READ);
+    return AccessPolicy.pharmacy(actor, actor.pharmacyId(), EmployeeRules.UPDATE);
   }
 
   private static Upload upload(FilePart part) {

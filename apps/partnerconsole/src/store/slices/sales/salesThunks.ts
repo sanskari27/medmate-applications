@@ -27,11 +27,11 @@ export const readSaleDetail = createAsyncThunk<SaleOne, string, { rejectValue: s
 
 export const createSaleReturnRequest = createAsyncThunk<
   SaleList | null,
-  { id: string; body: unknown },
+  { id: string; body: unknown; key: string },
   { rejectValue: string }
 >("sales/return", async (input, thunkApi) => {
   try {
-    await createSaleReturn(input.id, input.body);
+    await createSaleReturn(input.id, input.body, input.key);
   } catch (error) {
     return thunkApi.rejectWithValue(
       problemMessage(error, "Could not save this return"),

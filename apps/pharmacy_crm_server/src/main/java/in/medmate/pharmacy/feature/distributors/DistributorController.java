@@ -76,4 +76,12 @@ public class DistributorController {
       @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.ok(ApiResponse.ok(distributors.pay(code, idempotencyKey, body)));
   }
+
+  @PostMapping("/pharmacy/distributors/{code}/payments/{payment}/reverse")
+  public ResponseEntity<ApiResponse<DistributorBody>> reverse(
+      @PathVariable String code,
+      @PathVariable String payment,
+      @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(distributors.reverse(code, payment, body)));
+  }
 }

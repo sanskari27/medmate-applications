@@ -1,4 +1,4 @@
-import { normalizeReport, type ReportBody } from "@/libs/utils/reportsUtils/model";
+import { normalizeReport, type PayoutPage, type ReportBody } from "@/libs/utils/reportsUtils/model";
 import { request, withQuery } from "@/services/http";
 
 export type ReportQuery = {
@@ -10,6 +10,18 @@ export type ReportQuery = {
   productId?: string;
   party?: string;
 };
+
+export type PayoutQuery = {
+  status?: string;
+  from: string;
+  to: string;
+  page: number;
+  size: number;
+};
+
+export function listPayouts(query: PayoutQuery) {
+  return request<PayoutPage>(withQuery("/api/v1/pharmacy/payouts", query));
+}
 
 export async function readReport(query: ReportQuery) {
   const body = await request<ReportBody>(

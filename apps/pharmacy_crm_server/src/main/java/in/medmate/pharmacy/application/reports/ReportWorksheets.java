@@ -91,6 +91,8 @@ public final class ReportWorksheets {
     };
   }
 
+  static final String WORKING_PAPER = "Working paper, not for filing. ";
+
   private static View gstr1(ReportBooks books, LocalDate from, LocalDate to) {
     List<Column> columns = hsnColumns();
     Map<String, List<SaleLines.Move>> groups = new TreeMap<>();
@@ -131,7 +133,8 @@ public final class ReportWorksheets {
         rows.isEmpty() ? null : hsnTotal(columns, total),
         rows.isEmpty()
             ? "No outward supplies in this period."
-            : "HSN summary for GSTR-1 Table 12. Use Sales register for invoice-wise working papers. Pharmacy counter sales are treated as B2C.",
+            : WORKING_PAPER
+                + "HSN summary for GSTR-1 Table 12. Use Sales register for invoice-wise working papers. Pharmacy counter sales are treated as B2C.",
         kpis(
             kpi("Taxable", total.taxable()),
             kpi("CGST", total.cgst()),
@@ -624,7 +627,7 @@ public final class ReportWorksheets {
       addCash(inflow, saleBucket(bill.channel(), bill.tender()), bill.paid());
     }
     for (SaleReturn returned : books.saleReturns()) {
-      if (!inRange(returned.on(), from, to) || ReportMoney.credit(returned.tender())) {
+      if (!inRange(returned.on(), from, to) || returned.refunded().signum() == 0) {
         continue;
       }
       Bill bill = bill(books, returned.billId());
@@ -632,7 +635,7 @@ public final class ReportWorksheets {
           bill == null
               ? saleBucket("", returned.tender())
               : saleBucket(bill.channel(), bill.tender());
-      addCash(outflow, "Sale return · " + bucket, returned.amount());
+      addCash(outflow, "Sale return · " + bucket, returned.refunded());
     }
     for (Repayment repayment : books.repayments()) {
       if (inRange(repayment.on(), from, to)) {
@@ -699,8 +702,10 @@ public final class ReportWorksheets {
             column("sales", "Billed sales", true, false),
             column("returns", "Sale returns", true, false),
             column("purchases", "Purchases", true, false),
-            column("expenses", "Expenses", true, false),
+            column("collected", "Collected on bills", true, false),
             column("receipts", "Credit collections", true, false),
+            column("refunds", "Refunds paid", true, false),
+            column("expenses", "Expenses", true, false),
             column("payments", "Payments out", true, false),
             column("flow", "Net movement", true, false));
     Map<LocalDate, BigDecimal> sales = new TreeMap<>();
@@ -709,6 +714,26 @@ public final class ReportWorksheets {
     Map<LocalDate, BigDecimal> expenses = new TreeMap<>();
     Map<LocalDate, BigDecimal> receipts = new TreeMap<>();
     Map<LocalDate, BigDecimal> payments = new TreeMap<>();
+    Map<LocalDate, BigDecimal> collected = new TreeMap<>();
+    Map<LocalDate, BigDecimal> refunds = new TreeMap<>();
+    Set<UUID> online = new HashSet<>();
+    for (Bill bill : books.bills()) {
+      if (BillRules.ONLINE.equals(bill.channel())) {
+        online.add(bill.id());
+      }
+    }
+    for (Bill bill : books.postedSales()) {
+      if (inRange(bill.soldOn(), from, to) && !online.contains(bill.id())) {
+        collected.merge(
+            bill.soldOn(), bill.paid(), (left, right) -> ReportMoney.money(left.add(right)));
+      }
+    }
+    for (SaleReturn back : books.saleReturns()) {
+      if (inRange(back.on(), from, to) && !online.contains(back.billId())) {
+        refunds.merge(
+            back.on(), back.refunded(), (left, right) -> ReportMoney.money(left.add(right)));
+      }
+    }
     for (SaleLines.Move move : SaleLines.moves(books)) {
       if (!inRange(move.day(), from, to)) {
         continue;
@@ -775,6 +800,8 @@ public final class ReportWorksheets {
     BigDecimal expense = ReportMoney.ZERO;
     BigDecimal receipt = ReportMoney.ZERO;
     BigDecimal payment = ReportMoney.ZERO;
+    BigDecimal taken = ReportMoney.ZERO;
+    BigDecimal refund = ReportMoney.ZERO;
     for (LocalDate day : days) {
       BigDecimal daySales = sales.getOrDefault(day, ReportMoney.ZERO);
       BigDecimal dayReturns = returns.getOrDefault(day, ReportMoney.ZERO);
@@ -782,13 +809,14 @@ public final class ReportWorksheets {
       BigDecimal dayExpenses = expenses.getOrDefault(day, ReportMoney.ZERO);
       BigDecimal dayReceipts = receipts.getOrDefault(day, ReportMoney.ZERO);
       BigDecimal dayPayments = payments.getOrDefault(day, ReportMoney.ZERO);
+      BigDecimal dayCollected = collected.getOrDefault(day, ReportMoney.ZERO);
+      BigDecimal dayRefunds = refunds.getOrDefault(day, ReportMoney.ZERO);
       BigDecimal flow =
           ReportMoney.money(
-              daySales
-                  .subtract(dayReturns)
-                  .subtract(dayPurchases)
-                  .subtract(dayExpenses)
+              dayCollected
                   .add(dayReceipts)
+                  .subtract(dayRefunds)
+                  .subtract(dayExpenses)
                   .subtract(dayPayments));
       rows.add(
           cells(
@@ -797,8 +825,10 @@ public final class ReportWorksheets {
               ReportMoney.text(daySales),
               ReportMoney.text(dayReturns),
               ReportMoney.text(dayPurchases),
-              ReportMoney.text(dayExpenses),
+              ReportMoney.text(dayCollected),
               ReportMoney.text(dayReceipts),
+              ReportMoney.text(dayRefunds),
+              ReportMoney.text(dayExpenses),
               ReportMoney.text(dayPayments),
               ReportMoney.text(flow)));
       sale = ReportMoney.money(sale.add(daySales));
@@ -807,14 +837,11 @@ public final class ReportWorksheets {
       expense = ReportMoney.money(expense.add(dayExpenses));
       receipt = ReportMoney.money(receipt.add(dayReceipts));
       payment = ReportMoney.money(payment.add(dayPayments));
+      taken = ReportMoney.money(taken.add(dayCollected));
+      refund = ReportMoney.money(refund.add(dayRefunds));
     }
     BigDecimal flow =
-        ReportMoney.money(
-            sale.subtract(returned)
-                .subtract(purchase)
-                .subtract(expense)
-                .add(receipt)
-                .subtract(payment));
+        ReportMoney.money(taken.add(receipt).subtract(refund).subtract(expense).subtract(payment));
     return view(
         columns,
         rows,
@@ -826,13 +853,17 @@ public final class ReportWorksheets {
                 ReportMoney.text(sale),
                 ReportMoney.text(returned),
                 ReportMoney.text(purchase),
-                ReportMoney.text(expense),
+                ReportMoney.text(taken),
                 ReportMoney.text(receipt),
+                ReportMoney.text(refund),
+                ReportMoney.text(expense),
                 ReportMoney.text(payment),
                 ReportMoney.text(flow)),
         rows.isEmpty()
             ? "No activity in this period."
-            : "Net movement is sales − returns − purchases − expenses + collections − supplier payments.",
+            : "Net movement is money received − money paid: collected on bills + credit collections −"
+                + " refunds − expenses − supplier payments. Online orders are left out, because the"
+                + " platform holds that money.",
         kpis(kpi("Sales", sale), kpi("Purchases", purchase), kpi("Net movement", flow)));
   }
 
@@ -2090,7 +2121,7 @@ public final class ReportWorksheets {
     return numbers;
   }
 
-  private static List<Open> open(ReportBooks books, LocalDate today) {
+  static List<Open> open(ReportBooks books, LocalDate today) {
     List<Charge> charges = new ArrayList<>();
     Map<String, ReportBooks.Udhaar> udhaar = new LinkedHashMap<>();
     for (ReportBooks.Udhaar bill : books.udhaar()) {

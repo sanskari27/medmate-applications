@@ -442,7 +442,9 @@ export function PurchaseForm({
           </Box>
         </Box>
         {error ? (
-          <Text className="shrink-0 px-5 pt-3 text-13 font-bold text-rose">{error}</Text>
+          <Text role="alert" className="shrink-0 px-5 pt-3 text-13 font-bold text-rose">
+            {error}
+          </Text>
         ) : null}
         <Stack
           direction="row"

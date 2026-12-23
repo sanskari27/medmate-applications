@@ -177,6 +177,10 @@ public class Patient {
     this.chronic = profile.chronic();
   }
 
+  public UUID getId() {
+    return id;
+  }
+
   public void link(UUID customerAccountId) {
     this.customerAccountId = customerAccountId;
   }

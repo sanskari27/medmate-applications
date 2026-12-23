@@ -1,9 +1,11 @@
 package in.medmate.pharmacy.domain.orders;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -14,6 +16,8 @@ public class CustomerOrder {
 
   @Id private UUID id;
 
+  @Version private Long version;
+
   @Column(name = "account_id", nullable = false)
   private UUID accountId;
 
@@ -22,6 +26,8 @@ public class CustomerOrder {
 
   @Column(name = "address_id")
   private UUID addressId;
+
+  @Embedded private ShipTo shipTo;
 
   @Column(name = "payment_method", nullable = false, columnDefinition = "text")
   private String paymentMethod;
@@ -217,6 +223,14 @@ public class CustomerOrder {
     return checkoutKey;
   }
 
+  public ShipTo getShipTo() {
+    return shipTo;
+  }
+
+  public void setShipTo(ShipTo shipTo) {
+    this.shipTo = shipTo;
+  }
+
   public UUID getAddressId() {
     return addressId;
   }
@@ -391,6 +405,13 @@ public class CustomerOrder {
 
   public int getDeliveryOtpAttempts() {
     return deliveryOtpAttempts;
+  }
+
+  /** A new code gives the rider all tries again. */
+  public void renewDeliveryOtp(String deliveryOtp) {
+    this.deliveryOtp = deliveryOtp;
+    this.deliveryOtpAttempts = 0;
+    this.deliveryOtpMatched = false;
   }
 
   public void setDeliveryOtpAttempts(int deliveryOtpAttempts) {

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.riders.RiderAdminService;
+import in.medmate.pharmacy.application.riders.RiderCashService;
 import in.medmate.pharmacy.application.riders.RiderFile;
 import in.medmate.pharmacy.application.riders.RiderWalletService;
 import java.util.UUID;
@@ -17,7 +18,8 @@ class AdminRiderControllerTest {
 
   private final RiderAdminService riders = mock(RiderAdminService.class);
   private final RiderWalletService wallets = mock(RiderWalletService.class);
-  private final AdminRiderController controller = new AdminRiderController(riders, wallets);
+  private final RiderCashService cash = mock(RiderCashService.class);
+  private final AdminRiderController controller = new AdminRiderController(riders, wallets, cash);
 
   @Test
   void routesDelegate() throws Exception {

@@ -24,6 +24,7 @@ import in.medmate.pharmacy.application.identity.UploadSwap;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.notifications.Notice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.domain.cart.CartRules.Item;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
@@ -76,14 +77,28 @@ class PrescriptionServiceTest {
   private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final CartService cart = mock(CartService.class);
   private final DocumentStore documents = mock(DocumentStore.class);
+  private final HealthAccessLog access = mock(HealthAccessLog.class);
   private final UploadSwap swap = mock(UploadSwap.class);
   private final PrescriptionWrites writes = mock(PrescriptionWrites.class);
   private final Notices notices = mock(Notices.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final PrescriptionService service =
       new PrescriptionService(
-          uploads, pages, lines, requests, accounts, addresses, catalog, batches, cart, documents,
-          swap, writes, notices, clock);
+          uploads,
+          pages,
+          lines,
+          requests,
+          accounts,
+          addresses,
+          catalog,
+          batches,
+          cart,
+          documents,
+          new PrescriptionFiles(uploads, pages, documents, access),
+          swap,
+          writes,
+          notices,
+          clock);
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private final UUID otherId = UUID.fromString("00000000-0000-4000-8000-0000000000bb");
   private final Account account = new Account(accountId, "+919000000000", "customer", null, NOW);
@@ -113,6 +128,14 @@ class PrescriptionServiceTest {
   @AfterEach
   void clear() {
     CurrentPrincipal.clear();
+  }
+
+  @Test
+  void aCustomerCanUploadTwentyPrescriptionsADay() {
+    customer();
+    when(uploads.countByAccountIdAndCreatedAtAfter(any(), any())).thenReturn(20L);
+    assertThatThrownBy(() -> service.upload(PDF, "rx.pdf"))
+        .hasMessage("You can upload 20 prescriptions a day. Try again tomorrow");
   }
 
   @Test
@@ -310,7 +333,7 @@ class PrescriptionServiceTest {
         service.decideUpload(
             fresh.getId(),
             JSON.readTree(
-                "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":2}]}"));
+                "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":2}]}"));
     assertThat(approved.status()).isEqualTo("approved");
     assertThat(approved.lines().get(0).name()).isEqualTo("Crocin");
     assertThat(fresh.getExpiresOn()).isEqualTo(TODAY);
@@ -326,7 +349,7 @@ class PrescriptionServiceTest {
         service.decideUpload(
             fmcg.getId(),
             JSON.readTree(
-                "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"FMCG1\",\"qty\":1}]}"));
+                "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"FMCG1\",\"qty\":1}]}"));
     assertThat(named.lines().get(0).name()).isEqualTo("Soap");
     PrescriptionUpload missing = pending();
     when(uploads.lock(missing.getId())).thenReturn(Optional.of(missing));
@@ -337,7 +360,7 @@ class PrescriptionServiceTest {
                 service.decideUpload(
                     missing.getId(),
                     JSON.readTree(
-                        "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"GONE\",\"qty\":1}]}")))
+                        "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"GONE\",\"qty\":1}]}")))
         .hasMessage(PrescriptionRules.CATALOG);
     verify(batches, never()).stocked(List.of("GONE"), "2026-12");
     PrescriptionUpload unstocked = pending();
@@ -354,7 +377,7 @@ class PrescriptionServiceTest {
                 service.decideUpload(
                     unstocked.getId(),
                     JSON.readTree(
-                        "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":1},{\"productId\":\"FMCG1\",\"qty\":1}]}")))
+                        "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":1},{\"productId\":\"FMCG1\",\"qty\":1}]}")))
         .hasMessage(PrescriptionRules.STOCK);
     PrescriptionUpload unnamed = pending();
     when(uploads.lock(unnamed.getId())).thenReturn(Optional.of(unnamed));
@@ -367,7 +390,7 @@ class PrescriptionServiceTest {
                 service.decideUpload(
                     unnamed.getId(),
                     JSON.readTree(
-                        "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":1}]}")))
+                        "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":1}]}")))
         .hasMessage(PrescriptionRules.CATALOG);
     ArgumentCaptor<Notice> sent = ArgumentCaptor.forClass(Notice.class);
     verify(notices, atLeastOnce()).send(sent.capture());

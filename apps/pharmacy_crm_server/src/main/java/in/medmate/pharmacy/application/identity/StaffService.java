@@ -170,6 +170,7 @@ public class StaffService {
     if (permissionProblem != null) {
       throw ApiException.badRequest(permissionProblem);
     }
+    releaseLeaver(phone);
     if (accounts.existsByPhoneAndAccountType(phone, "pharmacy")) {
       throw ApiException.conflict("A pharmacy account already exists for this phone");
     }
@@ -179,7 +180,7 @@ public class StaffService {
               new Account(UUID.randomUUID(), phone, "pharmacy", name, clock.instant()));
       memberships.save(new PharmacyMembership(account.getId(), principal.pharmacyId()));
       replacePermissions(account.getId(), StaffRules.distinct(permissionKeys));
-      commits.savePin(account.getId(), secrets.hash(pin), clock.instant());
+      commits.savePin(account.getId(), secrets.hash(pin), null, clock.instant());
       return pharmacyView(account, principal.pharmacyId());
     } catch (DataIntegrityViolationException exception) {
       throw ApiException.conflict("A pharmacy account already exists for this phone");
@@ -219,7 +220,7 @@ public class StaffService {
       if (!AuthRules.fourDigits(pin)) {
         throw ApiException.badRequest("PIN must be 4 digits");
       }
-      commits.savePin(account.getId(), secrets.hash(pin), clock.instant());
+      commits.savePin(account.getId(), secrets.hash(pin), null, clock.instant());
     }
     if (permissionKeys != null) {
       String permissionProblem = StaffRules.permissionsProblem(permissionKeys);
@@ -233,6 +234,18 @@ public class StaffService {
     }
     accounts.save(account);
     return pharmacyView(account, principal.pharmacyId());
+  }
+
+  /** Staff blocked by their old shop free the number. Their old account stays for the records. */
+  private void releaseLeaver(String phone) {
+    accounts
+        .findByPhoneAndAccountType(phone, "pharmacy")
+        .filter(account -> account.isDisabled() && memberships.existsById(account.getId()))
+        .ifPresent(
+            account -> {
+              account.releasePhone();
+              accounts.saveAndFlush(account);
+            });
   }
 
   private void replaceSubtypes(UUID accountId, List<String> values) {

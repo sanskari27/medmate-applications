@@ -141,7 +141,8 @@ class ExpenseFlowIT {
             .getResponse()
             .getContentAsString();
     assertThat(csv)
-        .startsWith("number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\n");
+        .startsWith(
+            "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note,voidReason\n");
     assertThat(csv.indexOf("EXP-1002")).isLessThan(csv.indexOf("EXP-1001"));
     assertThat(csv).contains("118.00").contains("18.00").contains("10.94").contains("Raw Material");
     assertThat(csv).doesNotContain("\"success\"");

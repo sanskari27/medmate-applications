@@ -15,7 +15,10 @@ export const postBill = createAsyncThunk<
 >("billing/post", async (body, thunkApi) => {
   try {
     const { hospitalId, ...bill } = body;
-    const saved = hospitalId ? await createHospitalBill(hospitalId, bill) : await createBill(bill);
+    const key = (thunkApi.getState() as unknown as { billing: BillingState }).billing.draftKey!;
+    const saved = hospitalId
+      ? await createHospitalBill(hospitalId, bill, key)
+      : await createBill(bill, key);
     const query = (thunkApi.getState() as unknown as { inventory?: InventoryState }).inventory
       ?.listQuery;
     if (query) void thunkApi.dispatch(loadInventory(query));
@@ -31,8 +34,14 @@ export const postBill = createAsyncThunk<
 
 export function bindBilling(builder: ActionReducerMapBuilder<BillingState>) {
   builder
-    .addCase(postBill.pending, (state) => beginTask(state.posting))
-    .addCase(postBill.fulfilled, (state) => succeedTask(state.posting))
+    .addCase(postBill.pending, (state, action) => {
+      state.draftKey ??= action.meta.requestId;
+      beginTask(state.posting);
+    })
+    .addCase(postBill.fulfilled, (state) => {
+      state.draftKey = null;
+      succeedTask(state.posting);
+    })
     .addCase(postBill.rejected, (state, action) => {
       fail(state.posting, rejectedText(action.payload, "Could not post this bill"));
     });

@@ -22,10 +22,14 @@ public final class PrescriptionRules {
   public static final int MAX_PAGES = 10;
   public static final UUID FILES = UUID.fromString("00000000-0000-4000-8000-0000000000d0");
 
+  public static final int UPLOADS_A_DAY = 20;
+  public static final String TOO_MANY_UPLOADS =
+      "You can upload 20 prescriptions a day. Try again tomorrow";
   public static final String CHOOSE = "Choose a prescription file";
   public static final String TYPE = "Prescription must be a PDF or image";
   public static final String TOO_LARGE = "Prescription file is too large";
   public static final String TOO_MANY_FILES = "A prescription can include at most 10 files";
+  public static final String DOCTOR = "Enter the doctor named on the prescription";
   public static final String NOT_FOUND = "Prescription was not found";
   public static final String DECISION_REQUIRED = "Decision is required";
   public static final String DECISION_UNKNOWN = "Decision is not recognised";
@@ -59,7 +63,11 @@ public final class PrescriptionRules {
   public record Chosen(String productId, int qty) {}
 
   public record UploadDecision(
-      boolean approve, String reason, List<Chosen> lines, LocalDate expiresOn) {}
+      boolean approve,
+      String reason,
+      List<Chosen> lines,
+      LocalDate expiresOn,
+      String prescribedBy) {}
 
   public static String type(byte[] body) {
     if (body == null || body.length == 0) {
@@ -180,13 +188,17 @@ public final class PrescriptionRules {
       throw new Invalid(DECISION_REQUIRED);
     }
     if ("reject".equals(decision)) {
-      return new UploadDecision(false, reason(fields.get("reason")), List.of(), null);
+      return new UploadDecision(false, reason(fields.get("reason")), List.of(), null, null);
     }
     if (!"approve".equals(decision)) {
       throw new Invalid(DECISION_UNKNOWN);
     }
     return new UploadDecision(
-        true, null, lines(fields.get("lines")), expiry(fields.get("expiresOn"), today));
+        true,
+        null,
+        lines(fields.get("lines")),
+        expiry(fields.get("expiresOn"), today),
+        doctor(fields.get("prescribedBy")));
   }
 
   static Map<String, Object> object(JsonNode body, String message) {
@@ -230,6 +242,14 @@ public final class PrescriptionRules {
       throw new Invalid(REASON);
     }
     return text;
+  }
+
+  static String doctor(Object value) {
+    String name = value instanceof String raw ? raw.trim() : "";
+    if (name.isEmpty() || name.length() > 120) {
+      throw new Invalid(DOCTOR);
+    }
+    return name;
   }
 
   static LocalDate expiry(Object value, LocalDate today) {

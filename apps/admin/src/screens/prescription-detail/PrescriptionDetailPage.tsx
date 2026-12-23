@@ -112,8 +112,8 @@ export function PrescriptionDetailPage() {
   const list = useAppSelector(selectPrescriptions);
   const reviewed = useAppSelector(selectPrescription);
   const decision = useAppSelector(selectPrescriptionDecision);
-  const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("1");
+  const [medicines, setMedicines] = useState([{ productId: "", quantity: "1" }]);
+  const [doctor, setDoctor] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -124,14 +124,17 @@ export function PrescriptionDetailPage() {
 
   const upload = list.data?.uploads.find((row) => row.id === id);
   const result = reviewed.data?.id === id ? reviewed.data : null;
-  const qty = wholeQty(quantity);
   const canApprove =
-    productId.trim().length > 0 &&
-    qty != null &&
+    medicines.every((row) => row.productId.trim().length > 0 && wholeQty(row.quantity) != null) &&
+    doctor.trim().length > 0 &&
     expiresOn.length > 0 &&
     decision.status !== "loading";
   const decide = (arg: Parameters<typeof decidePrescription>[0]) =>
     dispatch(decidePrescription(arg));
+
+  function changeMedicine(index: number, change: { productId?: string; quantity?: string }) {
+    setMedicines((rows) => rows.map((row, at) => (at === index ? { ...row, ...change } : row)));
+  }
 
   async function approve() {
     setError(null);
@@ -140,7 +143,11 @@ export function PrescriptionDetailPage() {
       body: {
         decision: "approve",
         expiresOn,
-        lines: [{ productId: productId.trim(), qty: qty! }],
+        prescribedBy: doctor.trim(),
+        lines: medicines.map((row) => ({
+          productId: row.productId.trim(),
+          qty: Number(row.quantity),
+        })),
       },
     });
     if ("error" in outcome) {
@@ -273,24 +280,64 @@ export function PrescriptionDetailPage() {
                 Review
               </Heading>
               <Text className="mt-1 text-[12.5px] text-muted">
-                Enter a stocked product id to approve, or reject with a reason. The server does not
-                provide a medicine list.
+                Enter every medicine on the prescription to approve, or reject with a reason. The
+                customer can order only the medicines you list. The server does not provide a
+                medicine list.
               </Text>
             </Box>
             <Box className="grid gap-4 p-[18px]">
-              <Field label="Product id" htmlFor="medicine-product">
+              {medicines.map((row, index) => {
+                const suffix = index === 0 ? "" : ` ${index + 1}`;
+                return (
+                  <Stack key={index} className="gap-4">
+                    <Field label={`Product id${suffix}`} htmlFor={`medicine-product-${index}`}>
+                      <Input
+                        id={`medicine-product-${index}`}
+                        value={row.productId}
+                        onChange={(event) =>
+                          changeMedicine(index, { productId: event.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field label={`Quantity${suffix}`} htmlFor={`medicine-qty-${index}`}>
+                      <Input
+                        id={`medicine-qty-${index}`}
+                        inputMode="numeric"
+                        value={row.quantity}
+                        onChange={(event) =>
+                          changeMedicine(index, { quantity: event.target.value })
+                        }
+                      />
+                    </Field>
+                    {index > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="w-fit"
+                        onClick={() => setMedicines((rows) => rows.filter((_, at) => at !== index))}
+                      >
+                        Remove medicine {index + 1}
+                      </Button>
+                    ) : null}
+                  </Stack>
+                );
+              })}
+              <Button
+                type="button"
+                variant="line"
+                size="sm"
+                className="w-fit"
+                onClick={() => setMedicines((rows) => [...rows, { productId: "", quantity: "1" }])}
+              >
+                Add another medicine
+              </Button>
+              <Field label="Doctor on the prescription" htmlFor="medicine-doctor">
                 <Input
-                  id="medicine-product"
-                  value={productId}
-                  onChange={(event) => setProductId(event.target.value)}
-                />
-              </Field>
-              <Field label="Quantity" htmlFor="medicine-qty">
-                <Input
-                  id="medicine-qty"
-                  inputMode="numeric"
-                  value={quantity}
-                  onChange={(event) => setQuantity(event.target.value)}
+                  id="medicine-doctor"
+                  value={doctor}
+                  maxLength={120}
+                  onChange={(event) => setDoctor(event.target.value)}
                 />
               </Field>
               <Field label="Expiry" htmlFor="medicine-expiry">

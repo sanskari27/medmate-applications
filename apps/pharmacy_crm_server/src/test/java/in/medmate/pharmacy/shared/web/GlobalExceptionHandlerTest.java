@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
@@ -74,6 +76,28 @@ class GlobalExceptionHandlerTest {
         .andExpect(status().isInternalServerError())
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
         .andExpect(jsonPath("$.message").value("down"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "UPLOAD,413,PAYLOAD_TOO_LARGE",
+    "DUPLICATE,409,CONFLICT",
+    "STALE,409,CONFLICT",
+    "LOCKED,503,UNAVAILABLE",
+    "NO_CONNECTION,503,UNAVAILABLE",
+    "not-a-kind,400,VALIDATION_ERROR"
+  })
+  void knownFailuresAreNotReportedAsCrashes(String kind, int status, String code) throws Exception {
+    mvc.perform(get("/probe/failure/" + kind))
+        .andExpect(status().is(status))
+        .andExpect(jsonPath("$.code").value(code));
+  }
+
+  @Test
+  void anotherContentTypeIsRefused() throws Exception {
+    mvc.perform(post("/probe/valid").contentType(MediaType.TEXT_PLAIN).content("x"))
+        .andExpect(status().isUnsupportedMediaType())
+        .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
   }
 
   @Test

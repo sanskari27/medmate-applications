@@ -13,6 +13,8 @@ export type BillingState = {
   prescriptionNumber: string;
   discountType: DiscountKind;
   discountValue: number;
+  // Sent as the idempotency key. Set by the first charge and reused until this draft ends.
+  draftKey: string | null;
   posted: PostedBill | null;
   error: string | null;
   posting: AsyncState<null>;
@@ -27,6 +29,7 @@ export const initialBillingState: BillingState = {
   prescriptionNumber: "",
   discountType: "none",
   discountValue: 0,
+  draftKey: null,
   posted: null,
   error: null,
   posting: idle(),
@@ -38,6 +41,7 @@ const billingSlice = createSlice({
   reducers: {
     linesReplaced(state, action: PayloadAction<CartLine[]>) {
       state.lines = action.payload;
+      if (action.payload.length === 0) state.draftKey = null;
       state.error = null;
     },
     patientSet(state, action: PayloadAction<{ name: string; phone: string }>) {
@@ -77,6 +81,7 @@ const billingSlice = createSlice({
       state.prescriptionNumber = "";
       state.discountType = "none";
       state.discountValue = 0;
+      state.draftKey = null;
       state.posted = null;
       state.error = null;
     },

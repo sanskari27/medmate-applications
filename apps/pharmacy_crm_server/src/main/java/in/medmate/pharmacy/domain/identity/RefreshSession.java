@@ -24,12 +24,23 @@ public class RefreshSession {
   @Column(nullable = false)
   private boolean revoked;
 
+  @Column(name = "revoked_at")
+  private Instant revokedAt;
+
+  @Column(name = "family_id", nullable = false)
+  private UUID familyId;
+
   protected RefreshSession() {}
 
   public RefreshSession(String tokenHash, UUID accountId, Instant expiresAt) {
+    this(tokenHash, accountId, expiresAt, UUID.randomUUID());
+  }
+
+  public RefreshSession(String tokenHash, UUID accountId, Instant expiresAt, UUID familyId) {
     this.tokenHash = tokenHash;
     this.accountId = accountId;
     this.expiresAt = expiresAt;
+    this.familyId = familyId;
   }
 
   public String getTokenHash() {
@@ -46,5 +57,13 @@ public class RefreshSession {
 
   public boolean isRevoked() {
     return revoked;
+  }
+
+  public Instant getRevokedAt() {
+    return revokedAt;
+  }
+
+  public UUID getFamilyId() {
+    return familyId;
   }
 }

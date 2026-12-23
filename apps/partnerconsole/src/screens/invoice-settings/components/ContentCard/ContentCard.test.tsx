@@ -28,6 +28,7 @@ describe("ContentCard", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Print bank details" }));
     expect(onChange).toHaveBeenCalledWith({ title: "Bill" });
     expect(onChange).toHaveBeenCalledWith({ prefix: "RX" });
+    expect((screen.getByLabelText("Invoice number prefix") as HTMLInputElement).maxLength).toBe(10);
     expect(onChange).toHaveBeenCalledWith({ signatory: "Cashier" });
     expect(onChange).toHaveBeenCalledWith({ bankLine: "HDFC" });
     expect(onChange).toHaveBeenCalledWith({ terms: "None" });

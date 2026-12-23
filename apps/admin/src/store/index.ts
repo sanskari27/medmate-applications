@@ -10,10 +10,12 @@ import { leadsReducer } from "./slices/leads";
 import { medicineRequestsReducer } from "./slices/medicineRequests";
 import { orderPrescriptionsReducer } from "./slices/orderPrescriptions";
 import { ordersReducer } from "./slices/orders";
+import { payoutsReducer } from "./slices/payouts";
 import { pharmaciesReducer } from "./slices/pharmacies";
 import { prepReducer } from "./slices/prep";
 import { prescriptionsReducer } from "./slices/prescriptions";
 import { reviewsReducer } from "./slices/reviews";
+import { riderCashReducer } from "./slices/riderCash";
 import { ridersReducer } from "./slices/riders";
 import { supportReducer } from "./slices/support/supportSlice";
 import { usersReducer } from "./slices/users";
@@ -26,6 +28,8 @@ export function createAppStore() {
       pharmacies: pharmaciesReducer,
       reviews: reviewsReducer,
       riders: ridersReducer,
+      riderCash: riderCashReducer,
+      payouts: payoutsReducer,
       orders: ordersReducer,
       orderPrescriptions: orderPrescriptionsReducer,
       prescriptions: prescriptionsReducer,

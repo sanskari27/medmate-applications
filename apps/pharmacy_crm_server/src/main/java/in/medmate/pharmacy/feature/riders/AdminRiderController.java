@@ -6,6 +6,9 @@ import in.medmate.pharmacy.application.riders.RiderAdminService.Approval;
 import in.medmate.pharmacy.application.riders.RiderAdminService.Rates;
 import in.medmate.pharmacy.application.riders.RiderAdminService.ReviewResult;
 import in.medmate.pharmacy.application.riders.RiderAdminService.RiderPage;
+import in.medmate.pharmacy.application.riders.RiderCashService;
+import in.medmate.pharmacy.application.riders.RiderCashService.Deposit;
+import in.medmate.pharmacy.application.riders.RiderCashService.Holdings;
 import in.medmate.pharmacy.application.riders.RiderFile;
 import in.medmate.pharmacy.application.riders.RiderWalletService;
 import in.medmate.pharmacy.application.riders.RiderWalletService.CashoutDecision;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,10 +32,13 @@ public class AdminRiderController {
 
   private final RiderAdminService riders;
   private final RiderWalletService wallets;
+  private final RiderCashService cash;
 
-  public AdminRiderController(RiderAdminService riders, RiderWalletService wallets) {
+  public AdminRiderController(
+      RiderAdminService riders, RiderWalletService wallets, RiderCashService cash) {
     this.riders = riders;
     this.wallets = wallets;
+    this.cash = cash;
   }
 
   @GetMapping("/api/v1/admin/riders")
@@ -72,6 +79,19 @@ public class AdminRiderController {
   public ResponseEntity<ApiResponse<Rates>> saveRates(
       @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.ok(ApiResponse.ok(riders.saveRates(body)));
+  }
+
+  @GetMapping("/api/v1/admin/rider-cash")
+  public ResponseEntity<ApiResponse<Holdings>> cash() {
+    return ResponseEntity.ok(ApiResponse.ok(cash.holdings()));
+  }
+
+  @PostMapping("/api/v1/admin/riders/{id}/cash-deposits")
+  public ResponseEntity<ApiResponse<Deposit>> deposit(
+      @PathVariable UUID id,
+      @RequestHeader(value = "Idempotency-Key", required = false) String key,
+      @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(cash.deposit(id, key, body)));
   }
 
   @GetMapping("/api/v1/admin/rider-cashouts")

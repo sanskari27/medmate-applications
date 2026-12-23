@@ -82,16 +82,19 @@ describe("createExpense", () => {
         return json({ expense: { number: "EXP-1" } }, 201);
       }),
     );
-    await createExpense({
-      spentOn: "2026-01-01",
-      party: "Rent",
-      category: "rent",
-      customCategory: "",
-      paymentMode: "cash",
-      amount: "10",
-      gst: 0,
-      note: "",
-    });
-    expect(key).toBeTruthy();
+    await createExpense(
+      {
+        spentOn: "2026-01-01",
+        party: "Rent",
+        category: "rent",
+        customCategory: "",
+        paymentMode: "cash",
+        amount: "10",
+        gst: 0,
+        note: "",
+      },
+      "exp-1",
+    );
+    expect(key).toBe("exp-1");
   });
 });

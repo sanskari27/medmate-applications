@@ -13,14 +13,12 @@ import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.orders.RiderRideOffer;
 import in.medmate.pharmacy.domain.riders.RiderLocation;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
-import in.medmate.pharmacy.domain.riders.RiderWorkRates;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.orders.OrderOfferRepository;
 import in.medmate.pharmacy.persistence.orders.RiderRideOfferRepository;
 import in.medmate.pharmacy.persistence.riders.RiderLocationRepository;
 import in.medmate.pharmacy.persistence.riders.RiderProfileRepository;
-import in.medmate.pharmacy.persistence.riders.RiderWorkRatesRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
@@ -32,11 +30,16 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class OfferDispatch {
+
+  private static final Logger log = LoggerFactory.getLogger(OfferDispatch.class);
 
   private final OrderOfferRepository offers;
   private final RiderRideOfferRepository rides;
@@ -44,13 +47,13 @@ public class OfferDispatch {
   private final CustomerOrderPharmacyRepository shops;
   private final RiderProfileRepository profiles;
   private final RiderLocationRepository locations;
-  private final RiderWorkRatesRepository rates;
   private final RiderBusy duty;
   private final Notices notices;
   private final PharmacyNotice pharmacy;
   private final RiderTripService trips;
   private final OrderViews views;
   private final DispatchSettings settings;
+  private final TransactionTemplate transactions;
   private final AppClock clock;
 
   public OfferDispatch(
@@ -60,13 +63,13 @@ public class OfferDispatch {
       CustomerOrderPharmacyRepository shops,
       RiderProfileRepository profiles,
       RiderLocationRepository locations,
-      RiderWorkRatesRepository rates,
       RiderBusy duty,
       Notices notices,
       PharmacyNotice pharmacy,
       RiderTripService trips,
       OrderViews views,
       DispatchSettings settings,
+      TransactionTemplate transactions,
       AppClock clock) {
     this.offers = offers;
     this.rides = rides;
@@ -74,21 +77,39 @@ public class OfferDispatch {
     this.shops = shops;
     this.profiles = profiles;
     this.locations = locations;
-    this.rates = rates;
     this.duty = duty;
     this.notices = notices;
     this.pharmacy = pharmacy;
     this.trips = trips;
     this.views = views;
     this.settings = settings;
+    this.transactions = transactions;
     this.clock = clock;
   }
 
+  /** Starts, or restarts, the search for a rider. */
   @Transactional
+  public void open(UUID orderId) {
+    rides.deleteByOrderId(orderId);
+    BigDecimal radius = BigDecimal.valueOf(settings.nearKm()).setScale(2);
+    Instant now = clock.instant();
+    OrderOffer offer = offers.findById(orderId).orElse(null);
+    if (offer == null) {
+      offers.save(OrderOffer.open(orderId, OrderRules.NEAR, radius, now));
+    } else {
+      offer.reopen(OrderRules.NEAR, radius, now);
+    }
+  }
+
+  /** One transaction per order, so one bad order cannot stop the others. */
   public void run(Instant now) {
-    for (OrderOffer offer :
-        offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(now)) {
-      wave(offer, now);
+    for (UUID orderId : offers.dueIds(now)) {
+      try {
+        transactions.executeWithoutResult(
+            state -> offers.findById(orderId).ifPresent(offer -> wave(offer, now)));
+      } catch (RuntimeException exception) {
+        log.error("Riders could not be offered order {}", orderId, exception);
+      }
     }
   }
 
@@ -128,7 +149,7 @@ public class OfferDispatch {
     ride.approve();
     rides.save(ride);
     trips.assign(order, riderId, ride.getEarnRupees());
-    return views.show(order, false);
+    return views.rider(order, true);
   }
 
   @Transactional
@@ -187,7 +208,11 @@ public class OfferDispatch {
           || rides.existsByRiderIdAndStatusAndDeniedAtAfter(riderId, "DENIED", since)) {
         continue;
       }
-      if (rides.existsByRiderIdAndOrderId(riderId, order.getId())) {
+      RiderRideOffer earlier = rides.findByRiderIdAndOrderId(riderId, order.getId()).orElse(null);
+      if (earlier != null && !earlier.missed(now)) {
+        continue;
+      }
+      if (trips.cashFull(order, riderId)) {
         continue;
       }
       RiderLocation fix = locations.findById(riderId).orElse(null);
@@ -200,32 +225,28 @@ public class OfferDispatch {
       if (kilometers > radius) {
         continue;
       }
-      candidates.add(new Candidate(riderId, kilometers));
+      candidates.add(new Candidate(riderId, kilometers, earlier));
     }
     candidates.sort(Comparator.comparingDouble(Candidate::kilometers));
     int count = 0;
-    RiderWorkRates rate = rates.findById((short) 1).orElse(null);
+    int earn = trips.earn(order);
     for (Candidate candidate : candidates) {
       if (count >= settings.limit()) {
         break;
       }
-      int earn =
-          OrderRules.earn(
-              rate == null ? null : rate.getPerOrderRupees(),
-              rate == null ? null : rate.getPerKmRupees(),
-              candidate.kilometers());
-      rides.save(
-          RiderRideOffer.open(
-              candidate.riderId(),
-              order.getId(),
-              candidate.kilometers(),
-              earn,
-              now.plusSeconds(settings.offerSeconds())));
+      Instant expires = now.plusSeconds(settings.offerSeconds());
+      if (candidate.earlier() == null) {
+        rides.save(
+            RiderRideOffer.open(
+                candidate.riderId(), order.getId(), candidate.kilometers(), earn, expires));
+      } else {
+        candidate.earlier().offerAgain(candidate.kilometers(), earn, expires);
+      }
       notices.send(
           new Notice(
               candidate.riderId(),
               Audience.RIDER,
-              "ride-offer",
+              "order_available",
               "New delivery",
               "A pharmacy order is ready",
               order.getId().toString()));
@@ -263,5 +284,5 @@ public class OfferDispatch {
   public record RideView(
       UUID orderId, double distanceKm, int earnRupees, Instant expiresAt, String status) {}
 
-  private record Candidate(UUID riderId, double kilometers) {}
+  private record Candidate(UUID riderId, double kilometers, RiderRideOffer earlier) {}
 }

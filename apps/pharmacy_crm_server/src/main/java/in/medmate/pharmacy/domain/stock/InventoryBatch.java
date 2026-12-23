@@ -5,7 +5,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.UUID;
 
 @Entity
@@ -13,6 +15,8 @@ import java.util.UUID;
 public class InventoryBatch {
 
   @Id private UUID id;
+
+  @Version private Long version;
 
   @Column(name = "pharmacy_id", nullable = false)
   private UUID pharmacyId;
@@ -73,6 +77,52 @@ public class InventoryBatch {
   public void add(int qty, int freeQty) {
     this.qty = Math.addExact(this.qty, Math.addExact(qty, freeQty));
     this.paidQty = Math.addExact(this.paidQty, qty);
+  }
+
+  /** Buys more of this batch. The rate becomes the average, and the newest tax rate applies. */
+  public void receive(Line line) {
+    int paid = Math.addExact(this.paidQty, line.qty());
+    if (line.qty() > 0) {
+      this.rate =
+          this.rate
+              .multiply(BigDecimal.valueOf(this.paidQty))
+              .add(line.rate().multiply(BigDecimal.valueOf(line.qty())))
+              .divide(BigDecimal.valueOf(paid), 2, RoundingMode.HALF_UP);
+    }
+    this.gst = line.gst();
+    add(line.qty(), line.freeQty());
+  }
+
+  /** Null keeps the value. */
+  public void correct(String expiry, BigDecimal rate, BigDecimal mrp, Integer gst) {
+    this.expiry = expiry == null ? this.expiry : expiry;
+    this.rate = rate == null ? this.rate : rate;
+    this.mrp = mrp == null ? this.mrp : mrp;
+    this.gst = gst == null ? this.gst : gst;
+  }
+
+  /**
+   * Sets what is on the shelf.
+   *
+   * @return what changed: paid packs, free packs, paid loose units, free loose units
+   */
+  public int[] count(int packs, int loose) {
+    int[] moved = new int[4];
+    if (packs < this.qty) {
+      int[] taken = sell(this.qty - packs);
+      moved[0] = -taken[0];
+      moved[1] = -taken[1];
+    } else if (packs > this.qty) {
+      moved[0] = packs - this.qty;
+      add(moved[0], 0);
+    }
+    if (loose != this.looseQty) {
+      boolean paid = this.looseQty == 0 || this.loosePaid;
+      moved[paid ? 2 : 3] = loose - this.looseQty;
+      this.looseQty = loose;
+      this.loosePaid = loose > 0 && paid;
+    }
+    return moved;
   }
 
   public void take(int qty, int freeQty) {

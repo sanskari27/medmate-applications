@@ -90,10 +90,9 @@ class RiderFlowIT {
                 .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.verificationStatus").value("pending"))
-        .andExpect(jsonPath("$.data.aadhaarNumber").doesNotExist())
-        .andExpect(jsonPath("$.data.panNumber").doesNotExist())
-        .andExpect(jsonPath("$.data.accountNumber").doesNotExist())
-        .andExpect(jsonPath("$.data.upiId").doesNotExist())
+        .andExpect(jsonPath("$.data.aadhaarNumber").value("XXXXXXXX1234"))
+        .andExpect(jsonPath("$.data.panNumber").value("ABCDE1234F"))
+        .andExpect(jsonPath("$.data.upiId").value("asha@okaxis"))
         .andExpect(jsonPath("$.data.documents.pan").exists());
     mvc.perform(
             get("/api/v1/admin/riders/" + accountId + "/documents/pan")

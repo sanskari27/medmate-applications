@@ -30,21 +30,22 @@ export function updateHospital(id: string, body: HospitalDraft) {
 export function repayHospital(
   id: string,
   body: { amount: string; mode: "cash" | "upi" | "card"; note?: string },
+  key: string,
 ) {
   return request<{ repayment: { code: string; outstanding: string } }>(
     `/pharmacy/hospitals/${id}/repayments`,
     {
       method: "POST",
       body,
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": key },
     },
   );
 }
 
-export function createHospitalBill(id: string, body: BillPayload) {
+export function createHospitalBill(id: string, body: BillPayload, key: string) {
   return request<{ bill: PostedBill }>(`/pharmacy/hospitals/${id}/bills`, {
     method: "POST",
     body,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
 }

@@ -880,6 +880,17 @@ describe("AppRouter", () => {
     expect(screen.queryByRole("link", { name: "Reports" })).toBeNull();
   });
 
+  it("opens the payout statement only with reports:read", () => {
+    const staff = { ...session.account, pharmacyRole: "staff" as const };
+    writeSession({ ...session, account: { ...staff, permissions: ["reports:read"] } });
+    renderAt("/reports/payouts");
+    expect(screen.getByText("Loading payouts")).toBeTruthy();
+    cleanup();
+    writeSession({ ...session, account: { ...staff, permissions: ["reports:export"] } });
+    renderAt("/reports/payouts");
+    expect(screen.getByText("Loading dashboard")).toBeTruthy();
+  });
+
   it("sends pharmacy staff without reports:read away from a report", () => {
     writeSession({
       ...session,

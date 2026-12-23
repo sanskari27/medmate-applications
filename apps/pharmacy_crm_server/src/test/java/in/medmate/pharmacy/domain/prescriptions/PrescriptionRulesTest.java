@@ -137,11 +137,23 @@ class PrescriptionRulesTest {
     var approved =
         PrescriptionRules.decision(
             node(
-                "{\"decision\":\" approve \",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\" DRUG1 \",\"qty\":2}]}"),
+                "{\"decision\":\" approve \",\"prescribedBy\":\" Dr Rao \",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\" DRUG1 \",\"qty\":2}]}"),
             TODAY);
     assertThat(approved.approve()).isTrue();
     assertThat(approved.lines()).containsExactly(new PrescriptionRules.Chosen("DRUG1", 2));
     assertThat(approved.expiresOn()).isEqualTo(TODAY);
+    assertThat(approved.prescribedBy()).isEqualTo("Dr Rao");
+    for (String doctor : new String[] {"1", "\"  \"", "\"" + "a".repeat(121) + "\""}) {
+      assertThatThrownBy(
+              () ->
+                  PrescriptionRules.decision(
+                      node(
+                          "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\"A\",\"qty\":1}],\"prescribedBy\":"
+                              + doctor
+                              + "}"),
+                      TODAY))
+          .hasMessage(PrescriptionRules.DOCTOR);
+    }
     var rejected =
         PrescriptionRules.decision(
             node("{\"decision\":\"reject\",\"reason\":\" The scan is unreadable \"}"), TODAY);
@@ -293,7 +305,7 @@ class PrescriptionRulesTest {
     var later =
         PrescriptionRules.decision(
             node(
-                "{\"decision\":\"approve\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"A\",\"qty\":99}]}"),
+                "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-20\",\"lines\":[{\"productId\":\"A\",\"qty\":99}]}"),
             TODAY);
     assertThat(later.expiresOn()).isEqualTo(LocalDate.parse("2026-12-20"));
   }

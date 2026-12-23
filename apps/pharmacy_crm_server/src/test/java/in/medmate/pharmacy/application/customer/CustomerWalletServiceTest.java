@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.domain.customer.WalletAccount;
 import in.medmate.pharmacy.domain.customer.WalletRules;
-import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.persistence.customer.WalletAccountRepository;
 import in.medmate.pharmacy.persistence.customer.WalletEntryRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
@@ -26,7 +27,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 
 class CustomerWalletServiceTest {
 
@@ -49,9 +49,9 @@ class CustomerWalletServiceTest {
   @Test
   void getOpensAWalletAndReferralAttachesOnce() throws Exception {
     customer();
-    when(wallets.findById(accountId)).thenReturn(Optional.empty());
-    when(wallets.existsByReferralCode(any())).thenReturn(true, false);
-    when(wallets.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    when(wallets.existsById(accountId)).thenReturn(false, false, true);
+    when(wallets.findById(accountId))
+        .thenReturn(Optional.of(WalletAccount.open(accountId, "ZZZZZZZZ", NOW)));
     when(wallets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     var opened = service.get();
     assertThat(opened.wallet().balance()).isZero();
@@ -82,6 +82,7 @@ class CustomerWalletServiceTest {
   @Test
   void referralOutcomes() throws Exception {
     customer();
+    when(wallets.existsById(any())).thenReturn(true);
     WalletAccount mine = WalletAccount.open(accountId, "ZZZZZZZZ", NOW);
     UUID ownerId = UUID.randomUUID();
     WalletAccount owner = WalletAccount.open(ownerId, "AB23CD45", NOW);
@@ -124,82 +125,65 @@ class CustomerWalletServiceTest {
   }
 
   @Test
-  void openRetriesACollidingCode() {
+  void aTakenCodeIsReplacedAndEndlessCollisionsFail() {
     customer();
-    when(wallets.findById(accountId)).thenReturn(Optional.empty());
-    when(wallets.existsByReferralCode(any())).thenReturn(false);
-    when(wallets.saveAndFlush(any()))
-        .thenThrow(new DataIntegrityViolationException("code"))
-        .thenAnswer(invocation -> invocation.getArgument(0));
-    assertThat(service.get().wallet().referralCode()).hasSize(8);
-
-    WalletAccount raced = WalletAccount.open(accountId, "AB23CD45", NOW);
-    when(wallets.findById(accountId)).thenReturn(Optional.empty(), Optional.of(raced));
-    when(wallets.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("row"));
+    WalletAccount opened = WalletAccount.open(accountId, "AB23CD45", NOW);
+    when(wallets.existsById(accountId)).thenReturn(false, false, true);
+    when(wallets.findById(accountId)).thenReturn(Optional.of(opened));
     assertThat(service.get().wallet().referralCode()).isEqualTo("AB23CD45");
+    verify(wallets, times(2)).openIfMissing(any(), any(), any());
 
-    when(wallets.findById(accountId)).thenReturn(Optional.of(raced));
-    assertThat(service.get().wallet().balance()).isZero();
-
-    when(wallets.findById(accountId)).thenReturn(Optional.empty());
-    when(wallets.existsByReferralCode(any())).thenReturn(true);
+    when(wallets.existsById(accountId)).thenReturn(false);
     assertThatThrownBy(() -> service.get())
         .isInstanceOf(ApiException.class)
         .hasMessage("Referral code was not allocated");
   }
 
   @Test
-  void creditGrantsOrderAndReferralAmounts() {
-    Account customer = new Account(accountId, "+919800011122", "customer", null, NOW);
-    Account pharmacy = new Account(UUID.randomUUID(), "+919800011123", "pharmacy", null, NOW);
-    when(accounts.findById(accountId)).thenReturn(Optional.of(customer));
-    when(accounts.findById(pharmacy.getId())).thenReturn(Optional.of(pharmacy));
-    when(accounts.findById(UUID.fromString("00000000-0000-0000-0000-000000000000")))
-        .thenReturn(Optional.empty());
-    WalletAccount wallet = WalletAccount.open(accountId, "AB23CD45", NOW);
-    when(wallets.findById(accountId)).thenReturn(Optional.of(wallet));
-    when(wallets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    when(entries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    service.credit(accountId, "order", 15);
-    assertThat(wallet.getBalance()).isEqualTo(15);
-    service.credit(accountId, "referral", 100);
-    assertThat(wallet.getBalance()).isEqualTo(115);
-    assertThatThrownBy(() -> service.credit(accountId, "payment", -1))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> service.credit(pharmacy.getId(), "order", 15))
+  void theFirstDeliveryAlsoPaysTheReferral() {
+    UUID friendId = UUID.randomUUID();
+    WalletAccount mine = refer(WalletAccount.open(accountId, "AB23CD45", NOW), friendId);
+    WalletAccount friend = WalletAccount.open(friendId, "ZZZZZZZZ", NOW);
+    open(accountId, mine);
+    open(friendId, friend);
+    service.reward(accountId, UUID.randomUUID(), true);
+    assertThat(mine.getBalance()).isEqualTo(WalletRules.ORDER + WalletRules.REFERRAL);
+    assertThat(friend.getBalance()).isEqualTo(WalletRules.REFERRAL);
+    when(entries.existsByCustomerIdAndKind(accountId, "order")).thenReturn(true);
+    service.reward(accountId, UUID.randomUUID(), true);
+    assertThat(mine.getBalance()).isEqualTo(2 * WalletRules.ORDER + WalletRules.REFERRAL);
+    assertThat(friend.getBalance()).isEqualTo(WalletRules.REFERRAL);
+
+    WalletAccount alone = WalletAccount.open(friendId, "ZZZZZZZZ", NOW);
+    open(friendId, alone);
+    service.reward(friendId, UUID.randomUUID(), true);
+    assertThat(alone.getBalance()).isEqualTo(WalletRules.ORDER);
+    service.refund(friendId, UUID.randomUUID(), 40);
+    assertThat(alone.getBalance()).isEqualTo(WalletRules.ORDER + 40);
+    assertThatThrownBy(() -> service.reward(UUID.randomUUID(), UUID.randomUUID(), true))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Wallet credit needs an account");
-    assertThatThrownBy(
-            () ->
-                service.credit(
-                    UUID.fromString("00000000-0000-0000-0000-000000000000"), "order", 15))
-        .isInstanceOf(IllegalArgumentException.class);
-    CurrentPrincipal.set(
-        new Principal(
-            accountId, AccountKind.RIDER, null, false, false, null, List.of(), List.of()));
+    CurrentPrincipal.set(new Principal(accountId, AccountKind.RIDER, null));
     assertThatThrownBy(() -> service.get()).isInstanceOf(ApiException.class);
   }
 
   @Test
   void debitSpendsUpToTheBalance() {
     assertThat(service.debit(accountId, 0)).isZero();
-    when(accounts.findById(accountId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.debit(accountId, 5))
         .isInstanceOf(IllegalArgumentException.class);
-    when(accounts.findById(accountId))
-        .thenReturn(Optional.of(new Account(accountId, "+919000000000", "rider", null, NOW)));
-    assertThatThrownBy(() -> service.debit(accountId, 5))
-        .isInstanceOf(IllegalArgumentException.class);
-    when(accounts.findById(accountId))
-        .thenReturn(Optional.of(new Account(accountId, "+919000000000", "customer", null, NOW)));
     WalletAccount wallet = WalletAccount.open(accountId, "AB23CD45", NOW);
-    when(wallets.findById(accountId)).thenReturn(Optional.of(wallet));
-    when(wallets.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    when(entries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    open(accountId, wallet);
     assertThat(service.debit(accountId, 5)).isZero();
     wallet.add(8);
     assertThat(service.debit(accountId, 5)).isEqualTo(5);
     assertThat(service.debit(accountId, 10)).isEqualTo(3);
+  }
+
+  private void open(UUID id, WalletAccount wallet) {
+    when(accounts.existsByIdAndAccountType(id, "customer")).thenReturn(true);
+    when(wallets.existsById(id)).thenReturn(true);
+    when(wallets.lock(id)).thenReturn(Optional.of(wallet));
   }
 
   private static WalletAccount refer(WalletAccount wallet, UUID referredBy) {

@@ -341,6 +341,26 @@ describe("InventoryPage", () => {
     expect(screen.queryByText(/OLD/)).toBeNull();
   });
 
+  it("opens the past stock adjustments", async () => {
+    renderPage(["inventory:read"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Past adjustments" }));
+    expect(screen.getByRole("dialog", { name: "Past stock adjustments" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens the stock adjustment only with inventory:adjust", async () => {
+    renderPage(["inventory:read", "inventory:adjust"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Adjust stock" }));
+    expect(screen.getByRole("dialog", { name: "Adjust stock" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    renderPage(["inventory:read", "inventory:update"]);
+    expect(await screen.findByText("Crocin Advance")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Adjust stock" })).toBeNull();
+  });
+
   it("saves reorder with inventory:update and shows export with inventory:export", async () => {
     renderPage(["inventory:read", "inventory:update", "inventory:export"]);
     await screen.findByText("Total SKUs");

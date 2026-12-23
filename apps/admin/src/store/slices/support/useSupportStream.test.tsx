@@ -82,10 +82,13 @@ describe("useSupportStream", () => {
     vi.stubGlobal("WebSocket", FakeSocket);
     const view = renderStream({ page: 2, caseId: "case-1" }, true);
     const socket = FakeSocket.made[0];
-    expect(socket?.url).toContain("/support/stream");
+    expect(socket?.url).toMatch(/\/support\/stream$/);
 
     act(() => socket?.onopen?.());
-    expect(socket?.sent[0]).toContain("access-token");
+    expect(JSON.parse(socket?.sent[0] ?? "")).toEqual({
+      type: "auth",
+      accessToken: "access-token",
+    });
 
     act(() => socket?.onmessage?.({ data: "case.updated" }));
     act(() => socket?.onmessage?.({ data: new Blob(["message.created"]) }));

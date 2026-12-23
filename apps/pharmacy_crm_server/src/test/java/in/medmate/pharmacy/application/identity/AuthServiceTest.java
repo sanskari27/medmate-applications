@@ -10,7 +10,6 @@ import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
 import in.medmate.pharmacy.application.identity.ports.SecretHasher;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.OtpChallenge;
-import in.medmate.pharmacy.domain.identity.OtpDispatch;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.PharmacyPermission;
 import in.medmate.pharmacy.domain.identity.PinCredential;
@@ -18,7 +17,6 @@ import in.medmate.pharmacy.domain.identity.RefreshSession;
 import in.medmate.pharmacy.domain.identity.StaffSubtypeRow;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.OtpChallengeRepository;
-import in.medmate.pharmacy.persistence.identity.OtpDispatchRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
@@ -44,7 +42,6 @@ class AuthServiceTest {
 
   private final AccountRepository accounts = mock(AccountRepository.class);
   private final OtpChallengeRepository challenges = mock(OtpChallengeRepository.class);
-  private final OtpDispatchRepository dispatches = mock(OtpDispatchRepository.class);
   private final PinCredentialRepository pins = mock(PinCredentialRepository.class);
   private final RefreshSessionRepository sessions = mock(RefreshSessionRepository.class);
   private final AccountDirectory directory = mock(AccountDirectory.class);
@@ -67,7 +64,6 @@ class AuthServiceTest {
             permissions,
             subtypes,
             challenges,
-            dispatches,
             pins,
             sessions,
             directory,
@@ -85,7 +81,9 @@ class AuthServiceTest {
     when(secrets.sha256(any())).thenReturn("sha");
     when(challenges.findByPhoneAndAccountTypeAndPurpose(any(), any(), any()))
         .thenReturn(Optional.empty());
-    when(dispatches.findById(any())).thenReturn(Optional.empty());
+    when(commits.claimOtpAttempt(any())).thenReturn(true);
+    when(commits.claimPinAttempt(any(), any())).thenReturn(true);
+    when(commits.admit(any(), any())).thenReturn(true);
   }
 
   @Test
@@ -118,10 +116,6 @@ class AuthServiceTest {
         .hasMessage("PIN reset is not available");
     when(accounts.existsByPhoneAndAccountType("+919800000001", "admin")).thenReturn(false);
     assertThat(auth.send("9800000001", "admin", "login", null).mode()).isEqualTo("otp");
-    OtpDispatch row = new OtpDispatch("phone:+919800000001", NOW, 5);
-    when(dispatches.findById("phone:+919800000001")).thenReturn(Optional.of(row));
-    assertThatThrownBy(() -> auth.send("9800000001", "customer", "login", null))
-        .hasMessage("Too many codes were sent.");
   }
 
   @Test
@@ -163,15 +157,15 @@ class AuthServiceTest {
         .hasMessage("Code was not accepted");
     assertThatThrownBy(() -> auth.verify("9800000001", "pharmacy", "login", "123456"))
         .hasMessage("Code was not accepted");
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "12"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "12", " "))
         .hasMessage("PIN must be 4 digits");
-    assertThatThrownBy(() -> auth.pin("9800000001", "nope", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "nope", "1234", null))
         .hasMessage("Account type is required");
-    assertThatThrownBy(() -> auth.pin("9800000001", "customer", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "customer", "1234", null))
         .hasMessage("PIN was not accepted.");
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
         .thenReturn(Optional.empty());
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     Account owner = new Account(UUID.randomUUID(), "+919800000001", "pharmacy", null, NOW);
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
@@ -187,11 +181,11 @@ class AuthServiceTest {
                 "approved",
                 List.of(),
                 List.of()));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("This pharmacy is restricted.");
     when(directory.load(owner.getId()))
         .thenReturn(new Principal(owner.getId(), AccountKind.CUSTOMER, null));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     when(directory.load(owner.getId()))
         .thenReturn(
@@ -204,7 +198,7 @@ class AuthServiceTest {
                 "incomplete",
                 List.of(),
                 List.of()));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     when(pins.findById(owner.getId())).thenReturn(Optional.empty());
     when(directory.load(owner.getId()))
@@ -218,15 +212,15 @@ class AuthServiceTest {
                 "approved",
                 List.of(),
                 List.of()));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     PinCredential credential = new PinCredential(owner.getId(), "hash", NOW);
-    credential.recordFailure(NOW.plusSeconds(60));
+    when(commits.claimPinAttempt(owner.getId(), NOW)).thenReturn(false);
     when(pins.findById(owner.getId())).thenReturn(Optional.of(credential));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     assertThatThrownBy(
-            () -> auth.setPin(new Principal(owner.getId(), AccountKind.CUSTOMER, null), "12"))
+            () -> auth.setPin(new Principal(owner.getId(), AccountKind.CUSTOMER, null), "12", null))
         .hasMessage("PIN must be 4 digits");
     assertThatThrownBy(
             () ->
@@ -240,7 +234,8 @@ class AuthServiceTest {
                         "approved",
                         List.of(),
                         List.of()),
-                    "1234"))
+                    "1234",
+                    null))
         .hasMessage("PIN can be set after the pharmacy is approved");
     when(accounts.findById(owner.getId())).thenReturn(Optional.empty());
     assertThatThrownBy(
@@ -255,7 +250,8 @@ class AuthServiceTest {
                         "approved",
                         List.of(),
                         List.of()),
-                    "1234"))
+                    "1234",
+                    null))
         .hasMessage("Session was not accepted.");
   }
 
@@ -299,10 +295,10 @@ class AuthServiceTest {
     assertThatThrownBy(() -> auth.refresh("token")).hasMessage("This pharmacy is restricted.");
     when(directory.load(owner.getId()))
         .thenReturn(new Principal(owner.getId(), AccountKind.PHARMACY_OWNER, UUID.randomUUID()));
-    when(commits.revoke("sha")).thenReturn(0);
+    when(commits.revoke("sha", NOW)).thenReturn(0);
     assertThatThrownBy(() -> auth.refresh("token")).hasMessage("Session was not accepted.");
     assertThatThrownBy(() -> auth.signOut("token")).hasMessage("Session was not accepted.");
-    when(commits.revoke("sha")).thenReturn(1);
+    when(commits.revoke("sha", NOW)).thenReturn(1);
     auth.signOut("token");
     assertThatThrownBy(() -> auth.bootstrap("nope", "9800000001"))
         .hasMessage("Sign in to continue.");
@@ -332,8 +328,6 @@ class AuthServiceTest {
             1);
     when(challenges.findByPhoneAndAccountTypeAndPurpose("+919800000001", "pharmacy", "signup"))
         .thenReturn(Optional.of(existing));
-    OtpDispatch open = new OtpDispatch("phone:+919800000001", NOW, 1);
-    when(dispatches.findById("phone:+919800000001")).thenReturn(Optional.of(open));
     assertThat(auth.send("9800000001", "pharmacy", "signup", "10.0.0.2").mode()).isEqualTo("otp");
 
     Account owner = new Account(UUID.randomUUID(), "+919800000001", "pharmacy", "Ada", NOW);
@@ -578,7 +572,7 @@ class AuthServiceTest {
         .thenReturn(Optional.of(owner));
     when(directory.load(owner.getId()))
         .thenReturn(approved(owner.getId(), AccountKind.PHARMACY_STAFF, pharmacyId));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     owner.setDisabled(false);
     staff.setDisabled(true);
@@ -586,24 +580,26 @@ class AuthServiceTest {
         .thenReturn(Optional.of(staff));
     when(directory.load(staff.getId()))
         .thenReturn(approved(staff.getId(), AccountKind.PHARMACY_STAFF, pharmacyId));
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
         .thenReturn(Optional.of(owner));
     when(directory.load(owner.getId()))
         .thenReturn(approved(owner.getId(), AccountKind.PHARMACY_OWNER, pharmacyId));
     PinCredential wrong = new PinCredential(owner.getId(), "hash", NOW);
+    when(commits.claimPinAttempt(owner.getId(), NOW)).thenReturn(true);
     when(pins.findById(owner.getId())).thenReturn(Optional.of(wrong));
     when(secrets.matches("1234", "hash")).thenReturn(false);
-    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234"))
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", null))
         .hasMessage("PIN was not accepted.");
     when(secrets.matches("1234", "hash")).thenReturn(true);
     when(commits.issue(any(), any(), any()))
         .thenReturn(new IdentityCommits.Issued("access", "refresh", 900, owner));
-    assertThat(auth.pin("9800000001", "pharmacy", "1234").accessToken()).isEqualTo("access");
+    assertThat(auth.pin("9800000001", "pharmacy", "1234", " ").accessToken()).isEqualTo("access");
 
     assertThatThrownBy(
-            () -> auth.setPin(new Principal(owner.getId(), AccountKind.CUSTOMER, null), "1234"))
+            () ->
+                auth.setPin(new Principal(owner.getId(), AccountKind.CUSTOMER, null), "1234", null))
         .hasMessage("PIN can be set after the pharmacy is approved");
     assertThatThrownBy(
             () ->
@@ -617,11 +613,13 @@ class AuthServiceTest {
                         "incomplete",
                         List.of(),
                         List.of()),
-                    "1234"))
+                    "1234",
+                    null))
         .hasMessage("PIN can be set after the pharmacy is approved");
     when(accounts.findById(owner.getId())).thenReturn(Optional.of(owner));
     assertThat(
-            auth.setPin(approved(owner.getId(), AccountKind.PHARMACY_OWNER, pharmacyId), "1234")
+            auth.setPin(
+                    approved(owner.getId(), AccountKind.PHARMACY_OWNER, pharmacyId), "1234", " ")
                 .displayName())
         .isEqualTo("Ada");
 
@@ -641,8 +639,8 @@ class AuthServiceTest {
     assertThatThrownBy(() -> auth.refresh("token")).hasMessage("Session was not accepted.");
     when(directory.load(owner.getId()))
         .thenReturn(approved(owner.getId(), AccountKind.PHARMACY_OWNER, pharmacyId));
-    when(commits.revoke("sha")).thenReturn(1);
-    when(commits.issue(any(), any(), any()))
+    when(commits.revoke("sha", NOW)).thenReturn(1);
+    when(commits.renew(any(), any(), any()))
         .thenReturn(new IdentityCommits.Issued("next", "refresh", 900, owner));
     assertThat(auth.refresh("token").accessToken()).isEqualTo("next");
 
@@ -669,8 +667,7 @@ class AuthServiceTest {
     when(pins.findById(owner.getId()))
         .thenReturn(Optional.of(new PinCredential(owner.getId(), "hash", NOW)));
     when(secrets.matches("1234", "hash")).thenReturn(true);
-    assertThat(auth.pin("9800000001", "pharmacy", "1234").accessToken()).isEqualTo("access");
-    when(dispatches.findById(any())).thenReturn(Optional.empty());
+    assertThat(auth.pin("9800000001", "pharmacy", "1234", null).accessToken()).isEqualTo("access");
     when(directory.load(owner.getId()))
         .thenReturn(
             new Principal(
@@ -684,6 +681,28 @@ class AuthServiceTest {
                 List.of()));
     when(accounts.existsByPhoneAndAccountType("+919800000001", "pharmacy")).thenReturn(true);
     assertThat(auth.send("9800000001", "pharmacy", "login", null).mode()).isEqualTo("otp");
+  }
+
+  @Test
+  void limitsRefuseTheCall() {
+    when(commits.admit(any(), any())).thenReturn(false);
+    assertThatThrownBy(() -> auth.pin("9800000001", "pharmacy", "1234", "10.0.0.2"))
+        .hasMessage("Too many PIN attempts. Try again later.");
+    OtpChallenge challenge =
+        new OtpChallenge(
+            UUID.randomUUID(),
+            "+919800000001",
+            "customer",
+            "login",
+            "hash",
+            NOW.plusSeconds(60),
+            4);
+    when(challenges.findByPhoneAndAccountTypeAndPurpose("+919800000001", "customer", "login"))
+        .thenReturn(Optional.of(challenge));
+    when(secrets.matches("123456", "hash")).thenReturn(true);
+    when(commits.claimOtpAttempt(challenge.getId())).thenReturn(false);
+    assertThatThrownBy(() -> auth.verify("9800000001", "customer", "login", "123456"))
+        .hasMessage("Request a new code");
   }
 
   private static Principal approved(UUID accountId, AccountKind kind, UUID pharmacyId) {

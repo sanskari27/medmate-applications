@@ -24,12 +24,13 @@ export function useSupportStream() {
     let timer = 0;
 
     const connect = () => {
-      socket = new WebSocket(supportSocketUrl(token));
+      socket = new WebSocket(supportSocketUrl());
       socket.onopen = () => {
-        attempt = 0;
         socket?.send(JSON.stringify({ type: "auth", accessToken: tokenRef.current }));
       };
       socket.onmessage = (event) => {
+        // Not reset on open: the server opens the socket first and closes it when the token is bad.
+        attempt = 0;
         const data = typeof event.data === "string" ? event.data : "";
         if (data.includes("case.updated") || data.includes("message.created")) {
           const query = queryRef.current;

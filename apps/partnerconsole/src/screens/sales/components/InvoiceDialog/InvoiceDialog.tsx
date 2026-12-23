@@ -140,6 +140,8 @@ function toPaper(sale: SaleDocument): InvoiceSale {
     prescribedBy: sale.prescribedBy,
     tender: sale.tender,
     billedBy: sale.billedBy,
+    buyerGstin: sale.buyerGstin,
+    interstate: sale.interstate,
     ...billAdjustments(sale),
     lines: sale.lines.map((line) => ({
       name: line.name,

@@ -188,7 +188,7 @@ class PrescriptionFlowIT {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
                       """
-                      {"decision":"approve","expiresOn":"%s","lines":[{"productId":"%s","qty":2}]}
+                      {"decision":"approve","prescribedBy":"Dr Rao","expiresOn":"%s","lines":[{"productId":"%s","qty":2}]}
                       """
                           .formatted(expires, productId)))
           .andExpect(status().isOk())
@@ -220,26 +220,26 @@ class PrescriptionFlowIT {
                   "select count(*) from prescription_upload where account_id = ?",
                   Long.class,
                   accountId))
-          .isEqualTo(2);
+          .isZero();
       assertThat(
               jdbc.queryForObject(
                   "select count(*) from prescription_upload_line where upload_id = ?",
                   Long.class,
                   UUID.fromString(uploadId)))
-          .isEqualTo(1);
+          .isZero();
       assertThat(
               jdbc.queryForObject(
                   "select count(*) from medicine_request where account_id = ?",
                   Long.class,
                   accountId))
           .isZero();
-      assertThat(documents.get(key)).isPresent();
-      UUID attached =
-          jdbc.query(
-              "select prescription_upload_id from customer_cart where account_id = ?",
-              rs -> rs.next() ? (UUID) rs.getObject(1) : UUID.randomUUID(),
-              accountId);
-      assertThat(attached).isEqualTo(UUID.fromString(uploadId));
+      assertThat(documents.get(key)).isEmpty();
+      assertThat(
+              jdbc.queryForObject(
+                  "select count(*) from customer_cart where prescription_upload_id = ?",
+                  Long.class,
+                  UUID.fromString(uploadId)))
+          .isZero();
       assertThat(
               jdbc.queryForObject(
                   "select disabled from account where id = ?", Boolean.class, accountId))

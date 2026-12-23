@@ -171,15 +171,11 @@ async function refreshSessionNow() {
       undefined,
       false,
     );
-    if (!response.ok) {
-      store.dispatch({ type: AUTH_SESSION_CLEARED });
-      return false;
-    }
+    // Only a 401 means the refresh token is dead. Any other failure may pass, so keep the session.
+    if (response.status === 401) store.dispatch({ type: AUTH_SESSION_CLEARED });
+    if (!response.ok) return false;
     const data = unwrapData(await response.json());
-    if (!isSession(data)) {
-      store.dispatch({ type: AUTH_SESSION_CLEARED });
-      return false;
-    }
+    if (!isSession(data)) return false;
     const pinReset = store.getState().auth?.pinReset ?? false;
     store.dispatch({
       type: AUTH_SESSION_STARTED,
@@ -187,7 +183,6 @@ async function refreshSessionNow() {
     });
     return true;
   } catch {
-    store.dispatch({ type: AUTH_SESSION_CLEARED });
     return false;
   }
 }

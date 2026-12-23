@@ -1,4 +1,9 @@
-import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  type ActionReducerMapBuilder,
+  type ThunkDispatch,
+  type UnknownAction,
+} from "@reduxjs/toolkit";
 import type {
   DistributorList,
   DistributorOne,
@@ -20,6 +25,7 @@ import {
   listDistributors,
   listPayments,
   recordPayment,
+  reversePayment,
   updateDistributor,
 } from "@/services/distributors";
 import { attempt, writeThen } from "@/store/attempt";
@@ -64,19 +70,41 @@ export const updateDistributorRequest = createAsyncThunk<
     thunkApi.rejectWithValue,
   ),
 );
+type Kit = { getState: () => unknown; dispatch: ThunkDispatch<unknown, unknown, UnknownAction> };
+
+function reloadLedgers(thunkApi: Kit) {
+  void thunkApi.dispatch(loadDistributors());
+  const state = thunkApi.getState() as { distributors: DistributorsState };
+  if (state.distributors.statementQuery)
+    void thunkApi.dispatch(loadStatement(state.distributors.statementQuery));
+  if (state.distributors.ledgerQuery)
+    void thunkApi.dispatch(loadLedger(state.distributors.ledgerQuery));
+}
+
+export const reversePaymentRequest = createAsyncThunk<
+  DistributorOne,
+  { code: string; paymentId: string; reason: string },
+  { rejectValue: string }
+>("distributors/reverse", async (input, thunkApi) => {
+  try {
+    const saved = await reversePayment(input.code, input.paymentId, input.reason);
+    reloadLedgers(thunkApi);
+    return saved;
+  } catch (error) {
+    return thunkApi.rejectWithValue(
+      problemMessage(error, "Could not reverse the payment"),
+    ) as unknown as DistributorOne;
+  }
+});
+
 export const recordPaymentRequest = createAsyncThunk<
   DistributorOne,
-  { code: string; body: PaymentPayload },
+  { code: string; body: PaymentPayload; key: string },
   { rejectValue: string }
 >("distributors/pay", async (input, thunkApi) => {
   try {
-    const saved = await recordPayment(input.code, input.body);
-    void thunkApi.dispatch(loadDistributors());
-    const state = thunkApi.getState() as unknown as { distributors: DistributorsState };
-    if (state.distributors.statementQuery)
-      void thunkApi.dispatch(loadStatement(state.distributors.statementQuery));
-    if (state.distributors.ledgerQuery)
-      void thunkApi.dispatch(loadLedger(state.distributors.ledgerQuery));
+    const saved = await recordPayment(input.code, input.body, input.key);
+    reloadLedgers(thunkApi);
     return saved;
   } catch (error) {
     return thunkApi.rejectWithValue(
@@ -128,5 +156,10 @@ export function bindDistributors(builder: ActionReducerMapBuilder<DistributorsSt
     .addCase(recordPaymentRequest.fulfilled, (state) => succeedTask(state.payment))
     .addCase(recordPaymentRequest.rejected, (state, action) =>
       fail(state.payment, rejectedText(action.payload, "Could not record the payment")),
+    )
+    .addCase(reversePaymentRequest.pending, (state) => beginTask(state.payment))
+    .addCase(reversePaymentRequest.fulfilled, (state) => succeedTask(state.payment))
+    .addCase(reversePaymentRequest.rejected, (state, action) =>
+      fail(state.payment, rejectedText(action.payload, "Could not reverse the payment")),
     );
 }

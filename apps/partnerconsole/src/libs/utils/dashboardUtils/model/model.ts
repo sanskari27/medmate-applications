@@ -48,7 +48,8 @@ export type DashboardSales = {
   sgst: string;
   tax: string;
   inclusive: string;
-  cogs: string;
+  /** Null for staff who cannot read the reports. */
+  cogs: string | null;
   qty: number;
 };
 
@@ -127,7 +128,7 @@ export type DashboardSnapshot = {
   window: DashboardPeriod & {
     buckets?: DashboardBucket[];
     returns?: string;
-    profit?: DashboardProfit;
+    profit?: DashboardProfit | null;
     collected: DashboardCollected;
     expenseLines?: DashboardExpenseLine[];
   };
@@ -138,7 +139,7 @@ export type DashboardSnapshot = {
   topSellers?: DashboardSeller[];
 };
 
-export function moneyNumber(amount: string) {
+export function moneyNumber(amount: string | null) {
   const parsed = Number(amount);
   return Number.isFinite(parsed) ? parsed : 0;
 }

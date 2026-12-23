@@ -222,8 +222,11 @@ describe("stepIssue edges", () => {
     check(5, "Pharmacist certificate must be a JPEG, PNG, WebP, or PDF.", (draft) => {
       draft.files["pharmacist-certificate"] = fileOf("text/plain", 10);
     });
-    check(6, "Enter an invoice prefix of 1–16 letters, numbers, or hyphens.", (draft) => {
+    check(6, "Enter an invoice prefix of 1–10 letters, numbers, or hyphens.", (draft) => {
       draft.invoicePrefix = "bad prefix";
+    });
+    check(6, "Enter an invoice prefix of 1–10 letters, numbers, or hyphens.", (draft) => {
+      draft.invoicePrefix = "ELEVENCHARS";
     });
     check(6, "Add the Signature to continue.", (draft) => {
       draft.stored = draft.stored.filter((document) => document.slot !== "signature");

@@ -39,7 +39,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 class RiderProfileServiceTest {
@@ -76,7 +75,6 @@ class RiderProfileServiceTest {
   void viewCreatesAndPresentsTheProfile() {
     RiderProfile profile = RiderProfile.open(id, NOW);
     when(profiles.findById(id)).thenReturn(Optional.empty(), Optional.of(profile));
-    when(profiles.saveAndFlush(any())).thenReturn(profile);
     when(accounts.findById(id))
         .thenReturn(Optional.of(new Account(id, "+919800000000", "rider", null, NOW)));
     when(documents.findByAccountId(id))
@@ -120,16 +118,13 @@ class RiderProfileServiceTest {
   }
 
   @Test
-  void ensureSurvivesADuplicateInsertAndRethrowsWhenTheRowIsStillMissing() {
+  void ensureReadsTheRowThatAnotherRequestInserted() {
     when(profiles.findById(id))
         .thenReturn(Optional.empty(), Optional.of(RiderProfile.open(id, NOW)));
-    when(profiles.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
     when(documents.findByAccountId(id)).thenReturn(List.of());
     when(photos.findByAccountIdOrderByCreatedAtAscIdAsc(id)).thenReturn(List.of());
     when(accounts.findById(id)).thenReturn(Optional.empty());
     assertThat(service.view().accountId()).isEqualTo(id);
-    when(profiles.findById(id)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.view()).isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
@@ -152,7 +147,8 @@ class RiderProfileServiceTest {
     when(busy.busy(id)).thenReturn(false);
     assertThat(service.presence(JSON.readTree("{\"online\":true}")).online()).isTrue();
     when(busy.busy(id)).thenReturn(true);
-    assertThatThrownBy(() -> service.presence(JSON.readTree("{\"online\":true}")))
+    assertThat(service.presence(JSON.readTree("{\"online\":true}")).online()).isTrue();
+    assertThatThrownBy(() -> service.presence(JSON.readTree("{\"online\":false}")))
         .isInstanceOf(ApiException.class)
         .satisfies(
             thrown ->

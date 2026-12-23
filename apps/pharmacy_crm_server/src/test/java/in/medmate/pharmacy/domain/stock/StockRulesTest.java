@@ -184,9 +184,8 @@ class StockRulesTest {
                 body("2026-11-14", line("DR", "B1", "2027-06", 1, 0, "10.00", "30.00", 12)), TODAY)
             .lines()
             .get(0);
-    StockRules.requireTerms(
-        "2027-06", new BigDecimal("10.00"), new BigDecimal("30.00"), 12, bought);
-    StockRules.requireTerms("2027-06", new BigDecimal("10.00"), new BigDecimal("30.00"), 12, plain);
+    StockRules.requireTerms("2027-06", new BigDecimal("30.00"), bought);
+    StockRules.requireTerms("2027-06", new BigDecimal("30.00"), plain);
     assertThat(StockRules.packSize(new BigDecimal("10"))).isEqualTo(10);
     assertThat(StockRules.packSize(null)).isNull();
     assertThat(StockRules.packSize(new BigDecimal("1.5"))).isNull();
@@ -275,36 +274,18 @@ class StockRulesTest {
   }
 
   @Test
-  void aLaterReceiptMustKeepTheStoredBatchTerms() {
-    PurchaseDraft first =
+  void aLaterReceiptMustMatchWhatIsPrintedOnTheBatch() {
+    Line stored =
         StockRules.purchase(
-            body("2026-11-14", line("DR", "B1", "2027-06", 1, 0, "10.50", "18", 12)), TODAY);
-    Line stored = first.lines().get(0);
-    StockRules.requireTerms(stored.expiry(), stored.rate(), stored.mrp(), stored.gst(), stored);
-    Line same =
-        StockRules.purchase(
-                body("2026-11-14", line("DR", "B1", "2027-06", 2, 1, "10.50", "18.00", 12)), TODAY)
+                body("2026-11-14", line("DR", "B1", "2027-06", 1, 0, "10.50", "18", 12)), TODAY)
             .lines()
             .get(0);
-    StockRules.requireTerms("2027-06", new BigDecimal("10.50"), new BigDecimal("18.00"), 12, same);
-    assertThatThrownBy(
-            () ->
-                StockRules.requireTerms(
-                    "2027-07", stored.rate(), stored.mrp(), stored.gst(), stored))
+    StockRules.requireTerms("2027-06", new BigDecimal("18.00"), stored);
+    assertThatThrownBy(() -> StockRules.requireTerms("2027-07", stored.mrp(), stored))
         .isInstanceOf(Conflict.class)
-        .hasMessage("Batch terms do not match. Use a new batch code.");
+        .hasMessage(StockRules.BATCH_TERMS);
     assertThatThrownBy(
-            () ->
-                StockRules.requireTerms(
-                    stored.expiry(), new BigDecimal("11.00"), stored.mrp(), stored.gst(), stored))
-        .isInstanceOf(Conflict.class);
-    assertThatThrownBy(
-            () ->
-                StockRules.requireTerms(
-                    stored.expiry(), stored.rate(), new BigDecimal("19.00"), stored.gst(), stored))
-        .isInstanceOf(Conflict.class);
-    assertThatThrownBy(
-            () -> StockRules.requireTerms(stored.expiry(), stored.rate(), stored.mrp(), 5, stored))
+            () -> StockRules.requireTerms(stored.expiry(), new BigDecimal("19.00"), stored))
         .isInstanceOf(Conflict.class);
     StockRules.room(1, 1, 1, 0);
     assertThatThrownBy(() -> StockRules.room(Integer.MAX_VALUE, 0, 1, 0))

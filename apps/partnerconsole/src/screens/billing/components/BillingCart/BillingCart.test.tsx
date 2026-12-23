@@ -55,6 +55,7 @@ function renderCart(
     discountFault: { source: string; tick: number } | null;
     stock: StockWarning | null;
     cost: boolean;
+    interstate: boolean;
     onRate: (line: CartLine, rate: "purchase" | "mrp") => void;
   }> = {},
 ) {
@@ -90,6 +91,7 @@ function renderCart(
       onRate={onRate}
       onRemove={onRemove}
       cost={overrides.cost}
+      interstate={overrides.interstate}
     />,
   );
   return {
@@ -107,6 +109,17 @@ function renderCart(
 
 describe("BillingCart", () => {
   afterEach(() => cleanup());
+  it("shows the whole tax as IGST for a buyer in another state", () => {
+    renderCart({ cost: true, interstate: true, lines: [{ ...line, rate: "purchase" }] });
+    expect(screen.getByRole("columnheader", { name: "IGST" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "SGST" })).toBeNull();
+    // Two packs at ₹11.20 hold ₹2.40 of tax, in the IGST cell and in the GST cell.
+    expect(screen.getAllByText("₹2.40")).toHaveLength(2);
+    cleanup();
+    renderCart({ interstate: true, lines: [{ ...line, batchNo: null }] });
+    expect(screen.getAllByRole("columnheader")).toHaveLength(13);
+  });
+
   it("prices a hospital row from the purchase rate and hides offers", () => {
     const onRate = vi.fn();
     renderCart({ cost: true, offers: [], onRate });

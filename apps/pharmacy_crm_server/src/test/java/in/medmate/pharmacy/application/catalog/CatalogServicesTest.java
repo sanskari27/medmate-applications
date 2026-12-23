@@ -19,6 +19,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
+import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.SearchResult;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.StaffProducts;
 import in.medmate.pharmacy.application.stock.StockService;
@@ -518,7 +520,7 @@ class CatalogServicesTest {
     Map<String, Object> renamed = minimalDrug("DR100", "Crocin Plus");
     StaffProducts updated = writes.updateDrug(admin, " DR100 ", renamed);
     assertThat(updated.drug().get(0).productName()).isEqualTo("Crocin Plus");
-    verify(stock).followCatalogLoose("DR100", false);
+    verify(stock).followCatalog(any(DrugPublic.class));
     assertThat(existing.getCreatedAt()).isEqualTo(NOW);
     assertThat(existing.getUpdatedAt()).isEqualTo(NOW);
     when(drugs.findById("NO")).thenReturn(Optional.empty());
@@ -538,7 +540,7 @@ class CatalogServicesTest {
     when(fmcg.findById("OT1")).thenReturn(Optional.of(existingFmcg));
     StaffProducts fmcgUpdated = writes.updateFmcg(admin, "OT1", minimalFmcg("OT1", "Wash Plus"));
     assertThat(fmcgUpdated.fmcg().get(0).productName()).isEqualTo("Wash Plus");
-    verify(stock).followCatalogLoose("OT1", false);
+    verify(stock).followCatalog(any(FmcgPublic.class));
     assertThat(existingFmcg.getCreatedBy()).isEqualTo(admin.accountId());
     assertThat(existingFmcg.getCreatedAt()).isEqualTo(NOW);
     assertThat(existingFmcg.getUpdatedBy()).isEqualTo(admin.accountId());

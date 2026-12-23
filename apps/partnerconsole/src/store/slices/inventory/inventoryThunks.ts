@@ -1,16 +1,23 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type { InventoryList } from "@/libs/utils/inventoryUtils/model";
+import type {
+  AdjustmentPage,
+  AdjustmentPayload,
+  InventoryList,
+} from "@/libs/utils/inventoryUtils/model";
 import {
   beginList,
   beginTask,
   fail,
+  idle,
   rejectedText,
   succeed,
   succeedTask,
 } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import {
+  adjustStock,
   clearOnlinePrice,
+  listAdjustments,
   listInventory,
   setHsn,
   setInventoryLocation,
@@ -18,6 +25,7 @@ import {
   setReorderLevel,
   setOnlineSellable,
   setSellLoose,
+  type AdjustmentsQuery,
   type InventoryQuery,
 } from "@/services/inventory";
 import { attempt } from "@/store/attempt";
@@ -113,6 +121,38 @@ export const saveHsn = createAsyncThunk<
   reload(thunkApi, "Could not save the HSN", () => setHsn(input.productId, input.hsn)),
 );
 
+/** The order of the lines does not change what an adjustment does. */
+function adjustmentContent(body: AdjustmentPayload) {
+  return JSON.stringify([
+    body.reason,
+    body.note,
+    body.lines.map((line) => JSON.stringify(line)).sort(),
+  ]);
+}
+
+export const saveAdjustment = createAsyncThunk<
+  InventoryList | null,
+  AdjustmentPayload,
+  { rejectValue: string }
+>("inventory/adjust", (body, thunkApi) => {
+  const { unsent } = (thunkApi.getState() as unknown as { inventory: InventoryState }).inventory;
+  return reload(thunkApi, "Could not adjust the stock", () =>
+    adjustStock(body, unsent[adjustmentContent(body)]!),
+  );
+});
+
+export const loadAdjustments = createAsyncThunk<
+  AdjustmentPage,
+  AdjustmentsQuery,
+  { rejectValue: string }
+>("inventory/adjustments", (query, thunkApi) =>
+  attempt(
+    () => listAdjustments(query),
+    "Could not load past adjustments",
+    thunkApi.rejectWithValue,
+  ),
+);
+
 export const saveReorder = createAsyncThunk<
   InventoryList | null,
   { productId: string; reorderLevel: number },
@@ -191,6 +231,29 @@ export function bindInventory(builder: ActionReducerMapBuilder<InventoryState>) 
     })
     .addCase(saveHsn.rejected, (state, action) => {
       fail(state.hsn, rejectedText(action.payload, "Could not save the HSN"));
+    })
+    .addCase(loadAdjustments.pending, (state) => {
+      state.adjustments = idle();
+      beginList(state.adjustments);
+    })
+    .addCase(loadAdjustments.fulfilled, (state, action) =>
+      succeed(state.adjustments, action.payload),
+    )
+    .addCase(loadAdjustments.rejected, (state, action) => {
+      fail(state.adjustments, rejectedText(action.payload, "Could not load past adjustments"));
+    })
+    .addCase(saveAdjustment.pending, (state, action) => {
+      // A request that failed may still have been saved, so the same content keeps its key.
+      state.unsent[adjustmentContent(action.meta.arg)] ??= action.meta.requestId;
+      beginTask(state.adjust);
+    })
+    .addCase(saveAdjustment.fulfilled, (state, action) => {
+      delete state.unsent[adjustmentContent(action.meta.arg)];
+      succeedTask(state.adjust);
+      if (action.payload) succeed(state.list, action.payload);
+    })
+    .addCase(saveAdjustment.rejected, (state, action) => {
+      fail(state.adjust, rejectedText(action.payload, "Could not adjust the stock"));
     })
     .addCase(saveReorder.pending, (state) => beginTask(state.reorder))
     .addCase(saveReorder.fulfilled, (state, action) => {

@@ -1,4 +1,9 @@
-import type { InventoryList, InventoryProduct } from "@/libs/utils/inventoryUtils/model";
+import type {
+  AdjustmentPage,
+  AdjustmentPayload,
+  InventoryList,
+  InventoryProduct,
+} from "@/libs/utils/inventoryUtils/model";
 import { request, withQuery } from "@/services/http";
 
 export type InventoryQuery = { page?: number; size?: number; q?: string; filter?: string };
@@ -40,6 +45,20 @@ export function setHsn(productId: string, hsn: string) {
     `/pharmacy/inventory/${encodeURIComponent(productId)}/hsn`,
     { method: "PUT", body: { hsn } },
   );
+}
+
+export type AdjustmentsQuery = { page: number; size: number; productId?: string };
+
+export function listAdjustments(query: AdjustmentsQuery) {
+  return request<AdjustmentPage>(withQuery("/pharmacy/stock-adjustments", query));
+}
+
+export function adjustStock(body: AdjustmentPayload, key: string) {
+  return request<{ adjustment: { code: string } }>("/pharmacy/stock-adjustments", {
+    method: "POST",
+    headers: { "Idempotency-Key": key },
+    body,
+  });
 }
 
 export function setReorderLevel(productId: string, reorderLevel: number) {

@@ -53,6 +53,9 @@ export type InvoiceSale = {
   prescribedBy: string | null;
   tender?: string | null;
   billedBy?: string | null;
+  buyerGstin?: string | null;
+  /** The buyer is in another state, so the tax is IGST. */
+  interstate?: boolean;
   billDiscount?: number;
   charges?: number;
   payable?: number;
@@ -197,6 +200,9 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
           <Meta label="Payment:">{sale.payment}</Meta>
           <Meta label="Phone:">{displayPhone(sale.phone)}</Meta>
           <Meta label="Prescribed by:">{sale.doctor}</Meta>
+          {props.bill?.buyerGstin ? (
+            <Meta label="Buyer GSTIN:">{props.bill.buyerGstin}</Meta>
+          ) : null}
           {sale.address ? (
             <Text as="span" className="sm:col-span-2">
               <Text as="span" variant="caption" className="font-bold">
@@ -241,7 +247,7 @@ function PageBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number }) 
                 ) : null}
                 <MoneyRow label="Taxable value" value={formatInr2(totals.taxable)} />
                 {totals.lines.map((line) => (
-                  <TaxRow key={line.gst} line={line} />
+                  <TaxRow key={line.gst} line={line} interstate={props.bill?.interstate} />
                 ))}
                 {totals.charges !== 0 ? (
                   <MoneyRow label="Delivery and fees" value={formatInr2(totals.charges)} />
@@ -319,6 +325,9 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
         <Text as="span">{sale.who}</Text>
         <Text as="span">{sale.payment}</Text>
       </Stack>
+      {props.bill?.buyerGstin ? (
+        <Text variant="caption">Buyer GSTIN {props.bill.buyerGstin}</Text>
+      ) : null}
       <Box className="my-1 h-px w-full border-t border-dashed border-line" />
       {sale.lines.map((item, index) => (
         <Stack key={`${item.name}-${index}`} gap={0} className="py-1 text-left">
@@ -349,7 +358,7 @@ function ThermalBill({ soldAt, ...props }: InvoicePaperProps & { soldAt: number 
       </Stack>
       {totals.lines.map((line) => (
         <Stack key={line.gst} direction="row" justify="between">
-          <Text as="span">GST {line.gst}%</Text>
+          <Text as="span">{`${props.bill?.interstate ? "IGST" : "GST"} ${line.gst}%`}</Text>
           <Text as="span">{formatInr2(line.cgst + line.sgst)}</Text>
         </Stack>
       ))}
@@ -481,10 +490,10 @@ function MoneyRow({
   );
 }
 
-function TaxRow({ line }: { line: TaxLine }) {
+function TaxRow({ line, interstate }: { line: TaxLine; interstate?: boolean }) {
   return (
     <MoneyRow
-      label={`CGST ${line.gst / 2}% + SGST ${line.gst / 2}%`}
+      label={interstate ? `IGST ${line.gst}%` : `CGST ${line.gst / 2}% + SGST ${line.gst / 2}%`}
       value={formatInr2(line.cgst + line.sgst)}
     />
   );

@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.persistence.stock;
 
 import in.medmate.pharmacy.domain.stock.Purchase;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -22,8 +23,8 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID> {
 
   List<Purchase> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);
 
-  boolean existsByPharmacyIdAndDistributorCodeAndInvoiceNo(
-      UUID pharmacyId, String distributorCode, String invoiceNo);
+  boolean existsByPharmacyIdAndDistributorCodeAndInvoiceNoAndInvoiceDateBetween(
+      UUID pharmacyId, String distributorCode, String invoiceNo, LocalDate from, LocalDate to);
 
   @Query(
       """

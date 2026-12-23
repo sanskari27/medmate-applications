@@ -23,8 +23,6 @@ import in.medmate.pharmacy.application.coupons.CouponService;
 import in.medmate.pharmacy.application.customer.ports.CustomerWallet;
 import in.medmate.pharmacy.application.orders.ports.Payments;
 import in.medmate.pharmacy.application.orders.ports.Payments.Session;
-import in.medmate.pharmacy.application.stock.ShelfBatch;
-import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.domain.customer.AddressRules.Draft;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.identity.Account;
@@ -38,6 +36,7 @@ import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.orders.OrderCheckoutRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
@@ -53,7 +52,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 
 class CheckoutServiceTest {
 
@@ -65,7 +63,7 @@ class CheckoutServiceTest {
   private final CustomerOrderPharmacyRepository shops = mock(CustomerOrderPharmacyRepository.class);
   private final OrderCheckoutRepository checkouts = mock(OrderCheckoutRepository.class);
   private final CartService carts = mock(CartService.class);
-  private final ShelfMoves shelf = mock(ShelfMoves.class);
+  private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final CouponService coupons = mock(CouponService.class);
   private final CustomerWallet wallet = mock(CustomerWallet.class);
   private final AccountRepository accounts = mock(AccountRepository.class);
@@ -74,7 +72,6 @@ class CheckoutServiceTest {
   private final PrescriptionStatus prescriptions = mock(PrescriptionStatus.class);
   private final Payments payments = mock(Payments.class);
   private final OrderBook book = mock(OrderBook.class);
-  private final OrderRewards rewards = mock(OrderRewards.class);
   private final OrderViews views = mock(OrderViews.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final CheckoutService service =
@@ -84,7 +81,7 @@ class CheckoutServiceTest {
           shops,
           checkouts,
           carts,
-          shelf,
+          batches,
           coupons,
           wallet,
           accounts,
@@ -93,9 +90,9 @@ class CheckoutServiceTest {
           prescriptions,
           payments,
           book,
-          rewards,
           views,
-          clock);
+          clock,
+          3);
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private final UUID pharmacyId = UUID.fromString("00000000-0000-4000-8000-000000000001");
 
@@ -105,9 +102,8 @@ class CheckoutServiceTest {
     when(orders.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(lines.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(shops.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    when(checkouts.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(views.showAll(any(), org.mockito.ArgumentMatchers.eq(true))).thenReturn(List.of());
-    when(prescriptions.of(any(), any())).thenReturn("approved");
+    when(prescriptions.covers(any(), any(), any(), any())).thenReturn(true);
   }
 
   @AfterEach
@@ -132,28 +128,11 @@ class CheckoutServiceTest {
   @Test
   void retryReturnsTheSameOrdersWithoutClearingAgain() {
     CustomerOrder existing = order();
-    existing.setRewardGranted(false);
+    account();
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "key"))
         .thenReturn(List.of(existing));
     service.checkout("key", null);
     verify(carts, never()).clear(any());
-    verify(rewards).schedule(List.of(existing.getId()));
-    existing.setRewardGranted(true);
-    service.checkout("key", null);
-    verify(rewards).schedule(List.of(existing.getId()));
-  }
-
-  @Test
-  void aRacingCheckoutReturnsTheWinnerOrConflicts() {
-    when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "key"))
-        .thenReturn(List.of(), List.of());
-    when(checkouts.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("race"));
-    assertThatThrownBy(() -> service.checkout("key", null)).hasMessage(OrderRules.BLOCKED);
-    CustomerOrder existing = order();
-    when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "key"))
-        .thenReturn(List.of(), List.of(existing));
-    service.checkout(" key ", null);
-    verify(rewards).schedule(any());
   }
 
   @Test
@@ -165,8 +144,6 @@ class CheckoutServiceTest {
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     service.checkout("other", null);
     verify(carts, atLeastOnce()).clear(accountId);
-    verify(rewards, atLeastOnce()).schedule(any());
-    verify(shelf, atLeastOnce()).list(pharmacyId);
   }
 
   @Test
@@ -193,6 +170,7 @@ class CheckoutServiceTest {
 
   @Test
   void checkoutRejectsABlockedCartADisabledMethodAndAShortPhone() {
+    account();
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(any(), any())).thenReturn(List.of());
     when(carts.get()).thenReturn(cart("COD", "10.00", false, false, null));
     assertThatThrownBy(() -> service.checkout("key", null)).hasMessage(OrderRules.BLOCKED);
@@ -216,12 +194,12 @@ class CheckoutServiceTest {
         .isInstanceOf(ApiException.class)
         .hasMessage(OrderRules.METHOD);
     when(carts.get()).thenReturn(cart("CARD", "0.50", true, true, null));
-    when(accounts.findById(accountId))
+    when(accounts.lockById(accountId))
         .thenReturn(Optional.of(new Account(accountId, "+919800011122", "customer", "Asha", NOW)));
     when(addresses.findByAccountIdAndSelectedTrue(accountId)).thenReturn(Optional.of(address()));
-    when(shelf.list(pharmacyId)).thenReturn(List.of(batch(5)));
+    shelf(5);
     assertThatThrownBy(() -> service.checkout("key", null)).hasMessage(OrderRules.MIN_ONLINE);
-    when(accounts.findById(accountId))
+    when(accounts.lockById(accountId))
         .thenReturn(Optional.of(new Account(accountId, "12", "customer", null, NOW)));
     when(carts.get()).thenReturn(cart("COD", "10.00", true, true, null));
     assertThatThrownBy(() -> service.checkout("key", null)).hasMessage(OrderRules.PHONE);
@@ -232,13 +210,13 @@ class CheckoutServiceTest {
     CurrentPrincipal.set(new Principal(accountId, AccountKind.CUSTOMER, null));
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(any(), any())).thenReturn(List.of());
     when(carts.get()).thenReturn(cart("COD", "10.00", true, true, "BAD"));
-    when(accounts.findById(accountId))
+    when(accounts.lockById(accountId))
         .thenReturn(Optional.of(new Account(accountId, "+919800011122", "customer", "Asha", NOW)));
     when(addresses.findByAccountIdAndSelectedTrue(accountId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.checkout("missing-address", null))
         .hasMessage(OrderRules.BLOCKED);
     when(addresses.findByAccountIdAndSelectedTrue(accountId)).thenReturn(Optional.of(address()));
-    when(shelf.list(pharmacyId)).thenReturn(List.of(batch(0)));
+    shelf(0);
     assertThatThrownBy(() -> service.checkout("short", null)).hasMessage(OrderRules.STOCK);
     when(carts.get())
         .thenReturn(
@@ -264,28 +242,13 @@ class CheckoutServiceTest {
     assertThatThrownBy(() -> service.checkout("empty", null)).hasMessage(OrderRules.EMPTY);
     when(carts.get()).thenReturn(cart(null, "10.00", true, true, null));
     assertThatThrownBy(() -> service.checkout("method", null)).hasMessage(OrderRules.METHOD);
-    when(accounts.findById(accountId))
+    when(accounts.lockById(accountId))
         .thenReturn(Optional.of(new Account(accountId, "+919800011122", "customer", "Asha", NOW)));
     when(addresses.findByAccountIdAndSelectedTrue(accountId)).thenReturn(Optional.of(address()));
     when(carts.get()).thenReturn(rxCart(null));
     assertThatThrownBy(() -> service.checkout("unassigned", null)).hasMessage(OrderRules.EMPTY);
     when(carts.get()).thenReturn(rxCart(pharmacyId));
-    when(shelf.list(pharmacyId))
-        .thenReturn(
-            List.of(
-                new ShelfBatch(
-                    "OTHER",
-                    "X",
-                    null,
-                    false,
-                    "Z",
-                    "2027-06",
-                    1,
-                    BigDecimal.ONE,
-                    BigDecimal.TEN,
-                    0,
-                    new BigDecimal("1")),
-                batch(4)));
+    shelf(4);
     when(pharmacies.findById(pharmacyId))
         .thenReturn(Optional.of(new Pharmacy(pharmacyId, accountId, NOW)));
     service.checkout("rx", null);
@@ -319,11 +282,11 @@ class CheckoutServiceTest {
   private void ready(String method, String payable, boolean prescription) {
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(any(), any())).thenReturn(List.of());
     when(carts.get()).thenReturn(cart(method, payable, true, true, prescription ? "SAVE" : null));
-    when(accounts.findById(accountId))
+    when(accounts.lockById(accountId))
         .thenReturn(
             Optional.of(new Account(accountId, "+919800011122", "customer", "  Asha  ", NOW)));
     when(addresses.findByAccountIdAndSelectedTrue(accountId)).thenReturn(Optional.of(address()));
-    when(shelf.list(pharmacyId)).thenReturn(List.of(batch(0), batch(5)));
+    shelf(5);
     when(pharmacies.findById(pharmacyId))
         .thenReturn(Optional.of(new Pharmacy(pharmacyId, accountId, NOW)));
   }
@@ -387,19 +350,13 @@ class CheckoutServiceTest {
         NOW);
   }
 
-  private ShelfBatch batch(int qty) {
-    return new ShelfBatch(
-        "P1",
-        "Crocin",
-        null,
-        false,
-        "B1",
-        "2027-06",
-        qty,
-        BigDecimal.ONE,
-        BigDecimal.TEN,
-        0,
-        new BigDecimal("90.00"));
+  private void shelf(long packs) {
+    when(batches.sellable(pharmacyId, "P1", "2026-12")).thenReturn(packs);
+  }
+
+  private void account() {
+    when(accounts.lockById(accountId))
+        .thenReturn(Optional.of(new Account(accountId, "+919800011122", "customer", "Asha", NOW)));
   }
 
   private CustomerOrder order() {

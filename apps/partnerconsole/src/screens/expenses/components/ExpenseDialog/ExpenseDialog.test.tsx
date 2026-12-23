@@ -44,7 +44,10 @@ describe("ExpenseDialog", () => {
         gst: 18,
         paymentMode: "upi",
       }),
+      expect.any(String),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Create expense" }));
+    expect(onSave.mock.calls[1][1]).toBe(onSave.mock.calls[0][1]);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalledTimes(2);

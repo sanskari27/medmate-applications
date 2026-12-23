@@ -35,6 +35,9 @@ public class PrescriptionUpload {
   @Column(name = "reviewer_account_id")
   private UUID reviewerAccountId;
 
+  @Column(name = "prescribed_by", columnDefinition = "text")
+  private String prescribedBy;
+
   @Column(name = "expires_on")
   private LocalDate expiresOn;
 
@@ -76,6 +79,19 @@ public class PrescriptionUpload {
     this.reviewerAccountId = reviewerId;
     this.reviewedAt = at;
     this.rejectionReason = reason;
+  }
+
+  public void prescriber(String name) {
+    this.prescribedBy = name;
+  }
+
+  /** The number that links a bill to this prescription. */
+  public String number() {
+    return "RX-" + id.toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT);
+  }
+
+  public String getPrescribedBy() {
+    return prescribedBy;
   }
 
   public UUID getId() {

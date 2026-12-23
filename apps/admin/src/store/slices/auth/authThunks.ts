@@ -67,9 +67,11 @@ export const savePin = createAsyncThunk<
   Awaited<ReturnType<typeof authService.setPin>>,
   string,
   { rejectValue: string }
->("auth/savePin", async (pin, { dispatch, rejectWithValue }) => {
+>("auth/savePin", async (pin, { dispatch, getState, rejectWithValue }) => {
   try {
-    const account = await authService.setPin({ pin });
+    // Without the token the server also signs this session out.
+    const refreshToken = (getState() as Tree).auth.session?.refreshToken;
+    const account = await authService.setPin({ pin, refreshToken });
     dispatch({ type: "auth/pinSaved" });
     return account;
   } catch (error) {

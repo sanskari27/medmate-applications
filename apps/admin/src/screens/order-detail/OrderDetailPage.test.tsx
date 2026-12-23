@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -78,7 +78,7 @@ const detail = {
     },
     deliveryInstructions: "Call on arrival",
     eta: { distanceKm: 1.2, minutesLow: 20, minutesHigh: 35 },
-    reward: { earned: 5, walletBalance: 20 },
+    reward: { earned: 0, walletBalance: 20 },
     customer: {
       accountId: "00000000-0000-4000-8000-0000000000cc",
       phone: "919800000000",
@@ -176,6 +176,17 @@ function stubOrder(
   );
 }
 
+function stubActions(act: (request: Request) => Promise<Response>, status: () => string) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const request = input as Request;
+      if (request.method === "POST") return act(request);
+      return json({ ...detail, order: { ...detail.order, events: [], status: status() } });
+    }),
+  );
+}
+
 function gate() {
   let release: (response: Response) => void = () => {};
   const promise = new Promise<Response>((resolve) => {
@@ -215,6 +226,8 @@ describe("OrderDetailPage", () => {
     expect(screen.getByText("ONL-1")).toBeTruthy();
     expect(screen.getByText("cf-1")).toBeTruthy();
     expect(screen.getByText("Call on arrival")).toBeTruthy();
+    expect(screen.getByText("Wallet balance")).toBeTruthy();
+    expect(screen.queryByText("Reward earned")).toBeNull();
     expect(screen.getByText("Delivery OTP")).toBeTruthy();
     expect(screen.getByText("4821")).toBeTruthy();
     expect(screen.getByText("No sealed parcel photo on this order.")).toBeTruthy();
@@ -374,6 +387,104 @@ describe("OrderDetailPage", () => {
     renderPage();
     expect(await screen.findByTitle("rx.pdf")).toBeTruthy();
     expect(await screen.findByText("This photo cannot be previewed.")).toBeTruthy();
+  });
+
+  it("shows every page of the prescription", async () => {
+    stubOrder({
+      ...detail,
+      order: {
+        ...detail.order,
+        prescriptionFileName: "rx.png",
+        prescriptionContentType: "image/png",
+        prescriptionPages: 2,
+      },
+    });
+    vi.mocked(fetch).mockClear();
+    renderPage();
+    expect(await screen.findByRole("img", { name: "rx.png, page 1" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "rx.png, page 2" })).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    const urls = vi.mocked(fetch).mock.calls.map((call) => requestUrl(call[0] as RequestInfo));
+    expect(urls.some((url) => url.endsWith("/file/1"))).toBe(true);
+  });
+
+  it("cancels an order after a confirmation and loads it again", async () => {
+    let status = "RIDER_ASSIGNED";
+    const posts: unknown[] = [];
+    stubActions(
+      async (request) => {
+        posts.push([new URL(request.url).pathname.split("/").at(-1), await request.json()]);
+        status = "CANCELLED";
+        return json({});
+      },
+      () => status,
+    );
+    renderPage();
+    const cancel = (await screen.findByRole("button", {
+      name: "Cancel order",
+    })) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "  Shop closed " } });
+    fireEvent.click(cancel);
+    const dialog = await screen.findByRole("dialog");
+    expect(posts).toEqual([]);
+    const yes = within(dialog).getByRole("button", { name: "Cancel order" });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts).toEqual([["cancel", { reason: "Shop closed" }]]);
+    expect(await screen.findByText("Cancelled")).toBeTruthy();
+    expect(screen.queryByText("Order actions")).toBeNull();
+  });
+
+  it("shows why the server refused another rider and lets staff go back", async () => {
+    stubActions(
+      async () =>
+        json(
+          { success: false, data: null, message: "Order cannot move to that status", code: "X" },
+          409,
+        ),
+      () => "RIDER_ARRIVED_PHARMACY",
+    );
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Late" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find another rider" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Find another rider" }));
+    expect(await within(dialog).findByText("Order cannot move to that status")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("makes a new delivery code and hides another rider once the parcel has left", async () => {
+    let code = "4821";
+    const posts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const request = input as Request;
+        if (request.method === "POST") {
+          posts.push(request.url);
+          code = "7001";
+          return json({});
+        }
+        return json({
+          ...detail,
+          order: { ...detail.order, status: "RIDER_ON_THE_WAY", deliveryOtp: code },
+        });
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "New delivery code" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New delivery code" }));
+    expect(screen.queryByRole("button", { name: "Find another rider" })).toBeNull();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make new code" }));
+    expect(await screen.findByText("7001")).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toContain("/delivery-code");
   });
 
   it("says when a prescription file cannot be previewed", async () => {

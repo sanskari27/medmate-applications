@@ -68,10 +68,12 @@ export const createPurchaseRequest = createAsyncThunk<
 
 export const createPurchaseReturn = createAsyncThunk<
   PurchaseList | null,
-  { id: string; body: unknown },
+  { id: string; body: unknown; key: string },
   { rejectValue: string }
 >("purchases/return", (input, thunkApi) =>
-  reload(thunkApi, "Could not save this return", () => postPurchaseReturn(input.id, input.body)),
+  reload(thunkApi, "Could not save this return", () =>
+    postPurchaseReturn(input.id, input.body, input.key),
+  ),
 );
 
 export const searchMedicinesRequest = createAsyncThunk<

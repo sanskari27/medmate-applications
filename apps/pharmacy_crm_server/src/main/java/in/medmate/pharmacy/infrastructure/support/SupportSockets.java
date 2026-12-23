@@ -8,13 +8,17 @@ import in.medmate.pharmacy.domain.support.SupportRules;
 import in.medmate.pharmacy.infrastructure.security.AccessTokenCodec;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.io.IOException;
-import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -22,25 +26,49 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 @Component
 public class SupportSockets extends TextWebSocketHandler implements SupportEvents {
+
+  private static final Logger log = LoggerFactory.getLogger(SupportSockets.class);
+
+  /** Two threads may send at once, and a slow reader must not hold either of them. */
+  private static final int SEND_MILLIS = 5_000;
+
+  private static final int SEND_BYTES = 64 * 1024;
 
   private final AccessTokenCodec tokens;
   private final AccountDirectory accounts;
   private final ObjectMapper json;
   private final ConcurrentHashMap<String, Connection> connections = new ConcurrentHashMap<>();
 
-  public SupportSockets(AccessTokenCodec tokens, AccountDirectory accounts, ObjectMapper json) {
+  private final Executor deadline;
+
+  @Autowired
+  public SupportSockets(
+      AccessTokenCodec tokens,
+      AccountDirectory accounts,
+      ObjectMapper json,
+      @Value("${app.support.sign-in-seconds:10}") long signInSeconds) {
+    this(
+        tokens, accounts, json, CompletableFuture.delayedExecutor(signInSeconds, TimeUnit.SECONDS));
+  }
+
+  SupportSockets(
+      AccessTokenCodec tokens, AccountDirectory accounts, ObjectMapper json, Executor deadline) {
     this.tokens = tokens;
     this.accounts = accounts;
     this.json = json;
+    this.deadline = deadline;
   }
 
   @Override
   public void afterConnectionEstablished(WebSocketSession session) {
-    accept(session, headerToken(session), queryToken(session));
+    if (!accept(session, headerToken(session))) {
+      deadline.execute(() -> dropStranger(session));
+    }
   }
 
   @Override
@@ -56,7 +84,7 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
       return;
     }
     if (!"auth".equals(body.path("type").asText())
-        || !accept(session, body.path("accessToken").asText(""), null)) {
+        || !accept(session, body.path("accessToken").asText(""))) {
       session.close(CloseStatus.POLICY_VIOLATION);
     }
   }
@@ -94,23 +122,36 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
       }
       try {
         connection.session.sendMessage(new TextMessage(payload));
-      } catch (IOException | IllegalStateException exception) {
+      } catch (IOException | RuntimeException exception) {
         connections.remove(connection.session.getId());
       }
     }
   }
 
-  private boolean accept(WebSocketSession session, String header, String query) {
-    Principal principal = principal(header, query);
+  private void dropStranger(WebSocketSession session) {
+    if (connections.containsKey(session.getId())) {
+      return;
+    }
+    try {
+      session.close(CloseStatus.POLICY_VIOLATION);
+    } catch (IOException exception) {
+      log.debug("A socket without a sign-in was already gone", exception);
+    }
+  }
+
+  private boolean accept(WebSocketSession session, String token) {
+    Principal principal = principal(token);
     if (principal == null) {
       return false;
     }
-    connections.put(session.getId(), new Connection(session, principal));
+    connections.put(
+        session.getId(),
+        new Connection(
+            new ConcurrentWebSocketSessionDecorator(session, SEND_MILLIS, SEND_BYTES), principal));
     return true;
   }
 
-  private Principal principal(String header, String query) {
-    String raw = header != null && !header.isBlank() ? header : query;
+  private Principal principal(String raw) {
     if (raw == null || raw.isBlank()) {
       return null;
     }
@@ -132,25 +173,6 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
     }
     String raw = header.substring("Bearer ".length()).trim();
     return raw.isEmpty() ? null : raw;
-  }
-
-  private static String queryToken(WebSocketSession session) {
-    URI uri = session.getUri();
-    if (uri == null || uri.getQuery() == null) {
-      return null;
-    }
-    for (String part : uri.getQuery().split("&")) {
-      int eq = part.indexOf('=');
-      if (eq < 1) {
-        continue;
-      }
-      String key = URLDecoder.decode(part.substring(0, eq), StandardCharsets.UTF_8);
-      if (!"accessToken".equals(key)) {
-        continue;
-      }
-      return URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
-    }
-    return null;
   }
 
   private static void defer(Runnable job) {

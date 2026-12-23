@@ -310,7 +310,7 @@ class IdentityFlowIT {
   }
 
   @Test
-  void resendKeepsGuessesAndSendCapStops() throws Exception {
+  void aNewCodeStartsWithAllItsGuessesAndSendCapStops() throws Exception {
     String phone = phone();
     send(phone, "customer", "login");
     mvc.perform(jsonPost("/auth/otp/verify", verifyBody(phone, "customer", "login", "000000")))
@@ -328,7 +328,7 @@ class IdentityFlowIT {
             "select attempts from otp_challenge where phone = ? and purpose = 'login'",
             Integer.class,
             "+91" + phone);
-    assertThat(kept).isEqualTo(1);
+    assertThat(kept).isZero();
     verify(phone, "customer", "login");
     for (int send = 0; send < 3; send++) {
       send(phone, "customer", "login");
@@ -362,7 +362,7 @@ class IdentityFlowIT {
             .asText();
     mvc.perform(profile(token, phone, "DL2", true))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.status").value("pending_compliance"));
+        .andExpect(jsonPath("$.data.status").value("approved"));
     String admin = admin();
     decide(admin, pharmacyId, "compliance-decision");
     decide(admin, pharmacyId, "admin-decision");
@@ -388,7 +388,7 @@ class IdentityFlowIT {
                 .param("showBank", "false")
                 .header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.status").value("pending_compliance"));
+        .andExpect(jsonPath("$.data.status").value("approved"));
     String staffPhone = phone();
     String staffId = createPlatformStaff(admin, staffPhone, "support");
     mvc.perform(get("/staff").header("Authorization", bearer(admin))).andExpect(status().isOk());

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.crm.PatientService.PatientBody;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.domain.crm.CreditRepayment;
 import in.medmate.pharmacy.domain.crm.CreditRepaymentCounter;
 import in.medmate.pharmacy.domain.crm.CrmCampaign;
@@ -73,6 +74,7 @@ class PatientServiceTest {
   private final CrmCampaignRepository campaigns = mock(CrmCampaignRepository.class);
   private final PatientExportRepository exports = mock(PatientExportRepository.class);
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+  private final HealthAccessLog access = mock(HealthAccessLog.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final PatientService service =
       new PatientService(
@@ -87,6 +89,7 @@ class PatientServiceTest {
           campaigns,
           exports,
           pharmacies,
+          access,
           clock);
 
   private final UUID accountId = UUID.randomUUID();

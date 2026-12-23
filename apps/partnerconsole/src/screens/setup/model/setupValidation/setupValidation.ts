@@ -6,7 +6,7 @@ const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const PINCODE = /^[1-9][0-9]{5}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PREFIX = /^[A-Za-z0-9-]{1,16}$/;
+const PREFIX = /^[A-Za-z0-9-]{1,10}$/;
 const DOCUMENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -142,7 +142,7 @@ function pharmacistIssue(draft: SetupDraft) {
 
 function invoiceIssue(draft: SetupDraft) {
   if (!PREFIX.test(draft.invoicePrefix.trim())) {
-    return "Enter an invoice prefix of 1–16 letters, numbers, or hyphens.";
+    return "Enter an invoice prefix of 1–10 letters, numbers, or hyphens.";
   }
   const signature = requiredFile(draft, "signature", "Signature", true);
   if (signature) return signature;

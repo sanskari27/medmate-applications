@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.identity;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -76,6 +77,6 @@ public final class StaffRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

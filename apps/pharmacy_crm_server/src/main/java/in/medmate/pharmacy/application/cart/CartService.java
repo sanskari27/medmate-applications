@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -233,11 +232,7 @@ public class CartService {
     if (row != null) {
       return row;
     }
-    try {
-      carts.saveAndFlush(CustomerCart.open(accountId, clock.instant()));
-    } catch (DataIntegrityViolationException exception) {
-      return carts.lock(accountId).orElseThrow(() -> exception);
-    }
+    carts.openIfMissing(accountId, clock.instant());
     return carts.lock(accountId).orElseThrow();
   }
 

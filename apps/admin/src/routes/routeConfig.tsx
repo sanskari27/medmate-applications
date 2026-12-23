@@ -28,12 +28,14 @@ import { CouponsPage } from "@/screens/coupons/CouponsPage";
 import { PrepListPage } from "@/screens/inventory-prep/PrepListPage";
 import { DashboardPage } from "@/screens/dashboard/DashboardPage";
 import { LeadsPage } from "@/screens/leads/LeadsPage";
+import { PayoutsPage } from "@/screens/payouts/PayoutsPage";
 import { PharmaciesPage } from "@/screens/pharmacies/PharmaciesPage";
 import { OrderPrescriptionsPage } from "@/screens/order-prescriptions/OrderPrescriptionsPage";
 import { OrdersPage } from "@/screens/orders/OrdersPage";
 import { PrescriptionsPage } from "@/screens/prescriptions/PrescriptionsPage";
 import { MedicineRequestsPage } from "@/screens/medicine-requests/MedicineRequestsPage";
 import { ReviewsPage } from "@/screens/reviews/ReviewsPage";
+import { RiderCashPage } from "@/screens/rider-cash/RiderCashPage";
 import { RidersPage } from "@/screens/riders/RidersPage";
 import { SupportPage } from "@/screens/support/SupportPage";
 import { UsersPage } from "@/screens/users/UsersPage";
@@ -76,6 +78,15 @@ export const appRoutes: AppRoute[] = [
     element: <RidersPage />,
   },
   {
+    path: "/rider-cash",
+    label: "Rider cash",
+    title: "Rider cash",
+    sub: "Deposits and cash-outs",
+    group: "Riders",
+    icon: <IconReceipt size={19} />,
+    element: <RiderCashPage />,
+  },
+  {
     path: "/prescriptions",
     label: "Prescriptions",
     title: "Prescriptions",
@@ -110,6 +121,15 @@ export const appRoutes: AppRoute[] = [
     group: "Operations",
     icon: <IconReceipt size={19} />,
     element: <OrdersPage />,
+  },
+  {
+    path: "/payouts",
+    label: "Payouts",
+    title: "Payouts",
+    sub: "Money owed to pharmacies",
+    group: "Operations",
+    icon: <IconStore size={19} />,
+    element: <PayoutsPage />,
   },
   {
     path: "/support",
@@ -178,7 +198,13 @@ export const appRoutes: AppRoute[] = [
 
 export function navRoutes(account: Account | null | undefined): AppRoute[] {
   return appRoutes.filter((route) => {
-    if (route.path === "/reviews" || route.path === "/riders") return canReview(account);
+    if (
+      route.path === "/reviews" ||
+      route.path === "/riders" ||
+      route.path === "/rider-cash" ||
+      route.path === "/payouts"
+    )
+      return canReview(account);
     if (
       route.path === "/prescriptions" ||
       route.path === "/order-prescriptions" ||

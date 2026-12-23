@@ -9,11 +9,14 @@ import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StockDigestService {
+
+  private static final Logger log = LoggerFactory.getLogger(StockDigestService.class);
 
   private final PharmacyRepository pharmacies;
   private final ReportService reports;
@@ -31,17 +34,21 @@ public class StockDigestService {
     this.clock = clock;
   }
 
-  @Transactional
+  /** No shared transaction: each shop stands alone, so one failure does not stop the others. */
   public void run() {
     LocalDate today = clock.today();
     YearMonth month = clock.month();
     for (Pharmacy pharmacy : pharmacies.findByVerificationStatus("approved")) {
-      digest(pharmacy, today, month);
+      try {
+        digest(pharmacy, today, month);
+      } catch (RuntimeException exception) {
+        log.error("stock digest failed pharmacyId={}", pharmacy.getId(), exception);
+      }
     }
   }
 
   void digest(Pharmacy pharmacy, LocalDate today, YearMonth month) {
-    Stock stock = DashboardHome.stock(reports.load(pharmacy.getId()).books(), month);
+    Stock stock = DashboardHome.stock(reports.shelf(pharmacy.getId()), month);
     String day = today.toString();
     if (pharmacy.isLowStockAlerts()) {
       if (stock.low() > 0) {

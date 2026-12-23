@@ -72,6 +72,7 @@ export function DashboardPage() {
   const expenseLines = view.window.expenseLines ?? [];
   const salesSeries = buckets.map((bucket) => moneyNumber(bucket.sales));
   const purchaseSeries = buckets.map((bucket) => moneyNumber(bucket.purchases));
+  const showProfit = view.window.sales.cogs != null;
   const windowGross = view.window.profit
     ? moneyNumber(view.window.profit.gross)
     : gross(view.window.sales);
@@ -135,7 +136,12 @@ export function DashboardPage() {
 
       <Box>
         <SectionLabel title="Selected period" hint="Figures follow the dates above" />
-        <Box className="grid gap-3 xl:grid-cols-[1.35fr_1fr_1fr_1fr]">
+        <Box
+          className={cn(
+            "grid gap-3",
+            showProfit ? "xl:grid-cols-[1.35fr_1fr_1fr_1fr]" : "xl:grid-cols-[1.35fr_1fr]",
+          )}
+        >
           <Box className="rounded-xl bg-dark px-5 py-5 text-white shadow-card">
             <Box className="flex items-start justify-between gap-3">
               <Text className="text-xs font-bold tracking-[0.06em] text-mint uppercase">Sales</Text>
@@ -155,19 +161,23 @@ export function DashboardPage() {
               </Box>
             ) : null}
           </Box>
-          <KpiCard
-            label="Gross profit"
-            value={inr(windowGross)}
-            hint={`${percent(windowMargin)} margin`}
-            icon={<IconChart size={18} />}
-          />
-          <KpiCard
-            label="Net after expenses"
-            value={inr(windowNet)}
-            hint={`Expenses ${inr(view.window.expenses)}`}
-            icon={<IconCash size={18} />}
-            valueClass={windowNet < 0 ? "text-rose" : "text-dark"}
-          />
+          {showProfit ? (
+            <>
+              <KpiCard
+                label="Gross profit"
+                value={inr(windowGross)}
+                hint={`${percent(windowMargin)} margin`}
+                icon={<IconChart size={18} />}
+              />
+              <KpiCard
+                label="Net after expenses"
+                value={inr(windowNet)}
+                hint={`Expenses ${inr(view.window.expenses)}`}
+                icon={<IconCash size={18} />}
+                valueClass={windowNet < 0 ? "text-rose" : "text-dark"}
+              />
+            </>
+          ) : null}
           <KpiCard
             label="Purchases"
             value={inr(view.window.purchases.total)}
@@ -184,11 +194,15 @@ export function DashboardPage() {
               value: inr(view.window.sales.tax),
               hint: `Taxable ${inr(view.window.sales.taxable)}`,
             },
-            {
-              label: "COGS",
-              value: inr(view.window.sales.cogs),
-              hint: `Sold ${countLabel(view.window.sales.qty, "unit")}`,
-            },
+            ...(view.window.sales.cogs != null
+              ? [
+                  {
+                    label: "COGS",
+                    value: inr(view.window.sales.cogs),
+                    hint: `Sold ${countLabel(view.window.sales.qty, "unit")}`,
+                  },
+                ]
+              : []),
             {
               label: "Cash share",
               value: percent(cashShare),

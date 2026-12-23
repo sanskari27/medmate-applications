@@ -85,7 +85,9 @@ describe("hospitals slice", () => {
     expect(selectHospitalRows(next.getState())).toEqual([row]);
     listFails = true;
     await next.dispatch(
-      saveHospitalRequest({ body: { name: "City", phone: "9886012345", contactName: "Neel" } }),
+      saveHospitalRequest({
+        body: { name: "City", phone: "9886012345", contactName: "Neel", gstin: "" },
+      }),
     );
     expect(selectHospitalSave(next.getState()).status).toBe("succeeded");
     expect(selectHospitalRows(next.getState())).toEqual([row]);
@@ -93,12 +95,12 @@ describe("hospitals slice", () => {
     await next.dispatch(
       saveHospitalRequest({
         id: "h1",
-        body: { name: "City", phone: "9886012345", contactName: "Neel" },
+        body: { name: "City", phone: "9886012345", contactName: "Neel", gstin: "" },
       }),
     );
     expect(next.getState().hospitals.list.data).toEqual({ hospitals: [row] });
     await next.dispatch(
-      repayHospitalRequest({ id: "h1", amount: "10.00", mode: "upi", note: "paid" }),
+      repayHospitalRequest({ id: "h1", amount: "10.00", mode: "upi", note: "paid", key: "k" }),
     );
     expect(selectHospitalDetail(next.getState()).data).toEqual(detail);
   });
@@ -112,12 +114,16 @@ describe("hospitals slice", () => {
     await next.dispatch(loadHospitals(""));
     expect(next.getState().hospitals.list.error).toBe("Hospitals down");
     await next.dispatch(
-      saveHospitalRequest({ body: { name: "City", phone: "9886012345", contactName: "Neel" } }),
+      saveHospitalRequest({
+        body: { name: "City", phone: "9886012345", contactName: "Neel", gstin: "" },
+      }),
     );
     expect(selectHospitalSave(next.getState()).error).toBe("Hospitals down");
     await next.dispatch(readHospitalDetail("h1"));
     expect(selectHospitalDetail(next.getState()).error).toBe("Hospitals down");
-    await next.dispatch(repayHospitalRequest({ id: "h1", amount: "10.00", mode: "card" }));
+    await next.dispatch(
+      repayHospitalRequest({ id: "h1", amount: "10.00", mode: "card", key: "k" }),
+    );
     expect(selectHospitalSave(next.getState()).error).toBe("Hospitals down");
   });
 });

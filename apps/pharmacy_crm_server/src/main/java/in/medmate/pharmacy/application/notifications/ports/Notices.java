@@ -4,8 +4,6 @@ import in.medmate.pharmacy.application.notifications.Notice;
 
 public interface Notices {
 
-  /**
-   * @return true when the notice is accepted for delivery after the caller's commit
-   */
-  boolean send(Notice notice);
+  /** Sends after the caller's commit and in the background. A failure is only logged. */
+  void send(Notice notice);
 }

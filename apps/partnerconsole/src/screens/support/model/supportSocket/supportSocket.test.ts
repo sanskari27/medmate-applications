@@ -9,9 +9,6 @@ afterEach(() => {
 describe("supportSocketUrl", () => {
   it("targets the support stream on the configured origin", () => {
     expect(supportSocketUrl()).toBe("ws://127.0.0.1:8080/support/stream");
-    expect(supportSocketUrl("access")).toBe(
-      "ws://127.0.0.1:8080/support/stream?accessToken=access",
-    );
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example");
     expect(supportSocketUrl()).toBe("wss://api.example/support/stream");
     vi.stubEnv("VITE_API_BASE_URL", "ws://sockets.example");

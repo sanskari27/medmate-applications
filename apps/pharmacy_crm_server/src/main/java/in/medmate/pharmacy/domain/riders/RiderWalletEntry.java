@@ -37,6 +37,11 @@ public class RiderWalletEntry {
     return row(accountId, rupees, "earn", orderId, null, createdAt);
   }
 
+  public static RiderWalletEntry bonus(
+      UUID accountId, UUID orderId, int rupees, Instant createdAt) {
+    return row(accountId, rupees, "bonus", orderId, null, createdAt);
+  }
+
   public static RiderWalletEntry cashout(
       UUID accountId, UUID cashoutId, int rupees, Instant createdAt) {
     return row(accountId, rupees, "cashout", null, cashoutId, createdAt);

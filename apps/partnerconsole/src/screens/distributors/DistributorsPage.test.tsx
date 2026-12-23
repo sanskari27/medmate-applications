@@ -310,6 +310,71 @@ describe("DistributorsPage", () => {
     expect(((await within(dialog).findByLabelText("Page")) as HTMLInputElement).value).toBe("2");
   });
 
+  it("retries a payment with the same key and reverses a payment with a reason", async () => {
+    const keys: Array<string | null> = [];
+    const reversals: string[] = [];
+    let status = 503;
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/reverse")) {
+          reversals.push(`${url} ${String(init?.body)}`);
+          if (status !== 200) return json({ detail: "This payment is already reversed" }, status);
+          return json({ distributor: list.distributors[1] });
+        }
+        if (init?.method === "POST") {
+          keys.push(new Headers(init.headers).get("Idempotency-Key"));
+          return json({ distributor: list.distributors[1], detail: "Down" }, status);
+        }
+        if (url.includes("/payments")) {
+          const payments = list.distributors[1]!.transactions;
+          return json({ payments, page: 1, size: 25, total: 3 });
+        }
+        return json(list);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <DistributorsPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Transactions Apollo Wholesale" }));
+    const statement = within(screen.getByRole("dialog"));
+    const record = statement.getByRole("button", { name: "Record payment" }) as HTMLButtonElement;
+    fireEvent.change(statement.getByLabelText("Amount"), { target: { value: "1" } });
+    fireEvent.click(record);
+    expect(await statement.findByText("Down")).toBeTruthy();
+    status = 200;
+    fireEvent.click(record);
+    await waitFor(() => expect(keys).toHaveLength(2));
+    await waitFor(() => expect(record.disabled).toBe(false));
+    fireEvent.click(record);
+    await waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[1]);
+    await waitFor(() => expect(record.disabled).toBe(false));
+
+    fireEvent.click(await statement.findByRole("button", { name: "Reverse TXN-002" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(statement.getByRole("button", { name: "Reverse TXN-002" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Reverse TXN-002" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Wrong shop" } });
+    status = 409;
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse payment" }));
+    expect(await dialog.findByText("This payment is already reversed")).toBeTruthy();
+    status = 200;
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse payment" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Reverse TXN-002" })).toBeNull(),
+    );
+    expect(reversals[0]).toContain("/pharmacy/distributors/DST-002/payments/TXN-002/reverse");
+    expect(reversals[0]).toContain('{"reason":"Wrong shop"}');
+  });
+
   it("hides the record form when staff cannot pay", async () => {
     renderPage("staff", ["distributors:read"]);
     fireEvent.click(await screen.findByRole("button", { name: "Transactions Apollo Wholesale" }));

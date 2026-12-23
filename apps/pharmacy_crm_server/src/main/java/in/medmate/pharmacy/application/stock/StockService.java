@@ -261,25 +261,63 @@ public class StockService {
     if (!distributor.draft().active() || !distributor.draft().showInPurchases()) {
       throw ApiException.badRequest(DistributorRules.INACTIVE);
     }
-    if (purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNo(
-        pharmacyId, draft.distributorCode(), draft.invoiceNo())) {
+    if (invoiceUsed(pharmacyId, draft)) {
       throw ApiException.badRequest(StockRules.INVOICE_USED);
     }
-    List<String> productIds = draft.lines().stream().map(Line::productId).distinct().toList();
+    int number = check(() -> StockRules.nextNumber(purchases.codeNumbers(pharmacyId)));
+    Purchase purchase =
+        Purchase.create(pharmacyId, number, draft, actor.accountId(), clock.instant());
+    place(
+        pharmacyId,
+        actor.accountId(),
+        draft.lines(),
+        StockRules.PURCHASE_KIND,
+        purchase.getCode(),
+        purchase.getRecordedAt());
+    try {
+      purchases.saveAndFlush(purchase);
+    } catch (DataIntegrityViolationException ex) {
+      if (invoiceUsed(pharmacyId, draft)) {
+        throw ApiException.badRequest(StockRules.INVOICE_USED);
+      }
+      throw ex;
+    }
+    List<PurchaseLine> lines = new ArrayList<>();
+    for (Line line : draft.lines()) {
+      lines.add(PurchaseLine.create(pharmacyId, purchase.getId(), lines.size() + 1, line));
+    }
+    purchaseLines.saveAll(lines);
+    postLedger(
+        pharmacyId,
+        actor,
+        distributor.getCode(),
+        DistributorRules.PURCHASE,
+        draft.bill(),
+        purchase.getCode(),
+        draft.invoiceNo());
+    log.info("purchase created pharmacyId={} code={}", pharmacyId, purchase.getCode());
+    Map<String, String> names = Map.of(distributor.getCode(), distributor.draft().name());
+    return new PurchaseBody(renderPurchases(pharmacyId, List.of(purchase), names).get(0));
+  }
+
+  /** Puts new stock on the shelf. The caller holds the lock on the pharmacy. */
+  @Transactional
+  public Map<String, InventoryBatch> place(
+      UUID pharmacyId, UUID actorId, List<Line> lines, String kind, String code, Instant at) {
+    List<String> productIds = lines.stream().map(Line::productId).distinct().toList();
     Map<String, Snapshot> snapshots = requireSnapshots(pharmacyId, productIds);
     Map<String, InventoryProduct> shelf =
         indexProducts(products.findByPharmacyIdAndProductIdIn(pharmacyId, productIds));
     Map<String, InventoryBatch> stock =
         indexBatches(batches.findByPharmacyIdAndProductIdIn(pharmacyId, productIds));
-    for (Line line : draft.lines()) {
+    for (Line line : lines) {
       InventoryBatch batch = stock.get(StockRules.batchKey(line.productId(), line.batchNo()));
       if (batch == null) {
         continue;
       }
       check(
           () -> {
-            StockRules.requireTerms(
-                batch.getExpiry(), batch.getRate(), batch.getMrp(), batch.getGst(), line);
+            StockRules.requireTerms(batch.getExpiry(), batch.getMrp(), line);
             return Boolean.TRUE;
           });
       check(
@@ -288,23 +326,7 @@ public class StockService {
             return Boolean.TRUE;
           });
     }
-    int number = check(() -> StockRules.nextNumber(purchases.codeNumbers(pharmacyId)));
-    Purchase purchase =
-        Purchase.create(pharmacyId, number, draft, actor.accountId(), clock.instant());
-    try {
-      purchases.saveAndFlush(purchase);
-    } catch (DataIntegrityViolationException ex) {
-      if (purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNo(
-          pharmacyId, draft.distributorCode(), draft.invoiceNo())) {
-        throw ApiException.badRequest(StockRules.INVOICE_USED);
-      }
-      throw ex;
-    }
-    List<PurchaseLine> lines = new ArrayList<>();
-    int position = 1;
-    for (Line line : draft.lines()) {
-      lines.add(PurchaseLine.create(pharmacyId, purchase.getId(), position, line));
-      position++;
+    for (Line line : lines) {
       Snapshot snapshot = snapshots.get(line.productId());
       InventoryProduct product = shelf.get(line.productId());
       boolean firstImport = product == null;
@@ -346,6 +368,7 @@ public class StockService {
           snapshot.looselySellable(),
           firstImport,
           openLoose);
+      product.capOnline(line.mrp());
       products.saveAndFlush(product);
       String key = StockRules.batchKey(line.productId(), line.batchNo());
       InventoryBatch batch = stock.get(key);
@@ -353,7 +376,7 @@ public class StockService {
         batch = InventoryBatch.open(pharmacyId, line);
         stock.put(key, batch);
       } else {
-        batch.add(line.qty(), line.freeQty());
+        batch.receive(line);
       }
       batches.saveAndFlush(batch);
       movements.save(
@@ -361,30 +384,19 @@ public class StockService {
               pharmacyId,
               line.productId(),
               line.batchNo(),
-              StockRules.PURCHASE_KIND,
+              kind,
               line.qty(),
               line.freeQty(),
               line.rate(),
-              purchase.getCode(),
-              actor.accountId(),
-              purchase.getRecordedAt()));
+              code,
+              actorId,
+              at));
     }
-    purchaseLines.saveAll(lines);
-    postLedger(
-        pharmacyId,
-        actor,
-        distributor.getCode(),
-        DistributorRules.PURCHASE,
-        draft.bill(),
-        purchase.getCode(),
-        draft.invoiceNo());
-    log.info("purchase created pharmacyId={} code={}", pharmacyId, purchase.getCode());
-    Map<String, String> names = Map.of(distributor.getCode(), distributor.draft().name());
-    return new PurchaseBody(renderPurchases(pharmacyId, List.of(purchase), names).get(0));
+    return stock;
   }
 
   @Transactional
-  public PurchaseBody returnPurchase(String id, JsonNode body) {
+  public PurchaseBody returnPurchase(String id, String idempotencyKey, JsonNode body) {
     Principal actor = open(StockRules.PURCHASE_RETURN, StockRules.CANNOT_RETURN);
     UUID pharmacyId = actor.pharmacyId();
     pharmacy(pharmacyId, true);
@@ -392,6 +404,13 @@ public class StockService {
         purchases
             .findByPharmacyIdAndCode(pharmacyId, id)
             .orElseThrow(() -> ApiException.notFound(StockRules.PURCHASE_MISSING));
+    String key = check(() -> StockRules.key(idempotencyKey, false));
+    if (key != null) {
+      Optional<PurchaseReturn> done = returns.findByPharmacyIdAndIdempotencyKey(pharmacyId, key);
+      if (done.isPresent()) {
+        return returned(pharmacyId, done.get());
+      }
+    }
     Map<String, Object> payload = fields(body);
     String reason = check(() -> StockRules.headerReason(payload));
     List<Asked> asked = check(() -> StockRules.requested(payload));
@@ -431,6 +450,7 @@ public class StockService {
     PurchaseReturn row =
         PurchaseReturn.create(
             pharmacyId, number, purchase, plan.bill(), actor.accountId(), clock.instant(), reason);
+    row.keyed(key);
     returns.saveAndFlush(row);
     for (Asked item : plan.lines()) {
       String lineReason = item.reason().isBlank() ? reason : item.reason();
@@ -466,12 +486,16 @@ public class StockService {
         row.getCode(),
         purchase.getCode());
     log.info("purchase return pharmacyId={} code={}", pharmacyId, row.getCode());
+    return returned(pharmacyId, row);
+  }
+
+  private PurchaseBody returned(UUID pharmacyId, PurchaseReturn row) {
     Map<String, String> names =
         names(distributors.findByPharmacyIdOrderByCodeNumberAsc(pharmacyId));
     return new PurchaseBody(renderReturns(pharmacyId, List.of(row), names).get(0));
   }
 
-  @Transactional
+  @Transactional(readOnly = true)
   public InventoryPage listInventory(String page, String size, String q, String filter) {
     Principal actor = openAny(INVENTORY_KEYS, StockRules.INVENTORY_DENIED);
     UUID pharmacyId = actor.pharmacyId();
@@ -484,7 +508,6 @@ public class StockService {
     for (BatchFact fact : batches.facts(pharmacyId)) {
       grouped.computeIfAbsent(fact.productId(), id -> new ArrayList<>()).add(fact);
     }
-    syncLoose(pharmacyId, rows, grouped);
     YearMonth month = clock.month();
     List<Shelf> all = new ArrayList<>();
     List<InventoryProduct> matched = new ArrayList<>();
@@ -592,21 +615,34 @@ public class StockService {
     return new InventoryBody(one(pharmacyId, productId));
   }
 
+  /** Copies a catalogue change to every shelf, so that reading a shelf never has to write. */
   @Transactional
-  public void followCatalogLoose(String productId, boolean looselySellable) {
-    if (looselySellable) {
-      return;
+  public void followCatalog(DrugPublic drug) {
+    follow(StockSnapshots.drug(drug));
+  }
+
+  @Transactional
+  public void followCatalog(FmcgPublic row) {
+    follow(StockSnapshots.fmcg(row));
+  }
+
+  private void follow(Snapshot snapshot) {
+    Set<UUID> open = new HashSet<>(batches.openLoose(snapshot.productId()));
+    List<InventoryProduct> rows = products.findByProductId(snapshot.productId());
+    for (InventoryProduct product : rows) {
+      follow(product, snapshot, open.contains(product.getPharmacyId()));
     }
-    for (InventoryProduct product : products.findByProductId(productId)) {
-      product.catalog(
-          product.getPackagingType(),
-          product.getQtyAmount(),
-          product.getQtyUnit(),
-          false,
-          false,
-          true);
-      products.saveAndFlush(product);
-    }
+    products.saveAll(rows);
+  }
+
+  private static void follow(InventoryProduct product, Snapshot snapshot, boolean openLoose) {
+    product.catalog(
+        snapshot.packagingType(),
+        snapshot.qtyAmount(),
+        snapshot.qtyUnit(),
+        snapshot.looselySellable(),
+        false,
+        openLoose);
   }
 
   @Transactional
@@ -615,7 +651,7 @@ public class StockService {
     pharmacy(pharmacyId, true);
     InventoryProduct product = findProduct(pharmacyId, productId);
     boolean on = check(() -> StockRules.sellLoose(fields(body)));
-    syncLoose(pharmacyId, List.of(product), grouped(pharmacyId));
+    syncLoose(pharmacyId, product);
     check(
         () -> {
           product.sellLoose(on);
@@ -653,6 +689,10 @@ public class StockService {
     pharmacy(pharmacyId, true);
     InventoryProduct product = findProduct(pharmacyId, productId);
     StockRules.Online online = check(() -> StockRules.online(fields(body)));
+    if (batches.findByPharmacyIdAndProductIdOrderByBatchNoAsc(pharmacyId, productId).stream()
+        .anyMatch(batch -> batch.getQty() > 0 && batch.getMrp().compareTo(online.mrp()) < 0)) {
+      throw ApiException.badRequest(StockRules.ONLINE_ABOVE_PACK);
+    }
     product.online(online.mrp(), online.price());
     products.saveAndFlush(product);
     return new InventoryBody(one(pharmacyId, productId));
@@ -796,7 +836,11 @@ public class StockService {
 
   @Transactional(readOnly = true)
   public MedicineSearch search(String q, String limit) {
-    UUID pharmacyId = open(StockRules.PURCHASE_CREATE, StockRules.CANNOT_CREATE).pharmacyId();
+    UUID pharmacyId =
+        openAny(
+                List.of(StockRules.PURCHASE_CREATE, StockRules.INVENTORY_ADJUST),
+                StockRules.CANNOT_CREATE)
+            .pharmacyId();
     pharmacy(pharmacyId, false);
     String text = check(() -> StockRules.query(q));
     int cap = check(() -> StockRules.limit(limit));
@@ -1286,52 +1330,19 @@ public class StockService {
 
   private ProductView one(UUID pharmacyId, String productId) {
     InventoryProduct product = findProduct(pharmacyId, productId);
-    syncLoose(pharmacyId, List.of(product), grouped(pharmacyId));
-    return productFromBatches(
-        product,
-        batches.findByPharmacyIdAndProductIdOrderByBatchNoAsc(pharmacyId, productId),
-        true);
+    return productFromBatches(product, syncLoose(pharmacyId, product), true);
   }
 
-  private Map<String, List<BatchFact>> grouped(UUID pharmacyId) {
-    Map<String, List<BatchFact>> grouped = new HashMap<>();
-    for (BatchFact fact : batches.facts(pharmacyId)) {
-      grouped.computeIfAbsent(fact.productId(), id -> new ArrayList<>()).add(fact);
-    }
-    return grouped;
-  }
-
-  private void syncLoose(
-      UUID pharmacyId, List<InventoryProduct> rows, Map<String, List<BatchFact>> grouped) {
-    if (rows.isEmpty()) {
-      return;
-    }
-    List<String> ids = new ArrayList<>();
-    for (InventoryProduct row : rows) {
-      ids.add(row.getProductId());
-    }
-    Map<String, Snapshot> found = snapshots(pharmacyId, ids);
-    for (InventoryProduct product : rows) {
-      Snapshot snapshot = found.get(product.getProductId());
-      if (snapshot == null) {
-        continue;
-      }
-      boolean openLoose = false;
-      for (BatchFact fact : grouped.getOrDefault(product.getProductId(), List.of())) {
-        if (fact.looseQty() > 0) {
-          openLoose = true;
-          break;
-        }
-      }
-      product.catalog(
-          snapshot.packagingType(),
-          snapshot.qtyAmount(),
-          snapshot.qtyUnit(),
-          snapshot.looselySellable(),
-          false,
-          openLoose);
+  private List<InventoryBatch> syncLoose(UUID pharmacyId, InventoryProduct product) {
+    List<InventoryBatch> held =
+        batches.findByPharmacyIdAndProductIdOrderByBatchNoAsc(pharmacyId, product.getProductId());
+    Snapshot snapshot =
+        snapshots(pharmacyId, List.of(product.getProductId())).get(product.getProductId());
+    if (snapshot != null) {
+      follow(product, snapshot, held.stream().anyMatch(batch -> batch.getLooseQty() > 0));
       products.saveAndFlush(product);
     }
+    return held;
   }
 
   private Map<String, Snapshot> snapshots(UUID pharmacyId, List<String> ids) {
@@ -1798,7 +1809,7 @@ public class StockService {
     return fields.get(key);
   }
 
-  private static Map<String, Object> fields(JsonNode body) {
+  static Map<String, Object> fields(JsonNode body) {
     if (body == null || !body.isObject()) {
       return null;
     }
@@ -1830,7 +1841,7 @@ public class StockService {
     return node.asText();
   }
 
-  private static <T> T check(Supplier<T> call) {
+  static <T> T check(Supplier<T> call) {
     try {
       return call.get();
     } catch (StockRules.Invalid invalid) {
@@ -1838,5 +1849,16 @@ public class StockService {
     } catch (StockRules.Conflict conflict) {
       throw ApiException.conflict(conflict.getMessage());
     }
+  }
+
+  /** Suppliers start their numbers again on 1 April. */
+  private boolean invoiceUsed(UUID pharmacyId, PurchaseDraft draft) {
+    LocalDate april = draft.invoiceDate().minusMonths(3).withDayOfYear(1).plusMonths(3);
+    return purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNoAndInvoiceDateBetween(
+        pharmacyId,
+        draft.distributorCode(),
+        draft.invoiceNo(),
+        april,
+        april.plusYears(1).minusDays(1));
   }
 }

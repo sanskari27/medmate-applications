@@ -5,6 +5,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.riders.ports.RiderBusy;
 import in.medmate.pharmacy.domain.riders.RiderLocation;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
 import in.medmate.pharmacy.domain.riders.RiderRules.Fix;
@@ -27,9 +28,10 @@ class RiderIdleSweepTest {
   void marksAStaleRiderOfflineAndLeavesAFreshPing() {
     RiderProfileRepository profiles = mock(RiderProfileRepository.class);
     RiderLocationRepository locations = mock(RiderLocationRepository.class);
+    RiderBusy busy = mock(RiderBusy.class);
     RiderIdleSweep sweep =
         new RiderIdleSweep(
-            profiles, locations, new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))));
+            profiles, locations, busy, new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))));
     when(profiles.findByOnlineTrue()).thenReturn(List.of());
     sweep.sweep();
     verify(profiles, never()).saveAll(org.mockito.ArgumentMatchers.any());
@@ -41,7 +43,10 @@ class RiderIdleSweepTest {
     missing.setOnline(true);
     RiderProfile fresh = RiderProfile.open(freshId, NOW);
     fresh.setOnline(true);
-    when(profiles.findByOnlineTrue()).thenReturn(List.of(stale, missing, fresh));
+    RiderProfile riding = RiderProfile.open(UUID.randomUUID(), NOW);
+    riding.setOnline(true);
+    when(busy.busy(riding.getAccountId())).thenReturn(true);
+    when(profiles.findByOnlineTrue()).thenReturn(List.of(stale, missing, fresh, riding));
     when(locations.findById(staleId))
         .thenReturn(
             Optional.of(
@@ -54,6 +59,7 @@ class RiderIdleSweepTest {
     org.junit.jupiter.api.Assertions.assertFalse(stale.isOnline());
     org.junit.jupiter.api.Assertions.assertFalse(missing.isOnline());
     org.junit.jupiter.api.Assertions.assertTrue(fresh.isOnline());
+    org.junit.jupiter.api.Assertions.assertTrue(riding.isOnline());
     verify(profiles)
         .saveAll(org.mockito.ArgumentMatchers.argThat(rows -> rows.iterator().hasNext()));
   }

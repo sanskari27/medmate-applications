@@ -25,6 +25,7 @@ import {
 import { asyncView } from "@/libs/types/asyncState";
 import { actionError, problemMessage } from "@/libs/utils/problemMessage";
 import { saveServerCsv } from "@/libs/utils/csvUtils/csv";
+import { PageActions } from "@/components/organisms/PageChrome/PageActions";
 import { usePageChrome, usePageExport } from "@/components/organisms/PageChrome/PageChromeContext";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useAuthState } from "@/store/slices/auth";
@@ -33,15 +34,24 @@ import {
   decideOrder,
   loadOnlineOrder,
   loadOnlineOrders,
+  loadOnlineOrdersOpen,
+  loadPastOrders,
   selectOnlineOrder,
   selectOnlineOrderRows,
   selectOnlineOrderSave,
   selectOnlineOrders,
+  selectOnlineOrdersOpen,
+  selectOnlineOrdersOpening,
+  selectPastOrders,
+  setOnlineOrdersOpen,
 } from "@/store/slices/onlineOrders";
 import type { OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 import { OrderDialog } from "./OrderDialog";
 
 type DeskFilter = "all" | "action" | "unpaid";
+
+// The history answer has no total. A full page means there may be more.
+const PAST_PAGE = 50;
 
 function orderStatusTone(status: string): PillTone {
   switch (status) {
@@ -97,6 +107,10 @@ export function OnlineOrdersPage() {
   const settings = asyncView(useAppSelector(selectInvoiceSettings));
   const [filter, setFilter] = useState<DeskFilter>("all");
   const [query, setQuery] = useState("");
+  const past = asyncView(useAppSelector(selectPastOrders));
+  const [pastPage, setPastPage] = useState<number | null>(null);
+  const opening = asyncView(useAppSelector(selectOnlineOrdersOpening));
+  const accepting = useAppSelector(selectOnlineOrdersOpen);
   const [tab, setTab] = useState<"details" | "invoice">("details");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -108,11 +122,19 @@ export function OnlineOrdersPage() {
   });
 
   useEffect(() => {
-    void dispatch(loadOnlineOrders());
+    function load() {
+      void dispatch(loadOnlineOrders());
+      void dispatch(loadOnlineOrdersOpen());
+    }
+    load();
     void dispatch(loadInvoiceSettings());
-    const timer = window.setInterval(() => void dispatch(loadOnlineOrders()), 10_000);
+    const timer = window.setInterval(load, 10_000);
     return () => window.clearInterval(timer);
   }, [dispatch]);
+
+  useEffect(() => {
+    if (pastPage) void dispatch(loadPastOrders(pastPage));
+  }, [dispatch, pastPage]);
 
   useEffect(() => {
     setOpenedId(orderId ?? null);
@@ -127,6 +149,7 @@ export function OnlineOrdersPage() {
   }, [dispatch, openedId]);
 
   const orders = useAppSelector(selectOnlineOrderRows);
+  const pastRows = past.data ?? [];
   const actionCount = orders.filter((row) => needsAction(row.status)).length;
   const unpaidCount = orders.filter(unpaid).length;
   const rows = useMemo(
@@ -139,7 +162,7 @@ export function OnlineOrdersPage() {
     [orders, filter, query],
   );
 
-  const listed = openedId ? orders.find((row) => row.id === openedId) : undefined;
+  const listed = openedId ? [...orders, ...pastRows].find((row) => row.id === openedId) : undefined;
   const order = detail.data?.id === openedId ? detail.data : listed;
 
   function open(row: OnlineOrder, nextTab: "details" | "invoice" = "details") {
@@ -187,6 +210,39 @@ export function OnlineOrdersPage() {
 
   return (
     <Box className="mx-auto max-w-[1680px]">
+      {canDecide ? (
+        <PageActions>
+          {accepting === true ? (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={opening.isLoading}
+              onClick={() => void dispatch(setOnlineOrdersOpen(false))}
+            >
+              Stop online orders
+            </Button>
+          ) : null}
+          {accepting === false ? (
+            <Button
+              type="button"
+              disabled={opening.isLoading}
+              onClick={() => void dispatch(setOnlineOrdersOpen(true))}
+            >
+              Start online orders
+            </Button>
+          ) : null}
+        </PageActions>
+      ) : null}
+      {accepting === false ? (
+        <Text className="mb-3 text-13 font-bold text-gold-d" role="status">
+          Online orders are stopped. Customers cannot place new orders here.
+        </Text>
+      ) : null}
+      {opening.isError && (accepting !== null || !list.isError) ? (
+        <Text className="mb-3 text-13 font-bold text-rose" role="alert">
+          {problemMessage(opening.error, "Could not change online orders")}
+        </Text>
+      ) : null}
       {list.isError ? (
         <Text className="mb-3 text-13 font-bold text-rose">
           {problemMessage(list.error, "Could not load online orders")}
@@ -220,20 +276,38 @@ export function OnlineOrdersPage() {
           onChange={setQuery}
         />
         <Stack direction="row" wrap className="gap-1.5">
-          <FilterChip pressed={filter === "all"} onClick={() => setFilter("all")}>
-            All ({orders.length})
-          </FilterChip>
-          <FilterChip pressed={filter === "action"} onClick={() => setFilter("action")}>
-            Needs action ({actionCount})
-          </FilterChip>
-          <FilterChip pressed={filter === "unpaid"} onClick={() => setFilter("unpaid")}>
-            Unpaid ({unpaidCount})
-          </FilterChip>
+          {pastPage ? null : (
+            <>
+              <FilterChip pressed={filter === "all"} onClick={() => setFilter("all")}>
+                All ({orders.length})
+              </FilterChip>
+              <FilterChip pressed={filter === "action"} onClick={() => setFilter("action")}>
+                Needs action ({actionCount})
+              </FilterChip>
+              <FilterChip pressed={filter === "unpaid"} onClick={() => setFilter("unpaid")}>
+                Unpaid ({unpaidCount})
+              </FilterChip>
+            </>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setPastPage(pastPage ? null : 1)}
+          >
+            {pastPage ? "Waiting orders" : "Past orders"}
+          </Button>
         </Stack>
       </FilterBar>
 
       <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-        {orders.length === 0 && !list.isError ? (
+        {pastPage && past.isError ? (
+          <Text className="px-6 py-12 text-center text-13 font-bold text-rose" role="alert">
+            {problemMessage(past.error, "Could not load past orders")}
+          </Text>
+        ) : pastPage && past.isLoading ? (
+          <Text className="px-6 py-12 text-center text-13 text-muted">Loading past orders</Text>
+        ) : !pastPage && orders.length === 0 && !list.isError ? (
           <Box className="px-6 py-12 text-center">
             <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
               <IconTruck size={22} />
@@ -246,9 +320,9 @@ export function OnlineOrdersPage() {
         ) : (
           <DataTable
             className="rounded-none border-0 shadow-none"
-            rows={rows}
+            rows={pastPage ? pastRows.filter((row) => matchesQuery(row, query)) : rows}
             rowKey={(row) => row.id}
-            empty="No orders match your search."
+            empty={pastPage && !query ? "No past orders yet." : "No orders match your search."}
             onRowActivate={(row) => open(row)}
             columns={[
               {
@@ -374,6 +448,29 @@ export function OnlineOrdersPage() {
           />
         )}
       </Box>
+      {pastPage ? (
+        <Stack direction="row" align="center" justify="end" className="mt-3 gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={pastPage === 1 || past.isLoading}
+            onClick={() => setPastPage(pastPage - 1)}
+          >
+            Previous
+          </Button>
+          <Text className="text-13 text-muted">Page {pastPage}</Text>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={pastRows.length < PAST_PAGE || past.isLoading}
+            onClick={() => setPastPage(pastPage + 1)}
+          >
+            Next
+          </Button>
+        </Stack>
+      ) : null}
 
       {order ? (
         <OrderDialog

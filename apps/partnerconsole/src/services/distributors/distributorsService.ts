@@ -36,10 +36,17 @@ export function listPayments(query: {
   );
 }
 
-export function recordPayment(code: string, body: PaymentPayload) {
+export function recordPayment(code: string, body: PaymentPayload, key: string) {
   return request<DistributorOne>(`/pharmacy/distributors/${code}/payments`, {
     method: "POST",
     body,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
+}
+
+export function reversePayment(code: string, paymentId: string, reason: string) {
+  return request<DistributorOne>(
+    `/pharmacy/distributors/${code}/payments/${encodeURIComponent(paymentId)}/reverse`,
+    { method: "POST", body: { reason } },
+  );
 }

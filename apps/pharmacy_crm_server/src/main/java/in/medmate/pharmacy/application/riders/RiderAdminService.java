@@ -76,7 +76,13 @@ public class RiderAdminService {
       String referralCode,
       boolean policeConsent,
       String payoutKind,
-      boolean payoutAccepted) {}
+      boolean payoutAccepted,
+      String aadhaarNumber,
+      String panNumber,
+      String accountHolder,
+      String accountNumber,
+      String ifsc,
+      String upiId) {}
 
   public record ReviewResult(
       UUID accountId, String verificationStatus, String reviewComment, boolean online) {}
@@ -202,7 +208,7 @@ public class RiderAdminService {
         new Notice(
             accountId,
             Audience.RIDER,
-            "rider-review",
+            "rider_verification",
             copy.title(),
             copy.body(),
             accountId.toString()));
@@ -309,7 +315,13 @@ public class RiderAdminService {
         profile.getReferralCode(),
         profile.isPoliceConsent(),
         profile.getPayoutKind(),
-        profile.isPayoutAccepted());
+        profile.isPayoutAccepted(),
+        RiderRules.maskedAadhaar(profile.getAadhaarNumber()),
+        profile.getPanNumber(),
+        profile.getAccountHolder(),
+        profile.getAccountNumber(),
+        profile.getIfsc(),
+        profile.getUpiId());
   }
 
   private static Approval blank(Account account) {
@@ -334,7 +346,13 @@ public class RiderAdminService {
         null,
         false,
         null,
-        false);
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
   }
 
   private void requireProfile(UUID accountId) {

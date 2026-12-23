@@ -3,14 +3,25 @@ import { Button, ConfirmDialog, Field, Stack, Text } from "@medmate/ui";
 
 const COMMENT_LIMIT = 2000;
 
+function rejectBody(live: boolean | null) {
+  const back =
+    "It comes back only after the owner fixes the details and both reviews approve them.";
+  if (live) return `This takes the live shop offline. ${back}`;
+  if (live === null) return `If this shop is live, this takes it offline. ${back}`;
+  return "The owner can update the application and submit it again.";
+}
+
 export function DecisionBar({
   note,
+  live,
   busy,
   error,
   onApprove,
   onReject,
 }: {
   note: string | null;
+  /** Null while it is not known if the shop is live. */
+  live: boolean | null;
   busy: boolean;
   error: string | null;
   onApprove: () => void;
@@ -84,7 +95,7 @@ export function DecisionBar({
           body={
             confirming === "approve"
               ? "This records the decision for this stage."
-              : "The owner can update the application and submit it again."
+              : rejectBody(live)
           }
           tone={confirming === "approve" ? "positive" : "danger"}
           busy={busy}

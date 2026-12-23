@@ -33,6 +33,6 @@ export const decideOrderPrescription = createAsyncThunk(
 
 export const readOrderPrescriptionFile = loadThunk(
   "orderPrescriptions/readFile",
-  (id: string) => orderPrescriptionsService.readFile(id),
+  (arg: { id: string; page: number }) => orderPrescriptionsService.readFile(arg.id, arg.page),
   "Could not open this file",
 );

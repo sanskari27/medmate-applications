@@ -352,10 +352,10 @@ export function SalesPage({ lockedChannel }: { lockedChannel?: "hospital" } = {}
             setError(null);
             setReturning(false);
           }}
-          onReturn={async (lines) => {
+          onReturn={async (lines, key) => {
             setError(null);
             const result = await dispatch(
-              createSaleReturnRequest({ id: sale.number, body: { lines } }),
+              createSaleReturnRequest({ id: sale.number, body: { lines }, key }),
             );
             const fault = actionError(result, "Could not save this return");
             if (fault) setError(fault);

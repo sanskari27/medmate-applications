@@ -39,5 +39,6 @@ export type DecisionBody =
   | {
       decision: "approve";
       expiresOn: string;
+      prescribedBy: string;
       lines: { productId: string; qty: number }[];
     };

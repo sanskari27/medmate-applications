@@ -193,11 +193,11 @@ class CareFlowIT {
         .isEqualTo(1);
     mvc.perform(delete("/api/v1/customer/profile").header(HttpHeaders.AUTHORIZATION, bearer(token)))
         .andExpect(status().isOk());
-    assertThat(count("customer_family_member", accountId)).isEqualTo(1);
+    assertThat(count("customer_family_member", accountId)).isZero();
     assertThat(count("customer_prescription", accountId)).isZero();
-    assertThat(count("customer_medicine", accountId)).isEqualTo(1);
-    assertThat(count("customer_dose", accountId)).isEqualTo(1);
-    assertThat(count("care_reminder", accountId)).isEqualTo(1);
+    assertThat(count("customer_medicine", accountId)).isZero();
+    assertThat(count("customer_dose", accountId)).isZero();
+    assertThat(count("care_reminder", accountId)).isZero();
     assertThat(
             jdbc.queryForObject(
                 "select disabled from account where id = ?", Boolean.class, accountId))

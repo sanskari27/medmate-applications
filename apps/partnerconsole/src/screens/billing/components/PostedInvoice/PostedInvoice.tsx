@@ -22,6 +22,8 @@ export function PostedInvoice({
     prescribedBy: posted.prescribedBy,
     tender: posted.tender,
     billedBy: posted.billedBy,
+    buyerGstin: posted.buyerGstin,
+    interstate: posted.interstate,
     billDiscount: Number(posted.extraAmount ?? 0),
     lines: posted.lines.map((line) => ({
       name: line.name,

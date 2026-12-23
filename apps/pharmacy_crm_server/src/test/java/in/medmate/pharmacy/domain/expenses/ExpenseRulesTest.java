@@ -230,15 +230,16 @@ class ExpenseRulesTest {
             "Tea");
 
     assertThat(ExpenseRules.csv(List.of()))
-        .isEqualTo("number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\n");
+        .isEqualTo(
+            "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note,voidReason\n");
     String csv = ExpenseRules.csv(rows());
     assertThat(csv)
         .contains(
-            "EXP-1001,2026-11-13,Example Vendor,Rent Expense,cash,118.00,18,18.00,November rent");
+            "EXP-1001,2026-11-13,Example Vendor,Rent Expense,cash,118.00,18,18.00,November rent,");
     assertThat(csv).contains("\"100% Wind, \"\"North\"\"\"");
     assertThat(csv).contains("\"Tea \"\"leaf\"\"\"");
     assertThat(csv).contains("\"line\nbreak\"");
-    assertThat(csv).contains("\"\r\"");
+    assertThat(csv).contains("\"'\r\"");
     assertThat(ExpenseRules.number(1)).isEqualTo("EXP-1001");
     assertThat(ExpenseRules.number(2)).isEqualTo("EXP-1002");
     assertThat(ExpenseRules.idempotency(" pay-1 ")).isEqualTo("pay-1");
@@ -301,7 +302,8 @@ class ExpenseRulesTest {
         mode,
         new BigDecimal(amount),
         gst,
-        note);
+        note,
+        null);
   }
 
   private static Map<String, Object> fields() {

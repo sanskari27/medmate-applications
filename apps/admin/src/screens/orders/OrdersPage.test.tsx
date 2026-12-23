@@ -134,6 +134,35 @@ describe("OrdersPage", () => {
     });
   });
 
+  it("shows stuck orders oldest first, without a count, and goes back to newest first", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo) =>
+      json({ orders: [], page: 1, size: 25, total: 0, counts: { DELIVERED: 4 } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const last = () => new URL(requestUrl(fetchMock.mock.lastCall![0])).searchParams;
+
+    renderPage();
+    await screen.findByText("No orders match these filters.");
+    const stuck = screen.getByRole("button", { name: "Stuck" });
+    expect(stuck.textContent).toBe("Stuck");
+    const sort = screen.getByLabelText("Sort orders") as HTMLSelectElement;
+
+    fireEvent.click(stuck);
+    await waitFor(() => expect(last().get("status")).toBe("STUCK"));
+    expect(last().get("sort")).toBe("oldest");
+    expect(sort.value).toBe("oldest");
+    expect(stuck.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(stuck);
+    await waitFor(() => expect(last().get("status")).toBeNull());
+    expect(sort.value).toBe("newest");
+
+    fireEvent.click(stuck);
+    fireEvent.click(screen.getByRole("button", { name: "Delivered" }));
+    await waitFor(() => expect(last().get("status")).toBe("DELIVERED"));
+    expect(sort.value).toBe("newest");
+  });
+
   it("shows a problem detail when the list fails", async () => {
     vi.stubGlobal(
       "fetch",

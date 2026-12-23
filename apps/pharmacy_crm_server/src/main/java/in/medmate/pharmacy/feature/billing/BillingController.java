@@ -78,8 +78,10 @@ public class BillingController {
 
   @PostMapping("/pharmacy/bills/{number}/returns")
   public ResponseEntity<ApiResponse<ReturnBody>> refund(
-      @PathVariable String number, @RequestBody(required = false) JsonNode body) {
+      @PathVariable String number,
+      @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+      @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.ok(billing.refund(number, body)));
+        .body(ApiResponse.ok(billing.refund(number, idempotencyKey, body)));
   }
 }

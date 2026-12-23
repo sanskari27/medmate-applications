@@ -146,9 +146,12 @@ class StockFlowIT {
             post("/pharmacy/purchases")
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner.token()))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(purchase(productId, today.toString(), expiry, "11.00", 1, 0, 0)))
+                .content(purchase(productId, today.toString(), "2039-01", "11.00", 1, 0, 0)))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.message").value("Batch terms do not match. Use a new batch code."));
+        .andExpect(
+            jsonPath("$.message")
+                .value(
+                    "Expiry or MRP does not match this batch on the shelf. Correct the batch first."));
     assertThat(batchQty(owner, productId)).isEqualTo(3);
     assertThat(
             jdbc.queryForObject(

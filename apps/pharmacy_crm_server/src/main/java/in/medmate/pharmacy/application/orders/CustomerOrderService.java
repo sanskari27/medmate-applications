@@ -1,6 +1,5 @@
 package in.medmate.pharmacy.application.orders;
 
-import in.medmate.pharmacy.application.cart.ports.PrescriptionStatus;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderList;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.orders.OrderViews.TrackView;
@@ -14,7 +13,6 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,41 +22,34 @@ public class CustomerOrderService {
 
   private final CustomerOrderRepository orders;
   private final RiderLocationRepository locations;
-  private final PrescriptionStatus prescriptions;
-  private final OrderRefunds refunds;
-  private final OrderBook book;
+  private final OrderRelease release;
+  private final OrderCancellation cancellation;
   private final OrderViews views;
 
   public CustomerOrderService(
       CustomerOrderRepository orders,
       RiderLocationRepository locations,
-      PrescriptionStatus prescriptions,
-      OrderRefunds refunds,
-      OrderBook book,
+      OrderRelease release,
+      OrderCancellation cancellation,
       OrderViews views) {
     this.orders = orders;
     this.locations = locations;
-    this.prescriptions = prescriptions;
-    this.refunds = refunds;
-    this.book = book;
+    this.release = release;
+    this.cancellation = cancellation;
     this.views = views;
   }
 
   @Transactional
   public OrderList list() {
     UUID accountId = customer();
-    List<CustomerOrder> rows = orders.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(accountId);
-    for (CustomerOrder row : rows) {
-      release(row);
-    }
-    return views.counted(rows);
+    release.ofCustomer(accountId);
+    return views.counted(orders.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(accountId));
   }
 
   @Transactional
   public OrderView get(UUID orderId) {
-    CustomerOrder order = owned(orderId);
-    release(order);
-    return views.show(order, true);
+    release.ofCustomer(customer());
+    return views.show(owned(orderId), true);
   }
 
   @Transactional
@@ -71,10 +62,7 @@ public class CustomerOrderService {
     if (!OrderRules.cancellable(order.getStatus())) {
       throw ApiException.conflict(OrderRules.CANCEL);
     }
-    if (OrderRules.PAID.equals(order.getPaymentStatus())) {
-      refunds.refundCapture(order);
-    }
-    book.move(order, OrderRules.CANCELLED, null);
+    cancellation.byCustomer(order);
     return views.show(order, true);
   }
 
@@ -94,21 +82,10 @@ public class CustomerOrderService {
       throw ApiException.notFound(OrderRules.MISSING);
     }
     RiderLocation fix = null;
-    if (order.getRiderAccountId() != null) {
+    if (order.getRiderAccountId() != null && OrderRules.carrying(order.getStatus())) {
       fix = locations.findById(order.getRiderAccountId()).orElse(null);
     }
     return views.track(order, fix, customer);
-  }
-
-  private void release(CustomerOrder order) {
-    if (!OrderRules.PRESCRIPTION_PENDING.equals(order.getStatus())) {
-      return;
-    }
-    if (!OrderRules.covered(
-        prescriptions.of(order.getAccountId(), order.getPrescriptionUploadId()))) {
-      return;
-    }
-    book.move(order, OrderRules.CONFIRMATION_PENDING, null);
   }
 
   private CustomerOrder owned(UUID orderId) {

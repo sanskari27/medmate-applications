@@ -8,7 +8,6 @@ import in.medmate.pharmacy.domain.customer.WalletEntry;
 import in.medmate.pharmacy.domain.customer.WalletRules;
 import in.medmate.pharmacy.domain.customer.WalletRules.Link;
 import in.medmate.pharmacy.domain.customer.WalletRules.Snapshot;
-import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.persistence.customer.WalletAccountRepository;
 import in.medmate.pharmacy.persistence.customer.WalletEntryRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
@@ -19,7 +18,6 @@ import in.medmate.pharmacy.shared.security.Principal;
 import java.security.SecureRandom;
 import java.util.Random;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,19 +77,22 @@ public class CustomerWalletService implements CustomerWallet {
     return new WalletBody(view(saved));
   }
 
-  // shortcut: checkout passes one credit per order; this port does not see the order id yet
   @Override
   @Transactional
-  public void credit(UUID accountId, String kind, int amount) {
-    int granted = WalletRules.grant(kind, amount);
-    Account account = accounts.findById(accountId).orElse(null);
-    if (account == null || !"customer".equals(account.getAccountType())) {
-      throw new IllegalArgumentException(ACCOUNT);
+  public void reward(UUID accountId, UUID orderId, boolean earnsReferral) {
+    WalletAccount wallet = locked(accountId);
+    boolean first = !entries.existsByCustomerIdAndKind(accountId, "order");
+    credit(wallet, "order", WalletRules.ORDER, orderId);
+    if (first && earnsReferral && wallet.getReferredBy() != null) {
+      credit(wallet, "referral", WalletRules.REFERRAL, orderId);
+      credit(locked(wallet.getReferredBy()), "referral", WalletRules.REFERRAL, orderId);
     }
-    WalletAccount wallet = open(accountId);
-    wallet.add(granted);
-    wallets.save(wallet);
-    entries.save(WalletEntry.credit(accountId, kind, granted, clock.instant()));
+  }
+
+  @Override
+  @Transactional
+  public void refund(UUID accountId, UUID orderId, int amount) {
+    credit(locked(accountId), "refund", amount, orderId);
   }
 
   @Override
@@ -100,11 +101,7 @@ public class CustomerWalletService implements CustomerWallet {
     if (amount < 1) {
       return 0;
     }
-    Account account = accounts.findById(accountId).orElse(null);
-    if (account == null || !"customer".equals(account.getAccountType())) {
-      throw new IllegalArgumentException(ACCOUNT);
-    }
-    WalletAccount wallet = open(accountId);
+    WalletAccount wallet = locked(accountId);
     int taken = Math.min(wallet.getBalance(), amount);
     if (taken < 1) {
       return 0;
@@ -113,6 +110,22 @@ public class CustomerWalletService implements CustomerWallet {
     wallets.save(wallet);
     entries.save(WalletEntry.payment(accountId, -taken, clock.instant()));
     return taken;
+  }
+
+  private void credit(WalletAccount wallet, String kind, int amount, UUID orderId) {
+    wallet.add(amount);
+    wallets.save(wallet);
+    entries.save(
+        WalletEntry.credit(wallet.getCustomerId(), kind, amount, orderId, clock.instant()));
+  }
+
+  /** The row must not be read before the lock, or the old balance is used. */
+  private WalletAccount locked(UUID accountId) {
+    if (!accounts.existsByIdAndAccountType(accountId, "customer")) {
+      throw new IllegalArgumentException(ACCOUNT);
+    }
+    allocate(accountId);
+    return wallets.lock(accountId).orElseThrow();
   }
 
   public record WalletView(int balance, String referralCode, String referrerCode) {}
@@ -129,23 +142,17 @@ public class CustomerWalletService implements CustomerWallet {
   }
 
   private WalletAccount open(UUID accountId) {
-    WalletAccount existing = wallets.findById(accountId).orElse(null);
-    if (existing != null) {
-      return existing;
-    }
+    allocate(accountId);
+    return wallets.findById(accountId).orElseThrow();
+  }
+
+  /** The insert skips a taken code or an existing wallet instead of failing the transaction. */
+  private void allocate(UUID accountId) {
     for (int attempt = 0; attempt < 8; attempt++) {
-      String code = WalletRules.code(random);
-      if (wallets.existsByReferralCode(code)) {
-        continue;
+      if (wallets.existsById(accountId)) {
+        return;
       }
-      try {
-        return wallets.saveAndFlush(WalletAccount.open(accountId, code, clock.instant()));
-      } catch (DataIntegrityViolationException ex) {
-        WalletAccount raced = wallets.findById(accountId).orElse(null);
-        if (raced != null) {
-          return raced;
-        }
-      }
+      wallets.openIfMissing(accountId, WalletRules.code(random), clock.instant());
     }
     throw ApiException.internalError("Referral code was not allocated");
   }

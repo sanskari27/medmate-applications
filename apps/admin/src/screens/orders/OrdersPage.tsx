@@ -30,6 +30,7 @@ import type {
   DeliveryType,
   OrderSort,
   OrderStatus,
+  OrderStatusFilter,
   OrderSummary,
   PaymentMethod,
   PaymentStatus,
@@ -71,7 +72,7 @@ export function OrdersPage() {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<OrderStatus | "">("");
+  const [status, setStatus] = useState<OrderStatusFilter>("");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
   const [deliveryType, setDeliveryType] = useState<DeliveryType | "">("");
@@ -129,6 +130,14 @@ export function OrdersPage() {
 
   function resetPage() {
     setPage(1);
+  }
+
+  function pickStatus(next: OrderStatusFilter) {
+    setStatus(next);
+    // The order that waited longest needs help first.
+    if (next === "STUCK") setSort("oldest");
+    else if (status === "STUCK") setSort("newest");
+    resetPage();
   }
 
   function applySearch() {
@@ -316,13 +325,11 @@ export function OrdersPage() {
         role="group"
         aria-label="Order status"
       >
+        <StatusTab label="All" pressed={status === ""} onClick={() => pickStatus("")} />
         <StatusTab
-          label="All"
-          pressed={status === ""}
-          onClick={() => {
-            setStatus("");
-            resetPage();
-          }}
+          label="Stuck"
+          pressed={status === "STUCK"}
+          onClick={() => pickStatus(status === "STUCK" ? "" : "STUCK")}
         />
         {ORDER_STATUSES.map((value) => (
           <StatusTab
@@ -331,10 +338,7 @@ export function OrdersPage() {
             count={counts[value] ?? 0}
             title={statusLabel(value)}
             pressed={status === value}
-            onClick={() => {
-              setStatus((current) => (current === value ? "" : value));
-              resetPage();
-            }}
+            onClick={() => pickStatus(status === value ? "" : value)}
           />
         ))}
         <Text

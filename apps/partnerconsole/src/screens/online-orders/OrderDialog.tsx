@@ -5,7 +5,7 @@ import { IconPrint, IconRx, IconX } from "@/components/atoms/Icon";
 import { TonePill } from "@/components/molecules/TonePill/TonePill";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
-import { onlineAdjustments } from "@/libs/utils/invoiceSettingsUtils/invoice";
+import { round2 } from "@/libs/utils/invoiceSettingsUtils/invoice";
 import type { InvoiceSettingsView } from "@/libs/utils/invoiceSettingsUtils/model";
 import {
   formatWhen,
@@ -19,6 +19,7 @@ import {
   statusTone,
   unitCount,
 } from "@/libs/utils/onlineOrdersUtils/model";
+import { useStoredFile } from "@/libs/utils/storedImage";
 import type { OnlineOrder } from "@/libs/utils/onlineOrdersUtils/types";
 
 function StatusPill({ status }: { status: string }) {
@@ -37,7 +38,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function toPaper(order: OnlineOrder): InvoiceSale {
-  const adjustments = onlineAdjustments(order.merchandise, order.discount, order.payable);
+  const discount = Number(order.discount);
   const method =
     order.paymentMethod === "COD" || order.paymentMethod === "CASH_ON_DELIVERY"
       ? "cod"
@@ -49,9 +50,10 @@ function toPaper(order: OnlineOrder): InvoiceSale {
     patientPhone: order.address?.receiverPhone ?? "",
     prescribedBy: null,
     tender: method,
-    billDiscount: adjustments.discount,
-    charges: adjustments.charges,
-    payable: adjustments.payable,
+    // Delivery and platform fees are not the pharmacy's sale, so its bill leaves them out.
+    billDiscount: discount,
+    charges: 0,
+    payable: round2(Number(order.merchandise) - discount),
     lines: order.lines.map((line) => ({
       name: line.name,
       hsn: "",
@@ -254,6 +256,9 @@ export function OrderDialog({
                     {order.prescriptionFileName ?? "Prescription attached"}
                   </Text>
                   <Text className="mt-1 text-13 text-muted">{itemSummary(order)}</Text>
+                  {Array.from({ length: order.prescriptionPages ?? 0 }, (_, page) => (
+                    <PrescriptionPage key={page} orderId={order.id} page={page} />
+                  ))}
                 </Box>
               ) : null}
               <Box>
@@ -371,6 +376,24 @@ export function OrderDialog({
           </Button>
         </Stack>
       </Box>
+    </Box>
+  );
+}
+
+function PrescriptionPage({ orderId, page }: { orderId: string; page: number }) {
+  const file = useStoredFile(`/api/v1/pharmacy/online-orders/${orderId}/prescription/${page}`);
+  const label = `Prescription page ${page + 1}`;
+  return (
+    <Box className="mt-2">
+      {file.failed ? (
+        <Text className="text-13 font-bold text-rose">Could not open this file</Text>
+      ) : !file.src ? (
+        <Text className="text-13 text-muted">Opening file</Text>
+      ) : file.type.startsWith("image/") ? (
+        <img src={file.src} alt={label} className="w-full rounded-md border border-line" />
+      ) : (
+        <iframe title={label} src={file.src} className="h-[480px] w-full bg-paper" />
+      )}
     </Box>
   );
 }

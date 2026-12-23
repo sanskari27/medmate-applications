@@ -82,7 +82,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function renderDetail(account: Account, body: unknown = application) {
+function renderDetail(account: Account, body: unknown = application, owner?: unknown) {
   const session: Session = {
     accessToken: "access",
     refreshToken: "refresh",
@@ -114,6 +114,7 @@ function renderDetail(account: Account, body: unknown = application) {
         });
       }
       if (url.includes("/pharmacy-applications/pharm-1")) return json(body);
+      if (owner && url.includes("/pharmacy-owners/pharm-1")) return json(owner);
       return json({ detail: "Not found" }, 404);
     }),
   );
@@ -207,6 +208,48 @@ describe("ReviewDetailPage", () => {
       comment: "Missing seal",
     });
     expect(posts[0]?.url).toContain("compliance-decision");
+  });
+
+  it("warns that a rejection takes a live shop offline", async () => {
+    const posts = renderDetail(adminAccount, application, { ...application, status: "approved" });
+    expect(await screen.findByText("This shop is live")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText("Rejection comment"), {
+      target: { value: "Wrong licence" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject application" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/^This takes the live shop offline\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reject application" }));
+    expect(await screen.findByText("No applications are waiting for review.")).toBeTruthy();
+    expect(posts).toHaveLength(1);
+  });
+
+  it("shows no recheck notice for a shop that is not waiting", async () => {
+    const approved = { ...application, status: "approved" };
+    renderDetail(adminAccount, approved, approved);
+    expect(await screen.findByRole("heading", { name: "Shree Medicals" })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("This shop is live")).toBeNull();
+  });
+
+  it("does not call a first application live", async () => {
+    renderDetail(adminAccount, application, { ...application, status: "pending_compliance" });
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText("Rejection comment"), { target: { value: "No" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reject application" }));
+    expect(
+      await screen.findByText("The owner can update the application and submit it again."),
+    ).toBeTruthy();
+    expect(screen.queryByText("This shop is live")).toBeNull();
+  });
+
+  it("warns about a live shop when the shop state cannot be read", async () => {
+    renderDetail(adminAccount);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText("Rejection comment"), { target: { value: "No" } });
+    fireEvent.click(screen.getByRole("button", { name: "Reject application" }));
+    expect(await screen.findByText(/^If this shop is live, this takes it offline\./)).toBeTruthy();
   });
 
   it("shows the problem detail when a file cannot be read", async () => {

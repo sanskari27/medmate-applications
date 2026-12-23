@@ -68,6 +68,8 @@ class PharmacyNotificationIT {
     jdbc.update("delete from customer_order_line");
     jdbc.update("delete from customer_order_pharmacy");
     jdbc.update("delete from rider_duty");
+    jdbc.update("delete from rider_cash_entry");
+    jdbc.update("delete from pharmacy_payout");
     jdbc.update("delete from customer_order");
     jdbc.update("delete from order_checkout");
   }

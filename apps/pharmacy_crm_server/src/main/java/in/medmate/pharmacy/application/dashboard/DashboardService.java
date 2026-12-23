@@ -5,6 +5,7 @@ import in.medmate.pharmacy.application.reports.ReportHome;
 import in.medmate.pharmacy.application.reports.ReportService;
 import in.medmate.pharmacy.domain.dashboard.DashboardRules;
 import in.medmate.pharmacy.domain.dashboard.DashboardRules.Window;
+import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
@@ -38,7 +39,11 @@ public class DashboardService {
     }
     Window window = check(() -> DashboardRules.window(range, from, to, clock.today()));
     ReportHome home = reports.home(window.from(), window.to());
-    return DashboardHome.build(home.books(), home.distributorRupees(), window, clock.today());
+    Snapshot all =
+        DashboardHome.build(home.books(), home.distributorRupees(), window, clock.today());
+    return AccessPolicy.pharmacy(actor, actor.pharmacyId(), ReportMoney.READ)
+        ? all
+        : DashboardHome.withoutProfit(all);
   }
 
   private static <T> T check(Supplier<T> call) {

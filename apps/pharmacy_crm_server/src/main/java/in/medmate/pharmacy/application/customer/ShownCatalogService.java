@@ -16,6 +16,8 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -26,10 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ShownCatalogService {
 
+  private static final Duration FRESH = Duration.ofMinutes(1);
+
   private final CatalogSearchService search;
   private final CatalogProductService products;
   private final InventoryProductRepository stock;
   private final AppClock clock;
+  private Set<String> listed;
+  private Instant freshUntil;
 
   public ShownCatalogService(
       CatalogSearchService search,
@@ -64,7 +70,11 @@ public class ShownCatalogService {
     if (fullCatalog()) {
       return found;
     }
-    Set<String> shown = new HashSet<>(listed());
+    List<String> asked = new ArrayList<>();
+    found.drug().forEach(drug -> asked.add(drug.productId()));
+    found.fmcg().forEach(row -> asked.add(row.productId()));
+    Set<String> shown =
+        asked.isEmpty() ? Set.of() : new HashSet<>(stock.listedOnline(month(), asked));
     List<DrugPublic> drugs = new ArrayList<>();
     List<FmcgPublic> goods = new ArrayList<>();
     List<String> missing = new ArrayList<>(found.missing());
@@ -92,14 +102,27 @@ public class ShownCatalogService {
       return found;
     }
     String id = CatalogIo.parse(() -> CatalogRules.pathId(productId));
-    if (!listed().contains(id)) {
+    if (stock.listedOnline(month(), List.of(id)).isEmpty()) {
       throw ApiException.notFound("Product was not found");
     }
     return found;
   }
 
-  private List<String> listed() {
-    return stock.listedOnline(clock.month().toString());
+  /**
+   * shortcut: search can miss a stock change for a minute, and the browse query takes at most
+   * 65,535 listed products. Keep an "on sale" flag in the catalogue when either matters
+   */
+  private synchronized Set<String> listed() {
+    Instant now = clock.instant();
+    if (listed == null || !now.isBefore(freshUntil)) {
+      listed = Set.copyOf(stock.listedOnline(month()));
+      freshUntil = now.plus(FRESH);
+    }
+    return listed;
+  }
+
+  private String month() {
+    return clock.month().toString();
   }
 
   private static boolean fullCatalog() {

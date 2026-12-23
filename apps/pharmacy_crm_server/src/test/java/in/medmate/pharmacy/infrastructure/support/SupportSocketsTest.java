@@ -14,7 +14,7 @@ import in.medmate.pharmacy.infrastructure.security.AccessTokenCodec;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.io.IOException;
-import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,7 +29,8 @@ class SupportSocketsTest {
   private final AccessTokenCodec tokens = mock(AccessTokenCodec.class);
   private final AccountDirectory accounts = mock(AccountDirectory.class);
   private final ObjectMapper json = new ObjectMapper();
-  private final SupportSockets sockets = new SupportSockets(tokens, accounts, json);
+  private final List<Runnable> waiting = new ArrayList<>();
+  private final SupportSockets sockets = new SupportSockets(tokens, accounts, json, waiting::add);
 
   @Test
   void acceptsAHeaderOrAMessageAndDropsABrokenSend() throws Exception {
@@ -54,13 +55,11 @@ class SupportSocketsTest {
 
     WebSocketSession fresh = session("fresh");
     when(fresh.getHandshakeHeaders()).thenReturn(new HttpHeaders());
-    when(fresh.getUri()).thenReturn(URI.create("ws://localhost/support"));
     sockets.afterConnectionEstablished(fresh);
     sockets.handleTextMessage(fresh, new TextMessage("{\"type\":\"ping\"}"));
     verify(fresh).close(CloseStatus.POLICY_VIOLATION);
     WebSocketSession authed = session("authed");
     when(authed.getHandshakeHeaders()).thenReturn(headers("Bearer "));
-    when(authed.getUri()).thenReturn(URI.create("ws://localhost/support?accessToken="));
     sockets.afterConnectionEstablished(authed);
     sockets.handleTextMessage(
         authed, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"good\"}"));
@@ -68,16 +67,39 @@ class SupportSocketsTest {
   }
 
   @Test
+  void aSocketThatDoesNotSignInIsClosed() throws Exception {
+    UUID accountId = UUID.randomUUID();
+    when(tokens.parse("good")).thenReturn(accountId);
+    when(accounts.load(accountId))
+        .thenReturn(
+            new Principal(
+                accountId, AccountKind.ADMIN, null, false, false, null, List.of(), List.of()));
+    WebSocketSession silent = session("silent");
+    when(silent.getHandshakeHeaders()).thenReturn(headers("Basic nope"));
+    WebSocketSession gone = session("gone");
+    when(gone.getHandshakeHeaders()).thenReturn(headers("Basic nope"));
+    doThrow(new IOException("gone")).when(gone).close(any());
+    WebSocketSession signedIn = session("signed-in");
+    when(signedIn.getHandshakeHeaders()).thenReturn(new HttpHeaders());
+    sockets.afterConnectionEstablished(silent);
+    sockets.afterConnectionEstablished(gone);
+    sockets.afterConnectionEstablished(signedIn);
+    sockets.handleTextMessage(
+        signedIn, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"good\"}"));
+    waiting.forEach(Runnable::run);
+    verify(silent).close(CloseStatus.POLICY_VIOLATION);
+    verify(signedIn, never()).close(any());
+  }
+
+  @Test
   void rejectsAMissingOrDisabledToken() throws Exception {
     WebSocketSession headerless = session("plain");
     when(headerless.getHandshakeHeaders()).thenReturn(new HttpHeaders());
-    when(headerless.getUri()).thenReturn(URI.create("ws://localhost/support?a&foo=1"));
     sockets.afterConnectionEstablished(headerless);
     verify(headerless, never()).sendMessage(any());
 
     WebSocketSession query = session("query");
-    when(query.getHandshakeHeaders()).thenReturn(headers("Basic nope"));
-    when(query.getUri()).thenReturn(URI.create("ws://localhost/support?x=1&accessToken=good&y"));
+    when(query.getHandshakeHeaders()).thenReturn(headers("Bearer good"));
     UUID accountId = UUID.randomUUID();
     when(tokens.parse("good")).thenReturn(accountId);
     when(accounts.load(accountId))
@@ -93,7 +115,6 @@ class SupportSocketsTest {
 
     WebSocketSession late = session("late");
     when(late.getHandshakeHeaders()).thenReturn(new HttpHeaders());
-    when(late.getUri()).thenReturn(null);
     sockets.handleTextMessage(late, new TextMessage("{"));
     verify(late).close(CloseStatus.POLICY_VIOLATION);
     sockets.handleTextMessage(late, new TextMessage("{\"type\":\"auth\",\"accessToken\":\"\"}"));
@@ -125,7 +146,7 @@ class SupportSocketsTest {
   void ignoresAPayloadThatCannotBeWritten() throws Exception {
     ObjectMapper broken = mock(ObjectMapper.class);
     when(broken.writeValueAsString(any())).thenThrow(new JsonMappingException(null, "bad"));
-    SupportSockets quiet = new SupportSockets(tokens, accounts, broken);
+    SupportSockets quiet = new SupportSockets(tokens, accounts, broken, waiting::add);
     UUID accountId = UUID.randomUUID();
     when(tokens.parse("good")).thenReturn(accountId);
     when(accounts.load(accountId))

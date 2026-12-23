@@ -265,7 +265,8 @@ public final class RiderOnboarding {
       Map<String, String> text,
       Map<String, Named> documents,
       Input input) {
-    if ("incomplete".equals(status)) {
+    // A rejected rider must be able to replace what was rejected.
+    if ("incomplete".equals(status) || "rejected".equals(status)) {
       return;
     }
     if (sent(text, "aadhaarNumber") != null && filled(state.aadhaar())) {

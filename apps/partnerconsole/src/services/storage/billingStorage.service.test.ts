@@ -68,6 +68,7 @@ describe("billing draft storage", () => {
       { ...draft, lines: [{ ...draft.lines[0], discountValue: "0" }] },
       { ...draft, lines: [{ ...draft.lines[0], discountValue: Number.NaN }] },
       { ...draft, lines: [{ ...draft.lines[0], rate: "wholesale" }] },
+      { ...draft, draftKey: 1 },
       { ...draft, patientName: 1 },
       { ...draft, patientPhone: 1 },
       { ...draft, walkIn: "no" },
@@ -87,6 +88,9 @@ describe("billing draft storage", () => {
   it("round-trips a sale and a walk-in with no lines", () => {
     persistBillingDraft("a", { ...initialBillingState, ...draft });
     expect(readPersistedBilling("a")).toEqual(draft);
+
+    persistBillingDraft("a", { ...initialBillingState, ...draft, draftKey: "draft-1" });
+    expect(readPersistedBilling("a")?.draftKey).toBe("draft-1");
 
     persistBillingDraft("a", {
       ...initialBillingState,

@@ -78,7 +78,7 @@ describe("recordPayment", () => {
         return json({ distributor: { code: "MED" } });
       }),
     );
-    await recordPayment("MED", { amountRupees: 10, mode: "cash", note: null });
-    expect(key).toBeTruthy();
+    await recordPayment("MED", { amountRupees: 10, mode: "cash", note: null }, "pay-1");
+    expect(key).toBe("pay-1");
   });
 });

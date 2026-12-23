@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -17,7 +18,6 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
 import in.medmate.pharmacy.application.crm.PatientService;
 import in.medmate.pharmacy.application.customer.CustomerProfileService;
-import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.domain.care.CareBoard;
 import in.medmate.pharmacy.domain.care.CareReminder;
 import in.medmate.pharmacy.domain.care.CareRequests;
@@ -80,7 +80,6 @@ class CareServiceTest {
   private final CustomerMedicineTimeRepository times = mock(CustomerMedicineTimeRepository.class);
   private final CustomerDoseRepository doses = mock(CustomerDoseRepository.class);
   private final CareReminderRepository reminders = mock(CareReminderRepository.class);
-  private final Notices notices = mock(Notices.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final CareService service =
       new CareService(
@@ -95,7 +94,6 @@ class CareServiceTest {
           times,
           doses,
           reminders,
-          notices,
           clock);
 
   private final UUID accountId = UUID.randomUUID();
@@ -126,7 +124,12 @@ class CareServiceTest {
                     .filter(row -> row.getId().equals(invocation.getArgument(0)))
                     .findFirst());
     when(members.save(any())).thenAnswer(this::keepMember);
-    when(members.saveAndFlush(any())).thenAnswer(this::keepMember);
+    when(members.openSelf(any(), any(), any(), any()))
+        .thenAnswer(
+            call -> {
+              memberRows.add(FamilyMember.self(call.getArgument(1), call.getArgument(2), NOW));
+              return 1;
+            });
     when(medicines.findByAccountIdAndCompletedAtIsNull(any()))
         .thenAnswer(
             invocation ->
@@ -331,11 +334,8 @@ class CareServiceTest {
     when(members.findByAccountIdAndRelation(any(), any()))
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(winner));
-    when(members.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("self"));
+    doReturn(0).when(members).openSelf(any(), any(), any(), any());
     assertThat(service.listMembers().members().get(0).displayName()).isEqualTo("Asha Rao");
-    when(members.findByAccountIdAndRelation(any(), any())).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.listMembers())
-        .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
@@ -375,16 +375,6 @@ class CareServiceTest {
     assertThat(service.board(null, null).medicines()).hasSize(1);
     assertThat(doseRows).hasSize(1);
     assertThat(reminderRows).isEmpty();
-  }
-
-  @Test
-  void anAcceptedReminderIsMarkedSent() throws Exception {
-    when(notices.send(any())).thenReturn(true);
-    UUID self = service.listMembers().members().get(0).id();
-    service.createMedicine(JSON.readTree(medicine(self, true)));
-    service.board(null, null);
-    assertThat(reminderRows).hasSize(1);
-    assertThat(reminderRows.get(0).getSentAt()).isEqualTo(NOW);
   }
 
   @Test

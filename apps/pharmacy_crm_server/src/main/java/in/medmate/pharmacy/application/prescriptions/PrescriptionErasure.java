@@ -1,6 +1,8 @@
 package in.medmate.pharmacy.application.prescriptions;
 
+import in.medmate.pharmacy.application.identity.AfterCommit;
 import in.medmate.pharmacy.application.identity.UploadSwap;
+import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
@@ -35,9 +37,10 @@ public class PrescriptionErasure {
     this.swap = swap;
   }
 
+  /** The pharmacy must be able to show a prescription that it dispensed, so those stay. */
   @Transactional
   public void erase(UUID accountId) {
-    List<PrescriptionUpload> rows = uploads.findByAccountId(accountId);
+    List<PrescriptionUpload> rows = uploads.erasable(accountId, OrderRules.undispensed());
     List<UUID> ids = new ArrayList<>();
     List<String> keys = new ArrayList<>();
     for (PrescriptionUpload row : rows) {
@@ -56,8 +59,8 @@ public class PrescriptionErasure {
       lines.deleteByUploadIdIn(ids);
       pages.deleteByUploadIdIn(ids);
     }
-    uploads.deleteByAccountId(accountId);
+    uploads.deleteAll(rows);
     uploads.flush();
-    swap.deletePrevious(keys);
+    AfterCommit.run(() -> swap.deletePrevious(keys));
   }
 }

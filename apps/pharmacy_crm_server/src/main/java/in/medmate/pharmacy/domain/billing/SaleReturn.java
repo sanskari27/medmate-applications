@@ -32,7 +32,26 @@ public class SaleReturn {
   @Column(name = "recorded_at", nullable = false)
   private Instant recordedAt;
 
+  @Column(nullable = false, precision = 14, scale = 2)
+  private BigDecimal refunded;
+
+  @Column(name = "idempotency_key", columnDefinition = "text")
+  private String idempotencyKey;
+
   protected SaleReturn() {}
+
+  /** The part that was given back as money. The rest only lowers what the patient owes. */
+  public void refunded(BigDecimal refunded) {
+    this.refunded = refunded;
+  }
+
+  public BigDecimal getRefunded() {
+    return refunded;
+  }
+
+  public void keyed(String key) {
+    this.idempotencyKey = key;
+  }
 
   public static SaleReturn create(
       UUID pharmacyId,
@@ -47,6 +66,7 @@ public class SaleReturn {
     row.billId = billId;
     row.code = code;
     row.amount = amount;
+    row.refunded = amount;
     row.actorAccountId = actorAccountId;
     row.recordedAt = recordedAt;
     return row;

@@ -58,11 +58,15 @@ export const saveHospitalRequest = createAsyncThunk<
 
 export const repayHospitalRequest = createAsyncThunk<
   HospitalDetail,
-  { id: string; amount: string; mode: "cash" | "upi" | "card"; note?: string },
+  { id: string; amount: string; mode: "cash" | "upi" | "card"; note?: string; key: string },
   { rejectValue: string }
 >("hospitals/repay", async (input, thunkApi) => {
   try {
-    await repayHospital(input.id, { amount: input.amount, mode: input.mode, note: input.note });
+    await repayHospital(
+      input.id,
+      { amount: input.amount, mode: input.mode, note: input.note },
+      input.key,
+    );
     const query = (thunkApi.getState() as unknown as { hospitals: HospitalsState }).hospitals.query;
     void thunkApi.dispatch(loadHospitals(query));
     return await readHospital(input.id);

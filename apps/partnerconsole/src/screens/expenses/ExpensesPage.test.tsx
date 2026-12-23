@@ -250,6 +250,81 @@ describe("ExpensesPage", () => {
     expect(screen.getByText("Total · 4 expenses")).toBeTruthy();
   });
 
+  it("voids an expense with a reason and saves the opening cash", async () => {
+    writeSession({
+      ...session,
+      account: { ...session.account, permissions: ["expenses:read", "expenses:create"] },
+    });
+    const posts: string[] = [];
+    let voided = false;
+    let fails = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push(`${String(input)} ${String(init.body)}`);
+          if (fails) return json({ detail: "Try later" }, 503);
+          voided = true;
+          return json({ success: true, data: null, message: null, code: null });
+        }
+        return json(
+          voided
+            ? {
+                ...listed,
+                expenses: [{ ...listed.expenses[0], voidReason: "Typed twice" }],
+                summary: { count: 0, total: "0.00", gst: "0.00" },
+              }
+            : listed,
+        );
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <PageChromeProvider>
+            <Header
+              title="Expenses"
+              sub=""
+              rail
+              onMenu={() => undefined}
+              onToggleRail={() => undefined}
+            />
+            <ExpensesPage />
+          </PageChromeProvider>
+        </MemoryRouter>
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Opening cash" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Opening cash" }));
+    const cash = within(screen.getByRole("dialog", { name: "Opening cash" }));
+    const save = cash.getByRole("button", { name: "Save opening cash" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(cash.getByLabelText("Day"), { target: { value: "2026-01-15" } });
+    fireEvent.change(cash.getByLabelText("Counted cash ₹"), { target: { value: "500.50" } });
+    fireEvent.click(save);
+    expect(await cash.findByText("Try later")).toBeTruthy();
+    fails = false;
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts.at(-1)).toContain('/pharmacy/opening-cash {"amount":"500.50","day":"2026-01-15"}');
+
+    fireEvent.click(screen.getByRole("button", { name: "Void EXP-1001" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Void EXP-1001" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Void EXP-1001" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Typed twice" } });
+    fails = true;
+    fireEvent.click(dialog.getByRole("button", { name: "Void expense" }));
+    expect(await dialog.findByText("Try later")).toBeTruthy();
+    fails = false;
+    fireEvent.click(dialog.getByRole("button", { name: "Void expense" }));
+    expect(await screen.findByText("Voided · Typed twice")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts.at(-1)).toContain('/pharmacy/expenses/EXP-1001/void {"reason":"Typed twice"}');
+    expect(screen.queryByRole("button", { name: "Void EXP-1001" })).toBeNull();
+  });
+
   it("shows a list error and a total that is still being counted", async () => {
     writeSession({
       ...session,

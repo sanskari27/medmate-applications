@@ -9,3 +9,9 @@ export const selectOnlineOrder = (state: { onlineOrders: OnlineOrdersState }) =>
   state.onlineOrders.detail;
 export const selectOnlineOrderSave = (state: { onlineOrders: OnlineOrdersState }) =>
   state.onlineOrders.save;
+export const selectPastOrders = (state: { onlineOrders: OnlineOrdersState }) =>
+  state.onlineOrders.past;
+export const selectOnlineOrdersOpening = (state: { onlineOrders: OnlineOrdersState }) =>
+  state.onlineOrders.opening;
+export const selectOnlineOrdersOpen = (state: { onlineOrders: OnlineOrdersState }) =>
+  state.onlineOrders.open;

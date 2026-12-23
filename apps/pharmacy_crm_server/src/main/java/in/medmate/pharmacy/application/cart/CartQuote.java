@@ -95,19 +95,31 @@ public class CartQuote {
     List<OnlineOffer> stock = offers(chosen, open, accepting.keySet(), stored);
     PublicProducts found = stored.isEmpty() ? null : catalog.many(ids(stored));
     Map<String, List<Offer>> byProduct = offersByProduct(stock, names);
+    // The shop's own mark counts too: the catalogue may not know the medicine.
+    Set<String> marked = new HashSet<>();
+    for (OnlineOffer row : stock) {
+      if (row.prescriptionRequired()) {
+        marked.add(row.productId());
+      }
+    }
     List<Priced> priced = new ArrayList<>();
     List<String> unfulfillable = new ArrayList<>();
     BigDecimal merchandise = ZERO;
+    BigDecimal discountable = ZERO;
     for (CustomerCartLine line : stored) {
       CatalogFact fact = fact(line.getProductId(), found);
       List<Offer> options = byProduct.getOrDefault(line.getProductId(), List.of());
       Offer assigned = CartRules.pick(options);
       BigDecimal total =
           assigned == null ? null : CartRules.lineTotal(assigned.price(), line.getQty());
+      boolean rx = fact.rx() || marked.contains(line.getProductId());
       if (total == null) {
         unfulfillable.add(line.getProductId());
       } else {
         merchandise = merchandise.add(total);
+        if (!rx) {
+          discountable = discountable.add(total);
+        }
       }
       priced.add(
           new Priced(
@@ -117,7 +129,7 @@ public class CartQuote {
               line.getQty(),
               assigned,
               total,
-              fact.rx(),
+              rx,
               alternatives(options)));
     }
     List<UUID> assignedIds = new ArrayList<>();
@@ -132,11 +144,11 @@ public class CartQuote {
     if (code != null) {
       CouponRules.Quote result =
           coupons.quote(
-              accountId, code, merchandise, CartRules.quotePharmacies(chosen, assignedIds));
+              accountId, code, discountable, CartRules.quotePharmacies(chosen, assignedIds));
       problem = result.problem();
       quoted = result.discount();
     }
-    BigDecimal discount = CartRules.once(problem == null ? quoted : null, merchandise);
+    BigDecimal discount = CartRules.once(problem == null ? quoted : null, discountable);
     boolean complete = !priced.isEmpty() && unfulfillable.isEmpty();
     boolean closed = false;
     Instant opensAt = null;
@@ -193,7 +205,7 @@ public class CartQuote {
             CartRules.money(cod),
             CartRules.money(instant),
             CartRules.money(payable)),
-        payments(),
+        payments(payable),
         deliveries(),
         source(chosen, assignedIds),
         notice(address, moved),
@@ -467,11 +479,16 @@ public class CartQuote {
         new ShipMethod("INSTANT", true, CartRules.money(fees.instant()), null));
   }
 
-  private static List<PayMethod> payments() {
+  private List<PayMethod> payments(BigDecimal payable) {
+    String cod =
+        payable.compareTo(fees.codLimit()) > 0
+            ? "Cash on delivery is available up to \u20b9" + fees.codLimit().toPlainString()
+            : null;
+    String online = fees.online() ? null : "Online payment is not available yet";
     return List.of(
-        new PayMethod("COD", true, null),
-        new PayMethod("CARD", true, null),
-        new PayMethod("UPI", true, null));
+        new PayMethod("COD", cod == null, cod),
+        new PayMethod("CARD", online == null, online),
+        new PayMethod("UPI", online == null, online));
   }
 
   private static String source(List<UUID> chosen, List<UUID> assigned) {

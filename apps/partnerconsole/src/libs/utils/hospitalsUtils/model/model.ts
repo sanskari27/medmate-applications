@@ -1,8 +1,11 @@
+import { isValidGstin } from "@/libs/utils/distributorsUtils/model";
+
 export type HospitalRow = {
   id: string;
   name: string;
   phone: string;
   contactName: string;
+  gstin?: string | null;
   outstanding: string;
   advance: string;
 };
@@ -30,6 +33,7 @@ export type HospitalDraft = {
   name: string;
   phone: string;
   contactName: string;
+  gstin: string;
 };
 
 export function canOpenHospitals(
@@ -57,6 +61,9 @@ export function hospitalDraftProblem(draft: HospitalDraft): string | null {
   if (!draft.name.trim()) return "Enter the hospital's name.";
   if (!/^[6-9]\d{9}$/.test(draft.phone.replace(/\D/g, ""))) {
     return "Enter a 10-digit Indian mobile number starting with 6–9.";
+  }
+  if (draft.gstin.trim() && !isValidGstin(draft.gstin)) {
+    return "Enter a 15-character GSTIN, or leave it blank.";
   }
   return null;
 }

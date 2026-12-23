@@ -104,7 +104,10 @@ public final class PharmacyChecks {
   private static final Pattern GSTIN =
       Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
   private static final Pattern PAN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
-  private static final Pattern PREFIX = Pattern.compile("^[A-Za-z0-9-]{1,16}$");
+
+  /** An invoice number has at most 16 characters by law. This leaves six digits for the count. */
+  private static final Pattern PREFIX = Pattern.compile("^[A-Za-z0-9-]{1,10}$");
+
   private static final Pattern PINCODE = Pattern.compile("^[1-9][0-9]{5}$");
   private static final Pattern ACCENT = Pattern.compile("^#[0-9A-Fa-f]{6}$");
   private static final ObjectMapper JSON = new ObjectMapper();

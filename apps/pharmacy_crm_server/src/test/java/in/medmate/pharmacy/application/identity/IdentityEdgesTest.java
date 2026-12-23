@@ -109,20 +109,19 @@ class IdentityEdgesTest {
             accounts,
             pharmacies,
             challenges,
+            mock(in.medmate.pharmacy.persistence.identity.OtpDispatchRepository.class),
             pins,
             mock(in.medmate.pharmacy.persistence.identity.RefreshSessionRepository.class),
             mock(in.medmate.pharmacy.application.identity.ports.SecretHasher.class),
             mock(in.medmate.pharmacy.application.identity.ports.AccessTokens.class));
     UUID id = UUID.randomUUID();
     when(challenges.findById(id)).thenReturn(Optional.empty());
-    commits.addOtpAttempt(id);
     when(pins.findById(id)).thenReturn(Optional.empty());
-    commits.recordPinFailure(id, Instant.parse("2026-12-13T08:00:00Z"));
     commits.clearPinFailures(id);
-    commits.savePin(id, "hash", Instant.parse("2026-12-13T08:00:00Z"));
+    commits.savePin(id, "hash", null, Instant.parse("2026-12-13T08:00:00Z"));
     PinCredential existing = new PinCredential(id, "old", Instant.parse("2026-12-13T08:00:00Z"));
     when(pins.findById(id)).thenReturn(Optional.of(existing));
-    commits.savePin(id, "new", Instant.parse("2026-12-13T09:00:00Z"));
+    commits.savePin(id, "new", null, Instant.parse("2026-12-13T09:00:00Z"));
     when(accounts.saveAndFlush(org.mockito.ArgumentMatchers.any()))
         .thenThrow(new DataIntegrityViolationException("race"));
     assertThatThrownBy(
@@ -158,7 +157,15 @@ class IdentityEdgesTest {
     var tokens = mock(in.medmate.pharmacy.application.identity.ports.AccessTokens.class);
     var sessions = mock(in.medmate.pharmacy.persistence.identity.RefreshSessionRepository.class);
     IdentityCommits commits =
-        new IdentityCommits(accounts, pharmacies, challenges, pins, sessions, secrets, tokens);
+        new IdentityCommits(
+            accounts,
+            pharmacies,
+            challenges,
+            mock(in.medmate.pharmacy.persistence.identity.OtpDispatchRepository.class),
+            pins,
+            sessions,
+            secrets,
+            tokens);
     UUID id = UUID.randomUUID();
     Instant now = Instant.parse("2026-12-13T08:00:00Z");
     when(challenges.findById(id))
@@ -166,10 +173,8 @@ class IdentityEdgesTest {
             Optional.of(
                 new in.medmate.pharmacy.domain.identity.OtpChallenge(
                     id, "+919800000001", "pharmacy", "login", "hash", now, 0)));
-    commits.addOtpAttempt(id);
     PinCredential pin = new PinCredential(id, "old", now);
     when(pins.findById(id)).thenReturn(Optional.of(pin));
-    commits.recordPinFailure(id, now);
     commits.clearPinFailures(id);
     when(accounts.saveAndFlush(org.mockito.ArgumentMatchers.any()))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -186,8 +191,8 @@ class IdentityEdgesTest {
     assertThat(opened.accessToken()).isEqualTo("access");
     assertThat(commits.issue(created, null, now).refreshToken()).isEqualTo("refresh");
     assertThat(commits.issue(created, id, now).expiresIn()).isEqualTo(900L);
-    when(sessions.revokeIfActive("hash")).thenReturn(1);
-    assertThat(commits.revoke("hash")).isEqualTo(1);
+    when(sessions.revokeIfActive("hash", now)).thenReturn(1);
+    assertThat(commits.revoke("hash", now)).isEqualTo(1);
   }
 
   @Test

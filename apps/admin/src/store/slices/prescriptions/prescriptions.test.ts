@@ -31,21 +31,21 @@ describe("prescriptions slice", () => {
     await store.dispatch(
       decidePrescription({
         id: "rx-1",
-        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+        body: { decision: "approve", expiresOn: "2026-12-31", prescribedBy: "Dr Rao", lines: [] },
       }),
     );
     await store.dispatch(fetchPrescriptions("pending"));
     await store.dispatch(
       decidePrescription({
         id: "rx-1",
-        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+        body: { decision: "approve", expiresOn: "2026-12-31", prescribedBy: "Dr Rao", lines: [] },
       }),
     );
     vi.mocked(prescriptionsService.decide).mockRejectedValue(new Error("down"));
     await store.dispatch(
       decidePrescription({
         id: "rx-1",
-        body: { decision: "approve", expiresOn: "2026-12-31", lines: [] },
+        body: { decision: "approve", expiresOn: "2026-12-31", prescribedBy: "Dr Rao", lines: [] },
       }),
     );
     expect(store.getState().prescriptions.decide.error).toBe("Could not approve this prescription");

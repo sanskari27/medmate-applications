@@ -72,7 +72,9 @@ export function useAuthActions() {
     },
     async savePin(pin: string) {
       try {
-        const account = await dispatch(setPin({ pin })).unwrap();
+        const account = await dispatch(
+          setPin({ pin, refreshToken: session?.refreshToken }),
+        ).unwrap();
         dispatch(pinSaved(account));
         return null;
       } catch (error) {

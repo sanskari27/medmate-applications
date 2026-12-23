@@ -24,6 +24,36 @@ class OrderRulesTest {
   private static final BigDecimal TEN = new BigDecimal("10.00");
 
   @Test
+  void supportStepsAndNewsFollowTheStatus() {
+    assertThat(OrderRules.expired(OrderRules.PAYMENT_PENDING)).startsWith("Payment");
+    assertThat(OrderRules.expired(OrderRules.PRESCRIPTION_PENDING)).contains("prescription");
+    assertThat(OrderRules.expired(OrderRules.CONFIRMATION_PENDING)).contains("pharmacy");
+    assertThat(OrderRules.open(OrderRules.DELIVERED)).isFalse();
+    assertThat(OrderRules.open(OrderRules.CANCELLED)).isFalse();
+    assertThat(OrderRules.open(OrderRules.RIDER_ASSIGNED)).isTrue();
+    assertThat(OrderRules.reassignable(OrderRules.ASSIGNING_RIDER)).isTrue();
+    assertThat(OrderRules.reassignable(OrderRules.RIDER_ASSIGNED)).isTrue();
+    assertThat(OrderRules.reassignable(OrderRules.RIDER_ARRIVED_PHARMACY)).isTrue();
+    assertThat(OrderRules.reassignable(OrderRules.RIDER_ON_THE_WAY)).isFalse();
+    assertThat(OrderRules.reason(" Late ")).isEqualTo("Late");
+    for (String wrong : new String[] {null, " ", "x".repeat(241)}) {
+      assertThatThrownBy(() -> OrderRules.reason(wrong)).isInstanceOf(OrderRules.Invalid.class);
+    }
+    assertThat(OrderRules.news(OrderRules.PRESCRIPTION_PENDING)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.CONFIRMATION_PENDING)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.ASSIGNING_RIDER)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.RIDER_ASSIGNED)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.RIDER_ON_THE_WAY)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.RIDER_ARRIVED_CUSTOMER)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.DELIVERED)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.CANCELLED)).isNotNull();
+    assertThat(OrderRules.news(OrderRules.RIDER_ARRIVED_PHARMACY)).isNull();
+    assertThat(OrderRules.page(null)).isEqualTo(1);
+    assertThat(OrderRules.page(" ")).isEqualTo(1);
+    assertThat(OrderRules.page("2")).isEqualTo(2);
+  }
+
+  @Test
   void captureRefundsACancelledOrderAndSettlesAPendingOne() {
     new OrderRules();
     assertThat(OrderRules.capture(OrderRules.CANCELLED)).isEqualTo(Winner.REFUND);
@@ -194,16 +224,13 @@ class OrderRulesTest {
         .hasMessage(OrderRules.STEP);
     assertThatThrownBy(() -> OrderRules.step(OrderRules.RIDER_ASSIGNED, null))
         .hasMessage(OrderRules.STEP);
-    assertThat(OrderRules.opening(true, false)).isEqualTo(OrderRules.PRESCRIPTION_PENDING);
-    assertThat(OrderRules.opening(true, true)).isEqualTo(OrderRules.CONFIRMATION_PENDING);
-    assertThat(OrderRules.opening(false, false)).isEqualTo(OrderRules.CONFIRMATION_PENDING);
-    assertThat(OrderRules.covered("approved")).isTrue();
-    assertThat(OrderRules.covered("pending")).isFalse();
+    assertThat(OrderRules.opening(false)).isEqualTo(OrderRules.PRESCRIPTION_PENDING);
+    assertThat(OrderRules.opening(true)).isEqualTo(OrderRules.CONFIRMATION_PENDING);
+    assertThat(OrderRules.doctor(" Dr Rao ")).isEqualTo("Dr Rao");
+    assertThatThrownBy(() -> OrderRules.doctor(null)).hasMessage(OrderRules.DOCTOR);
+    assertThatThrownBy(() -> OrderRules.doctor("a".repeat(121))).hasMessage(OrderRules.DOCTOR);
     OrderRules.requireStock(2, 2);
     assertThatThrownBy(() -> OrderRules.requireStock(1, 2)).hasMessage(OrderRules.STOCK);
-    assertThat(OrderRules.onHand(null)).isZero();
-    assertThat(OrderRules.onHand(java.util.Arrays.asList(null, 0))).isZero();
-    assertThat(OrderRules.onHand(List.of(1, 2))).isEqualTo(3);
     assertThat(OrderRules.sameMoney(null, ONE)).isFalse();
     assertThat(OrderRules.sameMoney(ONE, null)).isFalse();
     assertThat(OrderRules.sameMoney(new BigDecimal("1"), new BigDecimal("1.00"))).isTrue();

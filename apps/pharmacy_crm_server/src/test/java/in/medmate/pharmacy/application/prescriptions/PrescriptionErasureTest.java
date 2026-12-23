@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.identity.UploadSwap;
+import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
@@ -24,7 +25,8 @@ class PrescriptionErasureTest {
   @Test
   void eraseWithNoUploadsStillDeletesRequests() {
     Harness harness = new Harness();
-    when(harness.uploads.findByAccountId(harness.accountId)).thenReturn(List.of());
+    when(harness.uploads.erasable(harness.accountId, OrderRules.undispensed()))
+        .thenReturn(List.of());
     harness.erasure.erase(harness.accountId);
     verify(harness.lines, never()).deleteByUploadIdIn(any());
     verify(harness.requests).deleteByAccountId(harness.accountId);
@@ -38,7 +40,8 @@ class PrescriptionErasureTest {
     PrescriptionUpload row =
         PrescriptionUpload.pending(
             uploadId, harness.accountId, "rx.pdf", "application/pdf", "key", Instant.EPOCH);
-    when(harness.uploads.findByAccountId(harness.accountId)).thenReturn(List.of(row));
+    when(harness.uploads.erasable(harness.accountId, OrderRules.undispensed()))
+        .thenReturn(List.of(row));
     when(harness.pages.findByUploadIdIn(List.of(uploadId)))
         .thenReturn(
             List.of(
@@ -50,7 +53,7 @@ class PrescriptionErasureTest {
     order.verify(harness.requests).deleteByAccountId(harness.accountId);
     order.verify(harness.lines).deleteByUploadIdIn(List.of(uploadId));
     order.verify(harness.pages).deleteByUploadIdIn(List.of(uploadId));
-    order.verify(harness.uploads).deleteByAccountId(harness.accountId);
+    order.verify(harness.uploads).deleteAll(List.of(row));
     order.verify(harness.uploads).flush();
     order.verify(harness.swap).deletePrevious(List.of("key", "page-1"));
   }

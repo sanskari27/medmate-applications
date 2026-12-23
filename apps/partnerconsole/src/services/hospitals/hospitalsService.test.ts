@@ -71,21 +71,33 @@ describe("hospital requests", () => {
     await expect(listHospitals("")).resolves.toEqual({ hospitals: [] });
     await expect(listHospitals("city")).resolves.toEqual({ hospitals: [] });
     await expect(readHospital("h1")).resolves.toEqual({ hospital: { id: "h1" } });
-    await createHospital({ name: "City", phone: "9886012345", contactName: "Neel" });
-    await updateHospital("h1", { name: "City", phone: "9886012345", contactName: "Neel" });
-    await repayHospital("h1", { amount: "10.00", mode: "cash" });
-    await createHospitalBill("h1", {
-      patientName: "City",
-      patientPhone: "9886012345",
-      prescribedBy: "",
-      prescriptionNumber: "",
-      tender: "udhaar",
-      discount: { type: "none", value: "0.00" },
-      lines: [],
+    await createHospital({ name: "City", phone: "9886012345", contactName: "Neel", gstin: "" });
+    await updateHospital("h1", {
+      name: "City",
+      phone: "9886012345",
+      contactName: "Neel",
+      gstin: "",
     });
+    await repayHospital("h1", { amount: "10.00", mode: "cash" }, "pay-1");
+    await createHospitalBill(
+      "h1",
+      {
+        patientName: "City",
+        patientPhone: "9886012345",
+        prescribedBy: "",
+        prescriptionNumber: "",
+        tender: "udhaar",
+        discount: { type: "none", value: "0.00" },
+        lines: [],
+      },
+      "draft-1",
+    );
     expect(calls[0]?.url.includes("q=")).toBe(false);
     expect(calls[1]?.url).toContain("q=city");
-    expect(calls.find((call) => call.url.includes("/repayments"))?.key).toBeTruthy();
-    expect(calls.find((call) => call.url.includes("/bills"))?.method).toBe("POST");
+    expect(calls.find((call) => call.url.includes("/repayments"))?.key).toBe("pay-1");
+    expect(calls.find((call) => call.url.includes("/bills"))).toMatchObject({
+      method: "POST",
+      key: "draft-1",
+    });
   });
 });

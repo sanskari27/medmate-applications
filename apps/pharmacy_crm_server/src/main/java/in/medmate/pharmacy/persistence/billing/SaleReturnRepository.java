@@ -21,6 +21,13 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, UUID> {
   List<SaleReturn> findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
       UUID pharmacyId, Instant from, Instant to);
 
+  @Query(
+      "select saleReturn from SaleReturn saleReturn, Bill bill where bill.id = saleReturn.billId and "
+          + BillRepository.ON_CREDIT)
+  List<SaleReturn> onCredit(@Param("pharmacyId") UUID pharmacyId);
+
+  Optional<SaleReturn> findByPharmacyIdAndIdempotencyKey(UUID pharmacyId, String key);
+
   Optional<SaleReturn> findByPharmacyIdAndCode(UUID pharmacyId, String code);
 
   List<SaleReturn> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);

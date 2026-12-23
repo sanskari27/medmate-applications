@@ -21,6 +21,8 @@ public interface SupportCaseRepository extends JpaRepository<SupportCase, UUID> 
   @Query("select item from SupportCase item where item.id = :id")
   Optional<SupportCase> lockById(@Param("id") UUID id);
 
+  void deleteByOpenedByAndPharmacyIdIsNull(UUID openedBy);
+
   Page<SupportCase> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
 
   Page<SupportCase> findByPharmacyIdOrderByCreatedAtDescIdDesc(UUID pharmacyId, Pageable pageable);

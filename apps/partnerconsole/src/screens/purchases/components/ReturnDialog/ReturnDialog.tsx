@@ -41,11 +41,16 @@ export function ReturnDialog({
   saving: boolean;
   error: string | null;
   onClose: () => void;
-  onReturn: (payload: {
-    reason: string;
-    lines: { position: number; qty: number; freeQty: number; reason?: string }[];
-  }) => void;
+  onReturn: (
+    payload: {
+      reason: string;
+      lines: { position: number; qty: number; freeQty: number; reason?: string }[];
+    },
+    key: string,
+  ) => void;
 }) {
+  // One key for this dialog, so a retry after a lost answer cannot save the return twice.
+  const [key] = useState(() => crypto.randomUUID());
   const [qty, setQty] = useState<Record<number, string>>({});
   const [free, setFree] = useState<Record<number, string>>({});
   const [reason, setReason] = useState("");
@@ -318,19 +323,22 @@ export function ReturnDialog({
             type="button"
             disabled={!headerReason || !draft.anyUnit || !draft.valid || saving}
             onClick={() =>
-              onReturn({
-                reason: headerReason,
-                lines: draft.lines
-                  .filter((line) => line.qty + line.freeQty > 0)
-                  .map((line) => ({
-                    position: line.position,
-                    qty: line.qty,
-                    freeQty: line.freeQty,
-                    ...(lineReturnReason(headerReason, lineReason[line.position])
-                      ? { reason: lineReturnReason(headerReason, lineReason[line.position]) }
-                      : {}),
-                  })),
-              })
+              onReturn(
+                {
+                  reason: headerReason,
+                  lines: draft.lines
+                    .filter((line) => line.qty + line.freeQty > 0)
+                    .map((line) => ({
+                      position: line.position,
+                      qty: line.qty,
+                      freeQty: line.freeQty,
+                      ...(lineReturnReason(headerReason, lineReason[line.position])
+                        ? { reason: lineReturnReason(headerReason, lineReason[line.position]) }
+                        : {}),
+                    })),
+                },
+                key,
+              )
             }
           >
             Save return

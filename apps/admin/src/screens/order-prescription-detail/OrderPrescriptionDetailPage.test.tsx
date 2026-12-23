@@ -107,6 +107,12 @@ function stub(
   );
 }
 
+function nameDoctor(name: string) {
+  fireEvent.change(screen.getByLabelText("Doctor on the prescription"), {
+    target: { value: name },
+  });
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -244,6 +250,33 @@ describe("OrderPrescriptionDetailPage", () => {
     expect(await screen.findByText("This file cannot be previewed.")).toBeTruthy();
   });
 
+  it("shows every page of the prescription", async () => {
+    const pages: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/file")) {
+          pages.push(url.slice(url.indexOf("/file")));
+          return url.endsWith("/file/1") ? blob("application/pdf") : blob("image/png");
+        }
+        return json(
+          order({
+            prescriptionFileName: "rx.png",
+            prescriptionContentType: "image/png",
+            prescriptionPages: 3,
+          }),
+        );
+      }),
+    );
+    renderPage();
+    expect(await screen.findByRole("img", { name: "rx.png, page 1" })).toBeTruthy();
+    expect(await screen.findByTitle("rx.png, page 2")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "rx.png, page 3" })).toBeTruthy();
+    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
+    expect(pages.sort()).toEqual(["/file/0", "/file/1", "/file/2"]);
+  });
+
   it("shows a file read failure and ignores a late response", async () => {
     stub(
       order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }),
@@ -322,9 +355,14 @@ describe("OrderPrescriptionDetailPage", () => {
       target: { value: "  Too blurry  " },
     });
     expect(reject.disabled).toBe(false);
+    expect((verify as HTMLButtonElement).disabled).toBe(true);
+    nameDoctor("  Dr Rao  ");
+    expect((verify as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(verify);
     expect(await screen.findByText("Confirmation Pending")).toBeTruthy();
-    expect(posts.some((raw) => raw.includes("approve"))).toBe(true);
+    expect(posts.map((raw) => JSON.parse(raw) as unknown)).toEqual([
+      { decision: "approve", prescribedBy: "Dr Rao" },
+    ]);
     cleanup();
 
     vi.stubGlobal(
@@ -350,7 +388,9 @@ describe("OrderPrescriptionDetailPage", () => {
       }),
     );
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Verify prescription" }));
+    const failing = await screen.findByRole("button", { name: "Verify prescription" });
+    nameDoctor("Dr Rao");
+    fireEvent.click(failing);
     expect(await screen.findByText("Approve failed")).toBeTruthy();
     cleanup();
 
@@ -365,7 +405,9 @@ describe("OrderPrescriptionDetailPage", () => {
     cleanup();
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Verify prescription" }));
+    const broken = await screen.findByRole("button", { name: "Verify prescription" });
+    nameDoctor("Dr Rao");
+    fireEvent.click(broken);
     expect(await screen.findByText("Could not verify this prescription")).toBeTruthy();
   });
 

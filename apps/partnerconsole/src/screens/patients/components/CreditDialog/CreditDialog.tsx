@@ -102,10 +102,12 @@ export function CreditDialog({
 
 function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boolean }) {
   const dispatch = useAppDispatch();
-  const error = asyncView(useAppSelector(selectPatientSave)).error;
+  const { error, isLoading: saving } = asyncView(useAppSelector(selectPatientSave));
   const [amount, setAmount] = useState(patient.outstanding);
   const [mode, setMode] = useState("cash");
   const [note, setNote] = useState("");
+  // One key per payment, so a retry after a lost answer is not saved twice.
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const outstanding = Number(patient.outstanding);
   const due = outstanding > 0;
   const half = (outstanding / 2).toFixed(2);
@@ -118,11 +120,13 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
       repayPatientRequest({
         phone: patient.phone,
         body: { amount: Number(amount), mode, note },
+        key,
       }),
     );
     if (actionError(result, "The repayment could not be saved")) return;
     setAmount("");
     setNote("");
+    setKey(crypto.randomUUID());
   }
 
   return (
@@ -208,7 +212,7 @@ function Credit({ patient, canUpdate }: { patient: PatientDetail; canUpdate: boo
                 <Button
                   type="button"
                   className="shrink-0"
-                  disabled={over || !(entered > 0)}
+                  disabled={saving || over || !(entered > 0)}
                   onClick={() => void collect()}
                 >
                   Collect {rupee(amount)}

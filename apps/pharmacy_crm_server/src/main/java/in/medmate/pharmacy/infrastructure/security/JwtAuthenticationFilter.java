@@ -6,6 +6,7 @@ import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import in.medmate.pharmacy.shared.web.ApiResponseWriter;
+import in.medmate.pharmacy.shared.web.GlobalExceptionHandler;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,15 +14,21 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+  private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
   private final AccessTokenCodec tokens;
   private final AccountDirectory accounts;
@@ -70,6 +77,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return true;
       }
       reject(response, "Session was not accepted.");
+      return false;
+    } catch (DataAccessException | TransactionException exception) {
+      // A 401 here would sign the user out because the database is busy.
+      log.error("Account could not be loaded", exception);
+      ApiResponseWriter.write(
+          response, HttpStatus.SERVICE_UNAVAILABLE, "UNAVAILABLE", GlobalExceptionHandler.BUSY);
       return false;
     }
     if (post(request, "/auth/sign-out")) {

@@ -6,6 +6,7 @@ export {
   loadLedger,
   loadStatement,
   recordPaymentRequest,
+  reversePaymentRequest,
   updateDistributorRequest,
 } from "./distributorsThunks";
 export {

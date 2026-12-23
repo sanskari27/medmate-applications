@@ -1,6 +1,5 @@
 package in.medmate.pharmacy.application.orders;
 
-import in.medmate.pharmacy.application.cart.ports.PrescriptionStatus;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
@@ -24,28 +23,25 @@ public class PaymentSettlement {
   private final CustomerOrderRepository orders;
   private final CustomerOrderLineRepository lines;
   private final CustomerOrderPharmacyRepository shops;
-  private final PrescriptionStatus prescriptions;
+  private final PrescriptionCover cover;
   private final OrderRefunds refunds;
   private final OrderBook book;
-  private final OrderRewards rewards;
   private final AppClock clock;
 
   public PaymentSettlement(
       CustomerOrderRepository orders,
       CustomerOrderLineRepository lines,
       CustomerOrderPharmacyRepository shops,
-      PrescriptionStatus prescriptions,
+      PrescriptionCover cover,
       OrderRefunds refunds,
       OrderBook book,
-      OrderRewards rewards,
       AppClock clock) {
     this.orders = orders;
     this.lines = lines;
     this.shops = shops;
-    this.prescriptions = prescriptions;
+    this.cover = cover;
     this.refunds = refunds;
     this.book = book;
-    this.rewards = rewards;
     this.clock = clock;
   }
 
@@ -69,7 +65,7 @@ public class PaymentSettlement {
     if (!OrderRules.PAID.equals(status)) {
       return;
     }
-    refunds.refundCapture(order);
+    refunds.refundCapture(order, false);
     orders.save(order);
   }
 
@@ -97,7 +93,6 @@ public class PaymentSettlement {
   private void spawn(CustomerOrder order, List<CustomerOrderPharmacy> shares) {
     List<CustomerOrderPharmacy> ordered = new ArrayList<>(shares);
     ordered.sort(Comparator.comparing(shop -> shop.getPharmacyId().toString()));
-    List<UUID> created = new ArrayList<>();
     for (int index = 1; index < ordered.size(); index++) {
       CustomerOrderPharmacy shop = ordered.get(index);
       CustomerOrder sibling =
@@ -125,6 +120,8 @@ public class PaymentSettlement {
               order.getCustomerLongitude(),
               OrderRules.otp(new java.security.SecureRandom()),
               clock.instant());
+      sibling.setShipTo(order.getShipTo());
+      sibling.setDeliveryInstructions(order.getDeliveryInstructions());
       orders.save(sibling);
       shop.setOrderId(sibling.getId());
       shops.save(shop);
@@ -135,7 +132,6 @@ public class PaymentSettlement {
         }
       }
       advance(sibling);
-      created.add(sibling.getId());
     }
     CustomerOrderPharmacy first = ordered.get(0);
     order.money(
@@ -146,18 +142,9 @@ public class PaymentSettlement {
         first.getPayable(),
         first.getWalletSpent());
     advance(order);
-    rewards.schedule(created);
   }
 
   private void advance(CustomerOrder order) {
-    boolean prescription = false;
-    for (CustomerOrderLine line : lines.findByOrderIdOrderByIdAsc(order.getId())) {
-      if (line.isRequiresPrescription()) {
-        prescription = true;
-      }
-    }
-    boolean covered =
-        OrderRules.covered(prescriptions.of(order.getAccountId(), order.getPrescriptionUploadId()));
-    book.move(order, OrderRules.opening(prescription, covered), null);
+    book.move(order, OrderRules.opening(cover.covers(order)), null);
   }
 }

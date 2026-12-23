@@ -25,7 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewService {
 
   public record Summary(
-      UUID pharmacyId, String name, String phone, String status, Instant submittedAt) {}
+      UUID pharmacyId,
+      String name,
+      String phone,
+      String status,
+      Instant submittedAt,
+      boolean live) {}
 
   public record Page(List<Summary> applications, int page, int size, long total) {}
 
@@ -59,9 +64,7 @@ public class ReviewService {
       throw ApiException.badRequest("Status is required");
     }
     PageRules.Page window = page(pageRaw, sizeRaw);
-    var result =
-        pharmacies.findByVerificationStatusInOrderBySubmittedAtAscIdAsc(
-            statuses, PageRequest.of(window.page() - 1, window.size()));
+    var result = pharmacies.waiting(statuses, PageRequest.of(window.page() - 1, window.size()));
     return new Page(
         result.stream().map(this::summary).toList(),
         window.page(),
@@ -73,7 +76,7 @@ public class ReviewService {
   public ApplicationDetail detail(Principal principal, UUID pharmacyId) {
     reader(principal);
     Pharmacy pharmacy = load(pharmacyId);
-    return outlets.application(ownerPrincipal(pharmacy));
+    return outlets.application(ownerPrincipal(pharmacy)).withStatus(pharmacy.reviewStatus());
   }
 
   @Transactional
@@ -106,11 +109,12 @@ public class ReviewService {
     Pharmacy pharmacy = load(pharmacyId);
     String next =
         compliance
-            ? ReviewRules.compliance(pharmacy.getVerificationStatus(), decision)
-            : ReviewRules.admin(pharmacy.getVerificationStatus(), decision);
+            ? ReviewRules.compliance(pharmacy.reviewStatus(), decision)
+            : ReviewRules.admin(pharmacy.reviewStatus(), decision);
     if (next == null) {
       throw ApiException.conflict("The application is not waiting for this decision");
     }
+    boolean change = "approved".equals(pharmacy.getVerificationStatus());
     String stage = compliance ? "compliance" : "admin";
     if ("reject".equals(decision)) {
       pharmacy.decide(next, stage, comment.trim());
@@ -127,15 +131,21 @@ public class ReviewService {
             comment == null ? null : comment.trim(),
             principal.accountId(),
             clock.instant()));
-    mail(pharmacy, decision, comment);
+    mail(pharmacy, decision, comment, change);
     return new Verification(
         pharmacy.getId(),
-        pharmacy.getVerificationStatus(),
+        pharmacy.reviewStatus(),
         AccountViews.rejection(pharmacy.getVerificationStatus(), pharmacy),
-        "approved".equals(pharmacy.getVerificationStatus()));
+        !change && "approved".equals(pharmacy.getVerificationStatus()));
   }
 
-  private void mail(Pharmacy pharmacy, String decision, String comment) {
+  private void mail(Pharmacy pharmacy, String decision, String comment, boolean change) {
+    if (change && "approve".equals(decision)) {
+      if ("approved".equals(pharmacy.reviewStatus())) {
+        notes.mail(pharmacy.getEmail(), "Changes approved", "Your pharmacy changes are approved.");
+      }
+      return;
+    }
     if ("approve".equals(decision) && "approved".equals(pharmacy.getVerificationStatus())) {
       notes.mail(
           pharmacy.getEmail(),
@@ -161,8 +171,9 @@ public class ReviewService {
         pharmacy.getId(),
         pharmacy.getName(),
         phone,
-        pharmacy.getVerificationStatus(),
-        pharmacy.getSubmittedAt());
+        pharmacy.reviewStatus(),
+        pharmacy.getSubmittedAt(),
+        "approved".equals(pharmacy.getVerificationStatus()));
   }
 
   private Principal ownerPrincipal(Pharmacy pharmacy) {

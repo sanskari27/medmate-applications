@@ -9,6 +9,7 @@ import { CatalogEditorPage } from "@/screens/catalog-editor/CatalogEditorPage";
 import { CouponsPage } from "@/screens/coupons/CouponsPage";
 import { LeadsPage } from "@/screens/leads/LeadsPage";
 import { LeadDetailPage } from "@/screens/lead-detail/LeadDetailPage";
+import { PayoutsPage } from "@/screens/payouts/PayoutsPage";
 import { PharmacyDetailPage } from "@/screens/pharmacy-detail/PharmacyDetailPage";
 import { PrepListPage } from "@/screens/inventory-prep/PrepListPage";
 import { PrepSheetPage } from "@/screens/prep-sheet/PrepSheetPage";
@@ -22,6 +23,7 @@ import { MedicineRequestsPage } from "@/screens/medicine-requests/MedicineReques
 import { MedicineRequestDetailPage } from "@/screens/medicine-request-detail/MedicineRequestDetailPage";
 import { ReviewsPage } from "@/screens/reviews/ReviewsPage";
 import { ReviewDetailPage } from "@/screens/review-detail/ReviewDetailPage";
+import { RiderCashPage } from "@/screens/rider-cash/RiderCashPage";
 import { RidersPage } from "@/screens/riders/RidersPage";
 import { RiderDetailPage } from "@/screens/rider-detail/RiderDetailPage";
 import { SupportPage } from "@/screens/support/SupportPage";
@@ -89,6 +91,8 @@ export function AppRouter() {
               (route) =>
                 route.path !== "/reviews" &&
                 route.path !== "/riders" &&
+                route.path !== "/rider-cash" &&
+                route.path !== "/payouts" &&
                 route.path !== "/prescriptions" &&
                 route.path !== "/order-prescriptions" &&
                 route.path !== "/medicine-requests" &&
@@ -119,6 +123,14 @@ export function AppRouter() {
           <Route
             path="/riders/:accountId"
             element={review ? <RiderDetailPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/rider-cash"
+            element={review ? <RiderCashPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/payouts"
+            element={review ? <PayoutsPage /> : <Navigate to="/dashboard" replace />}
           />
           <Route
             path="/prescriptions"

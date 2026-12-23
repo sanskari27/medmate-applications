@@ -69,12 +69,11 @@ class OrderControllerTest {
         .isEqualTo(HttpStatus.OK);
     assertThat(controller.riderOrders().getBody().data()).isEmpty();
     assertThat(controller.riderOrder(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(controller.claim(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.arrived(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.onTheWay(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.arrivedCustomer(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.deliveryOtp(orderId, null).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(controller.riderPayment(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(controller.riderPayment(orderId, null).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.deliver(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.poll().getBody().data().offer()).isNull();
     assertThat(controller.approve(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -93,10 +92,14 @@ class OrderControllerTest {
     assertThat(controller.adminParcel(orderId).getBody()).containsExactly(1, 2);
     assertThat(controller.prescriptionQueue("pending").getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(controller.prescription(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
-    when(admin.prescriptionFile(orderId))
+    when(admin.prescriptionFile(orderId, 0))
         .thenReturn(new FileBody(new byte[] {3}, "application/pdf"));
     assertThat(controller.prescriptionFile(orderId).getHeaders().getContentType().toString())
         .isEqualTo("application/pdf");
+    when(admin.prescriptionFile(orderId, 1)).thenReturn(new FileBody(new byte[] {4}, "image/png"));
+    assertThat(controller.prescriptionFile(orderId, 1).getBody()).containsExactly(4);
+    when(pharmacy.prescription(orderId, 1)).thenReturn(new FileBody(new byte[] {5}, "image/png"));
+    assertThat(controller.pharmacyPrescription(orderId, 1).getBody()).containsExactly(5);
     assertThat(controller.prescriptionDecision(orderId, null).getStatusCode())
         .isEqualTo(HttpStatus.OK);
     assertThat(controller.parcelPhoto(orderId, null).getStatusCode()).isEqualTo(HttpStatus.OK);

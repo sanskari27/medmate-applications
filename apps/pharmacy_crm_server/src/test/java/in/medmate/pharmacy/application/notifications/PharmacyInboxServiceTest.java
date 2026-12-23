@@ -25,7 +25,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -50,11 +49,9 @@ class PharmacyInboxServiceTest {
 
   @Test
   void skipsADuplicateOpenNotice() {
-    when(notifications.existsByPharmacyIdAndDedupeKeyAndClearedAtIsNull(PHARMACY, "order-new:1"))
-        .thenReturn(true);
     inbox.record(
         PHARMACY, InboxRules.ORDER_NEW, "New", "Body", "1", "/online-orders/1", "order-new:1");
-    verify(notifications, never()).saveAndFlush(any());
+    verify(stream, never()).created(any());
     inbox.record(null, InboxRules.ORDER_NEW, "New", "Body", "1", "/x", "k");
     inbox.record(PHARMACY, null, "New", "Body", "1", "/x", "k");
     inbox.record(PHARMACY, InboxRules.ORDER_NEW, "New", "Body", "1", "/x", null);
@@ -62,14 +59,12 @@ class PharmacyInboxServiceTest {
 
   @Test
   void recordsAndIgnoresARace() {
-    when(notifications.existsByPharmacyIdAndDedupeKeyAndClearedAtIsNull(PHARMACY, "k"))
-        .thenReturn(false);
-    when(notifications.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+    when(notifications.insertIgnore(any())).thenReturn(1, 0);
     inbox.record(PHARMACY, InboxRules.ORDER_NEW, "New", "Body", "1", "/x", "k");
     verify(stream).created(any());
 
-    when(notifications.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup"));
-    inbox.record(PHARMACY, InboxRules.ORDER_NEW, "New", "Body", "1", "/x", "k2");
+    inbox.record(PHARMACY, InboxRules.ORDER_NEW, "New", "Body", "1", "/x", "k");
+    verify(stream).created(any());
   }
 
   @Test

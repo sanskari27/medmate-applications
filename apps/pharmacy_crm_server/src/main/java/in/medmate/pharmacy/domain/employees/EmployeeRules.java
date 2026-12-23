@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.employees;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -623,6 +624,6 @@ public final class EmployeeRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

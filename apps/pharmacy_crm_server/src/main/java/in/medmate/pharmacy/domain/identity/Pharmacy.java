@@ -19,6 +19,10 @@ public class Pharmacy {
   @Column(name = "verification_status", nullable = false, length = 32)
   private String verificationStatus;
 
+  /** The review of a change. The shop stays approved and keeps working meanwhile. */
+  @Column(name = "recheck_status", length = 32)
+  private String recheckStatus;
+
   @Column(name = "rejection_stage", length = 32)
   private String rejectionStage;
 
@@ -169,9 +173,7 @@ public class Pharmacy {
     this.eInvoicing = draft.eInvoicing();
     this.extraDetails = draft.extraDetails();
     if (reopen) {
-      this.verificationStatus = "pending_compliance";
-      this.rejectionStage = null;
-      this.rejectionComment = null;
+      this.recheckStatus = "pending_compliance";
       this.submittedAt = submittedAt;
     }
   }
@@ -188,14 +190,17 @@ public class Pharmacy {
     this.invoiceShowStamp = draft.showStamp();
     this.terms = draft.terms();
     if (reopen) {
-      this.verificationStatus = "pending_compliance";
-      this.rejectionStage = null;
-      this.rejectionComment = null;
+      this.recheckStatus = "pending_compliance";
       this.submittedAt = submittedAt;
     }
   }
 
   public void decide(String status, String stage, String comment) {
+    if (recheckStatus != null && !"rejected".equals(status)) {
+      this.recheckStatus = "approved".equals(status) ? null : status;
+      return;
+    }
+    this.recheckStatus = null;
     this.verificationStatus = status;
     this.rejectionStage = stage;
     this.rejectionComment = comment;
@@ -235,6 +240,11 @@ public class Pharmacy {
 
   public String getVerificationStatus() {
     return verificationStatus;
+  }
+
+  /** What a reviewer still has to decide, or the final status. */
+  public String reviewStatus() {
+    return recheckStatus == null ? verificationStatus : recheckStatus;
   }
 
   public String getRejectionStage() {
@@ -327,6 +337,10 @@ public class Pharmacy {
 
   public String getTerms() {
     return terms;
+  }
+
+  public void takeOnlineOrders(boolean open) {
+    this.acceptOnlineOrders = open;
   }
 
   public boolean isAcceptOnlineOrders() {

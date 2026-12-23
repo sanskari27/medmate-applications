@@ -59,20 +59,23 @@ class CartQuoteTest {
   private final DeliveryAddressRepository addresses = mock(DeliveryAddressRepository.class);
   private final CatalogProductService catalog = mock(CatalogProductService.class);
   private final CouponService coupons = mock(CouponService.class);
-  private final PrescriptionStatus prescriptions = (accountId, uploadId) -> "none";
+  private final PrescriptionStatus prescriptions = mock(PrescriptionStatus.class);
   private final CartFees fees =
       new CartFees(
           new BigDecimal("5.00"),
           new BigDecimal("10.00"),
           new BigDecimal("0.00"),
           new BigDecimal("20.00"),
-          new BigDecimal("25.00"));
+          new BigDecimal("25.00"),
+          false,
+          new BigDecimal("5000"));
   private final CartQuote quote =
       new CartQuote(
           lines, links, products, shops, addresses, catalog, coupons, prescriptions, fees);
 
   @BeforeEach
   void stubs() {
+    when(prescriptions.of(any(), any())).thenReturn("none");
     when(shops.around(any()))
         .thenReturn(
             List.of(
@@ -81,6 +84,24 @@ class CartQuoteTest {
                 shop(HIGH, null, true, OPEN)));
     when(links.findByAccountIdOrderByPharmacyIdAsc(ACCOUNT)).thenReturn(List.of());
     when(addresses.findByAccountIdAndSelectedTrue(ACCOUNT)).thenReturn(Optional.empty());
+  }
+
+  @Test
+  void cardsAndUpiOpenWithOnlinePayment() {
+    CartFees online =
+        new CartFees(
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            BigDecimal.ZERO,
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            true,
+            new BigDecimal("5000"));
+    Cart cart =
+        new CartQuote(
+                lines, links, products, shops, addresses, catalog, coupons, prescriptions, online)
+            .build(ACCOUNT, null);
+    assertThat(cart.paymentMethods()).allMatch(method -> method.reason() == null);
   }
 
   @Test
@@ -380,7 +401,8 @@ class CartQuoteTest {
   }
 
   private static OnlineOffer offer(UUID pharmacyId, String productId, String price) {
-    return new OnlineOffer(pharmacyId, productId, new BigDecimal("100.00"), new BigDecimal(price));
+    return new OnlineOffer(
+        pharmacyId, productId, new BigDecimal("100.00"), new BigDecimal(price), false);
   }
 
   private static Shop shop(UUID id, String name, boolean accepting, State hours) {

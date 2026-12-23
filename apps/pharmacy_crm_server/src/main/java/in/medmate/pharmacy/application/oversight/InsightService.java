@@ -64,7 +64,7 @@ public class InsightService {
           new Row(
               id,
               pharmacy.getName(),
-              pharmacy.getVerificationStatus(),
+              pharmacy.reviewStatus(),
               activity.get(id),
               open.getOrDefault(id, 0L),
               payable.getOrDefault(id, ReportMoney.ZERO),

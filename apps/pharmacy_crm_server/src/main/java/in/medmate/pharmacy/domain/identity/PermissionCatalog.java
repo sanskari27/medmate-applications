@@ -29,6 +29,7 @@ public final class PermissionCatalog {
           "inventory:read",
           "inventory:update",
           "inventory:export",
+          "inventory:adjust",
           "racks:read",
           "racks:create",
           "racks:update",

@@ -45,7 +45,6 @@ public class LeadService {
     if (draft == null) {
       return Optional.empty();
     }
-    // shortcut: address is the socket peer, upgrade when a trusted proxy header is configured
     String ip = clientIp == null || clientIp.isBlank() ? "" : clientIp.trim();
     Instant now = clock.instant();
     // shortcut: concurrent posts can both pass this count, upgrade if one address must be a hard

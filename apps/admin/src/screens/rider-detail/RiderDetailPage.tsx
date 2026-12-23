@@ -189,7 +189,7 @@ export function RiderDetailPage() {
     ["Date of birth", fieldValue(rider.dateOfBirth)],
     ["Emergency contact", fieldValue(rider.emergencyPhone)],
     ["Referral code", fieldValue(rider.referralCode)],
-    ["Aadhaar", fieldValue(rider.aadhaarNumber)],
+    ["Aadhaar (last 4 digits only)", fieldValue(rider.aadhaarNumber)],
     ["PAN", fieldValue(rider.panNumber)],
     ["Police consent", rider.policeConsent ? "Yes" : "No"],
     ["Payout", payoutLabel(rider.payoutKind)],
@@ -359,7 +359,7 @@ export function RiderDetailPage() {
           body={
             confirming === "approve"
               ? "The rider will be able to mark themselves online."
-              : "The rider stays blocked from going online. Documents stay locked."
+              : "The rider cannot go online. They can replace their documents and submit again."
           }
           tone={confirming === "approve" ? "positive" : "danger"}
           busy={pending.status === "loading"}

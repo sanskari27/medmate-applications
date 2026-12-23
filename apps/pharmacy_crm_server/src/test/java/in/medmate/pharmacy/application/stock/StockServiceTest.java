@@ -165,8 +165,8 @@ class StockServiceTest {
             any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(), any(), anyInt(),
             any()))
         .thenAnswer(invocation -> (long) purchasePapers(invocation, false).size());
-    when(purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNo(
-            any(), anyString(), anyString()))
+    when(purchases.existsByPharmacyIdAndDistributorCodeAndInvoiceNoAndInvoiceDateBetween(
+            any(), anyString(), anyString(), any(), any()))
         .thenAnswer(
             invocation ->
                 purchaseRows.stream()
@@ -540,9 +540,11 @@ class StockServiceTest {
     service.reorder("DR100", JSON.readTree("{\"reorderLevel\":5}"));
     assertThatThrownBy(() -> service.reorder("DR100", null))
         .hasMessage("Reorder level must be zero or more");
+    batchRows.get(0).correct(null, null, new BigDecimal("17.00"), null);
     assertThatThrownBy(() -> service.createPurchase(purchase("INV-2", "11.00", 1, 0, 0)))
         .isInstanceOf(ApiException.class)
-        .hasMessage("Batch terms do not match. Use a new batch code.");
+        .hasMessage(StockRules.BATCH_TERMS);
+    batchRows.get(0).correct(null, null, new BigDecimal("18.00"), null);
     assertThat(batchRows.get(0).getQty()).isEqualTo(2);
     assertThat(batchRows.get(0).getRate()).isEqualByComparingTo("10.50");
     batchRows.get(0).sellParts(0, 1, true, 10);
@@ -578,6 +580,7 @@ class StockServiceTest {
             () ->
                 service.returnPurchase(
                     "PUR-001",
+                    null,
                     JSON.readTree(
                         "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":9,\"freeQty\":0}]}")))
         .isInstanceOf(ApiException.class)
@@ -587,6 +590,7 @@ class StockServiceTest {
         service
             .returnPurchase(
                 "PUR-001",
+                null,
                 JSON.readTree(
                     "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}"))
             .purchase();
@@ -595,6 +599,7 @@ class StockServiceTest {
             pharmacyId, returnRows.get(0).getId(), new StockRules.Asked(1, 0, 0)));
     service.returnPurchase(
         "PUR-001",
+        null,
         JSON.readTree(
             "{\"reason\":\"Expired\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0,\"reason\":\"Near expiry\"}]}"));
     assertThat(sent.type()).isEqualTo("return");
@@ -667,6 +672,7 @@ class StockServiceTest {
             () ->
                 service.returnPurchase(
                     headerOnly.getCode(),
+                    null,
                     JSON.readTree(
                         "{\"reason\":\"Damaged\",\"lines\":[{\"position\":1,\"qty\":1,\"freeQty\":0}]}")))
         .hasMessage("Return line was not found");
@@ -720,13 +726,15 @@ class StockServiceTest {
         .hasMessage("Invoice number is already used");
     doReturn(false, true)
         .when(purchases)
-        .existsByPharmacyIdAndDistributorCodeAndInvoiceNo(any(), anyString(), anyString());
+        .existsByPharmacyIdAndDistributorCodeAndInvoiceNoAndInvoiceDateBetween(
+            any(), anyString(), anyString(), any(), any());
     doThrow(new DataIntegrityViolationException("dup")).when(purchases).saveAndFlush(any());
     assertThatThrownBy(() -> service.createPurchase(purchase("INV-2", "10.50", 1, 0, 0)))
         .hasMessage("Invoice number is already used");
     doReturn(false)
         .when(purchases)
-        .existsByPharmacyIdAndDistributorCodeAndInvoiceNo(any(), anyString(), anyString());
+        .existsByPharmacyIdAndDistributorCodeAndInvoiceNoAndInvoiceDateBetween(
+            any(), anyString(), anyString(), any(), any());
     doThrow(new DataIntegrityViolationException("other")).when(purchases).saveAndFlush(any());
     assertThatThrownBy(() -> service.createPurchase(purchase("INV-3", "10.50", 1, 0, 0)))
         .isInstanceOf(DataIntegrityViolationException.class);
@@ -800,6 +808,12 @@ class StockServiceTest {
     assertThat(service.hsn("DR100", JSON.readTree("{\"hsn\":\"300490\"}")).product().hsn())
         .isEqualTo("300490");
     assertThat(service.hsn("DR100", JSON.readTree("{\"hsn\":\"\"}")).product().hsn()).isNull();
+    batchRows.forEach(batch -> batch.correct(null, null, new BigDecimal("120.00"), null));
+    assertThatThrownBy(
+            () ->
+                service.onlinePrice(
+                    "DR100", JSON.readTree("{\"onlineMrp\":\"120.01\",\"onlinePrice\":\"99.00\"}")))
+        .hasMessage(StockRules.ONLINE_ABOVE_PACK);
     assertThat(
             service
                 .onlinePrice(
@@ -831,12 +845,15 @@ class StockServiceTest {
             service.sellLoose("DR100", JSON.readTree("{\"sellLoose\":true}")).product().sellLoose())
         .isTrue();
     when(products.findByProductId("DR100")).thenAnswer(invocation -> List.copyOf(productRows));
-    service.followCatalogLoose("DR100", false);
+    service.followCatalog(drug("DR100", false));
     assertThat(productRows.get(0).isSellLoose()).isFalse();
     assertThat(productRows.get(0).isLooselySellable()).isFalse();
-    service.followCatalogLoose("DR100", true);
+    service.followCatalog(fmcg("DR100"));
+    service.followCatalog(drug("DR100", true));
+    assertThat(productRows.get(0).isLooselySellable()).isTrue();
     assertThat(productRows.get(0).isSellLoose()).isFalse();
-    assertThatThrownBy(() -> service.returnPurchase("missing", JSON.readTree("{\"lines\":[]}")))
+    assertThatThrownBy(
+            () -> service.returnPurchase("missing", null, JSON.readTree("{\"lines\":[]}")))
         .hasMessage("Purchase was not found");
     assertThat(
             service
@@ -914,7 +931,8 @@ class StockServiceTest {
         .hasMessage("Racks cannot be created");
     assertThatThrownBy(() -> service.location("DR", JSON.readTree("{}")))
         .hasMessage("Racks cannot be updated");
-    assertThatThrownBy(() -> service.returnPurchase("PUR-001", JSON.readTree("{\"lines\":[]}")))
+    assertThatThrownBy(
+            () -> service.returnPurchase("PUR-001", null, JSON.readTree("{\"lines\":[]}")))
         .hasMessage("Purchases cannot be returned");
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     owner();

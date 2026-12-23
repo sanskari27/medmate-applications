@@ -1,3 +1,3 @@
 export { reportsReducer } from "./reportsSlice";
-export { exportReportRequest, loadReport } from "./reportsThunks";
-export { selectReport, selectReportExport } from "./reportsSelectors";
+export { exportReportRequest, loadPayouts, loadReport } from "./reportsThunks";
+export { selectPayouts, selectReport, selectReportExport } from "./reportsSelectors";

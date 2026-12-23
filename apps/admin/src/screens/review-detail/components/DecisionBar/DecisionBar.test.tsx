@@ -11,6 +11,7 @@ describe("DecisionBar", () => {
     render(
       <DecisionBar
         note={null}
+        live={false}
         busy={false}
         error={null}
         onApprove={() => {}}
@@ -26,6 +27,7 @@ describe("DecisionBar", () => {
     const view = render(
       <DecisionBar
         note={null}
+        live={false}
         busy={false}
         error={null}
         onApprove={onApprove}
@@ -44,6 +46,7 @@ describe("DecisionBar", () => {
     view.rerender(
       <DecisionBar
         note={null}
+        live={false}
         busy
         error="Still saving"
         onApprove={onApprove}
@@ -58,6 +61,7 @@ describe("DecisionBar", () => {
     view.rerender(
       <DecisionBar
         note={null}
+        live={false}
         busy={false}
         error={null}
         onApprove={onApprove}

@@ -82,7 +82,8 @@ class ExpenseServiceTest {
     assertThat(empty.size()).isEqualTo(25);
     assertThat(empty.total()).isZero();
     assertThat(service.export(null, null, null, null))
-        .isEqualTo("number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\n");
+        .isEqualTo(
+            "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note,voidReason\n");
     verify(pharmacies, never()).lockById(any());
 
     Expense older = row(1, "2025-11-14", "Canteen", "10.00", 0, null);

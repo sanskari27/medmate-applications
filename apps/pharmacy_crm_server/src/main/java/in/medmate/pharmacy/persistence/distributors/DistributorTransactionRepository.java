@@ -16,6 +16,11 @@ public interface DistributorTransactionRepository
   List<DistributorTransaction> findByDistributorIdOrderByRecordedAtAscCodeNumberAsc(
       UUID distributorId);
 
+  Optional<DistributorTransaction> findByDistributorIdAndCodeAndType(
+      UUID distributorId, String code, String type);
+
+  boolean existsByPharmacyIdAndReferenceAndType(UUID pharmacyId, String reference, String type);
+
   boolean existsByDistributorId(UUID distributorId);
 
   Optional<DistributorTransaction> findByPharmacyIdAndIdempotencyKey(

@@ -6,6 +6,8 @@ export type ApplicationSummary = {
   phone: string;
   status: WaitingStatus;
   submittedAt: string | null;
+  /** The shop is already approved and is only being checked again. */
+  live: boolean;
 };
 
 export type ApplicationDocument = {

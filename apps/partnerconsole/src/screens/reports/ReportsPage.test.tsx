@@ -17,6 +17,14 @@ afterEach(() => {
 });
 
 describe("ReportsPage", () => {
+  it("links the payout statement and says the GST pack is not for filing", () => {
+    renderPage();
+    expect(screen.getByRole("link", { name: "Payout statement" }).getAttribute("href")).toBe(
+      "/reports/payouts",
+    );
+    expect(screen.getByText(/They are not for filing/)).toBeTruthy();
+  });
+
   it("searches names and descriptions and shows an empty column", () => {
     renderPage();
     fireEvent.change(screen.getByLabelText("Find report"), { target: { value: "daybook" } });

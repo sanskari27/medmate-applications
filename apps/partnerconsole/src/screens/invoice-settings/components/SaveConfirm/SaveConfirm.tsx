@@ -2,7 +2,7 @@ import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 
 const SAFE_BODY = "Save invoice settings?";
 const REVIEW_BODY =
-  "A signature change is sent for review. You will not be able to use the console until the pharmacy is approved again.";
+  "A signature change is sent for review. Your pharmacy keeps working while we check it.";
 
 export function SaveConfirm({
   review,

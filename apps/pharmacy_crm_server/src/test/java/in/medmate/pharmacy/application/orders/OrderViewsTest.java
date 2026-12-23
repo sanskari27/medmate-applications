@@ -16,7 +16,6 @@ import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
-import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.customer.WalletAccountRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
@@ -24,11 +23,13 @@ import in.medmate.pharmacy.persistence.orders.CustomerOrderEventRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +55,7 @@ class OrderViewsTest {
           lines,
           shops,
           events,
-          mock(DeliveryAddressRepository.class),
+          mock(PrescriptionUploadPageRepository.class),
           accounts,
           pharmacies,
           wallets,
@@ -72,9 +73,12 @@ class OrderViewsTest {
     order.setDeliveryInstructions("Leave at the door");
     order.setRiderAccountId(riderId);
     order.setRiderEarnRupees(18);
-    when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "checkout"))
-        .thenReturn(List.of(order, other));
-    when(lines.findByOrderIdOrderByIdAsc(order.getId()))
+    CustomerOrder otherAccount = foreign(UUID.randomUUID(), "checkout");
+    CustomerOrder otherKey = foreign(accountId, "next");
+    when(orders.findByAccountIdInAndCheckoutKeyInOrderByIdAsc(
+            Set.of(accountId), Set.of("checkout")))
+        .thenReturn(List.of(order, other, otherAccount, otherKey));
+    when(lines.findByOrderIdInOrderByIdAsc(Set.of(order.getId())))
         .thenReturn(
             List.of(
                 CustomerOrderLine.open(
@@ -87,7 +91,7 @@ class OrderViewsTest {
                     BigDecimal.ONE,
                     BigDecimal.ONE,
                     true)));
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(order.getId()))
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(Set.of(order.getId())))
         .thenReturn(
             List.of(
                 CustomerOrderPharmacy.open(
@@ -102,8 +106,9 @@ class OrderViewsTest {
                     BigDecimal.ONE,
                     0,
                     BigDecimal.TEN)));
-    when(events.findByOrderIdOrderByOccurredAtAscIdAsc(order.getId()))
-        .thenReturn(List.of(CustomerOrderEvent.open(order.getId(), order.getStatus(), NOW)));
+    when(events.findByOrderIdInOrderByOccurredAtAscIdAsc(Set.of(order.getId())))
+        .thenReturn(
+            List.of(CustomerOrderEvent.open(order.getId(), order.getStatus(), null, null, NOW)));
     when(accounts.findById(accountId))
         .thenReturn(Optional.of(new Account(accountId, "9800011122", "customer", "Asha", NOW)));
     when(accounts.findById(riderId))
@@ -119,7 +124,7 @@ class OrderViewsTest {
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(shop));
     WalletAccount wallet = WalletAccount.open(accountId, "ASHA11", NOW);
     wallet.add(40);
-    when(wallets.findById(accountId)).thenReturn(Optional.of(wallet));
+    when(wallets.findAllById(Set.of(accountId))).thenReturn(List.of(wallet));
     when(uploads.findById(uploadId))
         .thenReturn(
             Optional.of(
@@ -136,7 +141,8 @@ class OrderViewsTest {
     assertThat(view.eta()).isNotNull();
     assertThat(view.eta().minutesLow()).isEqualTo(OrderRules.eta(view.eta().distanceKm()).low());
     assertThat(view.eta().minutesHigh()).isEqualTo(view.eta().minutesLow() + 15);
-    assertThat(view.reward().earned()).isEqualTo(18);
+    assertThat(view.reward().earned()).isZero();
+    assertThat(views.rider(order, true).reward().earned()).isEqualTo(18);
     assertThat(view.reward().walletBalance()).isEqualTo(40);
     assertThat(view.taxTotal()).isEqualTo("1.20");
     assertThat(view.handlingFee()).isEqualTo("2.00");
@@ -144,12 +150,13 @@ class OrderViewsTest {
     assertThat(view.instantFee()).isEqualTo("0.50");
     assertThat(view.prescriptionFileName()).isEqualTo("rx.pdf");
     assertThat(view.prescriptionContentType()).isEqualTo("application/pdf");
+    assertThat(view.prescriptionPages()).isEqualTo(1);
     assertThat(view.handedTo()).isNull();
     assertThat(view.handedToName()).isNull();
     assertThat(view.riderAccountId()).isEqualTo(riderId);
     assertThat(view.rider().phone()).isEqualTo("9800011133");
     assertThat(view.rider().displayName()).isEqualTo("Ravi");
-    assertThat(view.checkoutOrderIds()).containsExactly(other.getId());
+    assertThat(view.checkoutOrderIds()).containsExactly(order.getId(), other.getId());
     assertThat(view.pharmacies().get(0).phone()).isEqualTo("9800011144");
     assertThat(view.pharmacies().get(0).address()).isEqualTo("12 Road");
     assertThat(view.pharmacies().get(0).city()).isEqualTo("Bengaluru");
@@ -160,11 +167,13 @@ class OrderViewsTest {
     String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(view);
     assertThat(json).contains(other.getId().toString());
     CustomerOrder alone = placed(OrderRules.CONFIRMATION_PENDING, BigDecimal.ONE, null, null);
-    when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "checkout"))
+    when(orders.findByAccountIdInAndCheckoutKeyInOrderByIdAsc(
+            Set.of(accountId), Set.of("checkout")))
         .thenReturn(List.of(alone));
-    when(lines.findByOrderIdOrderByIdAsc(alone.getId())).thenReturn(List.of());
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(alone.getId())).thenReturn(List.of());
-    when(events.findByOrderIdOrderByOccurredAtAscIdAsc(alone.getId())).thenReturn(List.of());
+    when(lines.findByOrderIdInOrderByIdAsc(Set.of(alone.getId()))).thenReturn(List.of());
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(Set.of(alone.getId()))).thenReturn(List.of());
+    when(events.findByOrderIdInOrderByOccurredAtAscIdAsc(Set.of(alone.getId())))
+        .thenReturn(List.of());
     OrderView bare = views.show(alone, false);
     assertThat(bare.eta()).isNull();
     assertThat(bare.prescriptionFileName()).isNull();
@@ -184,7 +193,7 @@ class OrderViewsTest {
     assertThat(omitted).doesNotContain("checkoutOrderIds");
     UUID second = UUID.randomUUID();
     UUID third = UUID.randomUUID();
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(order.getId()))
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(Set.of(order.getId())))
         .thenReturn(
             List.of(
                 CustomerOrderPharmacy.open(
@@ -263,8 +272,9 @@ class OrderViewsTest {
     order.setStatus(OrderRules.PAYMENT_PENDING);
     assertThat(views.show(order, true).payment().sessionId()).isEqualTo("sess");
     CustomerOrder noLatitude = placed(OrderRules.CONFIRMATION_PENDING, BigDecimal.ONE, null, null);
-    when(lines.findByOrderIdOrderByIdAsc(noLatitude.getId())).thenReturn(List.of());
-    when(events.findByOrderIdOrderByOccurredAtAscIdAsc(noLatitude.getId())).thenReturn(List.of());
+    when(lines.findByOrderIdInOrderByIdAsc(Set.of(noLatitude.getId()))).thenReturn(List.of());
+    when(events.findByOrderIdInOrderByOccurredAtAscIdAsc(Set.of(noLatitude.getId())))
+        .thenReturn(List.of());
     List<CustomerOrderPharmacy> placed =
         List.of(
             CustomerOrderPharmacy.open(
@@ -279,7 +289,7 @@ class OrderViewsTest {
                 BigDecimal.ZERO,
                 0,
                 BigDecimal.TEN));
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(noLatitude.getId())).thenReturn(placed);
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(Set.of(noLatitude.getId()))).thenReturn(placed);
     assertThat(views.show(noLatitude, false).eta()).isNull();
     CustomerOrder noLongitude =
         CustomerOrder.open(
@@ -306,9 +316,10 @@ class OrderViewsTest {
             null,
             "1234",
             NOW);
-    when(lines.findByOrderIdOrderByIdAsc(noLongitude.getId())).thenReturn(List.of());
-    when(events.findByOrderIdOrderByOccurredAtAscIdAsc(noLongitude.getId())).thenReturn(List.of());
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(noLongitude.getId()))
+    when(lines.findByOrderIdInOrderByIdAsc(Set.of(noLongitude.getId()))).thenReturn(List.of());
+    when(events.findByOrderIdInOrderByOccurredAtAscIdAsc(Set.of(noLongitude.getId())))
+        .thenReturn(List.of());
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(Set.of(noLongitude.getId())))
         .thenReturn(
             List.of(
                 CustomerOrderPharmacy.open(
@@ -331,12 +342,14 @@ class OrderViewsTest {
     CustomerOrder delivered = order(OrderRules.DELIVERED, new BigDecimal("10.50"));
     CustomerOrder cancelled = order(OrderRules.CANCELLED, new BigDecimal("4.00"));
     CustomerOrder open = order(OrderRules.CONFIRMATION_PENDING, new BigDecimal("2.00"));
-    when(lines.findByOrderIdOrderByIdAsc(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-    when(shops.findByOrderIdOrderByPharmacyIdAsc(org.mockito.ArgumentMatchers.any()))
+    when(lines.findByOrderIdInOrderByIdAsc(org.mockito.ArgumentMatchers.any()))
         .thenReturn(List.of());
-    when(events.findByOrderIdOrderByOccurredAtAscIdAsc(org.mockito.ArgumentMatchers.any()))
+    when(shops.findByOrderIdInOrderByPharmacyIdAsc(org.mockito.ArgumentMatchers.any()))
         .thenReturn(List.of());
-    when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, "checkout"))
+    when(events.findByOrderIdInOrderByOccurredAtAscIdAsc(org.mockito.ArgumentMatchers.any()))
+        .thenReturn(List.of());
+    when(orders.findByAccountIdInAndCheckoutKeyInOrderByIdAsc(
+            Set.of(accountId), Set.of("checkout")))
         .thenReturn(List.of());
     OrderList page = views.counted(List.of(delivered, cancelled, open));
     assertThat(page.stats().orders()).isEqualTo(3);
@@ -378,5 +391,12 @@ class OrderViewsTest {
         77.5946,
         "1234",
         NOW);
+  }
+
+  private static CustomerOrder foreign(UUID account, String key) {
+    CustomerOrder row = mock(CustomerOrder.class);
+    when(row.getAccountId()).thenReturn(account);
+    when(row.getCheckoutKey()).thenReturn(key);
+    return row;
   }
 }

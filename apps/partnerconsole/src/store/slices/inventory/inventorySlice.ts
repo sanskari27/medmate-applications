@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import type { InventoryList } from "@/libs/utils/inventoryUtils/model";
+import type { AdjustmentPage, InventoryList } from "@/libs/utils/inventoryUtils/model";
 import { idle, type AsyncState } from "@/libs/types/asyncState";
 import type { InventoryQuery } from "@/services/inventory";
 import { bindInventory } from "./inventoryThunks";
@@ -14,6 +14,10 @@ export type InventoryState = {
   price: AsyncState<null>;
   loose: AsyncState<null>;
   onlineSellable: AsyncState<null>;
+  adjust: AsyncState<null>;
+  /** Idempotency keys of adjustments that are not known to be saved, by their content. */
+  unsent: Record<string, string>;
+  adjustments: AsyncState<AdjustmentPage>;
 };
 
 const initialState: InventoryState = {
@@ -26,6 +30,9 @@ const initialState: InventoryState = {
   price: idle(),
   loose: idle(),
   onlineSellable: idle(),
+  adjust: idle(),
+  unsent: {},
+  adjustments: idle(),
 };
 
 const slice = createSlice({

@@ -46,6 +46,11 @@ public class OrderOffer {
     this.nextWaveAt = nextWaveAt;
   }
 
+  public void reopen(String wave, BigDecimal radiusKm, Instant nextWaveAt) {
+    advance(wave, radiusKm, nextWaveAt);
+    this.closedAt = null;
+  }
+
   public void close(Instant closedAt) {
     this.closedAt = closedAt;
   }

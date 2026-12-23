@@ -81,6 +81,7 @@ describe("expense register", () => {
         amount: "10.00",
         gst: 18,
         note: 'say "hi"',
+        voidReason: null,
       },
     ]);
     expect(expensesFromCsv("\uFEFFh\nonly").map((row) => row.paymentMode)).toEqual(["cash"]);
@@ -88,6 +89,12 @@ describe("expense register", () => {
       expensesFromCsv("h\n1,2026-01-01,P,C,card,1.00,0,,\n2,2026-01-02,Q,C,cod,2.00,0,,").length,
     ).toBe(2);
     expect(expensePdf([row])).toContain("TOTAL");
+    const [voided] = expensesFromCsv("h\n1,2026-01-01,P,C,card,1.00,0,0.00,,Typed twice");
+    expect(voided!.voidReason).toBe("Typed twice");
+    const pdf = expensePdf([row, voided!]);
+    expect(pdf).toContain("1.00 \\(voided\\)");
+    expect(pdf).toContain("| 118.00");
+    expect(pdf).not.toContain("| 119.00");
   });
 });
 

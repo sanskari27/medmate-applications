@@ -36,11 +36,11 @@ export const readPatientDetail = createAsyncThunk<
 
 export const repayPatientRequest = createAsyncThunk<
   { repayment: { code: string } },
-  { phone: string; body: unknown },
+  { phone: string; body: unknown; key: string },
   { rejectValue: string }
 >("patients/repay", async (input, thunkApi) => {
   try {
-    const saved = await repayPatient(input.phone, input.body);
+    const saved = await repayPatient(input.phone, input.body, input.key);
     const query = (thunkApi.getState() as unknown as { patients: PatientsState }).patients.query;
     if (query) void thunkApi.dispatch(loadPatients(query));
     void thunkApi.dispatch(readPatientDetail(input.phone));

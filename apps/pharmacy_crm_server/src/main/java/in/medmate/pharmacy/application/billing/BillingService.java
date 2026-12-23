@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.crm.PatientService;
 import in.medmate.pharmacy.application.hospital.HospitalService;
 import in.medmate.pharmacy.application.hospital.HospitalService.Buyer;
+import in.medmate.pharmacy.application.orders.PayoutService;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.application.stock.ShelfMoves.Moved;
@@ -41,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -70,6 +72,7 @@ public class BillingService {
   private final ShelfMoves moves;
   private final PatientService patients;
   private final HospitalService hospitals;
+  private final PayoutService payouts;
   private final AppClock clock;
 
   public BillingService(
@@ -84,6 +87,7 @@ public class BillingService {
       ShelfMoves moves,
       PatientService patients,
       HospitalService hospitals,
+      PayoutService payouts,
       AppClock clock) {
     this.bills = bills;
     this.billLines = billLines;
@@ -96,6 +100,7 @@ public class BillingService {
     this.moves = moves;
     this.patients = patients;
     this.hospitals = hospitals;
+    this.payouts = payouts;
     this.clock = clock;
   }
 
@@ -239,12 +244,13 @@ public class BillingService {
     int cap =
         actor.kind() == AccountKind.PHARMACY_OWNER ? BillRules.OWNER_CAP : BillRules.STAFF_CAP;
     Offers active = offers(pharmacyId);
+    BillRules.Request request = check(() -> BillRules.counter(payload));
     Priced priced =
         check(
             () ->
                 BillRules.price(
-                    BillRules.counter(payload),
-                    shelf(pharmacyId),
+                    request,
+                    shelf(pharmacyId, request.lines()),
                     active.candidates(),
                     active.titles(),
                     cap,
@@ -284,14 +290,13 @@ public class BillingService {
     Buyer buyer = hospitals.buyer(pharmacyId, hospitalId);
     int cap =
         actor.kind() == AccountKind.PHARMACY_OWNER ? BillRules.OWNER_CAP : BillRules.STAFF_CAP;
+    BillRules.Request request =
+        check(() -> BillRules.hospital(fields(body), buyer.name(), buyer.phone()));
     Priced priced =
         check(
             () ->
                 BillRules.priceHospital(
-                    BillRules.hospital(fields(body), buyer.name(), buyer.phone()),
-                    shelf(pharmacyId),
-                    cap,
-                    clock.month()));
+                    request, shelf(pharmacyId, request.lines()), cap, clock.month()));
     return new BillBody(
         save(
             pharmacy,
@@ -301,13 +306,13 @@ public class BillingService {
             null,
             key,
             null,
-            hospitalId,
+            buyer,
             BigDecimal.ZERO.setScale(2),
             () -> bills.findByPharmacyIdAndIdempotencyKey(pharmacyId, key)));
   }
 
   @Transactional
-  public ReturnBody refund(String number, JsonNode body) {
+  public ReturnBody refund(String number, String idempotencyKey, JsonNode body) {
     Principal actor = open(BillRules.RETURN, BillRules.CANNOT_RETURN);
     UUID pharmacyId = actor.pharmacyId();
     pharmacy(pharmacyId, true);
@@ -315,6 +320,50 @@ public class BillingService {
       throw ApiException.badRequest(BillRules.NOT_OBJECT);
     }
     Bill bill = bill(pharmacyId, number);
+    String key =
+        idempotencyKey == null || idempotencyKey.isBlank()
+            ? null
+            : check(() -> BillRules.idempotency(idempotencyKey));
+    if (key != null) {
+      Optional<SaleReturn> done = returns.findByPharmacyIdAndIdempotencyKey(pharmacyId, key);
+      if (done.isPresent()) {
+        return new ReturnBody(viewReturn(pharmacyId, done.get(), bill));
+      }
+    }
+    ReturnBody done = giveBack(pharmacyId, actor.accountId(), bill, key, fields(body));
+    if (bill.getOrderId() != null) {
+      payouts.giveBack(bill.getOrderId(), pharmacyId, new BigDecimal(done.saleReturn().amount()));
+    }
+    return done;
+  }
+
+  /** Puts everything a cancelled online order took back on the shelf. */
+  @Transactional
+  public void reverseOnline(UUID pharmacyId, UUID orderId, UUID actorId) {
+    pharmacy(pharmacyId, true);
+    Bill bill = bills.findByPharmacyIdAndOrderId(pharmacyId, orderId).orElse(null);
+    if (bill == null) {
+      return;
+    }
+    List<Map<String, Object>> left = new ArrayList<>();
+    for (BillLine line : billLines.findByBillIdOrderByPositionAsc(bill.getId())) {
+      int units = line.getQty() - line.getReturnedQty();
+      if (units > 0) {
+        left.add(Map.of("position", line.getPosition(), "qty", units));
+      }
+    }
+    if (!left.isEmpty()) {
+      giveBack(
+          pharmacyId,
+          actorId == null ? bill.getActorAccountId() : actorId,
+          bill,
+          null,
+          Map.of("lines", left));
+    }
+  }
+
+  private ReturnBody giveBack(
+      UUID pharmacyId, UUID actorId, Bill bill, String key, Map<String, Object> fields) {
     List<BillLine> lines = billLines.findByBillIdOrderByPositionAsc(bill.getId());
     List<Sold> sold = new ArrayList<>();
     Map<Integer, BillLine> byPosition = new HashMap<>();
@@ -336,27 +385,30 @@ public class BillingService {
               line.getLoosePaidQty(),
               line.getLooseFreeQty()));
     }
-    List<Take> takes = check(() -> BillRules.quote(fields(body), sold));
+    List<Take> takes = check(() -> BillRules.quote(fields, sold));
     String code = BillRules.returnCode(BillRules.nextReturn(returns.codes(pharmacyId)));
     BigDecimal amount = BigDecimal.ZERO.setScale(2);
     for (Take take : takes) {
       amount = amount.add(take.amount());
     }
     SaleReturn saleReturn =
-        SaleReturn.create(
-            pharmacyId, bill.getId(), code, amount, actor.accountId(), clock.instant());
-    returns.saveAndFlush(saleReturn);
+        SaleReturn.create(pharmacyId, bill.getId(), code, amount, actorId, clock.instant());
     if (bill.getHospitalId() == null) {
-      patients.recordReturn(
-          pharmacyId,
-          bill.getPatientName(),
-          bill.getPatientPhone(),
-          bill.getTender(),
-          bill.getNumber(),
-          amount);
+      saleReturn.refunded(
+          amount.subtract(
+              patients.recordReturn(
+                  pharmacyId,
+                  bill.getPatientName(),
+                  bill.getPatientPhone(),
+                  bill.getTender(),
+                  bill.getNumber(),
+                  amount)));
     } else {
+      saleReturn.refunded(BigDecimal.ZERO.setScale(2));
       hospitals.recordReturn(pharmacyId, bill.getHospitalId(), amount);
     }
+    saleReturn.keyed(key);
+    returns.saveAndFlush(saleReturn);
     List<ReturnLineView> rendered = new ArrayList<>();
     for (Take take : takes) {
       BillLine line = byPosition.get(take.billPosition());
@@ -375,7 +427,7 @@ public class BillingService {
             split[0],
             split[1],
             code,
-            actor.accountId(),
+            actorId,
             saleReturn.getRecordedAt());
       } else {
         moves.move(
@@ -390,7 +442,7 @@ public class BillingService {
             take.loosePaidQty(),
             take.looseFreeQty(),
             code,
-            actor.accountId(),
+            actorId,
             saleReturn.getRecordedAt());
       }
       returnLines.save(SaleReturnLine.create(pharmacyId, saleReturn.getId(), take));
@@ -431,7 +483,8 @@ public class BillingService {
     List<BillRules.OnlineLine> lines = new ArrayList<>();
     if (sale.lines() != null) {
       for (OnlineLine line : sale.lines()) {
-        lines.add(new BillRules.OnlineLine(line.productId(), line.batchNo(), line.qty()));
+        lines.add(
+            new BillRules.OnlineLine(line.productId(), line.batchNo(), line.qty(), line.price()));
       }
     }
     Priced priced =
@@ -444,8 +497,12 @@ public class BillingService {
                         sale.tender(),
                         sale.discount(),
                         sale.fee(),
+                        sale.prescribedBy(),
+                        sale.prescriptionNumber(),
                         lines),
-                    shelf(pharmacy.getId()),
+                    shelf(
+                        pharmacy.getId(),
+                        lines.stream().map(BillRules.OnlineLine::productId).distinct().toList()),
                     clock.month()));
     return new BillBody(
         save(
@@ -461,7 +518,7 @@ public class BillingService {
             () -> bills.findByPharmacyIdAndOrderId(pharmacy.getId(), sale.orderId())));
   }
 
-  public record OnlineLine(String productId, String batchNo, int qty) {}
+  public record OnlineLine(String productId, String batchNo, int qty, BigDecimal price) {}
 
   public record OnlineSale(
       UUID pharmacyId,
@@ -472,6 +529,8 @@ public class BillingService {
       String tender,
       BigDecimal discount,
       BigDecimal fee,
+      String prescribedBy,
+      String prescriptionNumber,
       List<OnlineLine> lines) {}
 
   public record LineView(
@@ -556,6 +615,8 @@ public class BillingService {
       String extraValue,
       String extraAmount,
       String billedBy,
+      String buyerGstin,
+      boolean interstate,
       List<LineView> lines) {}
 
   public record BillSummary(
@@ -630,7 +691,7 @@ public class BillingService {
       UUID orderId,
       String idempotencyKey,
       String tenderReference,
-      UUID hospitalId,
+      Buyer hospital,
       BigDecimal paid,
       Supplier<Optional<Bill>> raced) {
     int seq = allocate(pharmacy.getId());
@@ -646,8 +707,9 @@ public class BillingService {
             clock.instant(),
             tenderReference,
             paid);
-    if (hospitalId != null) {
-      bill.assignHospital(hospitalId);
+    if (hospital != null) {
+      bill.assignHospital(hospital.id());
+      bill.registeredBuyer(hospital.gstin(), pharmacy.getGstin());
     }
     try {
       bills.saveAndFlush(bill);
@@ -703,7 +765,7 @@ public class BillingService {
       billLines.save(line);
       lines.add(line);
     }
-    if (hospitalId == null) {
+    if (hospital == null) {
       patients.recordSale(
           pharmacy.getId(),
           bill.getNumber(),
@@ -716,7 +778,7 @@ public class BillingService {
           units,
           bill.getSoldAt());
     } else {
-      hospitals.recordSale(pharmacy.getId(), hospitalId, priced.payable());
+      hospitals.recordSale(pharmacy.getId(), hospital.id(), priced.payable());
     }
     return view(bill, lines);
   }
@@ -816,6 +878,8 @@ public class BillingService {
         BillRules.money(bill.getExtraValue()),
         BillRules.money(extra),
         billedBy(bill.getActorAccountId()),
+        bill.getBuyerGstin(),
+        bill.isInterstate(),
         rendered);
   }
 
@@ -856,9 +920,14 @@ public class BillingService {
         BillRules.money(saleReturn.getAmount()));
   }
 
-  private List<BillRules.Shelf> shelf(UUID pharmacyId) {
+  private List<BillRules.Shelf> shelf(UUID pharmacyId, List<BillRules.RequestLine> asked) {
+    return shelf(
+        pharmacyId, asked.stream().map(BillRules.RequestLine::productId).distinct().toList());
+  }
+
+  private List<BillRules.Shelf> shelf(UUID pharmacyId, Collection<String> productIds) {
     List<BillRules.Shelf> rows = new ArrayList<>();
-    for (ShelfBatch batch : moves.list(pharmacyId)) {
+    for (ShelfBatch batch : moves.list(pharmacyId, productIds)) {
       rows.add(
           new BillRules.Shelf(
               batch.productId(),

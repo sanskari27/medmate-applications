@@ -196,7 +196,7 @@ describe("ProfilePage", () => {
     const dialog = screen.getByRole("dialog", { name: "Save changes?" });
     expect(
       within(dialog).getByText(
-        "Licence or pharmacist changes are sent for review. You will not be able to use the console until the pharmacy is approved again.",
+        "Licence or pharmacist changes are sent for review. Your pharmacy keeps working while we check them.",
       ),
     ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));

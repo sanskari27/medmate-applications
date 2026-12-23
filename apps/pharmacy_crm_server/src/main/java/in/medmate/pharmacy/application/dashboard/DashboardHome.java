@@ -51,6 +51,54 @@ public final class DashboardHome {
       List<RecentBill> recent,
       List<Seller> topSellers) {}
 
+  /** Cost and profit are for people who may read the reports. */
+  static Snapshot withoutProfit(Snapshot all) {
+    Today day = all.today();
+    RangeWindow window = all.window();
+    return new Snapshot(
+        all.worksheet(),
+        all.disclaimer(),
+        all.range(),
+        all.from(),
+        all.to(),
+        new Today(
+            withoutCost(day.sales()),
+            day.purchases(),
+            day.expenses(),
+            day.netSales(),
+            day.counterSales(),
+            day.onlineSales(),
+            day.cash(),
+            day.udhaar(),
+            day.averageBill(),
+            day.returns()),
+        new RangeWindow(
+            withoutCost(window.sales()),
+            window.purchases(),
+            window.expenses(),
+            window.returns(),
+            null,
+            window.collected(),
+            window.expenseLines(),
+            window.buckets()),
+        all.month(),
+        all.dues(),
+        all.stock(),
+        all.recent(),
+        all.topSellers());
+  }
+
+  private static Sales withoutCost(Sales sales) {
+    return new Sales(
+        sales.taxable(),
+        sales.cgst(),
+        sales.sgst(),
+        sales.tax(),
+        sales.inclusive(),
+        null,
+        sales.qty());
+  }
+
   public record Today(
       Sales sales,
       Purchases purchases,

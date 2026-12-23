@@ -39,8 +39,10 @@ export function ExpenseDialog({
   saving: boolean;
   error: string | null;
   onClose: () => void;
-  onSave: (draft: ExpenseDraft) => void;
+  onSave: (draft: ExpenseDraft, key: string) => void;
 }) {
+  // One key for this dialog, so a retry after a lost answer cannot save the expense twice.
+  const [key] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<ExpenseDraft>({
     spentOn: today,
     party: "",
@@ -191,7 +193,7 @@ export function ExpenseDialog({
         <Button
           type="button"
           disabled={saving || !canSaveExpense(draft)}
-          onClick={() => onSave(draft)}
+          onClick={() => onSave(draft, key)}
         >
           Create expense
         </Button>

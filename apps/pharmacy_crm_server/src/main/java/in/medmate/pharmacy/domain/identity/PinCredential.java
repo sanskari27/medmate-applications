@@ -62,11 +62,6 @@ public class PinCredential {
     this.lockedUntil = null;
   }
 
-  public void recordFailure(Instant lockedUntil) {
-    this.failedAttempts = this.failedAttempts + 1;
-    this.lockedUntil = lockedUntil;
-  }
-
   public void clearFailures() {
     this.failedAttempts = 0;
     this.lockedUntil = null;

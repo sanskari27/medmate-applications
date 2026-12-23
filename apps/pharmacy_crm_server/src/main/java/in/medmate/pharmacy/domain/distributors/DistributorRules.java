@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.distributors;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -39,6 +40,9 @@ public final class DistributorRules {
   public static final String STATE = "State is not valid";
   public static final String LICENCE = "Drug licence is not valid";
   public static final String PAYMENT_MIN = "Payment must be at least 1";
+  public static final String PAYMENT_MISSING = "Payment was not found";
+  public static final String REVERSED = "This payment is already reversed";
+  public static final String REASON = "Say why this payment is wrong";
   public static final String PAYMENT_CAP = "Payment is more than the outstanding";
   public static final String MODE = "Payment mode is not recognised";
   public static final String NOTE = "Note is not valid";
@@ -56,6 +60,7 @@ public final class DistributorRules {
   public static final String PURCHASE = "purchase";
   public static final String PAYMENT = "payment";
   public static final String RETURN = "return";
+  public static final String REVERSAL = "reversal";
 
   private static final List<String> TERM_VALUES =
       List.of(
@@ -137,11 +142,19 @@ public final class DistributorRules {
   public static Payment payment(Map<String, Object> body, String key, int outstanding) {
     Map<String, Object> fields = body == null ? Map.of() : body;
     int amount = requiredRupees(fields, "amountRupees", PAYMENT_MIN);
-    if (amount > outstanding) {
+    if (amount > outstanding && !Boolean.TRUE.equals(fields.get("advance"))) {
       throw new Invalid(PAYMENT_CAP);
     }
     return new Payment(
         amount, mode(fields), optional(fields, "note", null, true, false, NOTE), key);
+  }
+
+  public static String reason(Map<String, Object> body) {
+    String reason = optional(body, "reason", null, true, false, NOTE);
+    if (reason == null) {
+      throw new Invalid(REASON);
+    }
+    return reason;
   }
 
   public static void movement(String type, int amountRupees) {
@@ -475,7 +488,7 @@ public final class DistributorRules {
   }
 
   private static long effect(Line line) {
-    if (PURCHASE.equals(line.type())) {
+    if (PURCHASE.equals(line.type()) || REVERSAL.equals(line.type())) {
       return line.amountRupees();
     }
     if (PAYMENT.equals(line.type()) || RETURN.equals(line.type())) {
@@ -530,6 +543,6 @@ public final class DistributorRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

@@ -5,7 +5,7 @@ import type { Session } from "@/libs/types";
 import { authService } from "@/services/auth";
 import { authInitialState } from "./authTypes";
 import { authReducer, pinSaved, sessionCleared, sessionStarted } from "./authSlice";
-import { sendOtp, verifyOtp } from "./authThunks";
+import { savePin, sendOtp, verifyOtp } from "./authThunks";
 
 vi.mock("@/services/auth", () => ({
   authService: {
@@ -89,6 +89,16 @@ describe("authReducer", () => {
       }),
     );
     expect(failed.otp.error).toBe("Could not sign in");
+  });
+});
+
+describe("savePin", () => {
+  it("sends the refresh token so this session stays open", async () => {
+    vi.mocked(authService.setPin).mockResolvedValue(session.account);
+    const store = configureStore({ reducer: { auth: authReducer } });
+    store.dispatch(sessionStarted({ session, pinReset: false }));
+    await store.dispatch(savePin("1234"));
+    expect(authService.setPin).toHaveBeenCalledWith({ pin: "1234", refreshToken: "refresh" });
   });
 });
 

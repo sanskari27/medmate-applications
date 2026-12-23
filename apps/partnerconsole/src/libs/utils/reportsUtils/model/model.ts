@@ -41,6 +41,25 @@ export const REPORT_PRESETS: { key: ReportPreset; label: string }[] = [
   { key: "all", label: "All" },
 ];
 
+export type PayoutPage = {
+  payouts: {
+    id: string;
+    orderId: string;
+    deliveredAt: string;
+    gross: string;
+    returned: string;
+    commission: string;
+    net: string;
+    status: "due" | "paid";
+    paidAt: string | null;
+    reference: string | null;
+  }[];
+  due: string;
+  page: number;
+  size: number;
+  total: number;
+};
+
 export type ReportCell = string | number;
 
 export type ReportColumn = {

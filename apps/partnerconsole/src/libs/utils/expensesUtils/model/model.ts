@@ -13,6 +13,7 @@ export type ExpenseRow = {
   amount: string;
   gst: number;
   note: string | null;
+  voidReason?: string | null;
 };
 
 export type ExpenseSummary = {
@@ -203,6 +204,7 @@ export function expensesFromCsv(csv: string): ExpenseRow[] {
       amount: cells[5] ?? "0.00",
       gst: Number(cells[6] ?? 0),
       note: note.length > 0 ? note : null,
+      voidReason: cells[9] || null,
     };
   });
 }
@@ -253,7 +255,7 @@ export function expensePdf(rows: ExpenseRow[]) {
   const lines = ["Expense no | Date | Paid to | Category | Mode | Amount"];
   let total = 0;
   for (const row of rows) {
-    total += toPaise(row.amount);
+    if (!row.voidReason) total += toPaise(row.amount);
     lines.push(
       [
         row.number,
@@ -261,7 +263,7 @@ export function expensePdf(rows: ExpenseRow[]) {
         row.party,
         row.category,
         payLabel(row.paymentMode),
-        row.amount,
+        row.voidReason ? `${row.amount} (voided)` : row.amount,
       ].join(" | "),
     );
   }

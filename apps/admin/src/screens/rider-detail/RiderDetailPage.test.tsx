@@ -16,7 +16,7 @@ function rider(overrides: Record<string, unknown> = {}) {
     name: "Ria Rider",
     whatsappNumber: "919800000002",
     email: "ria@example.com",
-    aadhaarNumber: "123412341234",
+    aadhaarNumber: "XXXXXXXX1234",
     panNumber: "ABCDE1234F",
     drivingLicenceNumber: "DL1",
     registrationCertificateNumber: "RC1",
@@ -122,6 +122,16 @@ describe("RiderDetailPage", () => {
     );
     renderRider();
     expect(await screen.findByText("Could not open this rider")).toBeTruthy();
+  });
+
+  it("shows the identity and bank numbers and says the Aadhaar is shortened", async () => {
+    stubRider(rider());
+    renderRider();
+    const label = await screen.findByText("Aadhaar (last 4 digits only)");
+    expect(within(label.closest("div")!).getByText("XXXXXXXX1234")).toBeTruthy();
+    for (const value of ["ABCDE1234F", "001", "HDFC0001", "ria@upi"]) {
+      expect(screen.getByText(value)).toBeTruthy();
+    }
   });
 
   it("waits until a rider id is present", () => {

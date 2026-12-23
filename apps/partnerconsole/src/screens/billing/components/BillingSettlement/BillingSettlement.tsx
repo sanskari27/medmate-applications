@@ -50,6 +50,7 @@ export function BillingSettlement({
   tender,
   onTender,
   cost = false,
+  interstate = false,
   hideDiscount = false,
   purchaseSummary = false,
   hospitals = [],
@@ -86,6 +87,7 @@ export function BillingSettlement({
   tender: Tender;
   onTender: (tender: Tender) => void;
   cost?: boolean;
+  interstate?: boolean;
   hideDiscount?: boolean;
   purchaseSummary?: boolean;
   hospitals: { id: string; name: string; phone: string }[];
@@ -185,9 +187,10 @@ export function BillingSettlement({
           )}
           {needsRx ? (
             <>
-              <Field id="prescribed-by" label="Prescribed by">
+              <Field id="prescribed-by" label={cost ? "Prescribed by" : "Prescribed by *"}>
                 <Input
                   id="prescribed-by"
+                  required={!cost}
                   value={prescribedBy}
                   onChange={(event) => onPrescription(event.target.value, prescriptionNumber)}
                   controlSize="sm"
@@ -328,8 +331,14 @@ export function BillingSettlement({
             {hideDiscount ? null : <Money label="Bill discount" value={totals.billOff} signed />}
             {hideDiscount ? null : <Money label="Total discount" value={totals.savings} signed />}
             <Money label="Taxable value" value={totals.taxable} muted />
-            <Money label="CGST" value={totals.cgst} muted />
-            <Money label="SGST" value={totals.sgst} muted />
+            {interstate ? (
+              <Money label="IGST" value={totals.gst} muted />
+            ) : (
+              <>
+                <Money label="CGST" value={totals.cgst} muted />
+                <Money label="SGST" value={totals.sgst} muted />
+              </>
+            )}
             <Money label="GST included" value={totals.gst} muted />
             <Money label="You save" value={totals.savings} />
           </Box>

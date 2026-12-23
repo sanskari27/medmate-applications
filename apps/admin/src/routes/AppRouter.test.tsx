@@ -172,10 +172,12 @@ describe("AppRouter", () => {
       "Pharmacies",
       "Reviews",
       "Riders",
+      "Rider cash",
       "Prescriptions",
       "Order Prescriptions",
       "Medicine requests",
       "Orders",
+      "Payouts",
       "Support",
       "Leads",
       "Manage Catalog",
@@ -387,6 +389,47 @@ describe("AppRouter", () => {
     renderAt("/users");
     expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Manage Staffs" })).toBeNull();
+  });
+
+  it("opens Rider cash and Payouts for compliance and sends finance and support away", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("/rider-cashouts")) return json({ cashouts: [] });
+        if (url.includes("/rider-cash")) return json({ riders: [] });
+        if (url.includes("/payouts")) {
+          return json({ payouts: [], due: "0.00", page: 1, size: 25, total: 0 });
+        }
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    const open = (path: string, subtype: string) => {
+      const staff = { ...session, account: account({ accountType: "staff", subtypes: [subtype] }) };
+      sessionStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({ session: staff, pinReset: false }),
+      );
+      renderAt(path);
+    };
+    open("/rider-cash", "compliance");
+    expect(await screen.findByText("No rider holds cash.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Payouts" })).toBeTruthy();
+    cleanup();
+    open("/payouts", "compliance");
+    expect(await screen.findByText("No payouts match.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rider cash" })).toBeTruthy();
+    cleanup();
+    for (const [path, subtype] of [
+      ["/rider-cash", "support"],
+      ["/payouts", "finance"],
+    ] as const) {
+      open(path, subtype);
+      expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Rider cash" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Payouts" })).toBeNull();
+      cleanup();
+    }
   });
 
   it("opens Users for an admin", async () => {

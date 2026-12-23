@@ -15,17 +15,6 @@ class WalletRulesTest {
   @Test
   void creditsAndCodes() {
     new WalletRules();
-    assertThat(WalletRules.grant("order", 15)).isEqualTo(15);
-    assertThat(WalletRules.grant("referral", 100)).isEqualTo(100);
-    assertThatThrownBy(() -> WalletRules.grant("order", 16))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage(WalletRules.GRANT);
-    assertThatThrownBy(() -> WalletRules.grant("referral", 15))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> WalletRules.grant("payment", -1))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> WalletRules.grant(null, 15))
-        .isInstanceOf(IllegalArgumentException.class);
     assertThat(WalletRules.code(new Random(1))).hasSize(8);
     assertThat(WalletRules.referral(" ab23cd45 ")).isEqualTo("AB23CD45");
     assertThat(WalletRules.referral(23_456_789)).hasSize(8);

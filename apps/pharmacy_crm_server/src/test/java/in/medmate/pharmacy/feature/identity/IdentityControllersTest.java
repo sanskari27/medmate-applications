@@ -76,9 +76,9 @@ class IdentityControllersTest {
     AccountView account = account();
     Session session = new Session("access", "refresh", 900, account);
     when(auth.verify(any(), any(), any(), any())).thenReturn(session);
-    when(auth.pin(any(), any(), any())).thenReturn(session);
+    when(auth.pin(any(), any(), any(), any())).thenReturn(session);
     when(auth.refresh(any())).thenReturn(session);
-    when(auth.setPin(any(), any())).thenReturn(account);
+    when(auth.setPin(any(), any(), any())).thenReturn(account);
     when(auth.bootstrap(any(), any())).thenReturn(new BootstrapResult(account.id(), true));
     assertThat(
             controller
@@ -88,14 +88,14 @@ class IdentityControllersTest {
         .isEqualTo(session);
     assertThat(
             controller
-                .pin(new PinLogin("9800000001", "pharmacy", "1234"))
+                .pin(new PinLogin("9800000001", "pharmacy", "1234"), request)
                 .getBody()
                 .data()
                 .accessToken())
         .isEqualTo("access");
     CurrentPrincipal.set(
         new Principal(account.id(), AccountKind.PHARMACY_OWNER, UUID.randomUUID()));
-    assertThat(controller.setPin(new PinSet("1234")).getBody().data().displayName())
+    assertThat(controller.setPin(new PinSet("1234", "refresh")).getBody().data().displayName())
         .isEqualTo("Ada");
     assertThat(controller.refresh(new Refresh("refresh")).getBody().data().refreshToken())
         .isEqualTo("refresh");

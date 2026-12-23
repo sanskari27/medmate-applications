@@ -20,13 +20,16 @@ public class OrderRefunds {
     this.orders = orders;
   }
 
-  public void refundCapture(CustomerOrder order) {
+  public void refundCapture(CustomerOrder order, boolean keepFee) {
     if (OrderRules.REFUNDED.equals(order.getPaymentStatus())) {
       return;
     }
     BigDecimal amount =
         OrderRules.refundAmount(
-            order.getPaymentMethod(), OrderRules.PAID, order.getPayable(), order.getPlatformFee());
+            order.getPaymentMethod(),
+            OrderRules.PAID,
+            order.getPayable(),
+            keepFee ? order.getPlatformFee() : null);
     if (amount == null) {
       return;
     }

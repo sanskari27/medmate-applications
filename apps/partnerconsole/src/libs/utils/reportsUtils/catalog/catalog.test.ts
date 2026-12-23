@@ -57,6 +57,7 @@ describe("report catalog", () => {
       "Purchase HSN summary",
       "Hourly sales",
       "Doctor and Rx sales",
+      "Prescription register",
     ]);
     expect(REPORT_COLUMNS).toEqual(["favourite", "gst", "transaction", "item", "party"]);
     const favourite = columnReports(REPORT_CATALOG, "favourite").map((report) => report.name);

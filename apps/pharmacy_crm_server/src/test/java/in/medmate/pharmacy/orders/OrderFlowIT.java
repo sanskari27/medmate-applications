@@ -66,6 +66,8 @@ class OrderFlowIT {
     jdbc.update("delete from customer_order_line");
     jdbc.update("delete from customer_order_pharmacy");
     jdbc.update("delete from rider_duty");
+    jdbc.update("delete from rider_cash_entry");
+    jdbc.update("delete from pharmacy_payout");
     jdbc.update("delete from customer_order");
     jdbc.update("delete from order_checkout");
   }
@@ -94,7 +96,7 @@ class OrderFlowIT {
         """
         insert into inventory_batch (
             id, pharmacy_id, product_id, batch_no, expiry, qty, paid_qty, rate, mrp, gst)
-        values (?, ?, ?, 'B1', '2027-06', 4, 4, 10.00, 18.00, 0)
+        values (?, ?, ?, 'B1', '2027-06', 4, 4, 10.00, 100.00, 0)
         """,
         UUID.randomUUID(),
         pharmacy.id(),
@@ -196,7 +198,9 @@ class OrderFlowIT {
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.data.orders[0].id").value(orderId));
       jdbc.update(
-          "update customer_order set address_id = null where id = ?", UUID.fromString(orderId));
+          "update customer_order set ship_receiver_name = null, ship_receiver_phone = null where"
+              + " id = ?",
+          UUID.fromString(orderId));
       String bareOrderCsv =
           mvc.perform(
                   get("/api/v1/pharmacy/online-orders/export")

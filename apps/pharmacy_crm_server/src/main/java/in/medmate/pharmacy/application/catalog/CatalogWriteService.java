@@ -68,10 +68,9 @@ public class CatalogWriteService {
           Drug drug =
               drugs.findById(id).orElseThrow(() -> ApiException.notFound("Product was not found"));
           drug.replace(draft, principal.accountId(), clock.instant());
-          StaffProducts saved =
-              new StaffProducts(List.of(CatalogViews.staffDrug(drugs.save(drug))), List.of());
-          stock.followCatalogLoose(id, draft.looselySellable());
-          return saved;
+          Drug saved = drugs.save(drug);
+          stock.followCatalog(CatalogViews.publicDrug(saved));
+          return new StaffProducts(List.of(CatalogViews.staffDrug(saved)), List.of());
         });
   }
 
@@ -99,10 +98,9 @@ public class CatalogWriteService {
           Fmcg row =
               fmcg.findById(id).orElseThrow(() -> ApiException.notFound("Product was not found"));
           row.replace(draft, principal.accountId(), clock.instant());
-          StaffProducts saved =
-              new StaffProducts(List.of(), List.of(CatalogViews.staffFmcg(fmcg.save(row))));
-          stock.followCatalogLoose(id, draft.looselySellable());
-          return saved;
+          Fmcg saved = fmcg.save(row);
+          stock.followCatalog(CatalogViews.publicFmcg(saved));
+          return new StaffProducts(List.of(), List.of(CatalogViews.staffFmcg(saved)));
         });
   }
 
