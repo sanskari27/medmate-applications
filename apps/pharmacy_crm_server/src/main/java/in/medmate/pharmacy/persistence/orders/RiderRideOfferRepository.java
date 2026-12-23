@@ -15,5 +15,5 @@ public interface RiderRideOfferRepository extends JpaRepository<RiderRideOffer, 
 
   boolean existsByRiderIdAndStatusAndDeniedAtAfter(UUID riderId, String status, Instant since);
 
-  boolean existsByRiderIdAndOrderId(UUID riderId, UUID orderId);
+  void deleteByOrderId(UUID orderId);
 }

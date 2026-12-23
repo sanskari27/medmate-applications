@@ -311,6 +311,13 @@ export const REPORT_CATALOG: ReportMeta[] = [
     desc: "Sales grouped by prescribed by",
     audience: "Operations",
   },
+  {
+    id: "prescription-register",
+    name: "Prescription register",
+    cat: "transaction",
+    desc: "Each prescription medicine sold, with patient, doctor and batch",
+    audience: "Operations",
+  },
 ];
 
 export const REPORT_COLUMNS: ReportCat[] = ["favourite", "gst", "transaction", "item", "party"];

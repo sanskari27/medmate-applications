@@ -91,7 +91,9 @@ public class CustomerShopService {
         pharmacies
             .findById(pharmacyId)
             .orElseThrow(() -> ApiException.notFound(ShopRules.PHARMACY));
-    if (!"approved".equals(pharmacy.getVerificationStatus()) || !pharmacy.isAcceptOnlineOrders()) {
+    if (!"approved".equals(pharmacy.getVerificationStatus())
+        || !pharmacy.isAcceptOnlineOrders()
+        || pharmacies.blocked(pharmacyId)) {
       throw ApiException.notFound(ShopRules.PHARMACY);
     }
     Page query = CustomerBodies.check(() -> ShopRules.page(page, size));

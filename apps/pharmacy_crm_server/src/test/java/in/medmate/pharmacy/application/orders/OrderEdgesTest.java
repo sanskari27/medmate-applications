@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.orders;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -8,21 +9,25 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.billing.BillingService;
-import in.medmate.pharmacy.application.cart.ports.PrescriptionStatus;
 import in.medmate.pharmacy.application.orders.ports.Payments;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionFiles;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
+import in.medmate.pharmacy.application.riders.ports.RiderCash;
 import in.medmate.pharmacy.application.riders.ports.RiderEarnings;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
+import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderOffer;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.riders.RiderRules;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.orders.OrderOfferRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import in.medmate.pharmacy.persistence.riders.RiderLocationRepository;
 import in.medmate.pharmacy.persistence.riders.RiderWorkRatesRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -61,37 +66,34 @@ class OrderEdgesTest {
     CustomerOrderRepository orders = mock(CustomerOrderRepository.class);
     CustomerOrderLineRepository lines = mock(CustomerOrderLineRepository.class);
     CustomerOrderPharmacyRepository shops = mock(CustomerOrderPharmacyRepository.class);
-    OrderOfferRepository offers = mock(OrderOfferRepository.class);
-    PrescriptionStatus prescriptions = mock(PrescriptionStatus.class);
-    OrderBook book = mock(OrderBook.class);
-    OrderRefunds refunds = mock(OrderRefunds.class);
+    PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+    OrderRelease release = mock(OrderRelease.class);
+    OrderCancellation cancellation = mock(OrderCancellation.class);
     OrderViews views = mock(OrderViews.class);
     PharmacyOrderService pharmacy =
         new PharmacyOrderService(
             orders,
             lines,
             shops,
-            offers,
-            prescriptions,
+            pharmacies,
+            mock(PrescriptionUploadRepository.class),
+            mock(PrescriptionFiles.class),
+            release,
             mock(BillingService.class),
             mock(ShelfMoves.class),
-            book,
-            refunds,
+            mock(OrderBook.class),
+            cancellation,
             views,
-            new DispatchSettings(8, 15, 45, 8),
+            mock(OfferDispatch.class),
             clock);
     CurrentPrincipal.set(owner());
     CustomerOrder waiting = order(OrderRules.PRESCRIPTION_PENDING);
     CustomerOrderPharmacy mine = shop(pharmacyId);
     CustomerOrderPharmacy other = shop(UUID.randomUUID());
-    when(prescriptions.of(accountId, null)).thenReturn("approved");
     when(orders.forPharmacy(any(), any())).thenReturn(List.of());
     when(views.showAll(any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(List.of());
     pharmacy.list();
-    when(orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING)))
-        .thenReturn(List.of(waiting));
-    pharmacy.list();
-    verify(book).move(waiting, OrderRules.CONFIRMATION_PENDING, null);
+    verify(release).ofPharmacy(pharmacyId);
     when(orders.lock(orderId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> pharmacy.decide(orderId, JSON.readTree("{\"decision\":\"accept\"}")))
         .isInstanceOf(ApiException.class);
@@ -118,6 +120,10 @@ class OrderEdgesTest {
                     BigDecimal.ONE,
                     false)));
     assertThatThrownBy(() -> pharmacy.decide(orderId, JSON.readTree("{\"decision\":\"accept\"}")))
+        .hasMessage(OrderRules.MISSING);
+    when(pharmacies.lockById(pharmacyId))
+        .thenReturn(Optional.of(new Pharmacy(pharmacyId, accountId, NOW)));
+    assertThatThrownBy(() -> pharmacy.decide(orderId, JSON.readTree("{\"decision\":\"accept\"}")))
         .hasMessage(OrderRules.EMPTY);
     when(orders.findById(orderId)).thenReturn(Optional.empty());
     when(views.show(any(CustomerOrder.class), org.mockito.ArgumentMatchers.eq(false)))
@@ -126,12 +132,7 @@ class OrderEdgesTest {
     when(orders.findById(orderId)).thenReturn(Optional.of(waiting));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(other));
     assertThatThrownBy(() -> pharmacy.get(orderId)).isInstanceOf(ApiException.class);
-    waiting.setStatus(OrderRules.PRESCRIPTION_PENDING);
-    when(orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING)))
-        .thenReturn(List.of(waiting));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(mine));
-    when(prescriptions.of(accountId, null)).thenReturn("pending");
-    pharmacy.list();
     waiting.setStatus(OrderRules.CONFIRMATION_PENDING);
     waiting.setPaymentStatus(OrderRules.PENDING);
     when(orders.lock(orderId)).thenReturn(Optional.of(waiting));
@@ -144,7 +145,7 @@ class OrderEdgesTest {
 
     RiderLocationRepository locations = mock(RiderLocationRepository.class);
     CustomerOrderService customers =
-        new CustomerOrderService(orders, locations, prescriptions, refunds, book, views);
+        new CustomerOrderService(orders, locations, release, cancellation, views);
     CurrentPrincipal.set(new Principal(accountId, AccountKind.CUSTOMER, null));
     CustomerOrder row = order(OrderRules.CONFIRMATION_PENDING);
     when(orders.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(accountId))
@@ -178,9 +179,10 @@ class OrderEdgesTest {
     OrderOfferRepository offers = mock(OrderOfferRepository.class);
     RiderLocationRepository locations = mock(RiderLocationRepository.class);
     RiderBusy duty = mock(RiderBusy.class);
-    OtpFailures failures = mock(OtpFailures.class);
     OrderBook book = mock(OrderBook.class);
     OrderViews views = mock(OrderViews.class);
+    RiderCash cash = mock(RiderCash.class);
+    when(cash.held(any())).thenReturn(BigDecimal.ZERO);
     RiderTripService trips =
         new RiderTripService(
             orders,
@@ -190,10 +192,14 @@ class OrderEdgesTest {
             mock(RiderWorkRatesRepository.class),
             duty,
             mock(RiderEarnings.class),
-            failures,
+            cash,
+            mock(OrderRewards.class),
+            new DispatchSettings(8, 15, 45, 8, BigDecimal.valueOf(5000)),
             book,
             views,
             mock(in.medmate.pharmacy.persistence.orders.OrderParcelPhotoRepository.class),
+            mock(PayoutService.class),
+            mock(in.medmate.pharmacy.persistence.orders.CustomerOrderEventRepository.class),
             clock);
     CurrentPrincipal.set(new Principal(riderId, AccountKind.RIDER, null));
     CustomerOrder order = order(OrderRules.RIDER_ARRIVED_CUSTOMER);
@@ -203,18 +209,27 @@ class OrderEdgesTest {
         .thenReturn(null);
     assertThatThrownBy(() -> trips.deliveryOtp(orderId, JSON.readTree("{\"otp\":\"0000\"}")))
         .hasMessage(OrderRules.OTP_WRONG);
-    verify(failures).bump(orderId);
+    assertThat(order.getDeliveryOtpAttempts()).isEqualTo(1);
     assertThatThrownBy(() -> trips.deliveryOtp(orderId, null)).hasMessage(OrderRules.OTP_WRONG);
     order.setDeliveryOtpMatched(true);
     trips.deliveryOtp(orderId, null);
     order.setPaymentMethod("CARD");
-    assertThatThrownBy(() -> trips.payment(orderId)).isInstanceOf(ApiException.class);
+    assertThatThrownBy(() -> trips.payment(orderId, null)).isInstanceOf(ApiException.class);
     order.setPaymentMethod("COD");
     order.setDeliveryOtpMatched(false);
     assertThatThrownBy(() -> trips.deliver(orderId)).hasMessage(OrderRules.OTP_WRONG);
     order.setDeliveryOtpMatched(true);
     order.setPaymentStatus(OrderRules.PENDING);
     assertThatThrownBy(() -> trips.deliver(orderId)).hasMessage(OrderRules.UNPAID);
+    when(cash.held(riderId)).thenReturn(BigDecimal.valueOf(4990));
+    order.setStatus(OrderRules.ASSIGNING_RIDER);
+    order.setRiderAccountId(null);
+    assertThatThrownBy(() -> trips.assign(order, riderId, 1)).hasMessage(OrderRules.CASH);
+    when(cash.held(riderId)).thenReturn(BigDecimal.ZERO);
+    order.setRiderAccountId(riderId);
+    order.setStatus(OrderRules.RIDER_ASSIGNED);
+    assertThatThrownBy(() -> trips.payment(orderId, JSON.readTree("{\"amount\":\"11.00\"}")))
+        .hasMessage(OrderRules.STEP);
     order.setStatus(OrderRules.DELIVERED);
     assertThatThrownBy(() -> trips.assign(order, riderId, 1)).hasMessage(OrderRules.STEP);
     order.setStatus(OrderRules.ASSIGNING_RIDER);
@@ -292,7 +307,7 @@ class OrderEdgesTest {
     order.setDeliveryOtpMatched(true);
     order.setRiderEarnRupees(null);
     order.setStatus(OrderRules.RIDER_ARRIVED_CUSTOMER);
-    trips.payment(orderId);
+    trips.payment(orderId, null);
     trips.deliver(orderId);
     order.setStatus(OrderRules.RIDER_ARRIVED_CUSTOMER);
     order.setRiderEarnRupees(0);
@@ -340,12 +355,7 @@ class OrderEdgesTest {
     trips.list();
     CustomerOrderService customers =
         new CustomerOrderService(
-            orders,
-            locations,
-            mock(in.medmate.pharmacy.application.cart.ports.PrescriptionStatus.class),
-            mock(OrderRefunds.class),
-            mock(OrderBook.class),
-            views);
+            orders, locations, mock(OrderRelease.class), mock(OrderCancellation.class), views);
     when(views.track(any(), any(), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(null);
     CurrentPrincipal.set(new Principal(accountId, AccountKind.CUSTOMER, null));
     when(orders.findById(orderId)).thenReturn(Optional.of(plain));
@@ -370,12 +380,10 @@ class OrderEdgesTest {
     when(duty.busy(riderId)).thenReturn(false);
     when(orders.existsByRiderAccountIdAndStatusIn(any(), any())).thenReturn(false);
     when(orders.lock(orderId)).thenReturn(Optional.of(order));
-    trips.claim(orderId);
     order.setStatus(OrderRules.ASSIGNING_RIDER);
     order.setRiderAccountId(null);
     order.setCustomerLatitude(12.9);
     order.setCustomerLongitude(null);
-    trips.claim(orderId);
     when(orders.findById(orderId)).thenReturn(Optional.of(order));
     trips.get(orderId);
     CustomerOrder parked = order(OrderRules.CONFIRMATION_PENDING);
@@ -409,15 +417,12 @@ class OrderEdgesTest {
     trips.list();
     when(orders.lock(orderId)).thenReturn(Optional.of(order));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of());
-    trips.claim(orderId);
     order.setStatus(OrderRules.ASSIGNING_RIDER);
     order.setRiderAccountId(null);
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(pin(null, 77.5)));
-    trips.claim(orderId);
     order.setStatus(OrderRules.ASSIGNING_RIDER);
     order.setRiderAccountId(null);
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(pin(12.9, null)));
-    trips.claim(orderId);
   }
 
   private CustomerOrder order(String status) {

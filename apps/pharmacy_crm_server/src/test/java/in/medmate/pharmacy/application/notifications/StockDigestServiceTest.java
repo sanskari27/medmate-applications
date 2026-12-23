@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import in.medmate.pharmacy.application.reports.ReportBooks;
 import in.medmate.pharmacy.application.reports.ReportBooks.Batch;
 import in.medmate.pharmacy.application.reports.ReportBooks.Product;
-import in.medmate.pharmacy.application.reports.ReportHome;
 import in.medmate.pharmacy.application.reports.ReportService;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.notifications.InboxRules;
@@ -39,12 +38,27 @@ class StockDigestServiceTest {
       new StockDigestService(pharmacies, reports, inbox, clock);
 
   @Test
+  void oneBrokenShopDoesNotStopTheOthers() {
+    Pharmacy broken = mock(Pharmacy.class);
+    when(broken.getId()).thenReturn(UUID.randomUUID());
+    Pharmacy fine = mock(Pharmacy.class);
+    when(fine.getId()).thenReturn(PHARMACY);
+    when(fine.isLowStockAlerts()).thenReturn(true);
+    when(pharmacies.findByVerificationStatus("approved")).thenReturn(List.of(broken, fine));
+    when(reports.shelf(broken.getId())).thenThrow(new IllegalStateException("broken"));
+    when(reports.shelf(PHARMACY)).thenReturn(books());
+    digest.run();
+    verify(inbox, org.mockito.Mockito.atLeastOnce())
+        .record(eq(PHARMACY), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
   void writesDailyDigestsAndHonoursLowStockAlerts() {
     Pharmacy pharmacy = mock(Pharmacy.class);
     when(pharmacy.getId()).thenReturn(PHARMACY);
     when(pharmacy.isLowStockAlerts()).thenReturn(true);
     when(pharmacies.findByVerificationStatus("approved")).thenReturn(List.of(pharmacy));
-    when(reports.load(PHARMACY)).thenReturn(new ReportHome(books(), 0));
+    when(reports.shelf(PHARMACY)).thenReturn(books());
 
     digest.run();
     String day = LocalDate.of(2026, 12, 21).toString();
@@ -103,7 +117,7 @@ class StockDigestServiceTest {
     Pharmacy pharmacy = mock(Pharmacy.class);
     when(pharmacy.getId()).thenReturn(PHARMACY);
     when(pharmacy.isLowStockAlerts()).thenReturn(true);
-    when(reports.load(PHARMACY)).thenReturn(new ReportHome(ReportBooks.empty(), 0));
+    when(reports.shelf(PHARMACY)).thenReturn(ReportBooks.empty());
     digest.digest(pharmacy, clock.today(), clock.month());
     verify(inbox, never()).record(any(), any(), any(), any(), any(), any(), any());
     new StockDigestSweep(digest).sweep();

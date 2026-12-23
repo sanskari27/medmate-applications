@@ -42,15 +42,21 @@ describe("orderPrescriptions slice", () => {
     const store = configureStore({
       reducer: { orderPrescriptions: orderPrescriptionsReducer },
     });
-    await store.dispatch(decideOrderPrescription({ id: "a", body: { decision: "approve" } }));
-    await store.dispatch(fetchOrderPrescriptions("pending"));
-    await store.dispatch(decideOrderPrescription({ id: "a", body: { decision: "approve" } }));
-    expect(store.getState().orderPrescriptions.list.data?.orders[0]).toMatchObject({ id: "a" });
-    await expect(store.dispatch(readOrderPrescriptionFile("a")).unwrap()).resolves.toBeInstanceOf(
-      Blob,
+    await store.dispatch(
+      decideOrderPrescription({ id: "a", body: { decision: "approve", prescribedBy: "Dr Rao" } }),
     );
+    await store.dispatch(fetchOrderPrescriptions("pending"));
+    await store.dispatch(
+      decideOrderPrescription({ id: "a", body: { decision: "approve", prescribedBy: "Dr Rao" } }),
+    );
+    expect(store.getState().orderPrescriptions.list.data?.orders[0]).toMatchObject({ id: "a" });
+    await expect(
+      store.dispatch(readOrderPrescriptionFile({ id: "a", page: 0 })).unwrap(),
+    ).resolves.toBeInstanceOf(Blob);
     vi.mocked(orderPrescriptionsService.decide).mockRejectedValue(new Error("down"));
-    await store.dispatch(decideOrderPrescription({ id: "a", body: { decision: "approve" } }));
+    await store.dispatch(
+      decideOrderPrescription({ id: "a", body: { decision: "approve", prescribedBy: "Dr Rao" } }),
+    );
     expect(store.getState().orderPrescriptions.decide.error).toBe(
       "Could not verify this prescription",
     );

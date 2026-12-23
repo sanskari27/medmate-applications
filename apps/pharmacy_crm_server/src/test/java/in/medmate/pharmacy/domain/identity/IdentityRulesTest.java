@@ -60,31 +60,15 @@ class IdentityRulesTest {
     assertThat(AuthRules.fourDigits(null)).isFalse();
     assertThat(AuthRules.fourDigits("12")).isFalse();
     assertThat(AuthRules.fourDigits("1234")).isTrue();
-    assertThat(AuthRules.carriedAttempts(null, NOW, NOW)).isZero();
-    assertThat(AuthRules.carriedAttempts(2, null, NOW)).isZero();
-    assertThat(AuthRules.carriedAttempts(2, NOW, NOW)).isZero();
-    assertThat(AuthRules.carriedAttempts(2, NOW.plusSeconds(5), NOW)).isEqualTo(2);
     assertThat(AuthRules.judge(5, NOW.plusSeconds(5), true, NOW)).isEqualTo(Verdict.TOO_MANY);
     assertThat(AuthRules.judge(0, null, true, NOW)).isEqualTo(Verdict.EXPIRED);
     assertThat(AuthRules.judge(0, NOW, true, NOW)).isEqualTo(Verdict.EXPIRED);
     assertThat(AuthRules.judge(0, NOW.plusSeconds(5), false, NOW)).isEqualTo(Verdict.MISMATCH);
     assertThat(AuthRules.judge(0, NOW.plusSeconds(5), true, NOW)).isEqualTo(Verdict.OK);
-    assertThat(AuthRules.admit(null, NOW, 5).allowed()).isTrue();
-    assertThat(
-            AuthRules.admit(new AuthRules.Window(NOW.minus(AuthRules.SEND_WINDOW), 4), NOW, 5)
-                .window()
-                .count())
-        .isEqualTo(1);
-    assertThat(AuthRules.admit(new AuthRules.Window(NOW, 5), NOW.plusSeconds(1), 5).allowed())
-        .isFalse();
-    assertThat(
-            AuthRules.admit(new AuthRules.Window(NOW, 1), NOW.plusSeconds(1), 5).window().count())
-        .isEqualTo(2);
-    assertThat(AuthRules.pinLocked(null, NOW)).isFalse();
-    assertThat(AuthRules.pinLocked(NOW.plusSeconds(1), NOW)).isTrue();
-    assertThat(AuthRules.pinLocked(NOW, NOW)).isFalse();
-    assertThat(AuthRules.lockUntil(4, NOW)).isNull();
-    assertThat(AuthRules.lockUntil(5, NOW)).isEqualTo(NOW.plus(AuthRules.PIN_LOCK));
+    assertThat(AuthRules.replayed(false, null, NOW)).isFalse();
+    assertThat(AuthRules.replayed(true, null, NOW)).isTrue();
+    assertThat(AuthRules.replayed(true, NOW.minusSeconds(30), NOW)).isFalse();
+    assertThat(AuthRules.replayed(true, NOW.minusSeconds(31), NOW)).isTrue();
     assertThat(PermissionCatalog.valid(null)).isFalse();
     assertThat(PermissionCatalog.valid("users:read")).isTrue();
     assertThat(PermissionCatalog.valid("nope")).isFalse();

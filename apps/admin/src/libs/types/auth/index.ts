@@ -24,6 +24,7 @@ export type PinRequest = {
 
 export type PinSetRequest = {
   pin: string;
+  refreshToken?: string;
 };
 
 export type SignOutRequest = {

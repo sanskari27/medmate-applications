@@ -45,6 +45,7 @@ export function BillingCart({
   onRate,
   onRemove,
   cost = false,
+  interstate = false,
 }: {
   lines: CartLine[];
   products: InventoryProduct[];
@@ -66,6 +67,7 @@ export function BillingCart({
   onRate?: (line: CartLine, rate: RateKind) => void;
   onRemove: (key: string) => void;
   cost?: boolean;
+  interstate?: boolean;
 }) {
   return (
     <Box className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-paper shadow-sm">
@@ -86,8 +88,11 @@ export function BillingCart({
               <th className={`${headCell} text-right`}>{cost ? "Rate" : "MRP"}</th>
               {cost ? null : <th className={`${headCell} text-right`}>Offer</th>}
               <th className={headCell}>Special</th>
-              <th className={`${headCell} text-right`}>CGST</th>
-              <th className={`${headCell} text-right`}>SGST</th>
+              {(interstate ? ["IGST"] : ["CGST", "SGST"]).map((tax) => (
+                <th key={tax} className={`${headCell} text-right`}>
+                  {tax}
+                </th>
+              ))}
               <th className={`${headCell} text-right`}>GST</th>
               <th className={`${headCell} text-right`}>Discount</th>
               <th className={`${headCell} ${stickyCell} right-10 text-right ${rightEdge}`}>
@@ -267,8 +272,11 @@ export function BillingCart({
                       </Stack>
                     )}
                   </td>
-                  <td className={moneyCell}>{view ? rupee(view.cgst) : "—"}</td>
-                  <td className={moneyCell}>{view ? rupee(view.sgst) : "—"}</td>
+                  {(interstate ? (["gst"] as const) : (["cgst", "sgst"] as const)).map((tax) => (
+                    <td key={tax} className={moneyCell}>
+                      {view ? rupee(view[tax]) : "—"}
+                    </td>
+                  ))}
                   <td className={moneyCell} title={view ? `GST ${view.rate}% included` : undefined}>
                     {view ? (
                       <>

@@ -29,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -145,7 +144,7 @@ public class RiderProfileService {
     if (profile == null || !"approved".equals(profile.getVerificationStatus())) {
       throw ApiException.forbidden(RiderRules.NOT_APPROVED);
     }
-    if (!profile.isOnline()) {
+    if (!profile.isOnline() && !busy.busy(accountId)) {
       throw ApiException.conflict(RiderRules.GO_ONLINE);
     }
     Fix fix = RiderHttp.get(() -> RiderRules.location(body));
@@ -261,11 +260,8 @@ public class RiderProfileService {
         .findById(accountId)
         .orElseGet(
             () -> {
-              try {
-                return profiles.saveAndFlush(RiderProfile.open(accountId, clock.instant()));
-              } catch (DataIntegrityViolationException ex) {
-                return profiles.findById(accountId).orElseThrow(() -> ex);
-              }
+              profiles.openIfMissing(accountId, clock.instant());
+              return profiles.findById(accountId).orElseThrow();
             });
   }
 

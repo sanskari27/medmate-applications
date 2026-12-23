@@ -89,6 +89,23 @@ function sale(patch: Partial<SaleDocument> = {}): SaleDocument {
 }
 
 describe("InvoiceDialog", () => {
+  it("prints the buyer GSTIN and IGST of a saved bill", () => {
+    render(
+      <MemoryRouter>
+        <InvoiceDialog
+          sale={sale({ channel: "hospital", buyerGstin: "27ABCDE1234F1Z5", interstate: true })}
+          settings={settings()}
+          canReturn={false}
+          onClose={vi.fn()}
+          onReturn={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("27ABCDE1234F1Z5")).toBeTruthy();
+    expect(screen.getByText("IGST 12%")).toBeTruthy();
+    expect(screen.queryByText(/CGST/)).toBeNull();
+  });
+
   afterEach(() => cleanup());
   it("prints a classic invoice and returns what is still sold", () => {
     const onClose = vi.fn();

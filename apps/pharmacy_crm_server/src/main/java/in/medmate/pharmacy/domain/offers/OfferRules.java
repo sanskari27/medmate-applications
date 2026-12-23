@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.offers;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -250,6 +251,6 @@ public final class OfferRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

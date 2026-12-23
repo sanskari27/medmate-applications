@@ -44,13 +44,13 @@ export function readPatient(phone: string) {
   return request<{ patient: PatientDetail }>(`/pharmacy/patients/${encodeURIComponent(phone)}`);
 }
 
-export function repayPatient(phone: string, body: unknown) {
+export function repayPatient(phone: string, body: unknown, key: string) {
   return request<{ repayment: { code: string } }>(
     `/pharmacy/patients/${encodeURIComponent(phone)}/repayments`,
     {
       method: "POST",
       body,
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": key },
     },
   );
 }

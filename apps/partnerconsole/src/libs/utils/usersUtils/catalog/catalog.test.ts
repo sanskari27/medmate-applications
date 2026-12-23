@@ -64,6 +64,7 @@ describe("staff permission catalog", () => {
       "inventory:read",
       "inventory:update",
       "inventory:export",
+      "inventory:adjust",
       "racks:read",
       "racks:create",
       "racks:update",
@@ -88,8 +89,8 @@ describe("staff permission catalog", () => {
       "Expenses",
       "Reports",
     ]);
-    expect(PERMISSION_KEYS).toHaveLength(46);
-    expect(accessLabel(["users:read", "support:write", "inventory:read"])).toBe("3 / 46");
+    expect(PERMISSION_KEYS).toHaveLength(47);
+    expect(accessLabel(["users:read", "support:write", "inventory:read"])).toBe("3 / 47");
     expect(togglePermission(["users:read"], "users:read")).toEqual([]);
     expect(togglePermission(["users:read"], "users:create")).toEqual([
       "users:read",

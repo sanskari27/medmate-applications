@@ -18,6 +18,20 @@ public interface BillRepository extends JpaRepository<Bill, UUID> {
   List<Bill> findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
       UUID pharmacyId, Instant from, Instant to);
 
+  String ON_CREDIT =
+      """
+      bill.pharmacyId = :pharmacyId
+        and (bill.tender in ('udhaar', 'hospital')
+          or bill.channel = 'hospital'
+          or exists (
+            select 1 from PatientUdhaar due
+            where due.pharmacyId = bill.pharmacyId and due.number = bill.number))
+      """;
+
+  /** Bills that were not fully paid when they were sold. */
+  @Query("select bill from Bill bill where " + ON_CREDIT)
+  List<Bill> onCredit(@Param("pharmacyId") UUID pharmacyId);
+
   List<Bill> findTop6ByPharmacyIdOrderBySoldAtDescNumberDesc(UUID pharmacyId);
 
   List<Bill> findByPharmacyIdAndIdIn(UUID pharmacyId, Collection<UUID> ids);

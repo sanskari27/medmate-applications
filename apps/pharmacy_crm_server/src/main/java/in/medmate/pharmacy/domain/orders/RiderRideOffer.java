@@ -49,6 +49,18 @@ public class RiderRideOffer {
     return row;
   }
 
+  /** The offer ran out without an answer. A rider who said no is not asked again. */
+  public boolean missed(Instant now) {
+    return "EXPIRED".equals(status) || ("OFFERED".equals(status) && !expiresAt.isAfter(now));
+  }
+
+  public void offerAgain(double distanceKm, int earnRupees, Instant expiresAt) {
+    this.status = "OFFERED";
+    this.distanceKm = distanceKm;
+    this.earnRupees = earnRupees;
+    this.expiresAt = expiresAt;
+  }
+
   public void approve() {
     this.status = "APPROVED";
   }

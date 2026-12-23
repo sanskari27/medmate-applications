@@ -567,6 +567,17 @@ class RiderOnboardingTest {
   }
 
   @Test
+  void aRejectedRiderCanReplaceEverything() {
+    State rejected =
+        filled(
+            state(
+                "rejected", true, true, true, true, true, 2, null, null, null, null, null, false));
+    assertThat(prepare(rejected, text("aadhaarNumber", "123412341234")).aadhaar())
+        .isEqualTo("123412341234");
+    assertThat(prepare(rejected, doc("aadhaar", jpeg())).documents()).hasSize(1);
+  }
+
+  @Test
   void locksAndPhotos() {
     State pending =
         filled(

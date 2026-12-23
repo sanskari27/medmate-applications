@@ -134,6 +134,13 @@ afterEach(() => {
 });
 
 describe("PurchaseForm", () => {
+  it("reads out the server's reason for a refused purchase", () => {
+    renderForm({
+      error: "Expiry or MRP does not match this batch on the shelf. Correct the batch first.",
+    });
+    expect(screen.getByRole("alert").textContent).toContain("Correct the batch first.");
+  });
+
   it("fills a bill, searches, and saves", async () => {
     const createObjectURL = vi.fn(() => "blob:sample");
     const revokeObjectURL = vi.fn();

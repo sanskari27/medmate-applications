@@ -1,10 +1,12 @@
 package in.medmate.pharmacy.domain.orders;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -42,7 +44,6 @@ public final class OrderRules {
   public static final int OTP_LOCK = 5;
   public static final int DENIAL_SECONDS = 300;
   public static final int FIX_SECONDS = 30;
-  public static final int REWARD = 15;
   public static final int KEY_MAX = 80;
 
   public static final String KEY = "Idempotency-Key is required";
@@ -50,6 +51,12 @@ public final class OrderRules {
   public static final String BLOCKED = "Checkout blocked";
   public static final String CHANGED = "The cart total changed. Check it and order again";
   public static final String MIN_ONLINE = "Online payment needs at least 1.00";
+
+  /** The app promises the referral for health products in a first order above this. */
+  public static final BigDecimal REFERRAL_ABOVE = new BigDecimal("199");
+
+  public static final String TOO_MANY =
+      "You have too many open orders. Wait until one is delivered.";
   public static final String METHOD = "Payment method is not enabled";
   public static final String UNCONFIGURED = "Cashfree is not configured";
   public static final String PHONE = "A 10-digit mobile number is required";
@@ -63,10 +70,12 @@ public final class OrderRules {
   public static final String FAR = "Rider is too far from the stop";
   public static final String STALE = "Rider location is too old";
   public static final String BUSY = "Rider already has an order";
+  public static final String CASH = "Hand in the cash you hold before you take another COD order";
   public static final String AMOUNT = "Payment amount does not match";
   public static final String SIGNATURE = "Signature was not accepted";
   public static final String DECISION = "Decision was not accepted";
   public static final String REASON = "A reason is required";
+  public static final String DOCTOR = "Enter the doctor named on the prescription";
   public static final String MISSING = "Order was not found";
   public static final String WAVE = "Offer wave is not known";
   public static final String PHOTO = "Photo is required";
@@ -122,6 +131,49 @@ public final class OrderRules {
     return Winner.IGNORE;
   }
 
+  public static String expired(String status) {
+    return switch (status) {
+      case PAYMENT_PENDING -> "Payment was not completed in time";
+      case PRESCRIPTION_PENDING -> "The prescription was not approved in time";
+      default -> "The pharmacy did not answer in time";
+    };
+  }
+
+  /** Support can stop any order that has not ended. */
+  public static boolean open(String status) {
+    return !CANCELLED.equals(status) && !DELIVERED.equals(status);
+  }
+
+  /** After pickup the parcel is with the rider, so another rider cannot take over. */
+  public static boolean reassignable(String status) {
+    return ASSIGNING_RIDER.equals(status)
+        || RIDER_ASSIGNED.equals(status)
+        || RIDER_ARRIVED_PHARMACY.equals(status);
+  }
+
+  public static String reason(String value) {
+    if (value == null || value.isBlank() || value.trim().length() > 240) {
+      throw new Invalid(REASON);
+    }
+    return value.trim();
+  }
+
+  public static String doctor(String raw) {
+    String name = raw == null ? "" : raw.trim();
+    if (name.isEmpty() || name.length() > 120) {
+      throw new Invalid(DOCTOR);
+    }
+    return name;
+  }
+
+  public static BigDecimal amount(String value) {
+    try {
+      return new BigDecimal(value.trim());
+    } catch (NumberFormatException exception) {
+      throw new Invalid(AMOUNT);
+    }
+  }
+
   public static boolean cancellable(String status) {
     return PAYMENT_PENDING.equals(status)
         || PRESCRIPTION_PENDING.equals(status)
@@ -144,15 +196,8 @@ public final class OrderRules {
     return "COD".equals(method) && !PAID.equals(paymentStatus);
   }
 
-  public static String opening(boolean prescription, boolean covered) {
-    if (prescription && !covered) {
-      return PRESCRIPTION_PENDING;
-    }
-    return CONFIRMATION_PENDING;
-  }
-
-  public static boolean covered(String uploadStatus) {
-    return "approved".equals(uploadStatus);
+  public static String opening(boolean covered) {
+    return covered ? CONFIRMATION_PENDING : PRESCRIPTION_PENDING;
   }
 
   public static String codPayment(BigDecimal payable) {
@@ -188,7 +233,7 @@ public final class OrderRules {
   }
 
   /**
-   * Prepaid refund keeps the platform fee. Null means there is nothing to refund. Zero means the
+   * Prepaid refund keeps the fee it is given. Null means there is nothing to refund. Zero means the
    * capture is only the fee, so the payment is marked refunded without calling the port.
    */
   public static BigDecimal refundAmount(
@@ -399,23 +444,59 @@ public final class OrderRules {
     return money(left).compareTo(money(right)) == 0;
   }
 
-  public static void requireStock(int onHand, int qty) {
-    if (onHand < qty) {
+  public static void requireStock(long free, int qty) {
+    if (free < qty) {
       throw new Invalid(STOCK);
     }
   }
 
-  public static int onHand(List<Integer> quantities) {
-    int sum = 0;
-    if (quantities == null) {
-      return sum;
+  /** Placed orders that the pharmacy has not billed yet. Their stock is still on the shelf. */
+  /** What the customer reads on the phone, or null when the step is not news to them. */
+  public static String news(String status) {
+    return switch (status) {
+      case PRESCRIPTION_PENDING -> "We are checking your prescription";
+      case CONFIRMATION_PENDING -> "We sent your order to the pharmacy";
+      case ASSIGNING_RIDER -> "The pharmacy accepted your order";
+      case RIDER_ASSIGNED -> "A rider will bring your order";
+      case RIDER_ON_THE_WAY -> "Your order is on the way";
+      case RIDER_ARRIVED_CUSTOMER -> "The rider is at your door";
+      case DELIVERED -> "Your order is delivered";
+      case CANCELLED -> "Your order is cancelled";
+      default -> null;
+    };
+  }
+
+  /** Orders that have left the shop, or never will. */
+  public static List<String> pharmacyPast() {
+    return List.of(RIDER_ON_THE_WAY, RIDER_ARRIVED_CUSTOMER, DELIVERED, CANCELLED);
+  }
+
+  public static int page(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return 1;
     }
-    for (Integer units : quantities) {
-      if (units != null && units > 0) {
-        sum += units;
-      }
+    if (!raw.trim().matches("[1-9][0-9]{0,5}")) {
+      throw new Invalid("Page is not valid");
     }
-    return sum;
+    return Integer.parseInt(raw.trim());
+  }
+
+  /** A filter and not a real status: open orders where nothing happened for STUCK_AFTER. */
+  public static final String STUCK = "STUCK";
+
+  public static final Duration STUCK_AFTER = Duration.ofMinutes(30);
+
+  public static List<String> finished() {
+    return List.of(DELIVERED, CANCELLED);
+  }
+
+  /** Orders that have not used any of a prescription. */
+  public static List<String> undispensed() {
+    return List.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, CANCELLED);
+  }
+
+  public static List<String> unbilled() {
+    return List.of(PAYMENT_PENDING, PRESCRIPTION_PENDING, CONFIRMATION_PENDING);
   }
 
   public static List<Slice> split(
@@ -648,7 +729,8 @@ public final class OrderRules {
                 RIDER_ON_THE_WAY,
                 RIDER_ARRIVED_CUSTOMER,
                 DELIVERED,
-                CANCELLED),
+                CANCELLED,
+                STUCK),
             FILTER_STATUS),
         token(
             paymentStatus,
@@ -802,6 +884,6 @@ public final class OrderRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

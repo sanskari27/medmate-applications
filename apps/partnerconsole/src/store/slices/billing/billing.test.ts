@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
 import { saleHasData } from "./billingSelectors";
-import { billingReducer, patientSet, walkInSet, initialBillingState } from "./billingSlice";
+import {
+  billingReducer,
+  initialBillingState,
+  linesReplaced,
+  patientSet,
+  saleCleared,
+  walkInSet,
+} from "./billingSlice";
 import { postBill } from "./billingThunks";
 const session: Session = {
   accessToken: "access",
@@ -105,6 +112,50 @@ describe("billing slice", () => {
     );
     expect(next.getState().billing.posting.status).toBe("succeeded");
     expect(calls.some((url) => url.includes("/pharmacy/hospitals/h1/bills"))).toBe(true);
+  });
+  it("keeps one key for a draft until it is posted, cleared, or emptied", async () => {
+    const keys: string[] = [];
+    let status = 503;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        keys.push(new Headers(init?.headers).get("Idempotency-Key")!);
+        return json({ bill: { number: "INV-1" } }, status);
+      }),
+    );
+    const next = store();
+    const bill = {
+      patientName: "Ada",
+      patientPhone: "9886012345",
+      prescribedBy: "",
+      prescriptionNumber: "",
+      tender: "cash" as const,
+      discount: { type: "none" as const, value: "0.00" },
+      lines: [],
+    };
+    const line = {
+      key: "med-a",
+      productId: "med-a",
+      batchNo: "B1",
+      qty: 1,
+      discountType: "none" as const,
+      discountValue: 0,
+    };
+    await next.dispatch(postBill(bill));
+    next.dispatch(linesReplaced([line]));
+    status = 201;
+    await next.dispatch(postBill({ ...bill, hospitalId: "h1" }));
+    expect(keys[1]).toBe(keys[0]);
+
+    status = 503;
+    await next.dispatch(postBill(bill));
+    expect(keys[2]).not.toBe(keys[1]);
+    next.dispatch(saleCleared());
+    await next.dispatch(postBill(bill));
+    expect(keys[3]).not.toBe(keys[2]);
+    next.dispatch(linesReplaced([]));
+    await next.dispatch(postBill(bill));
+    expect(keys[4]).not.toBe(keys[3]);
   });
   it("detects any draft left on the sale", () => {
     expect(saleHasData(initialBillingState)).toBe(false);

@@ -40,20 +40,27 @@ public class OrderBook {
   }
 
   public void move(CustomerOrder order, String status, String note) {
+    move(order, status, note, null);
+  }
+
+  public void move(CustomerOrder order, String status, String note, UUID actorId) {
     UUID rider = order.getRiderAccountId();
     order.setStatus(status);
     order.setStatusNote(note);
     order.setUpdatedAt(clock.instant());
     orders.save(order);
-    events.save(CustomerOrderEvent.open(order.getId(), status, clock.instant()));
-    notices.send(
-        new Notice(
-            order.getAccountId(),
-            Audience.CUSTOMER,
-            "order",
-            "Order update",
-            status,
-            order.getId().toString()));
+    events.save(CustomerOrderEvent.open(order.getId(), status, note, actorId, clock.instant()));
+    String news = OrderRules.news(status);
+    if (news != null) {
+      notices.send(
+          new Notice(
+              order.getAccountId(),
+              Audience.CUSTOMER,
+              "order",
+              "Order update",
+              news,
+              order.getId().toString()));
+    }
     pharmacy.orderMoved(order, status);
     if (rider != null && !OrderRules.carrying(status)) {
       duty.setBusy(rider, false);

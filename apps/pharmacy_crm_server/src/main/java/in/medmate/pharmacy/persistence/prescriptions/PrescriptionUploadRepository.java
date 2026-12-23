@@ -2,6 +2,8 @@ package in.medmate.pharmacy.persistence.prescriptions;
 
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,15 +16,25 @@ public interface PrescriptionUploadRepository extends JpaRepository<Prescription
 
   Optional<PrescriptionUpload> findByIdAndAccountId(UUID id, UUID accountId);
 
-  List<PrescriptionUpload> findByAccountId(UUID accountId);
+  /** Uploads that no pharmacy has dispensed against. */
+  @Query(
+      """
+      select upload from PrescriptionUpload upload
+      where upload.accountId = :accountId
+        and not exists (
+          select 1 from CustomerOrder placed
+          where placed.prescriptionUploadId = upload.id and placed.status not in :undispensed)
+      """)
+  List<PrescriptionUpload> erasable(
+      @Param("accountId") UUID accountId, @Param("undispensed") Collection<String> undispensed);
+
+  long countByAccountIdAndCreatedAtAfter(UUID accountId, Instant since);
 
   List<PrescriptionUpload> findTop100ByAccountIdOrderByCreatedAtDescIdDesc(UUID accountId);
 
   List<PrescriptionUpload> findTop100ByOrderByCreatedAtDescIdDesc();
 
   List<PrescriptionUpload> findTop100ByStatusOrderByCreatedAtDescIdDesc(String status);
-
-  void deleteByAccountId(UUID accountId);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select upload from PrescriptionUpload upload where upload.id = :id")

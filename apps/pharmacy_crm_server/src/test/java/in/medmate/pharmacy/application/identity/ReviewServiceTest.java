@@ -59,8 +59,7 @@ class ReviewServiceTest {
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     when(accounts.findById(ownerId))
         .thenReturn(Optional.of(new Account(ownerId, "+919800000001", "pharmacy", "Ada", NOW)));
-    when(pharmacies.findByVerificationStatusInOrderBySubmittedAtAscIdAsc(any(), any()))
-        .thenReturn(new PageImpl<>(List.of(pharmacy)));
+    when(pharmacies.waiting(any(), any())).thenReturn(new PageImpl<>(List.of(pharmacy)));
     when(outlets.application(any())).thenReturn(detail());
   }
 
@@ -114,6 +113,32 @@ class ReviewServiceTest {
     verify(notes).mail(eq("a@b.co"), eq("Application approved"), any());
     pharmacy.decide("pending_admin", null, null);
     assertThat(service.admin(admin(), pharmacyId, "reject", "no").status()).isEqualTo("rejected");
+  }
+
+  @Test
+  void aChangeIsReviewedWhileTheShopStaysOpen() {
+    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+    pharmacy.decide("approved", null, null);
+    reopen();
+    assertThat(pharmacy.getVerificationStatus()).isEqualTo("approved");
+    assertThat(service.compliance(compliance(), pharmacyId, "approve", null).status())
+        .isEqualTo("pending_admin");
+    assertThat(pharmacy.getVerificationStatus()).isEqualTo("approved");
+    assertThat(service.admin(admin(), pharmacyId, "approve", null).status()).isEqualTo("approved");
+    verify(notes).mail(eq("a@b.co"), eq("Changes approved"), any());
+    reopen();
+    assertThat(service.compliance(compliance(), pharmacyId, "reject", "wrong licence").status())
+        .isEqualTo("rejected");
+    assertThat(pharmacy.getVerificationStatus()).isEqualTo("rejected");
+  }
+
+  private void reopen() {
+    pharmacy.applyInvoice(
+        new Pharmacy.InvoiceDraft(
+            "classic", "#112233", "TAX INVOICE", "CARE", "Owner", "", false, "", true, false),
+        true,
+        NOW);
+    assertThat(pharmacy.reviewStatus()).isEqualTo("pending_compliance");
   }
 
   private static OutletService.ApplicationDetail detail() {

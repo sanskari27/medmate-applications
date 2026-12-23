@@ -43,9 +43,12 @@ describe("orderPrescriptionsService", () => {
       }),
     );
     await orderPrescriptionsService.detail("order-1");
-    await orderPrescriptionsService.decide("order-1", { decision: "approve" });
-    await orderPrescriptionsService.readFile("order-1");
+    await orderPrescriptionsService.decide("order-1", {
+      decision: "approve",
+      prescribedBy: "Dr Rao",
+    });
+    await orderPrescriptionsService.readFile("order-1", 1);
     expect(urls[1]).toContain("POST");
-    expect(urls[2]).toContain("/file");
+    expect(urls[2]).toContain("/order-1/file/1");
   });
 });

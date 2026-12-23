@@ -273,7 +273,7 @@ describe("request", () => {
     await expect(request("/broken")).rejects.toMatchObject({ detail: "" });
   });
 
-  it("clears the session when refresh has no token, a bad body, or a network error", async () => {
+  it("keeps the session when refresh gives a bad body, a server error, or no answer", async () => {
     const store = makeStore();
     vi.stubGlobal(
       "fetch",
@@ -284,7 +284,19 @@ describe("request", () => {
       }),
     );
     await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
-    expect(store.getState().auth.session).toBeNull();
+    expect(store.getState().auth.session?.refreshToken).toBe("refresh");
+
+    const busy = makeStore();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const next = asRequest(input);
+        if (next.url.includes("/auth/refresh")) return json({ message: "Try again" }, 503);
+        return json({ title: "Unauthorized" }, 401);
+      }),
+    );
+    await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
+    expect(busy.getState().auth.session?.refreshToken).toBe("refresh");
 
     const missing = makeStore();
     missing.dispatch({ type: "auth/sessionCleared" });
@@ -304,7 +316,7 @@ describe("request", () => {
       }),
     );
     await expect(request("/ping")).rejects.toMatchObject({ status: 401 });
-    expect(networked.getState().auth.session).toBeNull();
+    expect(networked.getState().auth.session?.refreshToken).toBe("refresh");
   });
 
   it("keeps pinReset false when the store omits it", async () => {

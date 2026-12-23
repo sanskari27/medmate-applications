@@ -171,7 +171,48 @@ public class OutletService {
       java.time.Instant submittedAt,
       List<ExtraView> extraDetails,
       List<HourView> openingHours,
-      List<DocumentLink> documents) {}
+      List<DocumentLink> documents) {
+
+    ApplicationDetail withStatus(String status) {
+      return new ApplicationDetail(
+          pharmacyId,
+          status,
+          rejection,
+          phone,
+          name,
+          tagline,
+          email,
+          address,
+          city,
+          state,
+          pincode,
+          latitude,
+          longitude,
+          businessTypes,
+          industry,
+          registrationType,
+          pharmacyType,
+          gstin,
+          pan,
+          drugLicenceNo,
+          fssaiNo,
+          tradeLicenceNo,
+          enableTds,
+          enableTcs,
+          pharmacistName,
+          invoicePrefix,
+          terms,
+          acceptOnlineOrders,
+          selfOrderKiosk,
+          eInvoicing,
+          looseSelling,
+          lowStockAlerts,
+          submittedAt,
+          extraDetails,
+          openingHours,
+          documents);
+    }
+  }
 
   public record InvoicePharmacy(
       String name,
@@ -351,7 +392,10 @@ public class OutletService {
     stale.addAll(removedKeys);
     swap.deletePrevious(stale);
     if (reopen) {
-      notes.mail(input.email(), "Application received", "We received your pharmacy application.");
+      notes.mail(
+          input.email(),
+          "Changes received",
+          "We are checking your changes. Your pharmacy keeps working.");
     }
     return verification(pharmacies.findById(pharmacy.getId()).orElseThrow(), account.getId());
   }
@@ -408,7 +452,9 @@ public class OutletService {
     swap.deletePrevious(previousKeys(staged));
     if (reopen) {
       notes.mail(
-          pharmacy.getEmail(), "Application received", "We received your pharmacy application.");
+          pharmacy.getEmail(),
+          "Changes received",
+          "We are checking your changes. Your pharmacy keeps working.");
     }
     Pharmacy fresh = pharmacies.findById(pharmacy.getId()).orElseThrow();
     return invoiceSaved(fresh);

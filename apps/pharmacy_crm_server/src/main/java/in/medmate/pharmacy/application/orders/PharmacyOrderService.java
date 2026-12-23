@@ -4,23 +4,26 @@ import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.billing.BillingService;
 import in.medmate.pharmacy.application.billing.BillingService.OnlineLine;
 import in.medmate.pharmacy.application.billing.BillingService.OnlineSale;
-import in.medmate.pharmacy.application.cart.ports.PrescriptionStatus;
+import in.medmate.pharmacy.application.orders.AdminOrderService.FileBody;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderList;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionFiles;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDownload;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
-import in.medmate.pharmacy.domain.orders.OrderOffer;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.orders.OrderRules.Lot;
 import in.medmate.pharmacy.domain.orders.OrderRules.Take;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
+import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
-import in.medmate.pharmacy.persistence.orders.OrderOfferRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
@@ -30,62 +33,93 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PharmacyOrderService {
 
+  private static final int HISTORY = 50;
+
   private final CustomerOrderRepository orders;
   private final CustomerOrderLineRepository lines;
   private final CustomerOrderPharmacyRepository shops;
-  private final OrderOfferRepository offers;
-  private final PrescriptionStatus prescriptions;
+  private final PharmacyRepository pharmacies;
+  private final PrescriptionUploadRepository uploads;
+  private final PrescriptionFiles files;
+  private final OrderRelease release;
   private final BillingService billing;
   private final ShelfMoves shelf;
   private final OrderBook book;
-  private final OrderRefunds refunds;
+  private final OrderCancellation cancellation;
   private final OrderViews views;
-  private final DispatchSettings settings;
+  private final OfferDispatch dispatch;
   private final AppClock clock;
 
   public PharmacyOrderService(
       CustomerOrderRepository orders,
       CustomerOrderLineRepository lines,
       CustomerOrderPharmacyRepository shops,
-      OrderOfferRepository offers,
-      PrescriptionStatus prescriptions,
+      PharmacyRepository pharmacies,
+      PrescriptionUploadRepository uploads,
+      PrescriptionFiles files,
+      OrderRelease release,
       BillingService billing,
       ShelfMoves shelf,
       OrderBook book,
-      OrderRefunds refunds,
+      OrderCancellation cancellation,
       OrderViews views,
-      DispatchSettings settings,
+      OfferDispatch dispatch,
       AppClock clock) {
     this.orders = orders;
     this.lines = lines;
     this.shops = shops;
-    this.offers = offers;
-    this.prescriptions = prescriptions;
+    this.pharmacies = pharmacies;
+    this.uploads = uploads;
+    this.files = files;
+    this.release = release;
     this.billing = billing;
     this.shelf = shelf;
     this.book = book;
-    this.refunds = refunds;
+    this.cancellation = cancellation;
     this.views = views;
-    this.settings = settings;
+    this.dispatch = dispatch;
     this.clock = clock;
   }
 
   @Transactional
   public OrderList list() {
     UUID pharmacyId = pharmacy("online-orders:read");
-    for (CustomerOrder waiting :
-        orders.forPharmacy(pharmacyId, List.of(OrderRules.PRESCRIPTION_PENDING))) {
-      if (covered(waiting)) {
-        book.move(waiting, OrderRules.CONFIRMATION_PENDING, null);
-      }
-    }
+    release.ofPharmacy(pharmacyId);
     return views.desk(orders.forPharmacy(pharmacyId, OrderRules.pharmacyDesk()), false);
+  }
+
+  @Transactional(readOnly = true)
+  public OrderList history(String page) {
+    UUID pharmacyId = pharmacy("online-orders:read");
+    int number = OrderHttp.get(() -> OrderRules.page(page));
+    return views.desk(
+        orders.forPharmacy(
+            pharmacyId, OrderRules.pharmacyPast(), PageRequest.of(number - 1, HISTORY)),
+        false);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean open() {
+    return pharmacies.findById(pharmacy("online-orders:read")).orElseThrow().isAcceptOnlineOrders();
+  }
+
+  /** A shop that is too busy, or closed for the day, stops new online orders without a review. */
+  @Transactional
+  public boolean availability(JsonNode body) {
+    UUID pharmacyId = pharmacy("online-orders:decide");
+    if (body == null || !body.path("open").isBoolean()) {
+      throw ApiException.badRequest("Say if online orders are open, true or false");
+    }
+    boolean open = body.get("open").booleanValue();
+    pharmacies.lockById(pharmacyId).orElseThrow().takeOnlineOrders(open);
+    return open;
   }
 
   @Transactional
@@ -120,6 +154,13 @@ public class PharmacyOrderService {
     return views.show(forPharmacy(orderId, pharmacyId), false);
   }
 
+  /** The shop that dispenses must be able to check the prescription itself. */
+  public FileBody prescription(UUID orderId, int page) {
+    CustomerOrder order = forPharmacy(orderId, pharmacy("online-orders:read"));
+    FileDownload file = files.page(order.getPrescriptionUploadId(), page);
+    return new FileBody(file.body(), file.contentType());
+  }
+
   @Transactional
   public OrderView decide(UUID orderId, JsonNode body) {
     UUID pharmacyId = pharmacy("online-orders:decide");
@@ -136,10 +177,7 @@ public class PharmacyOrderService {
       throw ApiException.conflict(OrderRules.STEP);
     }
     if ("reject".equals(choice)) {
-      if (OrderRules.PAID.equals(order.getPaymentStatus())) {
-        refunds.refundCapture(order);
-      }
-      book.move(order, OrderRules.CANCELLED, reason.trim());
+      cancellation.byOthers(order, reason.trim(), CurrentPrincipal.require().accountId());
       return views.show(order, false);
     }
     accept(order, pharmacyId);
@@ -147,27 +185,40 @@ public class PharmacyOrderService {
   }
 
   private void accept(CustomerOrder order, UUID pharmacyId) {
+    // Before the first batch is read, or a counter sale made meanwhile is overwritten.
+    pharmacies.lockById(pharmacyId).orElseThrow(() -> ApiException.notFound(OrderRules.MISSING));
     YearMonth month = clock.month();
     List<OnlineLine> sold = new ArrayList<>();
-    for (CustomerOrderLine line : lines.findByOrderIdOrderByIdAsc(order.getId())) {
-      if (!pharmacyId.equals(line.getPharmacyId())) {
-        continue;
-      }
+    List<CustomerOrderLine> mine =
+        lines.findByOrderIdOrderByIdAsc(order.getId()).stream()
+            .filter(line -> pharmacyId.equals(line.getPharmacyId()))
+            .toList();
+    List<ShelfBatch> held =
+        shelf.list(
+            pharmacyId, mine.stream().map(CustomerOrderLine::getProductId).distinct().toList());
+    for (CustomerOrderLine line : mine) {
       List<Lot> lots = new ArrayList<>();
-      for (ShelfBatch batch : shelf.list(pharmacyId)) {
-        if (line.getProductId().equals(batch.productId())) {
+      for (ShelfBatch batch : held) {
+        // A pack may not be sold above the price printed on it.
+        if (line.getProductId().equals(batch.productId())
+            && line.getUnitPrice().compareTo(batch.mrp()) <= 0) {
           lots.add(
               new Lot(
-                  batch.batchNo(), batch.expiry(), batch.qty(), batch.gst(), batch.onlinePrice()));
+                  batch.batchNo(), batch.expiry(), batch.qty(), batch.gst(), line.getUnitPrice()));
         }
       }
       for (Take take : readTakes(lots, line.getQty(), month)) {
-        sold.add(new OnlineLine(line.getProductId(), take.batchNo(), take.qty()));
+        sold.add(
+            new OnlineLine(line.getProductId(), take.batchNo(), take.qty(), line.getUnitPrice()));
       }
     }
     if (sold.isEmpty()) {
       throw ApiException.badRequest(OrderRules.EMPTY);
     }
+    PrescriptionUpload prescription =
+        order.getPrescriptionUploadId() == null
+            ? null
+            : uploads.findById(order.getPrescriptionUploadId()).orElse(null);
     billing.sellOnline(
         new OnlineSale(
             pharmacyId,
@@ -176,21 +227,15 @@ public class PharmacyOrderService {
             order.getPatientName(),
             order.getPatientPhone(),
             readTender(order.getPaymentMethod()),
-            order.getDiscount().add(BigDecimal.valueOf(order.getWalletSpent()).setScale(2)),
-            order.getPlatformFee().add(order.getExtraFee()),
+            // Fees and wallet credit are between the customer and the platform. The bill is the
+            // pharmacy's own sale.
+            order.getDiscount(),
+            BigDecimal.ZERO.setScale(2),
+            prescription == null ? null : prescription.getPrescribedBy(),
+            prescription == null ? null : prescription.number(),
             sold));
     book.move(order, OrderRules.ASSIGNING_RIDER, null);
-    offers.save(
-        OrderOffer.open(
-            order.getId(),
-            OrderRules.NEAR,
-            BigDecimal.valueOf(settings.nearKm()).setScale(2),
-            clock.instant()));
-  }
-
-  private boolean covered(CustomerOrder order) {
-    return OrderRules.covered(
-        prescriptions.of(order.getAccountId(), order.getPrescriptionUploadId()));
+    dispatch.open(order.getId());
   }
 
   private CustomerOrder forPharmacy(UUID orderId, UUID pharmacyId) {

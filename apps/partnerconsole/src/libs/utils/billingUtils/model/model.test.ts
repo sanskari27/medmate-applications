@@ -297,6 +297,12 @@ describe("billing counter math", () => {
     expect(lineDiscountProblem("owner", "percent", 101, 30, 10)).toBe(
       "Discount cannot be more than 100%.",
     );
+    expect(billDiscountProblem("staff", "percent", 10, 90, 10, false, 10)).toBe(
+      "Row and bill discounts together cannot be more than 10%. Enter a smaller amount.",
+    );
+    expect(billDiscountProblem("staff", "flat", 5, 95, 10, false, 5)).toBeNull();
+    expect(billDiscountProblem("staff", "none", 0, 90, 10, false, 10)).toBeNull();
+    expect(billDiscountProblem("owner", "percent", 10, 90, 10, false, 10)).toBeNull();
     expect(billDiscountProblem("owner", "flat", 30, 20, 0)).toBe(
       "Discount cannot be more than ₹20.00 (100% of this amount). Enter ₹20.00 or less.",
     );

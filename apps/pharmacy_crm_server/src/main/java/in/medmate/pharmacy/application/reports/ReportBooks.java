@@ -138,7 +138,49 @@ public record ReportBooks(
       BigDecimal fee,
       BigDecimal discount,
       String prescribedBy,
-      UUID actorAccountId) {
+      UUID actorAccountId,
+      String prescriptionNumber,
+      String buyerGstin,
+      boolean interstate) {
+    public Bill(
+        UUID id,
+        String number,
+        String party,
+        String phone,
+        String channel,
+        UUID hospitalId,
+        String tender,
+        Instant soldAt,
+        LocalDate soldOn,
+        BigDecimal payable,
+        BigDecimal paid,
+        List<Line> lines,
+        BigDecimal fee,
+        BigDecimal discount,
+        String prescribedBy,
+        UUID actorAccountId) {
+      this(
+          id,
+          number,
+          party,
+          phone,
+          channel,
+          hospitalId,
+          tender,
+          soldAt,
+          soldOn,
+          payable,
+          paid,
+          lines,
+          fee,
+          discount,
+          prescribedBy,
+          actorAccountId,
+          "",
+          "",
+          false);
+    }
+
     public Bill(
         UUID id,
         String number,
@@ -214,7 +256,43 @@ public record ReportBooks(
       int returnedLooseQty,
       Integer unitsPerPack,
       BigDecimal discount,
-      String offerId) {
+      String offerId,
+      boolean prescription) {
+    public Line(
+        int position,
+        String productId,
+        String name,
+        int qty,
+        int returnedQty,
+        int gst,
+        BigDecimal amount,
+        BigDecimal rate,
+        String hsn,
+        String batchNo,
+        int looseQty,
+        int returnedLooseQty,
+        Integer unitsPerPack,
+        BigDecimal discount,
+        String offerId) {
+      this(
+          position,
+          productId,
+          name,
+          qty,
+          returnedQty,
+          gst,
+          amount,
+          rate,
+          hsn,
+          batchNo,
+          looseQty,
+          returnedLooseQty,
+          unitsPerPack,
+          discount,
+          offerId,
+          false);
+    }
+
     public Line(
         int position,
         String productId,
@@ -271,7 +349,33 @@ public record ReportBooks(
       Instant at,
       LocalDate on,
       BigDecimal amount,
-      List<ReturnLine> lines) {}
+      List<ReturnLine> lines,
+      BigDecimal refunded) {
+    public SaleReturn(
+        UUID billId,
+        String code,
+        String billNumber,
+        String party,
+        String phone,
+        String tender,
+        Instant at,
+        LocalDate on,
+        BigDecimal amount,
+        List<ReturnLine> lines) {
+      this(
+          billId,
+          code,
+          billNumber,
+          party,
+          phone,
+          tender,
+          at,
+          on,
+          amount,
+          lines,
+          ReportMoney.credit(tender) ? ReportMoney.ZERO : amount);
+    }
+  }
 
   public record ReturnLine(int billPosition, int qty, BigDecimal amount, int looseQty) {
     public ReturnLine(int billPosition, int qty, BigDecimal amount) {

@@ -257,7 +257,8 @@ public class DistributorService {
         visible.size(),
         row.draft().openingBalanceRupees(),
         DistributorRules.total(window, DistributorRules.PURCHASE),
-        DistributorRules.total(window, DistributorRules.PAYMENT),
+        DistributorRules.total(window, DistributorRules.PAYMENT)
+            - DistributorRules.total(window, DistributorRules.REVERSAL),
         DistributorRules.total(window, DistributorRules.RETURN));
   }
 
@@ -304,6 +305,41 @@ public class DistributorService {
     List<DistributorTransaction> withPayment = new ArrayList<>(ledger);
     withPayment.add(saved);
     return new DistributorBody(view(row, withPayment));
+  }
+
+  /**
+   * The ledger is never edited. The opposite entry keeps the payment and its correction visible.
+   */
+  @Transactional
+  public DistributorBody reverse(String code, String payment, JsonNode body) {
+    Principal actor = open(DistributorRules.PAY, DistributorRules.CANNOT_PAY);
+    UUID pharmacyId = actor.pharmacyId();
+    pharmacy(pharmacyId, true);
+    Distributor row = find(pharmacyId, code);
+    DistributorTransaction paid =
+        transactions
+            .findByDistributorIdAndCodeAndType(row.getId(), payment, DistributorRules.PAYMENT)
+            .orElseThrow(() -> ApiException.notFound(DistributorRules.PAYMENT_MISSING));
+    if (transactions.existsByPharmacyIdAndReferenceAndType(
+        pharmacyId, payment, DistributorRules.REVERSAL)) {
+      throw ApiException.conflict(DistributorRules.REVERSED);
+    }
+    String reason = check(() -> DistributorRules.reason(fields(body)));
+    int number = check(() -> DistributorRules.nextNumber(transactions.codeNumbers(pharmacyId)));
+    transactions.saveAndFlush(
+        DistributorTransaction.create(
+            pharmacyId,
+            row.getId(),
+            number,
+            DistributorRules.REVERSAL,
+            paid.getAmountRupees(),
+            payment,
+            reason,
+            paid.getMode(),
+            null,
+            actor.accountId(),
+            clock.instant()));
+    return new DistributorBody(view(row, ledger(row.getId())));
   }
 
   private DistributorBody replay(Distributor row, DistributorTransaction existing) {

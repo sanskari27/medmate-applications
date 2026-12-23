@@ -51,8 +51,4 @@ public class CareReminder {
   public Instant getSentAt() {
     return sentAt;
   }
-
-  public void markSent(Instant sentAt) {
-    this.sentAt = sentAt;
-  }
 }

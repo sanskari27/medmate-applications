@@ -22,16 +22,21 @@ public class WalletEntry {
   @Column(nullable = false, columnDefinition = "text")
   private String kind;
 
+  @Column(name = "order_id")
+  private UUID orderId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
   protected WalletEntry() {}
 
-  public static WalletEntry credit(UUID customerId, String kind, int amount, Instant createdAt) {
+  public static WalletEntry credit(
+      UUID customerId, String kind, int amount, UUID orderId, Instant createdAt) {
     WalletEntry row = new WalletEntry();
     row.id = UUID.randomUUID();
     row.customerId = customerId;
     row.kind = kind;
+    row.orderId = orderId;
     row.amount = amount;
     row.createdAt = createdAt;
     return row;

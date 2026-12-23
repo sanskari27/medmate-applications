@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.reports;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.reports.ReportLoad.Rows;
 import in.medmate.pharmacy.application.reports.ReportWorksheets.View;
 import in.medmate.pharmacy.domain.billing.Bill;
@@ -40,16 +41,22 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReportService {
+
+  private static final int CHUNK = 10_000;
 
   private final PharmacyRepository pharmacies;
   private final BillRepository bills;
@@ -197,10 +204,36 @@ public class ReportService {
       start = monthStart;
     }
     LocalDate end = to.isBefore(today) ? today : to;
-    Rows loaded = rows(pharmacyId, start, end, true);
+    Rows loaded = rows(pharmacyId, start, end, false, true);
     return new ReportHome(
         ReportLoad.books(loaded, clock),
         DistributorDues.owed(loaded.distributors(), loaded.transactions()));
+  }
+
+  /** Only the shelf, for callers that need no sales. */
+  @Transactional(readOnly = true)
+  public ReportBooks shelf(UUID pharmacyId) {
+    return ReportLoad.books(
+        new Rows(
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            products.findByPharmacyId(pharmacyId),
+            batches.findByPharmacyId(pharmacyId),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of()),
+        clock);
   }
 
   private ReportSheet sheet(
@@ -229,7 +262,7 @@ public class ReportService {
     boolean fullSales = meta.snapshot() || "party-ledger".equals(id);
     ReportBooks books =
         ReportSlice.keep(
-            ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales), clock),
+            ReportLoad.books(rows(pharmacyId, window.from(), window.to(), fullSales, false), clock),
             channel,
             tender,
             productId,
@@ -272,9 +305,18 @@ public class ReportService {
     return out.toString();
   }
 
-  private Rows rows(UUID pharmacyId, LocalDate from, LocalDate to, boolean fullSales) {
+  /**
+   * With {@code dues}, the bills sold on credit before the window come too, without their lines.
+   *
+   * <p>shortcut: settled credit bills are read as well, store what is still owed on each bill when
+   * a shop has years of them
+   */
+  private Rows rows(
+      UUID pharmacyId, LocalDate from, LocalDate to, boolean fullSales, boolean dues) {
     Instant start = from.atStartOfDay(clock.zone()).toInstant();
     Instant end = to.plusDays(1).atStartOfDay(clock.zone()).toInstant();
+    Optional<PharmacyCashOpening> counted =
+        cashOpenings.findById(new PharmacyCashOpening.Key(pharmacyId, from));
     List<Bill> saleRows =
         new ArrayList<>(
             fullSales
@@ -282,10 +324,11 @@ public class ReportService {
                 : bills.findByPharmacyIdAndSoldAtGreaterThanEqualAndSoldAtLessThan(
                     pharmacyId, start, end));
     List<SaleReturn> returned =
-        fullSales
-            ? saleReturns.findByPharmacyId(pharmacyId)
-            : saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
-                pharmacyId, start, end);
+        new ArrayList<>(
+            fullSales
+                ? saleReturns.findByPharmacyId(pharmacyId)
+                : saleReturns.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
+                    pharmacyId, start, end));
     if (!fullSales) {
       Set<UUID> have = new LinkedHashSet<>();
       for (Bill sale : saleRows) {
@@ -303,6 +346,17 @@ public class ReportService {
     }
     List<UUID> billIds = saleRows.stream().map(Bill::getId).toList();
     List<UUID> returnIds = returned.stream().map(SaleReturn::getId).toList();
+    if (dues) {
+      Set<UUID> seen = new HashSet<>(billIds);
+      bills.onCredit(pharmacyId).stream()
+          .filter(bill -> !seen.contains(bill.getId()))
+          .forEach(saleRows::add);
+      saleRows.sort(Comparator.comparing(Bill::getSoldAt, Comparator.reverseOrder()));
+      Set<UUID> returnsSeen = new HashSet<>(returnIds);
+      saleReturns.onCredit(pharmacyId).stream()
+          .filter(row -> !returnsSeen.contains(row.getId()))
+          .forEach(returned::add);
+    }
     List<in.medmate.pharmacy.domain.stock.Purchase> bought =
         new ArrayList<>(
             fullSales
@@ -337,21 +391,18 @@ public class ReportService {
             .toList();
     return new Rows(
         saleRows,
-        billIds.isEmpty() ? List.of() : billLines.findByPharmacyIdAndBillIdIn(pharmacyId, billIds),
+        chunks(billIds, ids -> billLines.findByPharmacyIdAndBillIdIn(pharmacyId, ids)),
         returned,
-        returnIds.isEmpty()
-            ? List.of()
-            : saleReturnLines.findByPharmacyIdAndReturnIdIn(pharmacyId, returnIds),
+        chunks(returnIds, ids -> saleReturnLines.findByPharmacyIdAndReturnIdIn(pharmacyId, ids)),
         bought,
-        purchaseIds.isEmpty() ? List.of() : purchaseLines.findByPurchaseIdIn(purchaseIds),
+        chunks(purchaseIds, purchaseLines::findByPurchaseIdIn),
         purchaseReturned,
-        purchaseReturnIds.isEmpty()
-            ? List.of()
-            : purchaseReturnLines.findByReturnIdIn(purchaseReturnIds),
+        chunks(purchaseReturnIds, purchaseReturnLines::findByReturnIdIn),
         fullSales
-            ? expenses.findByPharmacyIdOrderBySpentOnDescSeqDesc(pharmacyId)
-            : expenses.findByPharmacyIdAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
-                pharmacyId, from, to),
+            ? expenses.findByPharmacyIdAndVoidedAtIsNullOrderBySpentOnDescSeqDesc(pharmacyId)
+            : expenses
+                .findByPharmacyIdAndVoidedAtIsNullAndSpentOnGreaterThanEqualAndSpentOnLessThanEqual(
+                    pharmacyId, from, to),
         repayments.findByPharmacyId(pharmacyId),
         distributors.findByPharmacyIdOrderByCodeNumberAsc(pharmacyId),
         transactions.findByPharmacyId(pharmacyId),
@@ -365,11 +416,17 @@ public class ReportService {
             ? movements.findByPharmacyId(pharmacyId)
             : movements.findByPharmacyIdAndRecordedAtGreaterThanEqualAndRecordedAtLessThan(
                 pharmacyId, start, end),
-        cashOpenings
-            .findById(pharmacyId)
-            .map(PharmacyCashOpening::getAmount)
-            .orElse(ReportMoney.ZERO),
-        cashOpenings.existsById(pharmacyId));
+        counted.map(PharmacyCashOpening::getAmount).orElse(ReportMoney.ZERO),
+        counted.isPresent());
+  }
+
+  /** Postgres refuses a statement with more than 65,535 values. */
+  private static <T> List<T> chunks(List<UUID> ids, Function<List<UUID>, List<T>> load) {
+    List<T> rows = new ArrayList<>();
+    for (int from = 0; from < ids.size(); from += CHUNK) {
+      rows.addAll(load.apply(ids.subList(from, Math.min(ids.size(), from + CHUNK))));
+    }
+    return rows;
   }
 
   private UUID open(String key, String denied) {
@@ -378,6 +435,22 @@ public class ReportService {
       throw ApiException.forbidden(denied);
     }
     return actor.pharmacyId();
+  }
+
+  /** The cash book of a day starts from the cash counted that morning. A new count replaces it. */
+  @Transactional
+  public void countCash(JsonNode body) {
+    Principal actor = CurrentPrincipal.require();
+    if (!AccessPolicy.pharmacy(actor, actor.pharmacyId(), ExpenseRules.CREATE)) {
+      throw ApiException.forbidden(PharmacyCashOpening.CANNOT);
+    }
+    cashOpenings.save(
+        PharmacyCashOpening.counted(
+            actor.pharmacyId(),
+            check(() -> PharmacyCashOpening.day(body, clock.today())),
+            check(() -> PharmacyCashOpening.amount(body)),
+            actor.accountId(),
+            clock.instant()));
   }
 
   private static <T> T check(Supplier<T> call) {

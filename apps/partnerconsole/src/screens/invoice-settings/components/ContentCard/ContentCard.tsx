@@ -37,6 +37,7 @@ export function ContentCard({
           <Input
             id="invoice-prefix"
             disabled={disabled}
+            maxLength={10}
             value={draft.prefix}
             onChange={(event) => onChange({ prefix: event.target.value })}
           />

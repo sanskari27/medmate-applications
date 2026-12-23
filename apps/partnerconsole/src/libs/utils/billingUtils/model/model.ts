@@ -272,10 +272,16 @@ export function billDiscountProblem(
   net: number,
   costFloor: number,
   allowBelowCost = false,
+  lineExtra = 0,
 ): string | null {
   const cap = discountOverCap(role, type, value, net);
   if (cap) return cap;
   const off = discountAmount({ type, value }, net);
+  // The server counts the row discounts and the bill discount against one cap.
+  const share = discountCap(role);
+  if (off > 0 && round2(lineExtra + off) > round2(((net + lineExtra) * share) / 100)) {
+    return `Row and bill discounts together cannot be more than ${share}%. Enter a smaller amount.`;
+  }
   const payable = round2(net - off);
   if (off > 0 && payable <= 0) return BELOW_COST;
   if (!allowBelowCost && off > 0 && costFloor > 0 && payable < costFloor) {

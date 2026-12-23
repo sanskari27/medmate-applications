@@ -19,7 +19,9 @@ export const orderPrescriptionsService = {
       body,
     });
   },
-  readFile(id: string) {
-    return request<Blob>(`/api/v1/admin/order-prescriptions/${id}/file`, { responseType: "blob" });
+  readFile(id: string, page: number) {
+    return request<Blob>(`/api/v1/admin/order-prescriptions/${id}/file/${page}`, {
+      responseType: "blob",
+    });
   },
 };

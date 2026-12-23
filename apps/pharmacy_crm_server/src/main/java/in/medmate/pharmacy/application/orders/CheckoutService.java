@@ -13,8 +13,6 @@ import in.medmate.pharmacy.application.orders.OrderViews.CheckoutBody;
 import in.medmate.pharmacy.application.orders.ports.Payments;
 import in.medmate.pharmacy.application.orders.ports.Payments.Charge;
 import in.medmate.pharmacy.application.orders.ports.Payments.Session;
-import in.medmate.pharmacy.application.stock.ShelfBatch;
-import in.medmate.pharmacy.application.stock.ShelfMoves;
 import in.medmate.pharmacy.domain.cart.CartRules;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
@@ -27,6 +25,7 @@ import in.medmate.pharmacy.domain.orders.OrderCheckout;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.orders.OrderRules.Part;
 import in.medmate.pharmacy.domain.orders.OrderRules.Slice;
+import in.medmate.pharmacy.domain.orders.ShipTo;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
@@ -34,6 +33,7 @@ import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.orders.OrderCheckoutRepository;
+import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
@@ -42,12 +42,13 @@ import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,7 +61,7 @@ public class CheckoutService {
   private final CustomerOrderPharmacyRepository shops;
   private final OrderCheckoutRepository checkouts;
   private final CartService carts;
-  private final ShelfMoves shelf;
+  private final InventoryBatchRepository batches;
   private final CouponService coupons;
   private final CustomerWallet wallet;
   private final AccountRepository accounts;
@@ -69,9 +70,9 @@ public class CheckoutService {
   private final PrescriptionStatus prescriptions;
   private final Payments payments;
   private final OrderBook book;
-  private final OrderRewards rewards;
   private final OrderViews views;
   private final AppClock clock;
+  private final int openLimit;
   private final Random random = new SecureRandom();
 
   public CheckoutService(
@@ -80,7 +81,7 @@ public class CheckoutService {
       CustomerOrderPharmacyRepository shops,
       OrderCheckoutRepository checkouts,
       CartService carts,
-      ShelfMoves shelf,
+      InventoryBatchRepository batches,
       CouponService coupons,
       CustomerWallet wallet,
       AccountRepository accounts,
@@ -89,15 +90,15 @@ public class CheckoutService {
       PrescriptionStatus prescriptions,
       Payments payments,
       OrderBook book,
-      OrderRewards rewards,
       OrderViews views,
-      AppClock clock) {
+      AppClock clock,
+      @Value("${app.orders.open-limit:3}") int openLimit) {
     this.orders = orders;
     this.lines = lines;
     this.shops = shops;
     this.checkouts = checkouts;
     this.carts = carts;
-    this.shelf = shelf;
+    this.batches = batches;
     this.coupons = coupons;
     this.wallet = wallet;
     this.accounts = accounts;
@@ -106,9 +107,9 @@ public class CheckoutService {
     this.prescriptions = prescriptions;
     this.payments = payments;
     this.book = book;
-    this.rewards = rewards;
     this.views = views;
     this.clock = clock;
+    this.openLimit = openLimit;
   }
 
   @Transactional
@@ -116,21 +117,13 @@ public class CheckoutService {
     UUID accountId = customer();
     String key = readKey(idempotencyKey);
     boolean applyWallet = walletFlag(body);
+    // One checkout per customer at a time. A second tap waits here and then finds the order.
+    Account account = accounts.lockById(accountId).orElseThrow();
     List<CustomerOrder> existing = orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, key);
     if (!existing.isEmpty()) {
-      heal(existing);
       return new CheckoutBody(views.showAll(existing, true));
     }
-    try {
-      checkouts.saveAndFlush(OrderCheckout.open(accountId, key, clock.instant()));
-    } catch (DataIntegrityViolationException exception) {
-      List<CustomerOrder> raced = orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(accountId, key);
-      if (raced.isEmpty()) {
-        throw ApiException.conflict(OrderRules.BLOCKED);
-      }
-      heal(raced);
-      return new CheckoutBody(views.showAll(raced, true));
-    }
+    checkouts.save(OrderCheckout.open(accountId, key, clock.instant()));
     Cart cart = carts.get();
     if (!cart.checkoutAllowed()) {
       throw ApiException.conflict(CartRules.refusal(cart.checkoutBlockers(), OrderRules.BLOCKED));
@@ -141,11 +134,13 @@ public class CheckoutService {
         && !cart.totals().payable().equals(body.get("expectedPayable").asText())) {
       throw ApiException.conflict(OrderRules.CHANGED);
     }
-    if (!enabled(cart)) {
-      throw new ApiException(
-          HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_METHOD_DISABLED", OrderRules.METHOD);
+    String refusal = refusal(cart);
+    if (refusal != null) {
+      throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_METHOD_DISABLED", refusal);
     }
-    Account account = accounts.findById(accountId).orElseThrow();
+    if (orders.openCheckouts(accountId, OrderRules.finished()) >= openLimit) {
+      throw ApiException.conflict(OrderRules.TOO_MANY);
+    }
     String phone = readPhone(account.getPhone());
     String name = OrderRules.customerName(account.getDisplayName());
     DeliveryAddress address =
@@ -153,6 +148,8 @@ public class CheckoutService {
             .findByAccountIdAndSelectedTrue(accountId)
             .orElseThrow(() -> ApiException.conflict(OrderRules.BLOCKED));
     Map<UUID, List<Line>> grouped = group(cart.lines());
+    // In id order, so two checkouts over the same shops cannot block each other.
+    grouped.keySet().stream().sorted().forEach(pharmacies::lockById);
     for (Map.Entry<UUID, List<Line>> entry : grouped.entrySet()) {
       for (Line line : entry.getValue()) {
         stock(entry.getKey(), line);
@@ -239,11 +236,6 @@ public class CheckoutService {
       }
     }
     carts.clear(accountId);
-    List<UUID> ids = new ArrayList<>();
-    for (CustomerOrder order : created) {
-      ids.add(order.getId());
-    }
-    rewards.schedule(ids);
     return new CheckoutBody(views.showAll(created, true));
   }
 
@@ -302,6 +294,7 @@ public class CheckoutService {
             now);
     order.setFeeParts(tax, handling, codFee, instant);
     order.setDeliveryInstructions(instructions);
+    order.setShipTo(ShipTo.of(address));
     Session session =
         payments.open(new Charge(order.getId().toString(), payable, phone, cart.paymentMethod()));
     order.setCashfreeOrderId(session.orderId());
@@ -330,9 +323,11 @@ public class CheckoutService {
       BigDecimal codFee,
       BigDecimal instant,
       String instructions) {
+    UUID id = UUID.randomUUID();
+    List<Line> rows = grouped.get(slice.pharmacyId());
     CustomerOrder order =
         CustomerOrder.open(
-            UUID.randomUUID(),
+            id,
             accountId,
             key,
             address.getId(),
@@ -341,7 +336,7 @@ public class CheckoutService {
             coupon(cart),
             cart.prescriptionUploadId(),
             OrderRules.opening(
-                prescription(grouped.get(slice.pharmacyId())), covered(accountId, cart)),
+                prescriptions.covers(accountId, cart.prescriptionUploadId(), id, packs(rows))),
             OrderRules.codPayment(slice.payable()),
             slice.merchandise(),
             BigDecimal.ZERO.setScale(2),
@@ -358,9 +353,10 @@ public class CheckoutService {
             now);
     order.setFeeParts(tax, handling, codFee, instant);
     order.setDeliveryInstructions(instructions);
+    order.setShipTo(ShipTo.of(address));
     orders.save(order);
     saveShop(order.getId(), slice);
-    saveLines(order.getId(), grouped.get(slice.pharmacyId()));
+    saveLines(order.getId(), rows);
     book.move(order, order.getStatus(), null);
     return order;
   }
@@ -401,27 +397,21 @@ public class CheckoutService {
   }
 
   private void stock(UUID pharmacyId, Line line) {
-    List<Integer> quantities = new ArrayList<>();
-    for (ShelfBatch batch : shelf.list(pharmacyId)) {
-      if (line.productId().equals(batch.productId())) {
-        quantities.add(batch.qty());
-      }
-    }
-    int onHand = OrderRules.onHand(quantities);
-    OrderHttp.check(() -> OrderRules.requireStock(onHand, line.qty()));
+    long free =
+        batches.sellable(pharmacyId, line.productId(), clock.month().toString())
+            - lines.reserved(pharmacyId, line.productId(), OrderRules.unbilled());
+    OrderHttp.check(() -> OrderRules.requireStock(free, line.qty()));
   }
 
-  private boolean covered(UUID accountId, Cart cart) {
-    return OrderRules.covered(prescriptions.of(accountId, cart.prescriptionUploadId()));
-  }
-
-  private static boolean prescription(List<Line> rows) {
+  /** The packs that need a prescription, by medicine. */
+  private static Map<String, Integer> packs(List<Line> rows) {
+    Map<String, Integer> packs = new HashMap<>();
     for (Line line : rows) {
       if (line.requiresPrescription()) {
-        return true;
+        packs.merge(line.productId(), line.qty(), Integer::sum);
       }
     }
-    return false;
+    return packs;
   }
 
   private static String coupon(Cart cart) {
@@ -429,18 +419,6 @@ public class CheckoutService {
       return null;
     }
     return cart.coupon().code();
-  }
-
-  private void heal(List<CustomerOrder> rows) {
-    List<UUID> pending = new ArrayList<>();
-    for (CustomerOrder row : rows) {
-      if (!row.isRewardGranted()) {
-        pending.add(row.getId());
-      }
-    }
-    if (!pending.isEmpty()) {
-      rewards.schedule(pending);
-    }
   }
 
   private static Map<UUID, List<Line>> group(List<Line> rows) {
@@ -457,16 +435,18 @@ public class CheckoutService {
     return grouped;
   }
 
-  private static boolean enabled(Cart cart) {
-    if (cart.paymentMethod() == null) {
-      return false;
-    }
+  /** Null when the chosen payment method can be used. */
+  private static String refusal(Cart cart) {
+    String chosen = cart.paymentMethod();
     for (PayMethod method : cart.paymentMethods()) {
-      if (cart.paymentMethod().equals(method.type()) && method.enabled()) {
-        return true;
+      if (chosen != null && chosen.equals(method.type())) {
+        if (method.enabled()) {
+          return null;
+        }
+        return method.reason() == null ? OrderRules.METHOD : method.reason();
       }
     }
-    return false;
+    return OrderRules.METHOD;
   }
 
   static String instructions(JsonNode body, String note) {

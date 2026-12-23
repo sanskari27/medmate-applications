@@ -20,6 +20,7 @@ import in.medmate.pharmacy.shared.web.ApiResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -105,6 +106,23 @@ public class OrderController {
     return ResponseEntity.ok(ApiResponse.ok(pharmacy.list()));
   }
 
+  @GetMapping("/api/v1/pharmacy/online-orders/history")
+  public ResponseEntity<ApiResponse<OrderList>> pharmacyHistory(
+      @RequestParam(required = false) String page) {
+    return ResponseEntity.ok(ApiResponse.ok(pharmacy.history(page)));
+  }
+
+  @GetMapping("/api/v1/pharmacy/online-orders/availability")
+  public ResponseEntity<ApiResponse<Map<String, Boolean>>> pharmacyOpen() {
+    return ResponseEntity.ok(ApiResponse.ok(Map.of("open", pharmacy.open())));
+  }
+
+  @PostMapping("/api/v1/pharmacy/online-orders/availability")
+  public ResponseEntity<ApiResponse<Map<String, Boolean>>> pharmacyAvailability(
+      @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(Map.of("open", pharmacy.availability(body))));
+  }
+
   @GetMapping(value = "/api/v1/pharmacy/online-orders/export", produces = "text/csv")
   public ResponseEntity<String> pharmacyOrdersExport() {
     return ResponseEntity.ok()
@@ -115,6 +133,12 @@ public class OrderController {
   @GetMapping("/api/v1/pharmacy/online-orders/{orderId}")
   public ResponseEntity<ApiResponse<OrderView>> pharmacyOrder(@PathVariable UUID orderId) {
     return ResponseEntity.ok(ApiResponse.ok(pharmacy.get(orderId)));
+  }
+
+  @GetMapping("/api/v1/pharmacy/online-orders/{orderId}/prescription/{page}")
+  public ResponseEntity<byte[]> pharmacyPrescription(
+      @PathVariable UUID orderId, @PathVariable int page) {
+    return bytes(pharmacy.prescription(orderId, page));
   }
 
   @PostMapping("/api/v1/pharmacy/online-orders/{orderId}/decision")
@@ -143,11 +167,6 @@ public class OrderController {
     return ResponseEntity.ok(ApiResponse.ok(riders.get(orderId)));
   }
 
-  @PostMapping("/api/v1/rider/orders/{orderId}/claim")
-  public ResponseEntity<ApiResponse<OrderView>> claim(@PathVariable UUID orderId) {
-    return ResponseEntity.ok(ApiResponse.ok(riders.claim(orderId)));
-  }
-
   @PostMapping("/api/v1/rider/orders/{orderId}/arrived")
   public ResponseEntity<ApiResponse<OrderView>> arrived(@PathVariable UUID orderId) {
     return ResponseEntity.ok(ApiResponse.ok(riders.arrivedPharmacy(orderId)));
@@ -170,8 +189,9 @@ public class OrderController {
   }
 
   @PostMapping("/api/v1/rider/orders/{orderId}/payment")
-  public ResponseEntity<ApiResponse<OrderView>> riderPayment(@PathVariable UUID orderId) {
-    return ResponseEntity.ok(ApiResponse.ok(riders.payment(orderId)));
+  public ResponseEntity<ApiResponse<OrderView>> riderPayment(
+      @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(riders.payment(orderId, body)));
   }
 
   @PostMapping("/api/v1/rider/orders/{orderId}/deliver")
@@ -238,6 +258,23 @@ public class OrderController {
     return ResponseEntity.ok(ApiResponse.ok(admin.get(orderId)));
   }
 
+  @PostMapping("/api/v1/admin/orders/{orderId}/cancel")
+  public ResponseEntity<ApiResponse<OrderView>> adminCancel(
+      @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(admin.cancel(orderId, body)));
+  }
+
+  @PostMapping("/api/v1/admin/orders/{orderId}/reassign")
+  public ResponseEntity<ApiResponse<OrderView>> adminReassign(
+      @PathVariable UUID orderId, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(admin.reassign(orderId, body)));
+  }
+
+  @PostMapping("/api/v1/admin/orders/{orderId}/delivery-code")
+  public ResponseEntity<ApiResponse<OrderView>> adminDeliveryCode(@PathVariable UUID orderId) {
+    return ResponseEntity.ok(ApiResponse.ok(admin.newDeliveryCode(orderId)));
+  }
+
   @GetMapping("/api/v1/admin/orders/{orderId}/parcel-photo")
   public ResponseEntity<byte[]> adminParcel(@PathVariable UUID orderId) {
     return bytes(admin.photo(orderId));
@@ -256,7 +293,13 @@ public class OrderController {
 
   @GetMapping("/api/v1/admin/order-prescriptions/{orderId}/file")
   public ResponseEntity<byte[]> prescriptionFile(@PathVariable UUID orderId) {
-    return bytes(admin.prescriptionFile(orderId));
+    return bytes(admin.prescriptionFile(orderId, 0));
+  }
+
+  @GetMapping("/api/v1/admin/order-prescriptions/{orderId}/file/{page}")
+  public ResponseEntity<byte[]> prescriptionFile(
+      @PathVariable UUID orderId, @PathVariable int page) {
+    return bytes(admin.prescriptionFile(orderId, page));
   }
 
   @PostMapping("/api/v1/admin/order-prescriptions/{orderId}/decision")

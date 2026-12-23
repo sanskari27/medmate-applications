@@ -7,6 +7,7 @@ import {
   selectApplication,
   selectApplicationDecision,
 } from "@/store/slices/reviews";
+import { fetchOwner, selectPharmacyDetail } from "@/store/slices/pharmacies";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, Heading, Stack, Text } from "@medmate/ui";
 import { useAuthState } from "@/store/slices/auth";
@@ -81,7 +82,11 @@ export function ReviewDetailPage() {
   useEffect(() => {
     if (pharmacyId.length === 0) return;
     void dispatch(fetchApplication(pharmacyId));
+    void dispatch(fetchOwner(pharmacyId));
   }, [dispatch, pharmacyId]);
+  const owner = useAppSelector(selectPharmacyDetail).data;
+  // During a recheck the shop itself stays approved, and only the application is pending.
+  const live = owner?.pharmacyId === pharmacyId ? owner.status === "approved" : null;
   const decision = useAppSelector(selectApplicationDecision);
   const decide = (arg: Parameters<typeof decideApplication>[0]) => dispatch(decideApplication(arg));
   const [failure, setFailure] = useState<string | null>(null);
@@ -141,12 +146,26 @@ export function ReviewDetailPage() {
           {application.name?.trim() || "Application"}
         </Heading>
       </Stack>
+      {live && application.status.startsWith("pending") ? (
+        <section className="rounded-lg border border-amber-bg bg-amber-bg/60 px-4 py-3.5">
+          <Heading level={3} className="text-[15px]">
+            This shop is live
+          </Heading>
+          <Text className="mt-1 text-[13.5px] text-ink">
+            The owner changed a tax number, a licence, the pharmacist, a document or the invoice
+            signature, so the shop needs a new check. Check all of these below, because the exact
+            change is not recorded. The shop keeps selling while you check. A rejection takes it
+            offline.
+          </Text>
+        </section>
+      ) : null}
       <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
         <FieldSections sections={applicationSections(application)} />
         <Stack className="gap-4">
           <DocumentPanel documents={documents} selected={selected} onSelect={setSlot} />
           <DecisionBar
             note={note}
+            live={live}
             busy={decision.status === "loading"}
             error={failure}
             onApprove={() => void approve()}

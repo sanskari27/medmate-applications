@@ -2,7 +2,7 @@ import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 
 const SAFE_BODY = "Your pharmacy details will be saved.";
 const REVIEW_BODY =
-  "Licence or pharmacist changes are sent for review. You will not be able to use the console until the pharmacy is approved again.";
+  "Licence or pharmacist changes are sent for review. Your pharmacy keeps working while we check them.";
 
 export function SaveConfirm({
   review,

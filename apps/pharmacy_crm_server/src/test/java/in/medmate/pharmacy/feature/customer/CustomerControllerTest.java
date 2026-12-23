@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.customer.AccountErasure;
 import in.medmate.pharmacy.application.customer.CustomerAddressService;
 import in.medmate.pharmacy.application.customer.CustomerAddressService.AddressBody;
 import in.medmate.pharmacy.application.customer.CustomerAddressService.AddressList;
@@ -35,11 +36,12 @@ import org.springframework.http.HttpStatus;
 class CustomerControllerTest {
 
   private final CustomerProfileService profiles = mock(CustomerProfileService.class);
+  private final AccountErasure erasure = mock(AccountErasure.class);
   private final CustomerAddressService addresses = mock(CustomerAddressService.class);
   private final CustomerWalletService wallets = mock(CustomerWalletService.class);
   private final CustomerShopService shop = mock(CustomerShopService.class);
   private final CustomerController controller =
-      new CustomerController(profiles, addresses, wallets, shop);
+      new CustomerController(profiles, erasure, addresses, wallets, shop);
 
   @Test
   void routesDelegateToTheServices() throws Exception {

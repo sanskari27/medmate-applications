@@ -2,9 +2,11 @@ package in.medmate.pharmacy.infrastructure.identity;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import in.medmate.pharmacy.application.identity.ports.SmsSender;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -48,7 +50,14 @@ public class TelinfySmsSender implements SmsSender {
 
   private static RestClient client(String apiKey, String baseUrl) {
     String root = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-    return RestClient.builder().baseUrl(root).defaultHeader("x-api-key", apiKey).build();
+    SimpleClientHttpRequestFactory http = new SimpleClientHttpRequestFactory();
+    http.setConnectTimeout(Duration.ofSeconds(3));
+    http.setReadTimeout(Duration.ofSeconds(8));
+    return RestClient.builder()
+        .requestFactory(http)
+        .baseUrl(root)
+        .defaultHeader("x-api-key", apiKey)
+        .build();
   }
 
   private static String national(String phone) {

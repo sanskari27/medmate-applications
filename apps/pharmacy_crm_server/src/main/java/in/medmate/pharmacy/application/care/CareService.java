@@ -7,8 +7,6 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
 import in.medmate.pharmacy.application.crm.PatientService;
 import in.medmate.pharmacy.application.customer.CustomerProfileService;
-import in.medmate.pharmacy.application.notifications.Notice;
-import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.domain.care.CareBoard;
 import in.medmate.pharmacy.domain.care.CareBoard.DoseRow;
 import in.medmate.pharmacy.domain.care.CareBoard.MedicineRow;
@@ -31,7 +29,6 @@ import in.medmate.pharmacy.domain.care.Invalid;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.ProfileRules;
 import in.medmate.pharmacy.domain.identity.Account;
-import in.medmate.pharmacy.domain.notifications.Audience;
 import in.medmate.pharmacy.persistence.care.CareReminderRepository;
 import in.medmate.pharmacy.persistence.care.CustomerDoseRepository;
 import in.medmate.pharmacy.persistence.care.CustomerMedicineRepository;
@@ -87,7 +84,6 @@ public class CareService {
   private final CustomerMedicineTimeRepository times;
   private final CustomerDoseRepository doses;
   private final CareReminderRepository reminders;
-  private final Notices notices;
   private final AppClock clock;
 
   public CareService(
@@ -102,7 +98,6 @@ public class CareService {
       CustomerMedicineTimeRepository times,
       CustomerDoseRepository doses,
       CareReminderRepository reminders,
-      Notices notices,
       AppClock clock) {
     this.accounts = accounts;
     this.profiles = profiles;
@@ -115,7 +110,6 @@ public class CareService {
     this.times = times;
     this.doses = doses;
     this.reminders = reminders;
-    this.notices = notices;
     this.clock = clock;
   }
 
@@ -541,22 +535,10 @@ public class CareService {
         .orElseThrow();
   }
 
+  /** The app sounds the alarm on the phone. Sending here too would ring for a week of old doses. */
   private void queue(UUID accountId, CustomerDose dose, LocalDate day, LocalTime time) {
     CareReminder pending = CareReminder.queue(accountId, dose.getId(), CareBoard.runAt(day, time));
-    if (reminders.insertIgnore(pending.getId(), accountId, dose.getId(), pending.getRunAt()) == 0) {
-      return;
-    }
-    CareReminder row = reminders.findByDoseId(dose.getId()).orElseThrow();
-    if (notices.send(
-        new Notice(
-            accountId,
-            Audience.CUSTOMER,
-            "care_reminder",
-            "Time for your medicine",
-            "A dose is due.",
-            dose.getId().toString()))) {
-      row.markSent(clock.instant());
-    }
+    reminders.insertIgnore(pending.getId(), accountId, dose.getId(), pending.getRunAt());
   }
 
   private FamilyMember ensureSelf(Account account) {
@@ -566,14 +548,12 @@ public class CareService {
   }
 
   private FamilyMember insertSelf(Account account) {
-    FamilyMember row =
-        FamilyMember.self(
-            account.getId(), CareBoard.selfName(account.getDisplayName()), clock.instant());
-    try {
-      return members.saveAndFlush(row);
-    } catch (DataIntegrityViolationException ex) {
-      return members.findByAccountIdAndRelation(account.getId(), "self").orElseThrow(() -> ex);
-    }
+    members.openSelf(
+        UUID.randomUUID(),
+        account.getId(),
+        CareBoard.selfName(account.getDisplayName()),
+        clock.instant());
+    return members.findByAccountIdAndRelation(account.getId(), "self").orElseThrow();
   }
 
   private UUID openPrescription(UUID accountId) {

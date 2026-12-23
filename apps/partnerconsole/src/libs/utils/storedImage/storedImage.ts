@@ -9,6 +9,7 @@ export function useStoredFile(source: string | null | undefined) {
   const remote = Boolean(source && !source.startsWith("/"));
   const [resolved, setResolved] = useState<string | undefined>(remote ? source! : undefined);
   const [failed, setFailed] = useState(false);
+  const [type, setType] = useState("");
 
   useEffect(() => {
     if (!source) {
@@ -29,6 +30,7 @@ export function useStoredFile(source: string | null | undefined) {
       .then((blob) => {
         if (aborted) return;
         objectUrl = URL.createObjectURL(blob);
+        setType(blob.type);
         setResolved(objectUrl);
       })
       .catch(() => {
@@ -43,5 +45,5 @@ export function useStoredFile(source: string | null | undefined) {
     };
   }, [source]);
 
-  return { src: resolved, failed };
+  return { src: resolved, failed, type };
 }

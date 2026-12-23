@@ -102,14 +102,16 @@ describe("billing view", () => {
     });
     expect(sealedTablets.units).toBe(4);
     const batch = product().batches[0]!;
-    expect(batchLabel(batch, true)).toContain("₹10.00");
+    expect(batchLabel(batch, true)).toContain("₹11.20");
+    expect(batchLabel({ ...batch, gst: null }, true)).toContain("₹10.00");
     const cost = lineFigures(line, product(), batch, [offer()], "cost");
     expect(cost?.offer).toBeNull();
-    expect(cost?.unitPrice).toBe(10);
+    expect(cost?.unitPrice).toBe(11.2);
+    expect(cost?.gst).toBe(1.2);
     expect(lineFigures(line, product(), { ...batch, rate: "0.00" }, [], "cost")).toBeNull();
     expect(
       billTotals([line], [product()], [offer()], { type: "percent", value: 10 }, "cost").payable,
-    ).toBe(9);
+    ).toBe(10.08);
     expect(
       billTotals(
         [{ ...line, rate: "mrp", discountType: "percent", discountValue: 10 }],

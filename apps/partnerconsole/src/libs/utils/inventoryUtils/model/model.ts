@@ -6,6 +6,63 @@ export type InventoryAccess = {
   update: boolean;
   export: boolean;
   purchase: boolean;
+  adjust: boolean;
+};
+
+export type AdjustReason = "opening" | "count" | "damaged" | "expired" | "lost" | "correction";
+
+export const ADJUST_REASONS: { id: AdjustReason; label: string }[] = [
+  { id: "opening", label: "Opening stock" },
+  { id: "count", label: "Stock count" },
+  { id: "damaged", label: "Damaged" },
+  { id: "expired", label: "Expired" },
+  { id: "lost", label: "Lost" },
+  { id: "correction", label: "Correct a batch" },
+];
+
+export type StockAdjustment = {
+  code: string;
+  reason: AdjustReason;
+  note: string | null;
+  productId: string;
+  name: string;
+  batchNo: string;
+  qtyBefore: number;
+  qtyAfter: number;
+  looseBefore: number;
+  looseAfter: number;
+  expiryBefore: string | null;
+  expiryAfter: string;
+  rateBefore: string | null;
+  rateAfter: string;
+  mrpBefore: string | null;
+  mrpAfter: string;
+  gstBefore: number | null;
+  gstAfter: number;
+  at: string;
+};
+
+export type AdjustmentPage = {
+  adjustments: StockAdjustment[];
+  page: number;
+  size: number;
+  total: number;
+};
+
+export type AdjustmentPayload = {
+  reason: AdjustReason;
+  note?: string;
+  lines: {
+    productId: string;
+    batchNo: string;
+    expiry?: string;
+    qty?: number;
+    freeQty?: number;
+    looseQty?: number;
+    rate?: number;
+    mrp?: number;
+    gst?: number;
+  }[];
 };
 
 export type InventoryBatch = {
@@ -94,6 +151,7 @@ export function inventoryAccess(
     update: owner || keys.includes("inventory:update"),
     export: owner || keys.includes("inventory:export"),
     purchase: owner || (keys.includes("purchases:read") && keys.includes("purchases:create")),
+    adjust: owner || keys.includes("inventory:adjust"),
   };
 }
 

@@ -216,7 +216,8 @@ class ReportWorksheetsTest {
         .containsEntry("flow", "236.00");
     assertThat(daybook.rows().get(1))
         .containsEntry("day", "03 Nov 26")
-        .containsEntry("flow", "-112.00");
+        .containsEntry("purchases", "112.00")
+        .containsEntry("flow", "0.00");
 
     assertThat(build("expense-category", books).rows().get(0))
         .containsEntry("category", "Rent Expense")
@@ -364,6 +365,7 @@ class ReportWorksheetsTest {
     assertThat(build("purchase-hsn", books).rows()).isNotEmpty();
     assertThat(build("hourly-sales", books).rows()).isNotEmpty();
     assertThat(build("doctor-sales", books).rows()).isNotEmpty();
+    assertThat(build("prescription-register", books).rows()).isEmpty();
     assertThat(build("credit-sales", books).rows()).isNotEmpty();
     assertThat(build("supplier-ageing", books).rows()).isNotEmpty();
     assertThat(register.rows().get(0))
@@ -717,6 +719,8 @@ class ReportWorksheetsTest {
     assertThat(build("purchase-hsn", empty).note()).isEqualTo("No inward supplies in this period.");
     assertThat(build("hourly-sales", empty).note()).isEqualTo("No sales in this period.");
     assertThat(build("doctor-sales", empty).note()).isEqualTo("No sales in this period.");
+    assertThat(build("prescription-register", empty).note())
+        .isEqualTo("No prescription medicines sold in this period.");
 
     View edges = build("gstr1", edges());
     assertThat(edges.rows()).isNotEmpty();

@@ -68,6 +68,7 @@ export type RequestOptions = {
   body?: unknown;
   params?: Record<string, string | number | boolean | null | undefined>;
   responseType?: "json" | "blob" | "text";
+  headers?: Record<string, string>;
 };
 
 function stripQuery(path: string): string {
@@ -97,7 +98,7 @@ function resolveUrl(path: string, params?: RequestOptions["params"]): string {
 }
 
 function buildRequest(path: string, options: RequestOptions): Request {
-  const headers = new Headers();
+  const headers = new Headers(options.headers);
   const token = appStore?.getState().auth?.session?.accessToken;
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const method = options.method ?? "GET";
@@ -213,15 +214,11 @@ async function refreshSession(): Promise<boolean> {
         body: JSON.stringify({ refreshToken }),
       }),
     );
-    if (!response.ok) {
-      appStore.dispatch({ type: AUTH_SESSION_CLEARED });
-      return false;
-    }
+    // Only a 401 means the session is over. A busy server or a lost network must not sign staff out.
+    if (response.status === 401) appStore.dispatch({ type: AUTH_SESSION_CLEARED });
+    if (!response.ok) return false;
     const data = unwrapData(await response.json());
-    if (!isSession(data)) {
-      appStore.dispatch({ type: AUTH_SESSION_CLEARED });
-      return false;
-    }
+    if (!isSession(data)) return false;
     const pinReset = appStore.getState().auth?.pinReset ?? false;
     appStore.dispatch({
       type: AUTH_SESSION_STARTED,
@@ -229,7 +226,6 @@ async function refreshSession(): Promise<boolean> {
     });
     return true;
   } catch {
-    appStore.dispatch({ type: AUTH_SESSION_CLEARED });
     return false;
   }
 }

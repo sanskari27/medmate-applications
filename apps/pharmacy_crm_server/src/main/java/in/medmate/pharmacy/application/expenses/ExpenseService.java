@@ -105,6 +105,26 @@ public class ExpenseService {
     return new ExpenseBody(row(stored(row)));
   }
 
+  /** The row keeps its place in the book, so the owner sees who removed what and why. */
+  @Transactional
+  public ExpenseBody cancel(String number, JsonNode body) {
+    Principal actor = open(ExpenseRules.CREATE, ExpenseRules.CANNOT_CREATE);
+    pharmacy(actor.pharmacyId(), true);
+    Expense row =
+        expenses
+            .findByPharmacyIdAndNumber(actor.pharmacyId(), number)
+            .orElseThrow(() -> ApiException.notFound(ExpenseRules.MISSING));
+    if (row.getVoidReason() != null) {
+      throw ApiException.conflict(ExpenseRules.VOIDED);
+    }
+    String reason =
+        check(
+            () -> ExpenseRules.voidReason(body == null ? null : body.path("reason").asText(null)));
+    row.cancel(reason, actor.accountId(), clock.instant());
+    expenses.save(row);
+    return new ExpenseBody(row(stored(row)));
+  }
+
   public record ExpenseRow(
       String number,
       LocalDate spentOn,
@@ -113,7 +133,8 @@ public class ExpenseService {
       String paymentMode,
       String amount,
       int gst,
-      String note) {}
+      String note,
+      String voidReason) {}
 
   public record Summary(int count, String total, String gst) {}
 
@@ -151,7 +172,8 @@ public class ExpenseService {
         row.getPaymentMode(),
         row.getAmount(),
         row.getGst(),
-        row.getNote());
+        row.getNote(),
+        row.getVoidReason());
   }
 
   private static ExpenseRow row(Stored stored) {
@@ -163,7 +185,8 @@ public class ExpenseService {
         stored.paymentMode(),
         ExpenseRules.money(stored.amount()),
         stored.gst(),
-        stored.note());
+        stored.note(),
+        stored.voidReason());
   }
 
   private Principal open(String key, String denied) {

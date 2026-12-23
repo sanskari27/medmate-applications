@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.crm;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -173,6 +174,17 @@ public final class PatientRules {
         && !"Walk-in".equals(name)
         && !"Walk - In".equals(name)
         && !"Kiosk (self-order)".equals(name);
+  }
+
+  /** A limit of zero means that no limit was set. */
+  public static Patient withinCredit(Patient patient, BigDecimal due) {
+    BigDecimal limit = patient.getCreditLimit();
+    if (due.signum() > 0
+        && limit.signum() > 0
+        && patient.outstanding().add(due).compareTo(limit) > 0) {
+      throw new Invalid("This bill passes the credit limit of \u20b9" + money(limit));
+    }
+    return patient;
   }
 
   public static Split split(String tender, BigDecimal payable) {
@@ -834,7 +846,7 @@ public final class PatientRules {
   }
 
   private static String cell(String value) {
-    return "\"" + value.replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 
   private static BigDecimal moneyValue(Object value, String invalid) {

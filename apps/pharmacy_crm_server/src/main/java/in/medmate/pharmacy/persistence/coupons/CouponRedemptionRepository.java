@@ -10,6 +10,8 @@ public interface CouponRedemptionRepository extends JpaRepository<CouponRedempti
   Optional<CouponRedemption> findByCustomerIdAndIdempotencyKey(
       UUID customerId, String idempotencyKey);
 
+  void deleteByCustomerIdAndIdempotencyKey(UUID customerId, String idempotencyKey);
+
   long countByCouponId(UUID couponId);
 
   long countByCouponIdAndCustomerId(UUID couponId, UUID customerId);

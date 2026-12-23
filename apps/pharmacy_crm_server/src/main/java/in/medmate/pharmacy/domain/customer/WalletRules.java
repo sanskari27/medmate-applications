@@ -15,7 +15,6 @@ public final class WalletRules {
   public static final String ALREADY = "A referral code is already saved";
   public static final String ORDERED = "Referral codes can only be used before your first order";
   public static final String MUTUAL = "You cannot use each other's referral codes";
-  public static final String GRANT = "Wallet credit is order 15 or referral 100";
 
   WalletRules() {}
 
@@ -29,16 +28,6 @@ public final class WalletRules {
   }
 
   public record Snapshot(UUID id, UUID referredBy) {}
-
-  public static int grant(String kind, int amount) {
-    if ("order".equals(kind) && amount == ORDER) {
-      return ORDER;
-    }
-    if ("referral".equals(kind) && amount == REFERRAL) {
-      return REFERRAL;
-    }
-    throw new IllegalArgumentException(GRANT);
-  }
 
   public static String code(Random random) {
     StringBuilder out = new StringBuilder(8);

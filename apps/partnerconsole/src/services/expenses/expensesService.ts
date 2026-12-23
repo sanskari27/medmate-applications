@@ -35,10 +35,10 @@ export function exportExpenses(query: Omit<ExpenseQuery, "page" | "size">) {
   );
 }
 
-export function createExpense(draft: ExpenseDraft) {
+export function createExpense(draft: ExpenseDraft, key: string) {
   return request<{ expense: ExpenseList["expenses"][number] }>("/pharmacy/expenses", {
     method: "POST",
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
     body: {
       spentOn: draft.spentOn,
       party: draft.party.trim(),
@@ -49,4 +49,15 @@ export function createExpense(draft: ExpenseDraft) {
       note: draft.note.trim() || undefined,
     },
   });
+}
+
+export function voidExpense(number: string, reason: string) {
+  return request<{ expense: ExpenseList["expenses"][number] }>(
+    `/pharmacy/expenses/${encodeURIComponent(number)}/void`,
+    { method: "POST", body: { reason } },
+  );
+}
+
+export function saveOpeningCash(body: { amount: string; day: string }) {
+  return request<null>("/pharmacy/opening-cash", { method: "POST", body });
 }

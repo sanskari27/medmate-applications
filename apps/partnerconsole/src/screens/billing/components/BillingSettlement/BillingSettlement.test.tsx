@@ -112,6 +112,22 @@ function Harness({
 }
 
 describe("BillingSettlement", () => {
+  it("needs the doctor at the counter but not on a hospital bill", () => {
+    render(
+      <MemoryRouter>
+        <Harness needsRx />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Prescribed by *")).toHaveProperty("required", true);
+    cleanup();
+    render(
+      <MemoryRouter>
+        <Harness needsRx cost />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Prescribed by")).toHaveProperty("required", false);
+  });
+
   afterEach(() => cleanup());
   it("collects a cash customer and a percent discount", () => {
     render(
@@ -163,9 +179,9 @@ describe("BillingSettlement", () => {
         <Harness needsRx error="The bill could not be saved" ready charging={false} />
       </MemoryRouter>,
     );
-    fireEvent.change(screen.getByLabelText("Prescribed by"), { target: { value: "Rao" } });
+    fireEvent.change(screen.getByLabelText("Prescribed by *"), { target: { value: "Rao" } });
     fireEvent.change(screen.getByLabelText("Prescription number"), { target: { value: "RX-1" } });
-    expect((screen.getByLabelText("Prescribed by") as HTMLInputElement).value).toBe("Rao");
+    expect((screen.getByLabelText("Prescribed by *") as HTMLInputElement).value).toBe("Rao");
     expect((screen.getByLabelText("Prescription number") as HTMLInputElement).value).toBe("RX-1");
     expect(screen.getByRole("alert").textContent).toBe("The bill could not be saved");
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));

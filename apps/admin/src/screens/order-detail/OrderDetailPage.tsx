@@ -18,10 +18,12 @@ import {
   formatWhen,
   money,
   paymentLabel,
+  prescriptionPages,
   shortId,
   statusLabel,
 } from "@/libs/utils/orders/model";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { OrderActions } from "./components/OrderActions";
 import type { OrderDetail } from "@/libs/types/orders";
 
 function Section({
@@ -65,12 +67,14 @@ function Fact({ label, value }: { label: string; value: ReactNode }) {
 
 function FilePreview({
   id,
+  page,
   label,
   contentType,
 }: {
   id: string;
+  page: number;
   label: string;
-  contentType: string;
+  contentType: string | null;
 }) {
   const dispatch = useAppDispatch();
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -81,7 +85,7 @@ function FilePreview({
     setBlob(null);
     setBlobLoading(true);
     setBlobError(null);
-    void dispatch(readOrderPrescriptionFile(id))
+    void dispatch(readOrderPrescriptionFile({ id, page }))
       .unwrap()
       .then((next: Blob) => {
         if (!cancelled) setBlob(next);
@@ -96,7 +100,7 @@ function FilePreview({
     return () => {
       cancelled = true;
     };
-  }, [dispatch, id]);
+  }, [dispatch, id, page]);
   const query = {
     data: blob,
     currentData: blob,
@@ -116,6 +120,8 @@ function FilePreview({
     return () => URL.revokeObjectURL(next);
   }, [query.data]);
 
+  const kind = contentType ?? query.data?.type ?? "";
+
   return (
     <Box className="grid min-h-[280px] place-items-center overflow-hidden rounded-md border border-line bg-wash-2">
       {query.isError ? (
@@ -124,9 +130,9 @@ function FilePreview({
         </Text>
       ) : query.isLoading || !src ? (
         <Text className="text-[13px] text-muted">Opening file</Text>
-      ) : contentType.startsWith("image/") ? (
+      ) : kind.startsWith("image/") ? (
         <img src={src} alt={label} className="max-h-[520px] w-full object-contain" />
-      ) : contentType === "application/pdf" ? (
+      ) : kind === "application/pdf" ? (
         <iframe title={label} src={src} className="h-[520px] w-full bg-paper" />
       ) : (
         <Text className="px-4 text-center text-[13px] text-muted">
@@ -135,6 +141,36 @@ function FilePreview({
       )}
     </Box>
   );
+}
+
+function PrescriptionPages({
+  id,
+  fileName,
+  contentType,
+  count,
+}: {
+  id: string;
+  fileName: string;
+  contentType: string;
+  count: number | undefined;
+}) {
+  const pages = prescriptionPages(count);
+  return pages.map((page) => (
+    <div key={page} className="grid gap-1.5">
+      {pages.length > 1 ? (
+        <Text variant="muted">
+          Page {page + 1} of {pages.length}
+        </Text>
+      ) : null}
+      <FilePreview
+        id={id}
+        page={page}
+        label={pages.length > 1 ? `${fileName}, page ${page + 1}` : fileName}
+        // The order names only the first page's type.
+        contentType={page === 0 ? contentType : null}
+      />
+    </div>
+  ));
 }
 
 function ParcelPreview({
@@ -315,6 +351,8 @@ export function OrderDetailPage() {
         </Box>
       ) : null}
 
+      <OrderActions order={order} />
+
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="contents">
           <Section
@@ -429,10 +467,11 @@ export function OrderDetailPage() {
                 >
                   {order.prescriptionFileName}
                 </Text>
-                <FilePreview
+                <PrescriptionPages
                   id={order.id}
-                  label={order.prescriptionFileName}
+                  fileName={order.prescriptionFileName}
                   contentType={order.prescriptionContentType}
+                  count={order.prescriptionPages}
                 />
               </div>
             ) : (
@@ -506,10 +545,7 @@ export function OrderDetailPage() {
                 }
               />
               {order.reward ? (
-                <>
-                  <Fact label="Reward earned" value={String(order.reward.earned)} />
-                  <Fact label="Wallet balance" value={String(order.reward.walletBalance)} />
-                </>
+                <Fact label="Wallet balance" value={String(order.reward.walletBalance)} />
               ) : null}
             </dl>
           </Section>

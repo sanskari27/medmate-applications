@@ -25,7 +25,6 @@ import in.medmate.pharmacy.persistence.orders.OrderOfferRepository;
 import in.medmate.pharmacy.persistence.orders.RiderRideOfferRepository;
 import in.medmate.pharmacy.persistence.riders.RiderLocationRepository;
 import in.medmate.pharmacy.persistence.riders.RiderProfileRepository;
-import in.medmate.pharmacy.persistence.riders.RiderWorkRatesRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
@@ -40,6 +39,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class OfferDispatchTest {
 
@@ -55,7 +56,6 @@ class OfferDispatchTest {
   private final CustomerOrderPharmacyRepository shops = mock(CustomerOrderPharmacyRepository.class);
   private final RiderProfileRepository profiles = mock(RiderProfileRepository.class);
   private final RiderLocationRepository locations = mock(RiderLocationRepository.class);
-  private final RiderWorkRatesRepository rates = mock(RiderWorkRatesRepository.class);
   private final RiderBusy duty = mock(RiderBusy.class);
   private final Notices notices = mock(Notices.class);
   private final PharmacyNotice pharmacy = mock(PharmacyNotice.class);
@@ -69,13 +69,13 @@ class OfferDispatchTest {
           shops,
           profiles,
           locations,
-          rates,
           duty,
           notices,
           pharmacy,
           trips,
           views,
-          new DispatchSettings(8, 15, 45, 1),
+          new DispatchSettings(8, 15, 45, 1, BigDecimal.valueOf(5000)),
+          new TransactionTemplate(mock(PlatformTransactionManager.class)),
           clock);
 
   @AfterEach
@@ -86,8 +86,7 @@ class OfferDispatchTest {
   @Test
   void wavesNotifyGraceAndCloseAFinishedOrder() {
     OrderOffer missing = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(missing));
+    due(missing);
     when(orders.findById(orderId)).thenReturn(Optional.empty());
     dispatch.run(NOW);
     assertThat(missing.getClosedAt()).isEqualTo(NOW);
@@ -95,8 +94,7 @@ class OfferDispatchTest {
     CustomerOrder order = order();
     OrderOffer near = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
     OrderOffer grace = OrderOffer.open(orderId, OrderRules.GRACE, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(near, grace));
+    due(near, grace);
     when(orders.findById(orderId)).thenReturn(Optional.of(order));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId))
         .thenReturn(
@@ -128,8 +126,11 @@ class OfferDispatchTest {
     when(rides.existsByRiderIdAndStatusAndDeniedAtAfter(
             denied.getAccountId(), "DENIED", NOW.minusSeconds(300)))
         .thenReturn(true);
-    when(rides.existsByRiderIdAndOrderId(any(), any())).thenReturn(false);
-    when(rides.existsByRiderIdAndOrderId(offered.getAccountId(), orderId)).thenReturn(true);
+    when(rides.findByRiderIdAndOrderId(any(), any())).thenReturn(Optional.empty());
+    when(rides.findByRiderIdAndOrderId(offered.getAccountId(), orderId))
+        .thenReturn(
+            Optional.of(
+                RiderRideOffer.open(offered.getAccountId(), orderId, 1, 1, NOW.plusSeconds(9))));
     when(locations.findById(nearRider.getAccountId()))
         .thenReturn(
             Optional.of(
@@ -152,7 +153,6 @@ class OfferDispatchTest {
     when(locations.findById(lost.getAccountId())).thenReturn(Optional.empty());
     RiderWorkRates rate = RiderWorkRates.open(NOW);
     rate.replace(10, null, NOW);
-    when(rates.findById((short) 1)).thenReturn(Optional.of(rate), Optional.empty());
     dispatch.run(NOW);
     verify(notices, org.mockito.Mockito.atLeastOnce()).send(any());
     verify(pharmacy).stillLooking(order);
@@ -162,14 +162,12 @@ class OfferDispatchTest {
 
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of());
     OrderOffer noPin = OrderOffer.open(orderId, OrderRules.WIDE, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(noPin));
+    due(noPin);
     dispatch.run(NOW);
     assertThat(noPin.getWave()).isEqualTo(OrderRules.GRACE);
     order.setStatus(OrderRules.DELIVERED);
     OrderOffer closed = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(closed));
+    due(closed);
     dispatch.run(NOW);
     assertThat(closed.getClosedAt()).isEqualTo(NOW);
     CustomerOrderPharmacy noLongitude =
@@ -188,10 +186,8 @@ class OfferDispatchTest {
     order.setStatus(OrderRules.ASSIGNING_RIDER);
     when(orders.findById(orderId)).thenReturn(Optional.of(order));
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(noLongitude));
-    when(rates.findById((short) 1)).thenReturn(Optional.empty());
     OrderOffer wide = OrderOffer.open(orderId, OrderRules.WIDE, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(wide));
+    due(wide);
     dispatch.run(NOW);
     CustomerOrderPharmacy noLatitude =
         CustomerOrderPharmacy.open(
@@ -208,8 +204,7 @@ class OfferDispatchTest {
             BigDecimal.TEN);
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId)).thenReturn(List.of(noLatitude));
     OrderOffer unpinned = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(unpinned));
+    due(unpinned);
     dispatch.run(NOW);
     when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId))
         .thenReturn(
@@ -227,8 +222,7 @@ class OfferDispatchTest {
                     0,
                     BigDecimal.TEN)));
     OrderOffer unrated = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
-    when(offers.findByClosedAtIsNullAndNextWaveAtLessThanEqualOrderByNextWaveAtAsc(NOW))
-        .thenReturn(List.of(unrated));
+    due(unrated);
     dispatch.run(NOW);
     CurrentPrincipal.set(
         new Principal(riderId, AccountKind.RIDER, null, true, false, null, List.of(), List.of()));
@@ -279,6 +273,80 @@ class OfferDispatchTest {
     assertThatThrownBy(dispatch::poll).isInstanceOf(ApiException.class);
     CurrentPrincipal.clear();
     assertThatThrownBy(dispatch::poll).isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void aRiderWithTooMuchCashIsNotAsked() {
+    CustomerOrder order = order();
+    OrderOffer near = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
+    due(near);
+    when(orders.findById(orderId)).thenReturn(Optional.of(order));
+    when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId))
+        .thenReturn(
+            List.of(
+                CustomerOrderPharmacy.open(
+                    orderId,
+                    pharmacyId,
+                    "Shop",
+                    12.97,
+                    77.59,
+                    BigDecimal.TEN,
+                    BigDecimal.ZERO,
+                    BigDecimal.ONE,
+                    BigDecimal.ZERO,
+                    0,
+                    BigDecimal.TEN)));
+    when(profiles.findByOnlineTrue()).thenReturn(List.of(RiderProfile.open(riderId, NOW)));
+    when(trips.cashFull(order, riderId)).thenReturn(true);
+    dispatch.run(NOW);
+    verify(rides, org.mockito.Mockito.never()).save(any());
+    verify(locations, org.mockito.Mockito.never()).findById(riderId);
+  }
+
+  /** Each offer gets its own transaction, so it is read again by id. */
+  private void due(OrderOffer... rows) {
+    when(offers.dueIds(NOW)).thenReturn(java.util.Collections.nCopies(rows.length, orderId));
+    var stub = when(offers.findById(orderId));
+    for (OrderOffer row : rows) {
+      stub = stub.thenReturn(Optional.of(row));
+    }
+  }
+
+  @Test
+  void oneBrokenOrderDoesNotStopTheOthers() {
+    UUID broken = UUID.randomUUID();
+    OrderOffer fine = OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW);
+    when(offers.dueIds(NOW)).thenReturn(List.of(broken, orderId));
+    when(offers.findById(broken)).thenThrow(new IllegalStateException("broken"));
+    when(offers.findById(orderId)).thenReturn(Optional.of(fine));
+    when(orders.findById(orderId)).thenReturn(Optional.empty());
+    dispatch.run(NOW);
+    assertThat(fine.getClosedAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void onlyAMissedOfferIsMadeAgain() {
+    RiderRideOffer offer = RiderRideOffer.open(riderId, orderId, 2, 10, NOW.plusSeconds(5));
+    assertThat(offer.missed(NOW)).isFalse();
+    assertThat(offer.missed(NOW.plusSeconds(5))).isTrue();
+    offer.offerAgain(3, 12, NOW.plusSeconds(60));
+    assertThat(offer.missed(NOW.plusSeconds(5))).isFalse();
+    assertThat(offer.getEarnRupees()).isEqualTo(12);
+    offer.expire();
+    assertThat(offer.missed(NOW)).isTrue();
+    offer.deny(NOW);
+    assertThat(offer.missed(NOW.plusSeconds(90))).isFalse();
+  }
+
+  @Test
+  void openingAgainRestartsAClosedSearch() {
+    OrderOffer closed = OrderOffer.open(orderId, OrderRules.GRACE, BigDecimal.ONE, NOW);
+    closed.close(NOW);
+    when(offers.findById(orderId)).thenReturn(Optional.of(closed));
+    dispatch.open(orderId);
+    assertThat(closed.getClosedAt()).isNull();
+    assertThat(closed.getWave()).isEqualTo(OrderRules.NEAR);
+    verify(rides).deleteByOrderId(orderId);
   }
 
   private CustomerOrder order() {

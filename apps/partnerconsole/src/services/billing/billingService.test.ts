@@ -52,17 +52,20 @@ describe("createBill", () => {
       }),
     );
     await expect(
-      createBill({
-        patientName: "Ada",
-        patientPhone: "9886012345",
-        prescribedBy: "",
-        prescriptionNumber: "",
-        tender: "cash",
-        discount: { type: "none", value: "0.00" },
-        lines: [],
-      }),
+      createBill(
+        {
+          patientName: "Ada",
+          patientPhone: "9886012345",
+          prescribedBy: "",
+          prescriptionNumber: "",
+          tender: "cash",
+          discount: { type: "none", value: "0.00" },
+          lines: [],
+        },
+        "draft-1",
+      ),
     ).resolves.toEqual({ bill: { number: "INV-1" } });
-    expect(keys[0]).toBeTruthy();
+    expect(keys[0]).toBe("draft-1");
   });
   it("throws the problem detail when the server rejects the call", async () => {
     authed();
@@ -73,15 +76,18 @@ describe("createBill", () => {
       ),
     );
     await expect(
-      createBill({
-        patientName: "Ada",
-        patientPhone: "9886012345",
-        prescribedBy: "",
-        prescriptionNumber: "",
-        tender: "cash",
-        discount: { type: "none", value: "0.00" },
-        lines: [],
-      }),
+      createBill(
+        {
+          patientName: "Ada",
+          patientPhone: "9886012345",
+          prescribedBy: "",
+          prescriptionNumber: "",
+          tender: "cash",
+          discount: { type: "none", value: "0.00" },
+          lines: [],
+        },
+        "draft-1",
+      ),
     ).rejects.toMatchObject({ detail: "The pharmacy server rejected this request. Try again." });
   });
 });

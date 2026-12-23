@@ -43,6 +43,7 @@ export type StaffOrder = {
   prescriptionUploadId: string | null;
   prescriptionFileName: string | null;
   prescriptionContentType: string | null;
+  prescriptionPages?: number;
   lines: OrderLine[];
   address: OrderAddress | null;
   deliveryInstructions: string | null;
@@ -62,4 +63,5 @@ export type StaffOrderList = {
   orders: StaffOrder[];
 };
 
-export type DecisionBody = { decision: "approve" } | { decision: "reject"; reason: string };
+export type DecisionBody =
+  { decision: "approve"; prescribedBy: string } | { decision: "reject"; reason: string };

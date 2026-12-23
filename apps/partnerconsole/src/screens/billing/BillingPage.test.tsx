@@ -2,7 +2,7 @@ import type { Session } from "@/libs/types";
 import { writeSession } from "@/services/storage";
 import { createAppStore } from "@/store";
 import { linesReplaced, saleCleared } from "@/store/slices/billing";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -945,12 +945,14 @@ describe("BillingPage", () => {
       },
     });
     const pending: { release: ((value: Response) => void) | null } = { release: null };
+    const posts: Array<string | null> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input instanceof Request ? input.url : input);
         const method = input instanceof Request ? input.method : (init?.method ?? "GET");
         if (url.includes("/pharmacy/bills") && method === "POST") {
+          posts.push(new Headers(init?.headers).get("Idempotency-Key"));
           return new Promise<Response>((resolve) => {
             pending.release = resolve;
           });
@@ -973,19 +975,32 @@ describe("BillingPage", () => {
     expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
     fireEvent.keyDown(scan, { key: "Enter" });
     typeQty("Crocin Advance");
-    expect(await screen.findByLabelText("Prescribed by")).toBeTruthy();
+    expect(await screen.findByLabelText("Prescribed by *")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Customer name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "9886012345" } });
     expect(screen.getByRole("link", { name: "Find this phone in sales" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Prescribed by"), { target: { value: "Rao" } });
+    expect(screen.getByText("Enter the doctor for the prescription medicine.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    expect(posts).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Prescribed by *"), { target: { value: "Rao" } });
     fireEvent.change(screen.getByLabelText("Prescription number"), { target: { value: "RX-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    await act(async () => undefined);
+    expect(posts).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Charge" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
     pending.release?.(json({ detail: "Counter is closed" }, 500));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Counter is closed");
     expect(screen.getAllByText("Counter is closed").length).toBeGreaterThan(1);
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1]).toBe(posts[0]);
   });
 
   it("restores matching ids and reports a line the shelf no longer has", async () => {
@@ -1243,6 +1258,76 @@ describe("BillingPage", () => {
     await act(async () => {
       await Promise.resolve();
     });
+  });
+
+  it("shows IGST for a hospital in another state, before and after the bill", async () => {
+    writeSession(session);
+    const hospital = {
+      name: "City Hospital",
+      phone: "9886012345",
+      contactName: "Neel",
+      outstanding: "0.00",
+      advance: "0.00",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "POST") {
+          return json(
+            {
+              bill: {
+                ...posted.bill,
+                tender: "udhaar",
+                buyerGstin: "27ABCDE1234F1Z5",
+                interstate: true,
+              },
+            },
+            201,
+          );
+        }
+        if (url.includes("/pharmacy/hospitals")) {
+          return json({
+            hospitals: [
+              { ...hospital, id: "h1", gstin: "27ABCDE1234F1Z5" },
+              { ...hospital, id: "h2", name: "Same State", gstin: "29ZZZZZ1234F1Z5" },
+              { ...hospital, id: "h3", name: "No Number", gstin: null },
+            ],
+          });
+        }
+        if (url.includes("/pharmacy/inventory")) return json(inventory);
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        return json({ detail: "Not found" }, 404);
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/hospital-billing?hospital=h1"]}>
+          <BillingPage mode="hospital" />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByRole("columnheader", { name: "IGST" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "CGST" })).toBeNull();
+    for (const id of ["h2", "h3"]) {
+      fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: id } });
+      expect(screen.queryByText("IGST")).toBeNull();
+      expect(screen.getByRole("columnheader", { name: "CGST" })).toBeTruthy();
+    }
+    fireEvent.change(screen.getByLabelText("Hospital"), { target: { value: "h1" } });
+    const scan = screen.getByLabelText("Scan or search");
+    fireEvent.change(scan, { target: { value: "med-a" } });
+    expect(await screen.findByText(/Crocin Advance/)).toBeTruthy();
+    fireEvent.keyDown(scan, { key: "Enter" });
+    typeQty("Crocin Advance");
+    fireEvent.change(screen.getByLabelText("Batch for Crocin Advance"), {
+      target: { value: "B1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Charge" }));
+    const invoice = within(await screen.findByRole("dialog"));
+    expect(invoice.getByText("27ABCDE1234F1Z5")).toBeTruthy();
+    expect(invoice.getAllByText(/^IGST/).length).toBeGreaterThan(0);
+    expect(invoice.queryByText(/CGST/)).toBeNull();
   });
 
   it("charges a hospital at the purchase rate", async () => {

@@ -4,6 +4,10 @@ import in.medmate.pharmacy.infrastructure.persistence.DatabaseUrls.JdbcTarget;
 
 public final class DataSourceSettings {
 
+  /** One slow query or forgotten lock must not hold the pool. Migrations do not use these. */
+  public static final String SESSION_LIMITS =
+      "-c statement_timeout=30s -c lock_timeout=5s -c idle_in_transaction_session_timeout=60s";
+
   private DataSourceSettings() {}
 
   public static JdbcTarget resolve(

@@ -21,9 +21,6 @@ public interface PharmacyRepository extends JpaRepository<Pharmacy, UUID> {
 
   long countByIdIn(Collection<UUID> ids);
 
-  Page<Pharmacy> findByVerificationStatusInOrderBySubmittedAtAscIdAsc(
-      Collection<String> statuses, Pageable pageable);
-
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select pharmacy from Pharmacy pharmacy where pharmacy.id = :id")
   Optional<Pharmacy> lockById(@Param("id") UUID id);
@@ -48,6 +45,24 @@ public interface PharmacyRepository extends JpaRepository<Pharmacy, UUID> {
       where pharmacy.verificationStatus = 'approved'
         and pharmacy.latitude is not null
         and pharmacy.longitude is not null
+        and exists (
+          select owner.id from Account owner
+          where owner.id = pharmacy.ownerAccountId and owner.disabled = false)
       """)
   List<PharmacyPin> pins();
+
+  @Query(
+      """
+      select count(owner) > 0 from Account owner, Pharmacy pharmacy
+      where pharmacy.id = :id and owner.id = pharmacy.ownerAccountId and owner.disabled = true
+      """)
+  boolean blocked(@Param("id") UUID id);
+
+  @Query(
+      """
+      select pharmacy from Pharmacy pharmacy
+      where pharmacy.verificationStatus in :statuses or pharmacy.recheckStatus in :statuses
+      order by pharmacy.submittedAt asc, pharmacy.id asc
+      """)
+  Page<Pharmacy> waiting(@Param("statuses") Collection<String> statuses, Pageable pageable);
 }

@@ -1,19 +1,18 @@
 package in.medmate.pharmacy.application.identity;
 
 import in.medmate.pharmacy.application.identity.AccountViews.AccountView;
+import in.medmate.pharmacy.application.identity.IdentityCommits.SendLimit;
 import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
 import in.medmate.pharmacy.application.identity.ports.SecretHasher;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.AuthRules;
 import in.medmate.pharmacy.domain.identity.OtpChallenge;
-import in.medmate.pharmacy.domain.identity.OtpDispatch;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.PhoneNumbers;
 import in.medmate.pharmacy.domain.identity.PinCredential;
 import in.medmate.pharmacy.domain.identity.RefreshSession;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.OtpChallengeRepository;
-import in.medmate.pharmacy.persistence.identity.OtpDispatchRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
@@ -24,6 +23,7 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,7 +46,6 @@ public class AuthService {
   private final PharmacyPermissionRepository permissions;
   private final StaffSubtypeRepository subtypes;
   private final OtpChallengeRepository challenges;
-  private final OtpDispatchRepository dispatches;
   private final PinCredentialRepository pins;
   private final RefreshSessionRepository sessions;
   private final AccountDirectory directory;
@@ -64,7 +63,6 @@ public class AuthService {
       PharmacyPermissionRepository permissions,
       StaffSubtypeRepository subtypes,
       OtpChallengeRepository challenges,
-      OtpDispatchRepository dispatches,
       PinCredentialRepository pins,
       RefreshSessionRepository sessions,
       AccountDirectory directory,
@@ -80,7 +78,6 @@ public class AuthService {
     this.permissions = permissions;
     this.subtypes = subtypes;
     this.challenges = challenges;
-    this.dispatches = dispatches;
     this.pins = pins;
     this.sessions = sessions;
     this.directory = directory;
@@ -93,7 +90,6 @@ public class AuthService {
     this.otpIpSendCap = otpIpSendCap;
   }
 
-  @Transactional
   public OtpMode send(String phoneRaw, String typeRaw, String purposeRaw, String clientIp) {
     String phone = phone(phoneRaw);
     String type = AuthRules.accountType(typeRaw);
@@ -176,14 +172,14 @@ public class AuthService {
     AuthRules.Verdict verdict =
         AuthRules.judge(
             challenge.getAttempts(), challenge.getExpiresAt(), matches, clock.instant());
-    switch (verdict) {
-      case TOO_MANY -> throw ApiException.unauthorized("Request a new code");
-      case EXPIRED -> throw ApiException.unauthorized("Code has expired");
-      case MISMATCH -> {
-        commits.addOtpAttempt(challenge.getId());
-        throw ApiException.unauthorized("Code was not accepted");
-      }
-      case OK -> {}
+    if (verdict == AuthRules.Verdict.EXPIRED) {
+      throw ApiException.unauthorized("Code has expired");
+    }
+    if (verdict == AuthRules.Verdict.TOO_MANY || !commits.claimOtpAttempt(challenge.getId())) {
+      throw ApiException.unauthorized("Request a new code");
+    }
+    if (verdict == AuthRules.Verdict.MISMATCH) {
+      throw ApiException.unauthorized("Code was not accepted");
     }
     if ("signup".equals(purpose)) {
       return session(commits.openOwner(phone, challenge.getId(), clock.instant()));
@@ -202,8 +198,14 @@ public class AuthService {
     return session(commits.issue(account, challenge.getId(), clock.instant()));
   }
 
-  public Session pin(String phoneRaw, String typeRaw, String pin) {
+  public Session pin(String phoneRaw, String typeRaw, String pin, String clientIp) {
     String phone = phone(phoneRaw);
+    if (clientIp != null
+        && !clientIp.isBlank()
+        && !commits.admit(
+            new SendLimit("ip:pin:" + clientIp, AuthRules.IP_PIN_CAP), clock.instant())) {
+      throw ApiException.tooManyRequests("Too many PIN attempts. Try again later.");
+    }
     if (!AuthRules.fourDigits(pin)) {
       throw ApiException.badRequest("PIN must be 4 digits");
     }
@@ -237,11 +239,8 @@ public class AuthService {
       throw ApiException.unauthorized("PIN was not accepted.");
     }
     Instant now = clock.instant();
-    if (AuthRules.pinLocked(credential.getLockedUntil(), now)) {
-      throw ApiException.unauthorized("PIN was not accepted.");
-    }
-    if (!secrets.matches(pin, credential.getPinHash())) {
-      commits.recordPinFailure(account.getId(), now);
+    if (!commits.claimPinAttempt(account.getId(), now)
+        || !secrets.matches(pin, credential.getPinHash())) {
       throw ApiException.unauthorized("PIN was not accepted.");
     }
     commits.clearPinFailures(account.getId());
@@ -249,7 +248,7 @@ public class AuthService {
   }
 
   @Transactional
-  public AccountView setPin(Principal principal, String pin) {
+  public AccountView setPin(Principal principal, String pin, String refreshToken) {
     if (!AuthRules.fourDigits(pin)) {
       throw ApiException.badRequest("PIN must be 4 digits");
     }
@@ -262,7 +261,8 @@ public class AuthService {
         accounts
             .findById(principal.accountId())
             .orElseThrow(() -> ApiException.unauthorized("Session was not accepted."));
-    commits.savePin(account.getId(), secrets.hash(pin), clock.instant());
+    commits.savePin(
+        account.getId(), secrets.hash(pin), family(account.getId(), refreshToken), clock.instant());
     return present(account);
   }
 
@@ -279,15 +279,15 @@ public class AuthService {
     if (account.isDisabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
-    if (commits.revoke(row.getTokenHash()) != 1) {
+    if (commits.revoke(row.getTokenHash(), clock.instant()) != 1) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
-    return session(commits.issue(account, null, clock.instant()));
+    return session(commits.renew(account, row.getFamilyId(), clock.instant()));
   }
 
   public void signOut(String refreshToken) {
     RefreshSession row = live(refreshToken);
-    if (commits.revoke(row.getTokenHash()) != 1) {
+    if (commits.revoke(row.getTokenHash(), clock.instant()) != 1) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
   }
@@ -341,47 +341,16 @@ public class AuthService {
   }
 
   private OtpMode dispatch(String phone, String type, String purpose, String clientIp) {
-    admit("phone:" + phone, AuthRules.PHONE_SEND_CAP);
+    List<SendLimit> limits = new ArrayList<>();
+    limits.add(new SendLimit("phone:" + phone, AuthRules.PHONE_SEND_CAP));
     if (clientIp != null && !clientIp.isBlank()) {
-      admit("ip:" + clientIp, otpIpSendCap);
+      limits.add(new SendLimit("ip:" + clientIp, otpIpSendCap));
     }
-    Instant now = clock.instant();
     String code = secrets.otpCode();
-    OtpChallenge existing =
-        challenges.findByPhoneAndAccountTypeAndPurpose(phone, type, purpose).orElse(null);
-    int attempts =
-        AuthRules.carriedAttempts(
-            existing == null ? null : existing.getAttempts(),
-            existing == null ? null : existing.getExpiresAt(),
-            now);
-    Instant expires = now.plus(AuthRules.OTP_TTL);
-    String hash = secrets.hash(code);
-    if (existing == null) {
-      challenges.save(
-          new OtpChallenge(UUID.randomUUID(), phone, type, purpose, hash, expires, attempts));
-    } else {
-      existing.replaceCode(hash, expires, attempts);
-      challenges.save(existing);
-    }
+    commits.openChallenge(phone, type, purpose, secrets.hash(code), limits, clock.instant());
+    // Outside the transaction: a slow SMS gateway must not hold a database connection.
     notes.otp(phone, purpose, code);
     return new OtpMode("otp");
-  }
-
-  private void admit(String key, int cap) {
-    Instant now = clock.instant();
-    OtpDispatch row = dispatches.findById(key).orElse(null);
-    AuthRules.Window current =
-        row == null ? null : new AuthRules.Window(row.getWindowStarted(), row.getSendCount());
-    AuthRules.Admitted admitted = AuthRules.admit(current, now, cap);
-    if (!admitted.allowed()) {
-      throw ApiException.tooManyRequests("Too many codes were sent.");
-    }
-    if (row == null) {
-      dispatches.save(new OtpDispatch(key, admitted.window().started(), admitted.window().count()));
-      return;
-    }
-    row.apply(admitted.window().started(), admitted.window().count());
-    dispatches.save(row);
   }
 
   private boolean pinInstead(String phone, String type) {
@@ -430,10 +399,25 @@ public class AuthService {
       throw ApiException.unauthorized("Session was not accepted.");
     }
     RefreshSession row = sessions.findById(secrets.sha256(refreshToken.trim())).orElse(null);
-    if (row == null || row.isRevoked() || !clock.instant().isBefore(row.getExpiresAt())) {
+    Instant now = clock.instant();
+    if (row != null && AuthRules.replayed(row.isRevoked(), row.getRevokedAt(), now)) {
+      commits.revokeFamily(row.getFamilyId(), now);
+    }
+    if (row == null || row.isRevoked() || !now.isBefore(row.getExpiresAt())) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
     return row;
+  }
+
+  private UUID family(UUID accountId, String refreshToken) {
+    if (refreshToken == null || refreshToken.isBlank()) {
+      return null;
+    }
+    return sessions
+        .findById(secrets.sha256(refreshToken.trim()))
+        .filter(row -> accountId.equals(row.getAccountId()))
+        .map(RefreshSession::getFamilyId)
+        .orElse(null);
   }
 
   private boolean bootstrapMatches(String authorization) {

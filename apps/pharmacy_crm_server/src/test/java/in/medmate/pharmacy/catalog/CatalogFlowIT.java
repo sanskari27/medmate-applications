@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.customer.ShownCatalogService;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -23,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -61,6 +63,7 @@ class CatalogFlowIT {
   private DataSource catalogDataSource;
 
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ShownCatalogService shown;
 
   @Test
   void searchAndStaffCreate() throws Exception {
@@ -229,6 +232,8 @@ class CatalogFlowIT {
         UUID.randomUUID(),
         pharmacyId,
         bbb);
+    // Listed products are remembered for a minute.
+    ReflectionTestUtils.setField(shown, "listed", null);
     mvc.perform(get("/api/search").param("q", token).param("limit", "20"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.drug.length()").value(1))

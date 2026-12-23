@@ -78,9 +78,9 @@ describe("useSupportStream", () => {
     writeSession(session);
     const view = renderStream();
     const socket = Socket.all[0];
-    expect(socket?.url).toContain("/support/stream");
+    expect(socket?.url.endsWith("/support/stream")).toBe(true);
     socket?.onopen?.();
-    expect(socket?.sent[0]).toContain("access");
+    expect(JSON.parse(socket!.sent[0])).toEqual({ type: "auth", accessToken: "access" });
     socket?.onmessage?.({ data: new Blob() });
     socket?.onmessage?.({ data: "ping" });
     socket?.onmessage?.({ data: "case.updated" });
@@ -93,5 +93,22 @@ describe("useSupportStream", () => {
     view.unmount();
     await vi.advanceTimersByTimeAsync(500);
     Socket.all.at(-1)?.onclose?.();
+  });
+
+  it("waits longer each time the server closes the socket without sending anything", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", Socket);
+    writeSession(session);
+    renderStream();
+    Socket.all[0]?.onopen?.();
+    Socket.all[0]?.onclose?.();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(Socket.all).toHaveLength(2);
+    Socket.all[1]?.onopen?.();
+    Socket.all[1]?.onclose?.();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(Socket.all).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(Socket.all).toHaveLength(3);
   });
 });

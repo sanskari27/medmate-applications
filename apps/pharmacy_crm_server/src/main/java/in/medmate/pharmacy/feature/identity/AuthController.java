@@ -21,7 +21,7 @@ public class AuthController {
 
   public record PinLogin(String phone, String accountType, String pin) {}
 
-  public record PinSet(String pin) {}
+  public record PinSet(String pin, String refreshToken) {}
 
   public record Refresh(String refreshToken) {}
 
@@ -48,14 +48,17 @@ public class AuthController {
   }
 
   @PostMapping("/auth/pin")
-  public ResponseEntity<ApiResponse<AuthService.Session>> pin(@RequestBody PinLogin body) {
+  public ResponseEntity<ApiResponse<AuthService.Session>> pin(
+      @RequestBody PinLogin body, HttpServletRequest request) {
     return ResponseEntity.ok(
-        ApiResponse.ok(auth.pin(body.phone(), body.accountType(), body.pin())));
+        ApiResponse.ok(
+            auth.pin(body.phone(), body.accountType(), body.pin(), request.getRemoteAddr())));
   }
 
   @PostMapping("/auth/pin/set")
   public ResponseEntity<ApiResponse<AccountView>> setPin(@RequestBody PinSet body) {
-    return ResponseEntity.ok(ApiResponse.ok(auth.setPin(CurrentPrincipal.require(), body.pin())));
+    return ResponseEntity.ok(
+        ApiResponse.ok(auth.setPin(CurrentPrincipal.require(), body.pin(), body.refreshToken())));
   }
 
   @PostMapping("/auth/refresh")

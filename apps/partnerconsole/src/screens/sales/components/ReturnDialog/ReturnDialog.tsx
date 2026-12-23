@@ -24,8 +24,10 @@ export function ReturnDialog({
   saving: boolean;
   error: string | null;
   onClose: () => void;
-  onReturn: (lines: { position: number; qty: number; looseQty?: number }[]) => void;
+  onReturn: (lines: { position: number; qty: number; looseQty?: number }[], key: string) => void;
 }) {
+  // One key for this dialog, so a retry after a lost answer cannot save the return twice.
+  const [key] = useState(() => crypto.randomUUID());
   const [qty, setQty] = useState<Record<number, string>>({});
   const [tablets, setTablets] = useState<Record<number, string>>({});
   const draft = returnDraft(sale.lines, qty, sale.extraAmount ?? "0.00", tablets);
@@ -168,6 +170,7 @@ export function ReturnDialog({
                     qty: row.qty,
                     ...(row.looseQty > 0 ? { looseQty: row.looseQty } : {}),
                   })),
+                key,
               )
             }
           >

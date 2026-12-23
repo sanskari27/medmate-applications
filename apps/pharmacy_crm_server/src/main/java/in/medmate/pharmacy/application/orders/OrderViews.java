@@ -1,7 +1,6 @@
 package in.medmate.pharmacy.application.orders;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.customer.WalletAccount;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
@@ -10,9 +9,10 @@ import in.medmate.pharmacy.domain.orders.CustomerOrderEvent;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderRules;
+import in.medmate.pharmacy.domain.orders.ShipTo;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
 import in.medmate.pharmacy.domain.riders.RiderLocation;
-import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.customer.WalletAccountRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
@@ -20,13 +20,18 @@ import in.medmate.pharmacy.persistence.orders.CustomerOrderEventRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
+import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -36,7 +41,7 @@ public class OrderViews {
   private final CustomerOrderLineRepository lines;
   private final CustomerOrderPharmacyRepository shops;
   private final CustomerOrderEventRepository events;
-  private final DeliveryAddressRepository addresses;
+  private final PrescriptionUploadPageRepository pages;
   private final AccountRepository accounts;
   private final PharmacyRepository pharmacies;
   private final WalletAccountRepository wallets;
@@ -47,7 +52,7 @@ public class OrderViews {
       CustomerOrderLineRepository lines,
       CustomerOrderPharmacyRepository shops,
       CustomerOrderEventRepository events,
-      DeliveryAddressRepository addresses,
+      PrescriptionUploadPageRepository pages,
       AccountRepository accounts,
       PharmacyRepository pharmacies,
       WalletAccountRepository wallets,
@@ -56,7 +61,7 @@ public class OrderViews {
     this.lines = lines;
     this.shops = shops;
     this.events = events;
-    this.addresses = addresses;
+    this.pages = pages;
     this.accounts = accounts;
     this.pharmacies = pharmacies;
     this.wallets = wallets;
@@ -64,11 +69,70 @@ public class OrderViews {
   }
 
   public List<OrderView> showAll(List<CustomerOrder> rows, boolean otp) {
+    Parts parts = parts(rows);
     List<OrderView> views = new ArrayList<>();
     for (CustomerOrder order : rows) {
-      views.add(show(order, otp));
+      views.add(show(order, otp, true, parts));
     }
     return views;
+  }
+
+  /** What belongs to each order, read once for the whole list. */
+  private record Parts(
+      Map<UUID, List<CustomerOrderLine>> lines,
+      Map<UUID, List<CustomerOrderPharmacy>> shops,
+      Map<UUID, List<CustomerOrderEvent>> events,
+      Map<UUID, List<PrescriptionUploadPage>> pages,
+      Map<UUID, WalletAccount> wallets,
+      List<CustomerOrder> siblings) {}
+
+  private Parts parts(List<CustomerOrder> rows) {
+    if (rows.isEmpty()) {
+      return new Parts(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), List.of());
+    }
+    Set<UUID> ids = new LinkedHashSet<>();
+    Set<UUID> customers = new LinkedHashSet<>();
+    Set<UUID> people = new LinkedHashSet<>();
+    Set<UUID> files = new LinkedHashSet<>();
+    Set<String> keys = new LinkedHashSet<>();
+    for (CustomerOrder order : rows) {
+      ids.add(order.getId());
+      customers.add(order.getAccountId());
+      keys.add(order.getCheckoutKey());
+      if (order.getRiderAccountId() != null) {
+        people.add(order.getRiderAccountId());
+      }
+      if (order.getPrescriptionUploadId() != null) {
+        files.add(order.getPrescriptionUploadId());
+      }
+    }
+    Map<UUID, List<CustomerOrderPharmacy>> sellers =
+        shops.findByOrderIdInOrderByPharmacyIdAsc(ids).stream()
+            .collect(Collectors.groupingBy(CustomerOrderPharmacy::getOrderId));
+    if (rows.size() > 1) {
+      // Fills the session, so the single reads in show() do not go to the database again.
+      Set<UUID> stores = new LinkedHashSet<>();
+      sellers.values().forEach(some -> some.forEach(shop -> stores.add(shop.getPharmacyId())));
+      for (Pharmacy store : pharmacies.findAllById(stores)) {
+        people.add(store.getOwnerAccountId());
+      }
+      people.addAll(customers);
+      accounts.findAllById(people);
+      uploads.findAllById(files);
+    }
+    return new Parts(
+        lines.findByOrderIdInOrderByIdAsc(ids).stream()
+            .collect(Collectors.groupingBy(CustomerOrderLine::getOrderId)),
+        sellers,
+        events.findByOrderIdInOrderByOccurredAtAscIdAsc(ids).stream()
+            .collect(Collectors.groupingBy(CustomerOrderEvent::getOrderId)),
+        files.isEmpty()
+            ? Map.of()
+            : pages.findByUploadIdIn(files).stream()
+                .collect(Collectors.groupingBy(PrescriptionUploadPage::getUploadId)),
+        wallets.findAllById(customers).stream()
+            .collect(Collectors.toMap(WalletAccount::getCustomerId, wallet -> wallet)),
+        orders.findByAccountIdInAndCheckoutKeyInOrderByIdAsc(customers, keys));
   }
 
   public OrderList counted(List<CustomerOrder> rows) {
@@ -84,8 +148,12 @@ public class OrderViews {
   }
 
   public OrderView show(CustomerOrder order, boolean otp, boolean session) {
+    return show(order, otp, session, parts(List.of(order)));
+  }
+
+  private OrderView show(CustomerOrder order, boolean otp, boolean session, Parts parts) {
     List<LineView> rendered = new ArrayList<>();
-    for (CustomerOrderLine line : lines.findByOrderIdOrderByIdAsc(order.getId())) {
+    for (CustomerOrderLine line : parts.lines().getOrDefault(order.getId(), List.of())) {
       rendered.add(
           new LineView(
               line.getId(),
@@ -101,7 +169,7 @@ public class OrderViews {
     }
     List<PharmacyView> pharmacies = new ArrayList<>();
     EtaView eta = null;
-    for (CustomerOrderPharmacy shop : shops.findByOrderIdOrderByPharmacyIdAsc(order.getId())) {
+    for (CustomerOrderPharmacy shop : parts.shops().getOrDefault(order.getId(), List.of())) {
       PharmacyView view = pharmacy(order, shop);
       pharmacies.add(view);
       if (eta == null && view.distanceKm() != null) {
@@ -112,26 +180,24 @@ public class OrderViews {
       }
     }
     List<EventView> history = new ArrayList<>();
-    for (CustomerOrderEvent event : events.findByOrderIdOrderByOccurredAtAscIdAsc(order.getId())) {
+    for (CustomerOrderEvent event : parts.events().getOrDefault(order.getId(), List.of())) {
       history.add(new EventView(event.getStatus(), event.getOccurredAt()));
     }
     AddressView address = null;
-    if (order.getAddressId() != null) {
-      DeliveryAddress row = value(addresses.findById(order.getAddressId()));
-      if (row != null) {
-        address =
-            new AddressView(
-                row.getLabel(),
-                row.getLine1(),
-                row.getLine2(),
-                row.getLandmark(),
-                row.getCity(),
-                row.getPincode(),
-                row.getLatitude(),
-                row.getLongitude(),
-                row.getReceiverName(),
-                row.getReceiverPhone());
-      }
+    ShipTo place = order.getShipTo();
+    if (place != null) {
+      address =
+          new AddressView(
+              place.label(),
+              place.line1(),
+              place.line2(),
+              place.landmark(),
+              place.city(),
+              place.pincode(),
+              order.getCustomerLatitude(),
+              order.getCustomerLongitude(),
+              place.receiverName(),
+              place.receiverPhone());
     }
     PaymentView payment = null;
     if (order.getCashfreeOrderId() != null) {
@@ -157,25 +223,27 @@ public class OrderViews {
               person == null ? null : person.getPhone(),
               person == null ? null : person.getDisplayName());
     }
-    WalletAccount wallet = value(wallets.findById(order.getAccountId()));
-    int earned = order.getRiderEarnRupees() == null ? 0 : order.getRiderEarnRupees();
+    WalletAccount wallet = parts.wallets().get(order.getAccountId());
     String fileName = null;
     String contentType = null;
+    int prescriptionPages = 0;
     if (order.getPrescriptionUploadId() != null) {
       PrescriptionUpload upload = value(uploads.findById(order.getPrescriptionUploadId()));
       if (upload != null) {
         fileName = upload.getFileName();
         contentType = upload.getContentType();
+        prescriptionPages =
+            Math.max(1, parts.pages().getOrDefault(upload.getId(), List.of()).size());
       }
     }
-    List<UUID> siblings = new ArrayList<>();
-    for (CustomerOrder other :
-        orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(
-            order.getAccountId(), order.getCheckoutKey())) {
-      if (!other.getId().equals(order.getId())) {
-        siblings.add(other.getId());
-      }
-    }
+    // Every order of a split checkout, this one included. One order alone has no list.
+    List<UUID> siblings =
+        parts.siblings().stream()
+            .filter(other -> other.getAccountId().equals(order.getAccountId()))
+            .filter(other -> other.getCheckoutKey().equals(order.getCheckoutKey()))
+            .map(CustomerOrder::getId)
+            .toList();
+    siblings = siblings.size() > 1 ? siblings : List.of();
     return new OrderView(
         order.getId(),
         order.getStatus(),
@@ -206,26 +274,109 @@ public class OrderViews {
         customer,
         order.getDeliveryInstructions(),
         eta,
-        new RewardView(earned, wallet == null ? 0 : wallet.getBalance()),
+        new RewardView(0, wallet == null ? 0 : wallet.getBalance()),
         OrderRules.text(order.getTaxTotal()),
         OrderRules.text(order.getHandlingFee()),
         OrderRules.text(order.getCodFee()),
         OrderRules.text(order.getInstantFee()),
         fileName,
         contentType,
+        prescriptionPages,
         order.getHandedTo(),
         order.getHandedToName(),
         rider,
         siblings);
   }
 
+  /**
+   * What a rider may see. Names of medicines and the customer's wallet are never needed for a
+   * delivery. Contact details are shown only to the rider who carries the order.
+   */
+  public OrderView rider(CustomerOrder order, boolean contact) {
+    OrderView view = show(order, false, false);
+    List<LineView> parcel = new ArrayList<>();
+    for (LineView line : view.lines()) {
+      parcel.add(
+          new LineView(
+              line.id(),
+              line.orderId(),
+              line.pharmacyId(),
+              null,
+              null,
+              null,
+              line.qty(),
+              line.unitPrice(),
+              line.lineTotal(),
+              line.requiresPrescription()));
+    }
+    AddressView place = view.address();
+    if (place != null && !contact) {
+      place =
+          new AddressView(
+              null,
+              null,
+              null,
+              null,
+              place.city(),
+              place.pincode(),
+              place.latitude(),
+              place.longitude(),
+              null,
+              null);
+    }
+    return new OrderView(
+        view.id(),
+        view.status(),
+        view.statusNote(),
+        view.paymentMethod(),
+        view.paymentStatus(),
+        view.deliveryType(),
+        null,
+        null,
+        view.riderAccountId(),
+        view.merchandise(),
+        view.deliveryFee(),
+        view.discount(),
+        view.platformFee(),
+        view.extraFee(),
+        view.payable(),
+        view.walletSpent(),
+        view.currency(),
+        null,
+        view.deliveryOtpMatched(),
+        null,
+        parcel,
+        view.pharmacies(),
+        place,
+        view.events(),
+        view.createdAt(),
+        view.updatedAt(),
+        contact ? view.customer() : null,
+        contact ? view.deliveryInstructions() : null,
+        view.eta(),
+        new RewardView(order.getRiderEarnRupees() == null ? 0 : order.getRiderEarnRupees(), 0),
+        view.taxTotal(),
+        view.handlingFee(),
+        view.codFee(),
+        view.instantFee(),
+        null,
+        null,
+        0,
+        contact ? view.handedTo() : null,
+        contact ? view.handedToName() : null,
+        view.rider(),
+        List.of());
+  }
+
   // shortcut: a socket can replace polling when the rider app cannot poll
-  public TrackView track(CustomerOrder order, RiderLocation fix, boolean otp) {
+  public TrackView track(CustomerOrder order, RiderLocation fix, boolean customer) {
     LocationView rider = null;
     if (fix != null) {
       rider = new LocationView(fix.getLatitude(), fix.getLongitude(), fix.getRecordedAt());
     }
-    return new TrackView(show(order, otp), rider);
+    OrderView view =
+        customer ? show(order, true) : rider(order, OrderRules.carrying(order.getStatus()));
+    return new TrackView(view, rider);
   }
 
   private PharmacyView pharmacy(CustomerOrder order, CustomerOrderPharmacy shop) {
@@ -334,6 +485,7 @@ public class OrderViews {
       String instantFee,
       String prescriptionFileName,
       String prescriptionContentType,
+      int prescriptionPages,
       String handedTo,
       String handedToName,
       PersonView rider,
@@ -377,8 +529,8 @@ public class OrderViews {
       String landmark,
       String city,
       String pincode,
-      double latitude,
-      double longitude,
+      Double latitude,
+      Double longitude,
       String receiverName,
       String receiverPhone) {}
 

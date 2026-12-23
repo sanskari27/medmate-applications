@@ -11,7 +11,6 @@ import in.medmate.pharmacy.shared.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -44,15 +43,10 @@ public class PharmacyInboxService {
     if (pharmacyId == null || type == null || dedupeKey == null) {
       return;
     }
-    if (notifications.existsByPharmacyIdAndDedupeKeyAndClearedAtIsNull(pharmacyId, dedupeKey)) {
-      return;
-    }
     PharmacyNotification row =
         PharmacyNotification.open(
             pharmacyId, type, title, body, subjectId, href, dedupeKey, clock.instant());
-    try {
-      notifications.saveAndFlush(row);
-    } catch (DataIntegrityViolationException duplicate) {
+    if (notifications.insertIgnore(row) == 0) {
       return;
     }
     InboxItem item = item(row);

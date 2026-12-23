@@ -55,6 +55,15 @@ public class Expense {
   @Column(name = "inserted_at", nullable = false)
   private Instant insertedAt;
 
+  @Column(name = "voided_at")
+  private Instant voidedAt;
+
+  @Column(name = "voided_by")
+  private UUID voidedBy;
+
+  @Column(name = "void_reason", columnDefinition = "text")
+  private String voidReason;
+
   protected Expense() {}
 
   public static Expense create(
@@ -80,6 +89,16 @@ public class Expense {
     row.actorAccountId = actorAccountId;
     row.insertedAt = insertedAt;
     return row;
+  }
+
+  public void cancel(String reason, UUID actorId, Instant now) {
+    this.voidReason = reason;
+    this.voidedBy = actorId;
+    this.voidedAt = now;
+  }
+
+  public String getVoidReason() {
+    return voidReason;
   }
 
   public int getSeq() {

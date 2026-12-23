@@ -5,6 +5,7 @@ import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -58,6 +59,9 @@ public final class RiderRules {
   public static final String WALLET_ZERO = "Wallet balance is zero";
   public static final String AMOUNT = "Enter an amount in rupees";
   public static final String AMOUNT_HIGH = "Amount is more than the wallet balance";
+  public static final String CASH_HELD =
+      "Hand in the cash you hold before you withdraw this amount";
+  public static final String DEPOSIT_HIGH = "Amount is more than the cash the rider holds";
   public static final String CASHOUT_WAITING = "Cash-out is not waiting";
   public static final String APPROVED_TITLE = "You're approved";
   public static final String APPROVED_BODY = "You can go on duty.";
@@ -126,9 +130,6 @@ public final class RiderRules {
     }
     if (!"approved".equals(status)) {
       throw new Conflict(NOT_APPROVED);
-    }
-    if (busy) {
-      throw new Conflict(RIDE);
     }
     return true;
   }
@@ -296,16 +297,50 @@ public final class RiderRules {
     throw new Invalid(PAYOUT_SAVE);
   }
 
-  public static int cashoutAmount(JsonNode body, int balance) {
-    if (balance < 1) {
+  /** Cash the rider still holds is taken off what they can withdraw. */
+  public static int cashoutAmount(JsonNode body, int wallet, BigDecimal cashHeld) {
+    if (wallet < 1) {
       throw new Invalid(WALLET_ZERO);
+    }
+    int balance =
+        BigDecimal.valueOf(wallet).subtract(cashHeld).setScale(0, RoundingMode.DOWN).intValue();
+    if (balance < 1) {
+      throw new Invalid(CASH_HELD);
     }
     if (body == null || body.isNull() || !body.has("amount") || body.get("amount").isNull()) {
       return balance;
     }
     int amount = whole(body.get("amount"), AMOUNT, 1, Integer.MAX_VALUE);
     if (amount > balance) {
-      throw new Invalid(AMOUNT_HIGH);
+      throw new Invalid(amount > wallet ? AMOUNT_HIGH : CASH_HELD);
+    }
+    return amount;
+  }
+
+  /** The reviewer compares the last digits with the document, so the full number stays hidden. */
+  public static String maskedAadhaar(String number) {
+    return number == null ? null : "XXXXXXXX" + number.substring(number.length() - 4);
+  }
+
+  public static String depositKey(String raw) {
+    if (raw == null || raw.isBlank() || raw.trim().length() > 64) {
+      throw new Invalid("Send an Idempotency-Key with 64 characters or less");
+    }
+    return raw.trim();
+  }
+
+  public static BigDecimal deposit(JsonNode body, BigDecimal held) {
+    BigDecimal amount;
+    try {
+      amount = new BigDecimal(body.path("amount").asText().trim()).setScale(2);
+    } catch (ArithmeticException | NumberFormatException | NullPointerException exception) {
+      throw new Invalid(AMOUNT);
+    }
+    if (amount.signum() <= 0) {
+      throw new Invalid(AMOUNT);
+    }
+    if (amount.compareTo(held) > 0) {
+      throw new Invalid(DEPOSIT_HIGH);
     }
     return amount;
   }

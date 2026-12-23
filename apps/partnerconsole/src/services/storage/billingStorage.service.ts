@@ -12,6 +12,7 @@ export type BillingDraft = {
   prescriptionNumber: string;
   discountType: DiscountKind;
   discountValue: number;
+  draftKey?: string;
 };
 
 const DISCOUNT_KINDS = new Set<DiscountKind>(["none", "percent", "flat"]);
@@ -45,6 +46,7 @@ function isDraft(value: unknown): value is BillingDraft {
     return false;
   }
   return (
+    (value.draftKey === undefined || typeof value.draftKey === "string") &&
     typeof value.patientName === "string" &&
     typeof value.patientPhone === "string" &&
     typeof value.walkIn === "boolean" &&
@@ -66,6 +68,7 @@ function pickDraft(state: BillingState): BillingDraft {
     prescriptionNumber: state.prescriptionNumber,
     discountType: state.discountType,
     discountValue: state.discountValue,
+    draftKey: state.draftKey ?? undefined,
   };
 }
 

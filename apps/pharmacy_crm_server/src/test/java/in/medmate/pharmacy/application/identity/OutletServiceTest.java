@@ -235,7 +235,10 @@ class OutletServiceTest {
                 .pharmacyId())
         .isEqualTo(pharmacyId);
     verify(notes, org.mockito.Mockito.atLeastOnce())
-        .mail("a@b.co", "Application received", "We received your pharmacy application.");
+        .mail(
+            "a@b.co",
+            "Changes received",
+            "We are checking your changes. Your pharmacy keeps working.");
 
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(

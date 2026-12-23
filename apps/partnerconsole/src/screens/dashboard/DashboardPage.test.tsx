@@ -170,6 +170,17 @@ afterEach(() => {
 });
 
 describe("DashboardPage", () => {
+  it("hides cost and profit when the server does not send them", async () => {
+    const body = snapshot(true);
+    body.window.sales.cogs = null;
+    body.window.profit = null;
+    renderPage(body);
+    expect(await screen.findByText("Purchase tax")).toBeTruthy();
+    expect(screen.queryByText("COGS")).toBeNull();
+    expect(screen.queryByText("Gross profit")).toBeNull();
+    expect(screen.queryByText("Net after expenses")).toBeNull();
+  });
+
   it("shows today's sales, dues, and stock, then reloads the range", async () => {
     const requested = renderPage(snapshot(true));
     expect(await screen.findByText(/Good (morning|afternoon|evening), Ada/)).toBeTruthy();

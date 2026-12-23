@@ -11,6 +11,14 @@ final class RiderHttp {
 
   RiderHttp() {}
 
+  static void run(Runnable call) {
+    get(
+        () -> {
+          call.run();
+          return Boolean.TRUE;
+        });
+  }
+
   static <T> T get(Supplier<T> call) {
     try {
       return call.get();

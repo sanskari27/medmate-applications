@@ -31,8 +31,9 @@ describe("orders slice", () => {
     vi.mocked(ordersService.readParcelPhoto).mockResolvedValue(new Blob(["b"]));
     const store = configureStore({ reducer: { orders: ordersReducer } });
     await expect(
-      store.dispatch(readOrderPrescriptionFile("file-1")).unwrap(),
+      store.dispatch(readOrderPrescriptionFile({ id: "file-1", page: 1 })).unwrap(),
     ).resolves.toBeInstanceOf(Blob);
+    expect(ordersService.readPrescriptionFile).toHaveBeenCalledWith("file-1", 1);
     await expect(store.dispatch(readParcelPhoto("photo-1")).unwrap()).resolves.toBeInstanceOf(Blob);
   });
 });

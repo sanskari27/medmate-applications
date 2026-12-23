@@ -78,7 +78,30 @@ public class Bill {
   @Column(name = "hospital_id")
   private UUID hospitalId;
 
+  @Column(name = "buyer_gstin", columnDefinition = "text")
+  private String buyerGstin;
+
+  @Column(nullable = false)
+  private boolean interstate;
+
   protected Bill() {}
+
+  /** A sale to a registered buyer in another state carries IGST. */
+  public void registeredBuyer(String buyerGstin, String sellerGstin) {
+    this.buyerGstin = buyerGstin;
+    this.interstate =
+        buyerGstin != null
+            && sellerGstin != null
+            && !sellerGstin.regionMatches(0, buyerGstin, 0, 2);
+  }
+
+  public String getBuyerGstin() {
+    return buyerGstin;
+  }
+
+  public boolean isInterstate() {
+    return interstate;
+  }
 
   public static Bill create(
       UUID pharmacyId,

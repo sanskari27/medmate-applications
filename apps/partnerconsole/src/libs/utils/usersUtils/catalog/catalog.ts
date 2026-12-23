@@ -119,6 +119,7 @@ export const PERMISSION_AREAS: PermissionArea[] = [
           { key: "inventory:read", label: "Read" },
           { key: "inventory:update", label: "Update" },
           { key: "inventory:export", label: "Export" },
+          { key: "inventory:adjust", label: "Adjust stock" },
         ],
       },
       {

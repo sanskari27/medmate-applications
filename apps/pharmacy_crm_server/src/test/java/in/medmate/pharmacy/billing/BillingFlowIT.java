@@ -314,14 +314,14 @@ class BillingFlowIT {
                         + "\",\"batchNo\":\"B1\",\"qty\":1}]}"))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.data.bill.channel").value("hospital"))
-        .andExpect(jsonPath("$.data.bill.payable").value("10.00"));
+        .andExpect(jsonPath("$.data.bill.payable").value("11.20"));
     mvc.perform(get("/pharmacy/bills").header(HttpHeaders.AUTHORIZATION, bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.total").value(3))
         .andExpect(jsonPath("$.data.bills[0].channel").value("hospital"))
-        .andExpect(jsonPath("$.data.bills[0].payable").value("10.00"))
-        .andExpect(jsonPath("$.data.salesThisMonth").value("70.00"))
-        .andExpect(jsonPath("$.data.netThisMonth").value("40.00"));
+        .andExpect(jsonPath("$.data.bills[0].payable").value("11.20"))
+        .andExpect(jsonPath("$.data.salesThisMonth").value("71.20"))
+        .andExpect(jsonPath("$.data.netThisMonth").value("41.20"));
     mvc.perform(
             get("/pharmacy/bills")
                 .param("channel", "hospital")

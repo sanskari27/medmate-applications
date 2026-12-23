@@ -329,6 +329,7 @@ export function InvoiceStep({ draft, onChange }: StepProps) {
     <Box className="grid grid-cols-2 gap-[14px] max-[540px]:grid-cols-1">
       <Field label="Invoice number prefix *">
         <Input
+          maxLength={10}
           value={draft.invoicePrefix}
           onChange={(event) => onChange({ invoicePrefix: event.target.value })}
         />

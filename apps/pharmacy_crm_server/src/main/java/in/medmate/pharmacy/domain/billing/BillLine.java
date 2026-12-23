@@ -92,6 +92,15 @@ public class BillLine {
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal amount;
 
+  @Column(name = "prescription_required", nullable = false)
+  private boolean prescriptionRequired;
+
+  @Column(nullable = false, precision = 14, scale = 2)
+  private BigDecimal taxable;
+
+  @Column(nullable = false, precision = 14, scale = 2)
+  private BigDecimal tax;
+
   protected BillLine() {}
 
   public static BillLine create(UUID pharmacyId, UUID billId, PricedLine line, BigDecimal rate) {
@@ -143,16 +152,23 @@ public class BillLine {
     row.unitPrice = line.unitPrice();
     row.rate = rate;
     row.gst = line.gst();
+    row.taxable = BillRules.taxable(line.amount(), line.gst());
+    row.tax = line.amount().subtract(row.taxable);
     row.discount = line.discount();
     row.offerId = line.offerId();
     row.offerTitle = line.offerTitle();
     row.amount = line.amount();
+    row.prescriptionRequired = line.prescription();
     return row;
   }
 
   public void addReturned(int more, int tablets) {
     this.returnedQty += more;
     this.returnedLooseQty += tablets;
+  }
+
+  public boolean isPrescriptionRequired() {
+    return prescriptionRequired;
   }
 
   public UUID getId() {

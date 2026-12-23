@@ -6,6 +6,10 @@ public interface Fcm {
 
   boolean configured();
 
-  /** True only when a provider accepted the message. A log-only adapter returns false. */
-  boolean send(Notice notice);
+  /**
+   * Sends to one device and throws when the provider does not accept the message.
+   *
+   * @return false when the device no longer exists and its token must be forgotten
+   */
+  boolean send(Notice notice, String token);
 }

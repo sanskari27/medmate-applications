@@ -1,7 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { bindAsync } from "@/store/bindAsync";
 import { ordersInitialState } from "./ordersTypes";
-import { fetchOrder, fetchOrders } from "./ordersThunks";
+import { fetchOrder, fetchOrders, runOrderAction } from "./ordersThunks";
 
 const ordersSlice = createSlice({
   name: "orders",
@@ -14,6 +14,7 @@ const ordersSlice = createSlice({
       },
     });
     bindAsync(builder, fetchOrder, (state) => state.detail, "Could not load this order");
+    bindAsync(builder, runOrderAction, (state) => state.action, "Could not update this order");
   },
 });
 export const ordersReducer = ordersSlice.reducer;

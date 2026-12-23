@@ -411,6 +411,188 @@ describe("OnlineOrdersPage", () => {
     expect(screen.getByText("Invoice settings are not loaded yet.")).toBeTruthy();
   });
 
+  it("shows every prescription page with the signed-in request", async () => {
+    const urls: string[] = [];
+    writeSession(session);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:page");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const rx = order({
+      prescriptionUploadId: "rx-1",
+      prescriptionPages: 3,
+      merchandise: "100.00",
+      discount: "10.00",
+      payable: "131.00",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/prescription/")) {
+          urls.push(`${url} ${new Headers(init?.headers).get("Authorization")}`);
+          if (url.endsWith("/2")) return json({ detail: "Gone" }, 404);
+          const type = url.endsWith("/0") ? "image/png" : "application/pdf";
+          return new Response(new Blob(["page"], { type }), {
+            status: 200,
+            headers: { "content-type": type },
+          });
+        }
+        if (url.includes("/pharmacy/invoice-settings")) return json(settings);
+        if (url.endsWith(rx.id)) return json(rx);
+        return json({ orders: [rx] });
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/online-orders"]}>
+          <OnlineOrdersPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByText("Ada"));
+    expect(screen.getAllByText("Opening file").length).toBe(3);
+    const image = await screen.findByRole("img", { name: "Prescription page 1" });
+    expect(image.getAttribute("src")).toBe("blob:page");
+    expect((await screen.findByTitle("Prescription page 2")).tagName).toBe("IFRAME");
+    expect(await screen.findByText("Could not open this file")).toBeTruthy();
+    expect(urls[0]).toContain(
+      `/api/v1/pharmacy/online-orders/${rx.id}/prescription/0 Bearer access`,
+    );
+    expect(urls).toHaveLength(3);
+    fireEvent.click(screen.getByRole("tab", { name: "Invoice" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect((await dialog.findAllByText("₹90.00")).length).toBeGreaterThan(0);
+    expect(dialog.queryByText("₹131.00")).toBe(null);
+  });
+
+  it("pages through past orders", async () => {
+    const past = Array.from({ length: 50 }, (_, index) =>
+      order({ id: `${String(index).padStart(8, "0")}-bbbb`, status: "DELIVERED" }),
+    );
+    let fails = false;
+    writeSession(session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/history")) {
+          if (fails) return json({ detail: "History down" }, 500);
+          return json({ orders: url.includes("page=2") ? [past[0]] : past });
+        }
+        if (url.includes(past[0]!.id)) return json(past[0]);
+        return json({ orders: [] });
+      }),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/online-orders"]}>
+          <OnlineOrdersPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Past orders" }));
+    expect(screen.getByText("Loading past orders")).toBeTruthy();
+    expect((await screen.findAllByText("Delivered")).length).toBe(50);
+    expect(screen.getByRole("button", { name: "Previous" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 2")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText("Delivered")).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByText("Ada"));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    fails = true;
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(await screen.findByText("History down")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Waiting orders" }));
+    expect(await screen.findByText("No online orders waiting")).toBeTruthy();
+  });
+
+  it("stops and starts new online orders", async () => {
+    const bodies: string[] = [];
+    let fails = true;
+    let open = true;
+    let reads = 200;
+    const stub = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/availability")) {
+        if (!init?.body) return json(reads === 200 ? { open } : { detail: "Not known" }, reads);
+        bodies.push(String(init?.body));
+        if (fails) return json({ detail: "Try later" }, 503);
+        return json(JSON.parse(String(init?.body)));
+      }
+      return json({ orders: [] });
+    });
+    vi.stubGlobal("fetch", stub);
+    writeSession(session);
+    const page = () =>
+      render(
+        <Provider store={createAppStore()}>
+          <MemoryRouter initialEntries={["/online-orders"]}>
+            <PageChromeProvider>
+              <Header
+                title="Orders"
+                sub=""
+                rail
+                onMenu={() => undefined}
+                onToggleRail={() => undefined}
+              />
+              <OnlineOrdersPage />
+            </PageChromeProvider>
+          </MemoryRouter>
+        </Provider>,
+      );
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop online orders" }));
+    expect(screen.queryByRole("button", { name: "Start online orders" })).toBeNull();
+    expect(await screen.findByText("Try later")).toBeTruthy();
+    fails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Stop online orders" }));
+    expect(
+      await screen.findByText("Online orders are stopped. Customers cannot place new orders here."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Try later")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start online orders" }));
+    expect(await screen.findByRole("button", { name: "Stop online orders" })).toBeTruthy();
+    expect(bodies).toEqual(['{"open":false}', '{"open":false}', '{"open":true}']);
+
+    cleanup();
+    open = false;
+    writeSession({
+      ...session,
+      account: {
+        ...session.account,
+        pharmacyRole: "staff",
+        permissions: ["online-orders:read", "online-orders:decide"],
+      },
+    });
+    page();
+    expect(await screen.findByRole("button", { name: "Start online orders" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop online orders" })).toBeNull();
+
+    cleanup();
+    vi.useFakeTimers();
+    reads = 503;
+    page();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText("Not known")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /online orders$/ })).toBeNull();
+    reads = 200;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.queryByText("Not known")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start online orders" })).toBeTruthy();
+    reads = 503;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    vi.useRealTimers();
+    expect(screen.queryByText("Not known")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start online orders" })).toBeTruthy();
+  });
+
   it("reloads the queue on a timer", async () => {
     vi.useFakeTimers();
     renderPage([]);

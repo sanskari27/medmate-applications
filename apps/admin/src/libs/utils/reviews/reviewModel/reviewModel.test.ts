@@ -34,7 +34,14 @@ const compliance: Account = { ...admin, accountType: "staff", subtypes: ["compli
 const sales: Account = { ...admin, accountType: "staff", subtypes: ["sales"] };
 
 function summary(id: string, submittedAt: string | null): ApplicationSummary {
-  return { pharmacyId: id, name: id, phone: "1", status: "pending_admin", submittedAt };
+  return {
+    pharmacyId: id,
+    name: id,
+    phone: "1",
+    status: "pending_admin",
+    submittedAt,
+    live: false,
+  };
 }
 
 function detail(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {

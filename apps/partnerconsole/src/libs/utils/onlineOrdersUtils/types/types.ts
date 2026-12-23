@@ -35,6 +35,7 @@ export type OnlineOrder = {
   deliveryType: string;
   prescriptionUploadId?: string | null;
   prescriptionFileName?: string | null;
+  prescriptionPages?: number;
   deliveryInstructions?: string | null;
   taxTotal?: string | null;
   lines: OrderLine[];

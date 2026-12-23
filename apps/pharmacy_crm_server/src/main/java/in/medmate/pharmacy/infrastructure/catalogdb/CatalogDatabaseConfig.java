@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.infrastructure.catalogdb;
 
 import com.zaxxer.hikari.HikariDataSource;
+import in.medmate.pharmacy.infrastructure.persistence.DataSourceSettings;
 import in.medmate.pharmacy.infrastructure.persistence.DatabaseUrls.JdbcTarget;
 import in.medmate.pharmacy.infrastructure.persistence.PharmacyJpaConfig;
 import java.time.Duration;
@@ -29,11 +30,7 @@ public class CatalogDatabaseConfig {
 
   @Bean(name = "catalogDataSource")
   DataSource catalogDataSource(Environment environment) {
-    JdbcTarget target =
-        CatalogDatabaseSettings.require(
-            environment.getProperty("spring.catalog.datasource.url", ""),
-            environment.getProperty("spring.catalog.datasource.username", ""),
-            environment.getProperty("spring.catalog.datasource.password", ""));
+    JdbcTarget target = target(environment);
     HikariDataSource dataSource = new HikariDataSource();
     dataSource.setJdbcUrl(target.jdbcUrl());
     dataSource.setUsername(target.username());
@@ -42,15 +39,24 @@ public class CatalogDatabaseConfig {
     dataSource.setMaximumPoolSize(4);
     dataSource.setMinimumIdle(1);
     dataSource.setConnectionTimeout(Duration.ofSeconds(10).toMillis());
+    dataSource.addDataSourceProperty("options", DataSourceSettings.SESSION_LIMITS);
     return dataSource;
+  }
+
+  private static JdbcTarget target(Environment environment) {
+    return CatalogDatabaseSettings.require(
+        environment.getProperty("spring.catalog.datasource.url", ""),
+        environment.getProperty("spring.catalog.datasource.username", ""),
+        environment.getProperty("spring.catalog.datasource.password", ""));
   }
 
   @Bean
   org.springframework.boot.autoconfigure.flyway.FlywayMigrationInitializer catalogFlywayInitializer(
-      @Qualifier("catalogDataSource") DataSource dataSource) {
+      Environment environment) {
+    JdbcTarget target = target(environment);
     Flyway flyway =
         Flyway.configure()
-            .dataSource(dataSource)
+            .dataSource(target.jdbcUrl(), target.username(), target.password())
             .locations("classpath:db/catalog")
             .baselineOnMigrate(false)
             // V3 builds indexes concurrently. A transactional lock makes that wait forever.

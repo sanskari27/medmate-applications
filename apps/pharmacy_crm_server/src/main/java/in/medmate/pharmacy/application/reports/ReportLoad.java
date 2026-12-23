@@ -134,7 +134,8 @@ public final class ReportLoad {
                 line.getReturnedLooseQty(),
                 batch == null ? null : batch.getUnitsPerPack(),
                 line.getDiscount() == null ? ReportMoney.ZERO : line.getDiscount(),
-                line.getOfferId() == null ? "" : line.getOfferId()));
+                line.getOfferId() == null ? "" : line.getOfferId(),
+                line.isPrescriptionRequired()));
       }
       List<ReportBooks.Line> medicine = unbundle(saleLines, bill.getFee());
       medicineByBill.put(bill.getId(), medicine);
@@ -155,7 +156,10 @@ public final class ReportLoad {
               bill.getFee() == null ? ReportMoney.ZERO : bill.getFee(),
               bill.getDiscount() == null ? ReportMoney.ZERO : bill.getDiscount(),
               bill.getPrescribedBy() == null ? "" : bill.getPrescribedBy(),
-              bill.getActorAccountId()));
+              bill.getActorAccountId(),
+              bill.getPrescriptionNumber() == null ? "" : bill.getPrescriptionNumber(),
+              bill.getBuyerGstin() == null ? "" : bill.getBuyerGstin(),
+              bill.isInterstate()));
     }
     Map<UUID, List<SaleReturnLine>> returnLines = new LinkedHashMap<>();
     for (SaleReturnLine line : rows.saleReturnLines()) {
@@ -187,7 +191,8 @@ public final class ReportLoad {
               returned.getRecordedAt(),
               clock.date(returned.getRecordedAt()),
               returned.getAmount(),
-              List.copyOf(taken)));
+              List.copyOf(taken),
+              returned.getRefunded()));
     }
     Map<String, String> supplierByCode = new LinkedHashMap<>();
     Map<String, String> gstinByCode = new LinkedHashMap<>();
@@ -286,9 +291,11 @@ public final class ReportLoad {
     }
     List<ReportBooks.Payment> payments = new ArrayList<>();
     for (DistributorTransaction transaction : rows.transactions()) {
-      if (!DistributorRules.PAYMENT.equals(transaction.getType())) {
+      boolean reversed = DistributorRules.REVERSAL.equals(transaction.getType());
+      if (!reversed && !DistributorRules.PAYMENT.equals(transaction.getType())) {
         continue;
       }
+      int rupees = transaction.getAmountRupees();
       String party = supplierById.get(transaction.getDistributorId());
       payments.add(
           new ReportBooks.Payment(
@@ -296,7 +303,7 @@ public final class ReportLoad {
               party == null ? "Distributor" : party,
               transaction.getRecordedAt(),
               clock.date(transaction.getRecordedAt()),
-              java.math.BigDecimal.valueOf(transaction.getAmountRupees()),
+              java.math.BigDecimal.valueOf(reversed ? -rupees : rupees),
               transaction.getMode()));
     }
     Map<String, List<InventoryBatch>> batches = new LinkedHashMap<>();
@@ -472,7 +479,8 @@ public final class ReportLoad {
               line.returnedLooseQty(),
               line.unitsPerPack(),
               line.discount(),
-              line.offerId()));
+              line.offerId(),
+              line.prescription()));
     }
     return medicine;
   }

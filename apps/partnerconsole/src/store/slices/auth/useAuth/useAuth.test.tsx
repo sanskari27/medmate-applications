@@ -1,7 +1,9 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Session } from "@/libs/types";
 import { createAppStore } from "@/store";
+import { sessionStarted } from "../authSlice";
 import { useAuthActions, useAuthState } from "./useAuth";
 
 const account = {
@@ -163,13 +165,23 @@ describe("useAuth", () => {
     ).resolves.toBe("wrong pin");
   });
 
-  it("saves a pin and reports a failed save", async () => {
+  it("saves a pin with the current refresh token and reports a failed save", async () => {
+    const bodies: unknown[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json(account)),
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return json(account);
+      }),
     );
     const saved = hook();
-    await expect(saved.result.current.actions.savePin("1234")).resolves.toBeNull();
+    act(() => {
+      saved.store.dispatch(sessionStarted({ session: session as Session, pinReset: false }));
+    });
+    await act(async () => {
+      await expect(saved.result.current.actions.savePin("1234")).resolves.toBeNull();
+    });
+    expect(bodies).toEqual([{ pin: "1234", refreshToken: "refresh" }]);
 
     vi.stubGlobal(
       "fetch",

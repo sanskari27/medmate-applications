@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -71,9 +72,11 @@ public class StockController {
 
   @PostMapping("/pharmacy/purchases/{id}/returns")
   public ResponseEntity<ApiResponse<PurchaseBody>> returnPurchase(
-      @PathVariable String id, @RequestBody(required = false) JsonNode body) {
+      @PathVariable String id,
+      @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+      @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(ApiResponse.ok(stock.returnPurchase(id, body)));
+        .body(ApiResponse.ok(stock.returnPurchase(id, idempotencyKey, body)));
   }
 
   @GetMapping("/pharmacy/inventory")

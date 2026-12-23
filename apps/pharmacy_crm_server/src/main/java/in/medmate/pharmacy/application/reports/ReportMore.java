@@ -13,6 +13,7 @@ import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
 import in.medmate.pharmacy.application.reports.ReportSheet.Column;
 import in.medmate.pharmacy.application.reports.ReportWorksheets.View;
 import in.medmate.pharmacy.application.reports.SaleLines.Totals;
+import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,6 +23,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +44,7 @@ final class ReportMore {
       case "stock-ledger" -> stockLedger(books, from, to);
       case "dead-stock" -> deadStock(books, today);
       case "supplier-ageing" -> supplierAgeing(books, today);
-      case "credit-sales" -> creditSales(books);
+      case "credit-sales" -> creditSales(books, today);
       case "till" -> till(books, from, to);
       case "trading-pnl" -> tradingPnl(books, from, to);
       case "discount-analysis" -> discounts(books, from, to);
@@ -50,8 +52,18 @@ final class ReportMore {
       case "purchase-hsn" -> purchaseHsn(books, from, to);
       case "hourly-sales" -> hourly(books, from, to, zone);
       case "doctor-sales" -> doctorSales(books, from, to);
+      case "prescription-register" -> prescriptionRegister(books, from, to);
       default -> null;
     };
+  }
+
+  private static final String CASH_ONLY =
+      "Only cash is counted here. UPI, card and bank are in the Cash and bank report. Riders collect"
+          + " the cash of online orders for the platform.";
+
+  /** Counter bills can also be paid on delivery, which is cash. */
+  private static boolean cash(String mode) {
+    return mode == null || "cash".equals(mode) || "cod".equals(mode);
   }
 
   private static View cashBook(ReportBooks books, LocalDate from, LocalDate to) {
@@ -65,25 +77,33 @@ final class ReportMore {
             column("balance", "Balance", true, false));
     List<CashMove> moves = new ArrayList<>();
     for (Bill bill : books.postedSales()) {
-      if (inRange(bill.soldOn(), from, to) && !ReportMoney.credit(bill.tender())) {
+      if (inRange(bill.soldOn(), from, to)
+          && !BillRules.ONLINE.equals(bill.channel())
+          && cash(bill.tender())) {
         moves.add(
             new CashMove(
                 bill.soldOn(), bill.number(), "Sale collection", bill.paid(), ReportMoney.ZERO));
       }
     }
     for (SaleReturn returned : books.saleReturns()) {
-      if (inRange(returned.on(), from, to) && !ReportMoney.credit(returned.tender())) {
+      Bill bill = bill(books, returned.billId());
+      boolean online = bill != null && BillRules.ONLINE.equals(bill.channel());
+      // Money back on a settled credit bill leaves the till, because the bill has no other tender.
+      if (inRange(returned.on(), from, to)
+          && !online
+          && returned.refunded().signum() > 0
+          && (cash(returned.tender()) || ReportMoney.credit(returned.tender()))) {
         moves.add(
             new CashMove(
                 returned.on(),
                 returned.code(),
                 "Sale refund",
                 ReportMoney.ZERO,
-                returned.amount()));
+                returned.refunded()));
       }
     }
     for (Repayment repayment : books.repayments()) {
-      if (inRange(repayment.on(), from, to)) {
+      if (inRange(repayment.on(), from, to) && cash(repayment.mode())) {
         moves.add(
             new CashMove(
                 repayment.on(),
@@ -94,7 +114,7 @@ final class ReportMore {
       }
     }
     for (HospitalReceipt receipt : books.hospitalReceipts()) {
-      if (inRange(receipt.on(), from, to)) {
+      if (inRange(receipt.on(), from, to) && cash(receipt.mode())) {
         moves.add(
             new CashMove(
                 receipt.on(),
@@ -105,7 +125,7 @@ final class ReportMore {
       }
     }
     for (Expense expense : books.expenses()) {
-      if (inRange(expense.spentOn(), from, to)) {
+      if (inRange(expense.spentOn(), from, to) && cash(expense.mode())) {
         moves.add(
             new CashMove(
                 expense.spentOn(),
@@ -116,7 +136,7 @@ final class ReportMore {
       }
     }
     for (Payment payment : books.payments()) {
-      if (inRange(payment.on(), from, to)) {
+      if (inRange(payment.on(), from, to) && cash(payment.mode())) {
         moves.add(
             new CashMove(
                 payment.on(),
@@ -167,8 +187,9 @@ final class ReportMore {
             ReportMoney.text(out),
             ReportMoney.text(balance)),
         books.cashOpeningSet()
-            ? "Opening cash is the stored pharmacy count. Credit sales stay off this book until collected."
-            : "Opening cash not set. Movements are shown from zero until a cash count is stored.",
+            ? "Opening cash is the stored pharmacy count. " + CASH_ONLY
+            : "Opening cash not set. Movements are shown from zero until a cash count is stored. "
+                + CASH_ONLY,
         kpis(kpi("In", in), kpi("Out", out), kpi("Closing", balance)));
   }
 
@@ -231,7 +252,8 @@ final class ReportMore {
                 ReportMoney.ZERO,
                 net.abs())),
         null,
-        "Management GST liability worksheet. Expense GST is review-only and is not claimed as ITC. IGST is out of scope.",
+        ReportWorksheets.WORKING_PAPER
+            + "Expense GST is review-only and is not claimed as ITC. IGST on sales to other states is shown under CGST and SGST.",
         kpis(
             kpi("Output GST", netOutTax),
             kpi("ITC", netItc),
@@ -248,69 +270,82 @@ final class ReportMore {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false),
             column("total", "Total", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
+    Map<String, Bill> registered = new HashMap<>();
+    for (Bill bill : books.bills()) {
+      if (!bill.buyerGstin().isEmpty()) {
+        registered.put(bill.number(), bill);
+      }
+    }
     Map<String, List<SaleLines.Move>> hsn = new TreeMap<>();
+    Map<String, List<SaleLines.Move>> b2b = new TreeMap<>();
     Map<Integer, List<SaleLines.Move>> b2cs = new TreeMap<>();
     for (SaleLines.Move move : SaleLines.moves(books)) {
       if (!inRange(move.day(), from, to)) {
         continue;
       }
+      Bill buyer = registered.get(move.number());
       hsn.computeIfAbsent(
-              hsnOf(books, move.productId()) + "\n" + move.gst(), ignored -> new ArrayList<>())
+              hsnOf(books, move.productId())
+                  + "\n"
+                  + move.gst()
+                  + "\n"
+                  + (buyer != null && buyer.interstate()),
+              ignored -> new ArrayList<>())
           .add(move);
-      b2cs.computeIfAbsent(move.gst(), ignored -> new ArrayList<>()).add(move);
+      if (buyer == null) {
+        b2cs.computeIfAbsent(move.gst(), ignored -> new ArrayList<>()).add(move);
+      } else if (move.inclusive().signum() > 0) {
+        b2b.computeIfAbsent(move.number() + "\n" + move.gst(), ignored -> new ArrayList<>())
+            .add(move);
+      }
     }
     for (Map.Entry<String, List<SaleLines.Move>> entry : hsn.entrySet()) {
       Totals totals = SaleLines.sum(entry.getValue());
       if (totals.qty() == 0 && totals.inclusive().signum() == 0) {
         continue;
       }
-      int split = entry.getKey().indexOf('\n');
+      String[] key = entry.getKey().split("\n");
+      rows.add(pack(columns, "HSN", key[0], key[1] + "%", totals, Boolean.parseBoolean(key[2])));
+    }
+    for (Map.Entry<String, List<SaleLines.Move>> entry : b2b.entrySet()) {
+      String[] key = entry.getKey().split("\n");
+      Bill bill = registered.get(key[0]);
       rows.add(
-          cells(
+          pack(
               columns,
-              "HSN",
-              entry.getKey().substring(0, split),
-              entry.getKey().substring(split + 1) + "%",
-              totals.qty(),
-              ReportMoney.text(totals.taxable()),
-              ReportMoney.text(totals.cgst()),
-              ReportMoney.text(totals.sgst()),
-              ReportMoney.text(totals.tax()),
-              ReportMoney.text(totals.inclusive())));
+              "B2B",
+              bill.number() + " · " + bill.buyerGstin(),
+              key[1] + "%",
+              SaleLines.sum(entry.getValue()),
+              bill.interstate()));
     }
     for (Map.Entry<Integer, List<SaleLines.Move>> entry : b2cs.entrySet()) {
       Totals totals = SaleLines.sum(entry.getValue());
       if (totals.qty() == 0 && totals.inclusive().signum() == 0) {
         continue;
       }
-      rows.add(
-          cells(
-              columns,
-              "B2CS",
-              "Counter / hospital B2C",
-              entry.getKey() + "%",
-              totals.qty(),
-              ReportMoney.text(totals.taxable()),
-              ReportMoney.text(totals.cgst()),
-              ReportMoney.text(totals.sgst()),
-              ReportMoney.text(totals.tax()),
-              ReportMoney.text(totals.inclusive())));
+      rows.add(pack(columns, "B2CS", "Unregistered buyers", entry.getKey() + "%", totals, false));
     }
     for (SaleReturn returned : books.saleReturns()) {
       if (!inRange(returned.on(), from, to)) {
         continue;
       }
-      Bill bill = bill(books, returned.billId());
+      // Returns of unregistered buyers are already taken off in B2CS.
+      Bill bill = registered.get(returned.billNumber());
+      if (bill == null) {
+        continue;
+      }
       int qty = 0;
       BigDecimal taxable = ReportMoney.ZERO;
       BigDecimal tax = ReportMoney.ZERO;
       BigDecimal total = ReportMoney.ZERO;
       for (ReportBooks.ReturnLine line : returned.lines()) {
         qty += line.units();
-        Line sold = bill == null ? null : lineOf(bill, line.billPosition());
+        Line sold = lineOf(bill, line.billPosition());
         ReportMoney.Split split = ReportMoney.sale(line.amount(), sold == null ? 0 : sold.gst());
         taxable = ReportMoney.money(taxable.add(split.taxable()));
         tax = ReportMoney.money(tax.add(split.tax()));
@@ -319,17 +354,13 @@ final class ReportMore {
       BigDecimal cgst =
           ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
       rows.add(
-          cells(
+          pack(
               columns,
               "CDNR",
-              returned.billNumber(),
-              bill == null ? "—" : ReportMoney.day(bill.soldOn()),
-              qty,
-              ReportMoney.text(taxable),
-              ReportMoney.text(cgst),
-              ReportMoney.text(tax.subtract(cgst)),
-              ReportMoney.text(tax),
-              ReportMoney.text(total)));
+              returned.billNumber() + " · " + bill.buyerGstin(),
+              ReportMoney.day(bill.soldOn()),
+              new Totals(taxable, cgst, tax.subtract(cgst), tax, total, ReportMoney.ZERO, qty),
+              bill.interstate()));
     }
     Totals total = SaleLines.sum(between(books, from, to));
     return view(
@@ -344,14 +375,38 @@ final class ReportMore {
                 "",
                 total.qty(),
                 ReportMoney.text(total.taxable()),
-                ReportMoney.text(total.cgst()),
-                ReportMoney.text(total.sgst()),
+                "",
+                "",
+                "",
                 ReportMoney.text(total.tax()),
                 ReportMoney.text(total.inclusive())),
         rows.isEmpty()
             ? "No outward supplies in this period."
-            : "GSTR-1 pack: HSN Table 12, B2CS counter sales, and CDNR credit notes. No B2B until buyer GSTIN exists.",
+            : ReportWorksheets.WORKING_PAPER
+                + "HSN Table 12, B2B invoices with a buyer GSTIN, B2CS net of returns, and CDNR"
+                + " credit notes for registered buyers.",
         kpis(kpi("Taxable", total.taxable()), kpi("Tax", total.tax())));
+  }
+
+  private static Map<String, Object> pack(
+      List<Column> columns,
+      String section,
+      String label,
+      String slab,
+      Totals totals,
+      boolean interstate) {
+    return cells(
+        columns,
+        section,
+        label,
+        slab,
+        totals.qty(),
+        ReportMoney.text(totals.taxable()),
+        ReportMoney.text(interstate ? ReportMoney.ZERO : totals.cgst()),
+        ReportMoney.text(interstate ? ReportMoney.ZERO : totals.sgst()),
+        ReportMoney.text(interstate ? totals.tax() : ReportMoney.ZERO),
+        ReportMoney.text(totals.tax()),
+        ReportMoney.text(totals.inclusive()));
   }
 
   private static View expiry(ReportBooks books, LocalDate today) {
@@ -583,7 +638,7 @@ final class ReportMore {
         kpis(kpi("GRN outstanding", total), kpiCount("GRNs", rows.size())));
   }
 
-  private static View creditSales(ReportBooks books) {
+  private static View creditSales(ReportBooks books, LocalDate today) {
     List<Column> columns =
         List.of(
             column("invoice", "Invoice", false, false),
@@ -596,11 +651,12 @@ final class ReportMore {
             column("outstanding", "Outstanding", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal total = ReportMoney.ZERO;
-    for (Bill bill : books.postedSales()) {
-      BigDecimal left = ReportMoney.money(bill.payable().subtract(bill.paid()));
-      if (left.signum() <= 0) {
-        continue;
-      }
+    Map<String, Bill> bills = new HashMap<>();
+    books.postedSales().forEach(bill -> bills.put(bill.number(), bill));
+    // Payments are not tied to one bill, so the oldest bill is settled first.
+    for (ReportMoney.Open open : ReportWorksheets.open(books, today)) {
+      Bill bill = bills.get(open.number());
+      BigDecimal left = open.outstanding();
       rows.add(
           cells(
               columns,
@@ -610,7 +666,7 @@ final class ReportMore {
               ReportMoney.dash(bill.phone()),
               ReportMoney.mode(bill.tender()),
               ReportMoney.text(bill.payable()),
-              ReportMoney.text(bill.paid()),
+              ReportMoney.text(bill.payable().subtract(left)),
               ReportMoney.text(left)));
       total = ReportMoney.money(total.add(left));
     }
@@ -622,7 +678,7 @@ final class ReportMore {
             : cells(columns, "TOTAL", "", "", "", "", "", "", ReportMoney.text(total)),
         rows.isEmpty()
             ? "No unpaid or partial bills."
-            : "Unpaid and partial bills, including udhaar, hospital, and COD.",
+            : "Unpaid and partial bills. Payments and returns lower the oldest bill of a party first.",
         kpis(kpi("Outstanding", total), kpiCount("Bills", rows.size())));
   }
 
@@ -969,6 +1025,58 @@ final class ReportMore {
         null,
         rows.isEmpty() ? "No sales in this period." : "Grouped by bill.prescribed_by.",
         kpis(kpiCount("Doctors", rows.size())));
+  }
+
+  private static View prescriptionRegister(ReportBooks books, LocalDate from, LocalDate to) {
+    List<Column> columns =
+        List.of(
+            column("date", "Date", false, false),
+            column("bill", "Bill", false, false),
+            column("patient", "Patient", false, false),
+            column("phone", "Phone", false, false),
+            column("medicine", "Medicine", false, false),
+            column("batch", "Batch", false, false),
+            column("packs", "Packs", false, true),
+            column("loose", "Loose", false, true),
+            column("returnedPacks", "Returned packs", false, true),
+            column("returnedLoose", "Returned loose", false, true),
+            column("doctor", "Doctor", false, false),
+            column("prescription", "Prescription", false, false));
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Bill bill : books.postedSales()) {
+      if (!inRange(bill.soldOn(), from, to)) {
+        continue;
+      }
+      for (ReportBooks.Line line : bill.lines()) {
+        if (!line.prescription()) {
+          continue;
+        }
+        rows.add(
+            cells(
+                columns,
+                bill.soldOn().toString(),
+                bill.number(),
+                bill.party(),
+                bill.phone(),
+                line.name(),
+                line.batchNo(),
+                line.qty(),
+                line.looseQty(),
+                line.returnedQty(),
+                line.returnedLooseQty(),
+                bill.prescribedBy(),
+                bill.prescriptionNumber()));
+      }
+    }
+    return view(
+        columns,
+        rows,
+        null,
+        rows.isEmpty()
+            ? "No prescription medicines sold in this period."
+            : "All medicines marked as prescription only. The drug schedule (H, H1, X) is not stored,"
+                + " so ask your pharmacist whether this meets the register rules.",
+        kpis(kpiCount("Entries", rows.size())));
   }
 
   private static Map<String, Object> gstRow(

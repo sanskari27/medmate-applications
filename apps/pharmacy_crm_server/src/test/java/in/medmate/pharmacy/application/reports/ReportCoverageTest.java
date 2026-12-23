@@ -46,7 +46,7 @@ class ReportCoverageTest {
     assertThat(gst.rows()).hasSize(6);
     assertThat(gst.totals()).isNull();
     View pack = build("gstr1-pack", books);
-    assertThat(pack.rows()).anyMatch(row -> "CDNR".equals(row.get("section")));
+    assertThat(pack.rows()).noneMatch(row -> "CDNR".equals(row.get("section")));
     View expiry = build("expiry", books);
     assertThat(expiry.rows())
         .anyMatch(row -> "Expired".equals(row.get("status")))
@@ -80,7 +80,7 @@ class ReportCoverageTest {
 
     ReportBooks edges = edges();
     assertThat(build("gstr1-pack", edges).rows())
-        .anyMatch(row -> "CDNR".equals(row.get("section")));
+        .noneMatch(row -> "CDNR".equals(row.get("section")));
     assertThat(build("gst-liability", edges).rows().get(5).get("line").toString())
         .contains("payable");
     assertThat(build("expiry", edges).rows()).isNotEmpty();

@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.expenses;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -16,6 +17,9 @@ public final class ExpenseRules {
   public static final String READ = "expenses:read";
   public static final String CREATE = "expenses:create";
 
+  public static final String REASON = "Say why this is wrong, in 200 characters or less";
+  public static final String MISSING = "Expense was not found";
+  public static final String VOIDED = "This expense is already voided";
   public static final String CANNOT_READ = "Expenses cannot be read";
   public static final String CANNOT_CREATE = "Expenses cannot be created";
   public static final String PHARMACY_MISSING = "Pharmacy was not found";
@@ -55,6 +59,7 @@ public final class ExpenseRules {
   private static final int KEY_MAX = 64;
   private static final int PAGE_SIZE = 25;
   private static final int PAGE_SIZE_MAX = 100;
+  private static final int REASON_MAX = 200;
   private static final int PARTY_MAX = 120;
   private static final int CATEGORY_MAX = 80;
   private static final int NOTE_MAX = 500;
@@ -83,7 +88,8 @@ public final class ExpenseRules {
       String paymentMode,
       BigDecimal amount,
       int gst,
-      String note) {}
+      String note,
+      String voidReason) {}
 
   public record Window(LocalDate from, LocalDate to) {}
 
@@ -188,11 +194,16 @@ public final class ExpenseRules {
   public static Totals summarize(List<Stored> rows) {
     BigDecimal total = BigDecimal.ZERO;
     BigDecimal gst = BigDecimal.ZERO;
+    int count = 0;
     for (Stored row : rows) {
+      if (row.voidReason() != null) {
+        continue;
+      }
+      count++;
       total = total.add(row.amount());
       gst = gst.add(tax(row.amount(), row.gst()));
     }
-    return new Totals(rows.size(), total, gst);
+    return new Totals(count, total, gst);
   }
 
   public static List<String> categories(List<Stored> rows) {
@@ -209,19 +220,24 @@ public final class ExpenseRules {
     return List.copyOf(names);
   }
 
+  public static String voidReason(Object raw) {
+    return text(raw, REASON_MAX, REASON);
+  }
+
   public static String csv(List<Stored> rows) {
     StringBuilder out =
-        new StringBuilder("number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note\n");
+        new StringBuilder(
+            "number,spentOn,party,category,paymentMode,amount,gst,gstAmount,note,voidReason\n");
     for (Stored row : rows) {
-      out.append(cell(row.number()))
+      out.append(Csv.cell(row.number()))
           .append(',')
           .append(row.spentOn())
           .append(',')
-          .append(cell(row.party()))
+          .append(Csv.cell(row.party()))
           .append(',')
-          .append(cell(row.category()))
+          .append(Csv.cell(row.category()))
           .append(',')
-          .append(cell(row.paymentMode()))
+          .append(Csv.cell(row.paymentMode()))
           .append(',')
           .append(money(row.amount()))
           .append(',')
@@ -229,7 +245,9 @@ public final class ExpenseRules {
           .append(',')
           .append(money(tax(row.amount(), row.gst())))
           .append(',')
-          .append(cell(row.note() == null ? "" : row.note()))
+          .append(Csv.cell(row.note() == null ? "" : row.note()))
+          .append(',')
+          .append(Csv.cell(row.voidReason()))
           .append('\n');
     }
     return out.toString();
@@ -383,17 +401,5 @@ public final class ExpenseRules {
     } catch (NumberFormatException exception) {
       throw new Invalid(PAGE);
     }
-  }
-
-  private static String cell(String value) {
-    boolean quote =
-        value.indexOf(',') >= 0
-            || value.indexOf('"') >= 0
-            || value.indexOf('\n') >= 0
-            || value.indexOf('\r') >= 0;
-    if (!quote) {
-      return value;
-    }
-    return "\"" + value.replace("\"", "\"\"") + "\"";
   }
 }

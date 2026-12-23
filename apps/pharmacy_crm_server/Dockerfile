@@ -51,9 +51,12 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
 
 FROM eclipse-temurin:21-jre AS runtime
 WORKDIR /app
+RUN useradd --system --no-create-home medmate
 COPY --from=build /app/target/pharmacy_crm_server-0.0.1.jar /app/app.jar
 ENV PORT=8082
 ENV TZ=Asia/Kolkata
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8082
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+USER medmate
+# Set the heap and other JVM options per host with JAVA_TOOL_OPTIONS in the env file.
+ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]

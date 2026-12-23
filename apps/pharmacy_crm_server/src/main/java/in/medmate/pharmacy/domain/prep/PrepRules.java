@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.prep;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
@@ -191,13 +192,13 @@ public final class PrepRules {
     out.append("# ").append(NOT_RECEIPT).append('\n');
     out.append("product_id,product_name,batch_no,expiry,qty,free,rate,mrp,gst\n");
     for (CsvRow row : rows) {
-      out.append(cell(row.productId()))
+      out.append(Csv.cell(row.productId()))
           .append(',')
-          .append(cell(row.name()))
+          .append(Csv.cell(row.name()))
           .append(',')
-          .append(cell(row.batchNo()))
+          .append(Csv.cell(row.batchNo()))
           .append(',')
-          .append(cell(row.expiry()))
+          .append(Csv.cell(row.expiry()))
           .append(',')
           .append(row.qty())
           .append(',')
@@ -205,7 +206,7 @@ public final class PrepRules {
           .append(',')
           .append(money(row.rate()))
           .append(',')
-          .append(cell(row.mrp() == null ? "" : row.mrp()))
+          .append(Csv.cell(row.mrp() == null ? "" : row.mrp()))
           .append(',')
           .append(row.gst() == null ? "" : row.gst())
           .append('\n');
@@ -344,17 +345,5 @@ public final class PrepRules {
       throw new Invalid(row(number, GST));
     }
     return parsed;
-  }
-
-  private static String cell(String value) {
-    boolean quote =
-        value.indexOf(',') >= 0
-            || value.indexOf('"') >= 0
-            || value.indexOf('\n') >= 0
-            || value.indexOf('\r') >= 0;
-    if (!quote) {
-      return value;
-    }
-    return "\"" + value.replace("\"", "\"\"") + "\"";
   }
 }

@@ -38,8 +38,12 @@ export function createPurchase(body: unknown) {
   return request<PurchaseOne>("/pharmacy/purchases", { method: "POST", body });
 }
 
-export function createPurchaseReturn(id: string, body: unknown) {
-  return request<PurchaseOne>(`/pharmacy/purchases/${id}/returns`, { method: "POST", body });
+export function createPurchaseReturn(id: string, body: unknown, key: string) {
+  return request<PurchaseOne>(`/pharmacy/purchases/${id}/returns`, {
+    method: "POST",
+    body,
+    headers: { "Idempotency-Key": key },
+  });
 }
 
 export function searchMedicines(q: string, signal?: AbortSignal) {

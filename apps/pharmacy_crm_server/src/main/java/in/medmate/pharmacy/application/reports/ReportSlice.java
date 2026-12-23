@@ -60,7 +60,10 @@ final class ReportSlice {
               bill.fee(),
               bill.discount(),
               bill.prescribedBy(),
-              bill.actorAccountId()));
+              bill.actorAccountId(),
+              bill.prescriptionNumber(),
+              bill.buyerGstin(),
+              bill.interstate()));
     }
     List<SaleReturn> returns = new ArrayList<>();
     for (SaleReturn returned : books.saleReturns()) {

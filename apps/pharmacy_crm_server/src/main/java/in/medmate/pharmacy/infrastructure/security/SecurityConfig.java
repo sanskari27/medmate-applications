@@ -1,11 +1,15 @@
 package in.medmate.pharmacy.infrastructure.security;
 
 import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
+import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.CurrentPrincipal;
+import in.medmate.pharmacy.shared.security.Principal;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -43,9 +47,6 @@ public class SecurityConfig {
                         "/actuator/health",
                         "/actuator/health/**",
                         "/actuator/info",
-                        "/v3/api-docs/**",
-                        "/swagger-ui/**",
-                        "/swagger-ui.html",
                         "/auth/otp/send",
                         "/auth/otp/verify",
                         "/auth/pin",
@@ -66,6 +67,9 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/support/stream")
                     .permitAll()
+                    .requestMatchers(
+                        "/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
+                    .access((authentication, request) -> new AuthorizationDecision(platform()))
                     .anyRequest()
                     .authenticated())
         .addFilterBefore(
@@ -73,6 +77,13 @@ public class SecurityConfig {
             UsernamePasswordAuthenticationFilter.class)
         .addFilterAfter(new PharmacyGateFilter(), JwtAuthenticationFilter.class);
     return http.build();
+  }
+
+  private static boolean platform() {
+    Principal principal = CurrentPrincipal.current();
+    return principal != null
+        && (principal.kind() == AccountKind.ADMIN
+            || principal.kind() == AccountKind.PLATFORM_STAFF);
   }
 
   @Bean

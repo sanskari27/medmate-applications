@@ -475,14 +475,20 @@ class EmployeeServiceTest {
         false);
     signIn(AccountKind.PHARMACY_STAFF, "approved", List.of(EmployeeRules.READ));
     assertThat(service.list().employees().get(0).secrets()).isNull();
+    assertThat(service.get("EMP-001").employee().secrets()).isNull();
+    assertThat(service.export(null, null, null)).contains("EMP-001").doesNotContain("ABCDE1234F");
+    signIn(
+        AccountKind.PHARMACY_STAFF, "approved", List.of(EmployeeRules.READ, EmployeeRules.UPDATE));
     assertThat(service.get("EMP-001").employee().secrets().pan()).isEqualTo("ABCDE1234F");
+    assertThat(service.export(null, null, null)).contains("ABCDE1234F");
     signIn(AccountKind.PHARMACY_STAFF, "approved", List.of(EmployeeRules.UPDATE));
     assertThat(
             service
                 .update("EMP-001", Map.of("note", "desk"), null, List.of(), List.of(), false)
                 .employee()
-                .secrets())
-        .isNull();
+                .secrets()
+                .pan())
+        .isEqualTo("ABCDE1234F");
     assertThat(rows.get("EMP-001").getPan()).isEqualTo("ABCDE1234F");
     signIn(
         AccountKind.PHARMACY_STAFF,

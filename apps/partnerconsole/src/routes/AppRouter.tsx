@@ -22,6 +22,7 @@ import { ProfilePage } from "@/screens/profile";
 import { PurchasesPage, canOpenPurchases } from "@/screens/purchases";
 import { RacksPage, canOpenRacks } from "@/screens/racks";
 import { ReportPage } from "@/screens/report";
+import { PayoutsPage } from "@/screens/payouts";
 import { ReportsPage, canOpenReports } from "@/screens/reports";
 import { SalesPage, canOpenSales } from "@/screens/sales";
 import { SetupPage } from "@/screens/setup";
@@ -316,6 +317,10 @@ export function AppRouter() {
           <Route
             path="/reports"
             element={reportsOpen ? <ReportsPage /> : <Navigate to="/dashboard" replace />}
+          />
+          <Route
+            path="/reports/payouts"
+            element={reportsOpen ? <PayoutsPage /> : <Navigate to="/dashboard" replace />}
           />
           <Route
             path="/reports/:reportId"

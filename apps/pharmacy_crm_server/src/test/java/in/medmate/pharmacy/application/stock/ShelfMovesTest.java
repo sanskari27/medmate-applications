@@ -28,6 +28,8 @@ import org.mockito.ArgumentCaptor;
 
 class ShelfMovesTest {
 
+  private static final List<String> ASKED = List.of("med-a", "other");
+
   private final InventoryProductRepository products = mock(InventoryProductRepository.class);
   private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final InventoryMovementRepository movements = mock(InventoryMovementRepository.class);
@@ -38,9 +40,9 @@ class ShelfMovesTest {
 
   @Test
   void listSkipsABatchWhoseProductIsGone() {
-    when(products.findByPharmacyId(pharmacyId)).thenReturn(List.of());
-    when(batches.findByPharmacyId(pharmacyId)).thenReturn(List.of());
-    assertThat(moves.list(pharmacyId)).isEmpty();
+    when(products.findByPharmacyIdAndProductIdIn(pharmacyId, ASKED)).thenReturn(List.of());
+    when(batches.findByPharmacyIdAndProductIdIn(pharmacyId, ASKED)).thenReturn(List.of());
+    assertThat(moves.list(pharmacyId, ASKED)).isEmpty();
 
     InventoryProduct product =
         InventoryProduct.create(
@@ -69,9 +71,10 @@ class ShelfMovesTest {
                 new BigDecimal("2.00"),
                 5,
                 new BigDecimal("1.00")));
-    when(products.findByPharmacyId(pharmacyId)).thenReturn(List.of(product));
-    when(batches.findByPharmacyId(pharmacyId)).thenReturn(List.of(orphan, batch));
-    List<ShelfBatch> rows = moves.list(pharmacyId);
+    when(products.findByPharmacyIdAndProductIdIn(pharmacyId, ASKED)).thenReturn(List.of(product));
+    when(batches.findByPharmacyIdAndProductIdIn(pharmacyId, ASKED))
+        .thenReturn(List.of(orphan, batch));
+    List<ShelfBatch> rows = moves.list(pharmacyId, ASKED);
     assertThat(rows).hasSize(1);
     ShelfBatch row = rows.get(0);
     assertThat(row.productId()).isEqualTo("med-a");

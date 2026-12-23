@@ -3,6 +3,8 @@ package in.medmate.pharmacy.feature.riders;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.riders.RiderAdminService;
 import in.medmate.pharmacy.application.riders.RiderAdminService.Rates;
+import in.medmate.pharmacy.application.riders.RiderCashService;
+import in.medmate.pharmacy.application.riders.RiderCashService.Cash;
 import in.medmate.pharmacy.application.riders.RiderFile;
 import in.medmate.pharmacy.application.riders.RiderForm;
 import in.medmate.pharmacy.application.riders.RiderForm.Named;
@@ -39,12 +41,17 @@ public class RiderController {
 
   private final RiderProfileService profiles;
   private final RiderWalletService wallets;
+  private final RiderCashService cash;
   private final RiderAdminService admin;
 
   public RiderController(
-      RiderProfileService profiles, RiderWalletService wallets, RiderAdminService admin) {
+      RiderProfileService profiles,
+      RiderWalletService wallets,
+      RiderCashService cash,
+      RiderAdminService admin) {
     this.profiles = profiles;
     this.wallets = wallets;
+    this.cash = cash;
     this.admin = admin;
   }
 
@@ -147,6 +154,11 @@ public class RiderController {
   @GetMapping("/api/v1/rider/wallet/entries")
   public ResponseEntity<ApiResponse<Ledger>> entries() {
     return ResponseEntity.ok(ApiResponse.ok(wallets.ledger()));
+  }
+
+  @GetMapping("/api/v1/rider/cash")
+  public ResponseEntity<ApiResponse<Cash>> cash() {
+    return ResponseEntity.ok(ApiResponse.ok(cash.mine()));
   }
 
   @PostMapping("/api/v1/rider/wallet/cashout")

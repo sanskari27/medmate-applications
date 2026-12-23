@@ -3,6 +3,7 @@ package in.medmate.pharmacy.application.orders;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.riders.ports.RiderBusy;
+import in.medmate.pharmacy.application.riders.ports.RiderCash;
 import in.medmate.pharmacy.application.riders.ports.RiderEarnings;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
@@ -12,6 +13,7 @@ import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.riders.RiderLocation;
 import in.medmate.pharmacy.domain.riders.RiderRules;
 import in.medmate.pharmacy.domain.riders.RiderWorkRates;
+import in.medmate.pharmacy.persistence.orders.CustomerOrderEventRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.orders.OrderOfferRepository;
@@ -23,6 +25,7 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -47,10 +50,14 @@ public class RiderTripService {
   private final RiderWorkRatesRepository rates;
   private final RiderBusy duty;
   private final RiderEarnings earnings;
-  private final OtpFailures failures;
+  private final RiderCash cash;
+  private final OrderRewards rewards;
+  private final DispatchSettings settings;
   private final OrderBook book;
   private final OrderViews views;
   private final OrderParcelPhotoRepository photos;
+  private final PayoutService payouts;
+  private final CustomerOrderEventRepository events;
   private final AppClock clock;
 
   public RiderTripService(
@@ -61,10 +68,14 @@ public class RiderTripService {
       RiderWorkRatesRepository rates,
       RiderBusy duty,
       RiderEarnings earnings,
-      OtpFailures failures,
+      RiderCash cash,
+      OrderRewards rewards,
+      DispatchSettings settings,
       OrderBook book,
       OrderViews views,
       OrderParcelPhotoRepository photos,
+      PayoutService payouts,
+      CustomerOrderEventRepository events,
       AppClock clock) {
     this.orders = orders;
     this.shops = shops;
@@ -73,37 +84,39 @@ public class RiderTripService {
     this.rates = rates;
     this.duty = duty;
     this.earnings = earnings;
-    this.failures = failures;
+    this.cash = cash;
+    this.rewards = rewards;
+    this.settings = settings;
     this.book = book;
     this.views = views;
     this.photos = photos;
+    this.payouts = payouts;
+    this.events = events;
     this.clock = clock;
   }
 
   @Transactional(readOnly = true)
   public List<OrderView> list() {
     UUID riderId = rider();
-    List<CustomerOrder> rows = new ArrayList<>();
+    // The running trip comes first, so a rider can go on after a new install.
+    List<CustomerOrder> rows =
+        new ArrayList<>(orders.findByRiderAccountIdAndStatusIn(riderId, CARRYING));
     for (CustomerOrder order : orders.findByStatus(OrderRules.ASSIGNING_RIDER)) {
       if (order.getRiderAccountId() == null && near(order, riderId)) {
         rows.add(order);
       }
     }
-    return views.showAll(rows, false);
+    List<OrderView> shown = new ArrayList<>();
+    for (CustomerOrder order : rows) {
+      shown.add(views.rider(order, riderId.equals(order.getRiderAccountId())));
+    }
+    return shown;
   }
 
   @Transactional(readOnly = true)
   public OrderView get(UUID orderId) {
-    return views.show(visible(orderId), false);
-  }
-
-  @Transactional
-  public OrderView claim(UUID orderId) {
-    UUID riderId = rider();
-    CustomerOrder order =
-        orders.lock(orderId).orElseThrow(() -> ApiException.notFound(OrderRules.MISSING));
-    assign(order, riderId, earn(order));
-    return views.show(order, false);
+    CustomerOrder order = visible(orderId);
+    return views.rider(order, OrderRules.carrying(order.getStatus()));
   }
 
   @Transactional
@@ -116,7 +129,7 @@ public class RiderTripService {
     CustomerOrder order = carrying(orderId);
     OrderHttp.check(() -> OrderRules.step(order.getStatus(), OrderRules.RIDER_ON_THE_WAY));
     book.move(order, OrderRules.RIDER_ON_THE_WAY, null);
-    return views.show(order, false);
+    return views.rider(order, true);
   }
 
   @Transactional
@@ -124,11 +137,12 @@ public class RiderTripService {
     return moveNear(orderId, OrderRules.RIDER_ARRIVED_CUSTOMER, false);
   }
 
-  @Transactional
+  /** A wrong code must stay counted, so the refusal does not roll back. */
+  @Transactional(noRollbackFor = ApiException.class)
   public OrderView deliveryOtp(UUID orderId, JsonNode body) {
     CustomerOrder order = carrying(orderId);
     if (order.isDeliveryOtpMatched()) {
-      return views.show(order, false);
+      return views.rider(order, true);
     }
     String given = body == null || !body.isObject() ? null : text(body.get("otp"));
     String result =
@@ -137,10 +151,11 @@ public class RiderTripService {
       order.setDeliveryOtpMatched(true);
       order.setUpdatedAt(clock.instant());
       orders.save(order);
-      return views.show(order, false);
+      return views.rider(order, true);
     }
     if (order.getDeliveryOtpAttempts() < OrderRules.OTP_LOCK) {
-      failures.bump(order.getId());
+      order.setDeliveryOtpAttempts(order.getDeliveryOtpAttempts() + 1);
+      orders.save(order);
     }
     throw ApiException.badRequest(result);
   }
@@ -166,21 +181,35 @@ public class RiderTripService {
       photo.replace(type, name, body, clock.instant());
       photos.save(photo);
     }
-    return views.show(order, false);
+    return views.rider(order, true);
   }
 
+  /**
+   * Without an amount this only shows the state. The rider app opens the payment card before any
+   * cash is handed over, so the exact amount is the rider's statement that it was collected.
+   */
   @Transactional
-  public OrderView payment(UUID orderId) {
+  public OrderView payment(UUID orderId, JsonNode body) {
     CustomerOrder order = carrying(orderId);
     if (!"COD".equals(order.getPaymentMethod())) {
       throw ApiException.conflict(OrderRules.STEP);
     }
-    if (!OrderRules.PAID.equals(order.getPaymentStatus())) {
-      order.setPaymentStatus(OrderRules.PAID);
-      order.setUpdatedAt(clock.instant());
-      orders.save(order);
+    String given = body == null || !body.isObject() ? null : text(body.get("amount"));
+    if (given == null || OrderRules.PAID.equals(order.getPaymentStatus())) {
+      return views.rider(order, true);
     }
-    return views.show(order, false);
+    if (!OrderRules.RIDER_ARRIVED_CUSTOMER.equals(order.getStatus())) {
+      throw ApiException.conflict(OrderRules.STEP);
+    }
+    BigDecimal amount = OrderHttp.get(() -> OrderRules.amount(given));
+    if (!OrderRules.sameMoney(order.getPayable(), amount)) {
+      throw ApiException.badRequest(OrderRules.AMOUNT);
+    }
+    order.setPaymentStatus(OrderRules.PAID);
+    order.setUpdatedAt(clock.instant());
+    orders.save(order);
+    cash.collect(order.getRiderAccountId(), order.getId(), order.getPayable());
+    return views.rider(order, true);
   }
 
   @Transactional
@@ -195,11 +224,23 @@ public class RiderTripService {
     }
     Integer earn = order.getRiderEarnRupees();
     UUID riderId = order.getRiderAccountId();
+    rewards.grant(order);
     book.move(order, OrderRules.DELIVERED, null);
+    payouts.delivered(order);
     if (earn != null && earn > 0) {
       earnings.creditEarn(riderId, order.getId(), earn);
     }
-    return views.show(order, false);
+    long today =
+        events.reachedBy(
+            riderId, OrderRules.DELIVERED, clock.today().atStartOfDay(clock.zone()).toInstant());
+    earnings.creditBonus(riderId, order.getId(), (int) today);
+    return views.rider(order, true);
+  }
+
+  /** A rider who already holds a lot of cash does not get more of it. */
+  public boolean cashFull(CustomerOrder order, UUID riderId) {
+    return "COD".equals(order.getPaymentMethod())
+        && cash.held(riderId).add(order.getPayable()).compareTo(settings.cashLimit()) > 0;
   }
 
   public void assign(CustomerOrder order, UUID riderId, int earn) {
@@ -209,6 +250,9 @@ public class RiderTripService {
     }
     if (duty.busy(riderId) || orders.existsByRiderAccountIdAndStatusIn(riderId, CARRYING)) {
       throw ApiException.conflict(OrderRules.BUSY);
+    }
+    if (cashFull(order, riderId)) {
+      throw ApiException.conflict(OrderRules.CASH);
     }
     order.setRiderAccountId(riderId);
     order.setRiderEarnRupees(earn);
@@ -249,7 +293,7 @@ public class RiderTripService {
       throw ApiException.conflict(OrderRules.FAR);
     }
     book.move(order, next, null);
-    return views.show(order, false);
+    return views.rider(order, true);
   }
 
   private CustomerOrder carrying(UUID orderId) {
@@ -293,7 +337,8 @@ public class RiderTripService {
     return rows.get(0);
   }
 
-  private int earn(CustomerOrder order) {
+  /** The pay is for the trip from the pharmacy to the customer. */
+  public int earn(CustomerOrder order) {
     RiderWorkRates rate = rates.findById((short) 1).orElse(null);
     Integer perOrder = rate == null ? null : rate.getPerOrderRupees();
     Integer perKm = rate == null ? null : rate.getPerKmRupees();

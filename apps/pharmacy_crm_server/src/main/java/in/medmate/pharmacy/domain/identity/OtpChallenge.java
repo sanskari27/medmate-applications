@@ -83,8 +83,4 @@ public class OtpChallenge {
     this.expiresAt = expiresAt;
     this.attempts = attempts;
   }
-
-  public void addAttempt() {
-    this.attempts = this.attempts + 1;
-  }
 }

@@ -290,7 +290,7 @@ class InsightServiceTest {
     Pharmacy pharmacy = mock(Pharmacy.class);
     when(pharmacy.getId()).thenReturn(id);
     when(pharmacy.getName()).thenReturn(name);
-    when(pharmacy.getVerificationStatus()).thenReturn(status);
+    when(pharmacy.reviewStatus()).thenReturn(status);
     when(pharmacy.isEInvoicing()).thenReturn(invoicing);
     when(pharmacy.isLooseSelling()).thenReturn(loose);
     return pharmacy;

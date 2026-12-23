@@ -246,10 +246,10 @@ class CustomerFlowIT {
 
     mvc.perform(delete("/api/v1/customer/profile").header(HttpHeaders.AUTHORIZATION, bearer(token)))
         .andExpect(status().isOk());
-    assertThat(count("customer_delivery_address", accountId)).isEqualTo(2);
-    assertThat(count("customer_profile", accountId)).isEqualTo(1);
-    assertThat(count("customer_privacy", accountId)).isEqualTo(1);
-    assertThat(count("customer_partner_interest", accountId)).isEqualTo(1);
+    assertThat(count("customer_delivery_address", accountId)).isZero();
+    assertThat(count("customer_profile", accountId)).isZero();
+    assertThat(count("customer_privacy", accountId)).isZero();
+    assertThat(count("customer_partner_interest", accountId)).isZero();
     assertThat(count("customer_wallet", accountId)).isEqualTo(1);
     assertThat(
             jdbc.queryForObject(

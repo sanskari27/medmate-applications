@@ -6,8 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -53,7 +51,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DataIntegrityViolationException;
 
 class CartServiceTest {
 
@@ -88,7 +85,6 @@ class CartServiceTest {
     lenient().when(lines.findByAccountIdAndProductId(any(), any())).thenReturn(Optional.empty());
     lenient().when(lines.countByAccountId(any())).thenReturn(0L);
     lenient().when(lines.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    lenient().when(carts.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     lenient().when(carts.lock(accountId)).thenReturn(Optional.of(cart));
     lenient().when(links.findByAccountIdOrderByPharmacyIdAsc(accountId)).thenReturn(List.of());
   }
@@ -163,14 +159,10 @@ class CartServiceTest {
         .hasMessage(CartRules.QTY_WHOLE);
 
     when(carts.lock(accountId)).thenReturn(Optional.empty(), Optional.of(cart));
-    doThrow(new DataIntegrityViolationException("duplicate")).when(carts).saveAndFlush(any());
     service.saveLine(JSON.readTree("{\"productId\":\"CART1\",\"qty\":1}"));
+    verify(carts).openIfMissing(any(), any());
 
     when(carts.lock(accountId)).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.saveLine(JSON.readTree("{\"productId\":\"CART1\",\"qty\":1}")))
-        .isInstanceOf(DataIntegrityViolationException.class);
-
-    doAnswer(invocation -> invocation.getArgument(0)).when(carts).saveAndFlush(any());
     assertThatThrownBy(() -> service.saveLine(JSON.readTree("{\"productId\":\"CART1\",\"qty\":1}")))
         .isInstanceOf(NoSuchElementException.class);
   }

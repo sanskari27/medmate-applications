@@ -1,5 +1,5 @@
 import { createAsyncThunk, type ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import type { ReportBody } from "@/libs/utils/reportsUtils/model";
+import type { PayoutPage, ReportBody } from "@/libs/utils/reportsUtils/model";
 import {
   beginList,
   beginTask,
@@ -8,7 +8,13 @@ import {
   succeed,
   succeedTask,
 } from "@/libs/types/asyncState";
-import { exportReport, readReport, type ReportQuery } from "@/services/reports";
+import {
+  exportReport,
+  listPayouts,
+  readReport,
+  type PayoutQuery,
+  type ReportQuery,
+} from "@/services/reports";
 import { attempt } from "@/store/attempt";
 import type { ReportsState } from "./reportsSlice";
 
@@ -24,6 +30,12 @@ export const exportReportRequest = createAsyncThunk<string, ReportQuery, { rejec
     attempt(() => exportReport(query), "Could not download this report", thunkApi.rejectWithValue),
 );
 
+export const loadPayouts = createAsyncThunk<PayoutPage, PayoutQuery, { rejectValue: string }>(
+  "reports/payouts",
+  (query, thunkApi) =>
+    attempt(() => listPayouts(query), "Could not load payouts", thunkApi.rejectWithValue),
+);
+
 export function bindReports(builder: ActionReducerMapBuilder<ReportsState>) {
   builder
     .addCase(loadReport.pending, (state, action) => {
@@ -35,6 +47,11 @@ export function bindReports(builder: ActionReducerMapBuilder<ReportsState>) {
     .addCase(loadReport.fulfilled, (state, action) => succeed(state.report, action.payload))
     .addCase(loadReport.rejected, (state, action) => {
       fail(state.report, rejectedText(action.payload, "Could not load this report"));
+    })
+    .addCase(loadPayouts.pending, (state) => beginList(state.payouts))
+    .addCase(loadPayouts.fulfilled, (state, action) => succeed(state.payouts, action.payload))
+    .addCase(loadPayouts.rejected, (state, action) => {
+      fail(state.payouts, rejectedText(action.payload, "Could not load payouts"));
     })
     .addCase(exportReportRequest.pending, (state) => beginTask(state.exporting))
     .addCase(exportReportRequest.fulfilled, (state) => succeedTask(state.exporting))

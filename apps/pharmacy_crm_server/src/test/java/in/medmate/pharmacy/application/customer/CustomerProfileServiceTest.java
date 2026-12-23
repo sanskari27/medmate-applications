@@ -3,27 +3,23 @@ package in.medmate.pharmacy.application.customer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
-import in.medmate.pharmacy.application.care.CareErasure;
 import in.medmate.pharmacy.application.crm.PatientService;
-import in.medmate.pharmacy.application.prescriptions.PrescriptionErasure;
 import in.medmate.pharmacy.domain.customer.CustomerPrivacy;
 import in.medmate.pharmacy.domain.customer.CustomerProfile;
 import in.medmate.pharmacy.domain.customer.ProfileRules;
 import in.medmate.pharmacy.domain.identity.Account;
+import in.medmate.pharmacy.persistence.customer.ConsentEventRepository;
 import in.medmate.pharmacy.persistence.customer.CustomerPrivacyRepository;
 import in.medmate.pharmacy.persistence.customer.CustomerProfileRepository;
-import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.customer.PartnerInterestRepository;
-import in.medmate.pharmacy.persistence.customer.WalletAccountRepository;
-import in.medmate.pharmacy.persistence.customer.WalletEntryRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
@@ -49,26 +45,11 @@ class CustomerProfileServiceTest {
   private final CustomerProfileRepository profiles = mock(CustomerProfileRepository.class);
   private final CustomerPrivacyRepository privacy = mock(CustomerPrivacyRepository.class);
   private final PartnerInterestRepository interests = mock(PartnerInterestRepository.class);
-  private final DeliveryAddressRepository addresses = mock(DeliveryAddressRepository.class);
-  private final WalletEntryRepository entries = mock(WalletEntryRepository.class);
-  private final WalletAccountRepository wallets = mock(WalletAccountRepository.class);
+  private final ConsentEventRepository consents = mock(ConsentEventRepository.class);
   private final PatientService patients = mock(PatientService.class);
-  private final CareErasure care = mock(CareErasure.class);
-  private final PrescriptionErasure prescriptions = mock(PrescriptionErasure.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final CustomerProfileService service =
-      new CustomerProfileService(
-          accounts,
-          profiles,
-          privacy,
-          interests,
-          addresses,
-          entries,
-          wallets,
-          patients,
-          care,
-          prescriptions,
-          clock);
+      new CustomerProfileService(accounts, profiles, privacy, interests, consents, patients, clock);
 
   private final UUID accountId = UUID.randomUUID();
   private Account account;
@@ -132,27 +113,6 @@ class CustomerProfileServiceTest {
   }
 
   @Test
-  void eraseRemovesTheCustomerRowsAndDisablesTheAccount() throws Exception {
-    customer();
-    service.save(JSON.readTree("{\"displayName\":\"Asha\"}"));
-    service.savePrivacy(JSON.readTree(privacy(true)));
-    clearInvocations(accounts);
-    service.erase();
-    assertThat(account.isDisabled()).isTrue();
-    verify(accounts).save(account);
-    assertNothingWasErased();
-  }
-
-  @Test
-  void eraseStillDisablesAnAccountWithNoRows() {
-    customer();
-    service.erase();
-    assertThat(account.isDisabled()).isTrue();
-    verify(accounts).save(account);
-    assertNothingWasErased();
-  }
-
-  @Test
   void healthConsentIsThePrivacyFlag() throws Exception {
     customer();
     assertThat(service.sharesHealth(accountId)).isFalse();
@@ -175,7 +135,9 @@ class CustomerProfileServiceTest {
     assertThat(saved.privacy().permissions().location()).isTrue();
     assertThat(saved.privacy().permissions().notifications()).isFalse();
     assertThat(saved.privacy().consents().payments()).isTrue();
+    verify(consents).save(any());
     var updated = service.savePrivacy(JSON.readTree(privacy(false)));
+    verify(consents, times(2)).save(any());
     assertThat(updated.privacy().permissions().location()).isFalse();
     assertThat(service.allowsPush(accountId)).isFalse();
     service.savePrivacy(
@@ -217,17 +179,6 @@ class CustomerProfileServiceTest {
     assertThatThrownBy(() -> service.save(JSON.readTree("{\"displayName\":\" \"}")))
         .hasMessage(ProfileRules.NAME_REQUIRED);
     assertThat(LocalDate.of(1992, 4, 3).toString()).isEqualTo("1992-04-03");
-  }
-
-  private void assertNothingWasErased() {
-    verify(care, never()).erase(any());
-    verify(prescriptions, never()).erase(any());
-    verify(interests, never()).deleteByAccountId(any());
-    verify(addresses, never()).deleteByAccountId(any());
-    verify(entries, never()).deleteByCustomerId(any());
-    verify(wallets, never()).delete(any());
-    verify(privacy, never()).delete(any(CustomerPrivacy.class));
-    verify(profiles, never()).delete(any(CustomerProfile.class));
   }
 
   private static String privacy(boolean location) {

@@ -39,9 +39,4 @@ public class OtpDispatch {
   public int getSendCount() {
     return sendCount;
   }
-
-  public void apply(Instant windowStarted, int sendCount) {
-    this.windowStarted = windowStarted;
-    this.sendCount = sendCount;
-  }
 }

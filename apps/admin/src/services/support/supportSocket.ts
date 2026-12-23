@@ -1,6 +1,6 @@
 import { apiBaseUrl } from "@/services/api";
 
-export function supportSocketUrl(accessToken?: string): string {
+export function supportSocketUrl(): string {
   const base = apiBaseUrl();
   const url = base
     ? new URL(base)
@@ -10,6 +10,5 @@ export function supportSocketUrl(accessToken?: string): string {
   url.pathname = "/support/stream";
   url.search = "";
   url.hash = "";
-  if (accessToken) url.searchParams.set("accessToken", accessToken);
   return url.toString();
 }

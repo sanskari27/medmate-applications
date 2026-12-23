@@ -32,6 +32,7 @@ import {
   clearPrice,
   findInventory,
   loadInventory,
+  saveAdjustment,
   saveHsn,
   saveLocation,
   saveOnlinePrice,
@@ -241,18 +242,22 @@ describe("thunk branches", () => {
     await next.dispatch(loadPurchases({ page: 1, size: 25 }));
     expect((await next.dispatch(createPurchaseRequest({}))).meta.requestStatus).toBe("fulfilled");
     expect(
-      (await next.dispatch(createPurchaseReturn({ id: "p1", body: {} }))).meta.requestStatus,
+      (await next.dispatch(createPurchaseReturn({ id: "p1", body: {}, key: "k" }))).meta
+        .requestStatus,
     ).toBe("fulfilled");
-    const returned = (await next.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))) as Ran;
+    const returned = (await next.dispatch(
+      createSaleReturnRequest({ id: "s1", body: {}, key: "k" }),
+    )) as Ran;
     expect(returned.payload).toBeNull();
     await next.dispatch(loadSales({ page: 1, size: 25 }));
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-1"));
     await next.dispatch(readSaleDetail("sale-2"));
     expect(
-      (await next.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))).meta.requestStatus,
+      (await next.dispatch(createSaleReturnRequest({ id: "s1", body: {}, key: "k" }))).meta
+        .requestStatus,
     ).toBe("fulfilled");
-    const expensed = (await next.dispatch(createExpenseRequest(expense))) as Ran;
+    const expensed = (await next.dispatch(createExpenseRequest({ ...expense, key: "k" }))) as Ran;
     expect(expensed.payload).toBeNull();
     await next.dispatch(loadExpenses({ page: 1, size: 25, from: "2026-01-01", to: "2026-01-31" }));
     await next.dispatch(
@@ -278,7 +283,12 @@ describe("thunk branches", () => {
     expect(
       (
         await next.dispatch(
-          createExpenseRequest({ ...expense, note: "January rent", customCategory: "Tea" }),
+          createExpenseRequest({
+            ...expense,
+            key: "k",
+            note: "January rent",
+            customCategory: "Tea",
+          }),
         )
       ).meta.requestStatus,
     ).toBe("fulfilled");
@@ -304,6 +314,9 @@ describe("thunk branches", () => {
     expect(
       (await next.dispatch(saveHsn({ productId: "p1", hsn: "3004" }))).meta.requestStatus,
     ).toBe("fulfilled");
+    expect(
+      (await next.dispatch(saveAdjustment({ reason: "count", lines: [] }))).payload,
+    ).not.toBeNull();
     expect(
       (await next.dispatch(saveSellLoose({ productId: "p1", sellLoose: true }))).meta.requestStatus,
     ).toBe("fulfilled");
@@ -331,8 +344,11 @@ describe("thunk branches", () => {
     await next.dispatch(readPatientDetail("9876543210"));
     await next.dispatch(readPatientDetail("9123456780"));
     expect(
-      (await next.dispatch(repayPatientRequest({ phone: "9876543210", body: { amount: 10 } }))).meta
-        .requestStatus,
+      (
+        await next.dispatch(
+          repayPatientRequest({ phone: "9876543210", body: { amount: 10 }, key: "k" }),
+        )
+      ).meta.requestStatus,
     ).toBe("fulfilled");
     expect(
       (await next.dispatch(exportPatientsRequest({ segment: "all" }))).meta.requestStatus,
@@ -347,10 +363,12 @@ describe("thunk branches", () => {
     const purchaseReload = (await next.dispatch(createPurchaseRequest({}))) as Ran;
     expect(purchaseReload.payload).toBeNull();
     const saleReload = (await next.dispatch(
-      createSaleReturnRequest({ id: "s1", body: {} }),
+      createSaleReturnRequest({ id: "s1", body: {}, key: "k" }),
     )) as Ran;
     expect(saleReload.payload).toBeNull();
-    const expenseReload = (await next.dispatch(createExpenseRequest(expense))) as Ran;
+    const expenseReload = (await next.dispatch(
+      createExpenseRequest({ ...expense, key: "k" }),
+    )) as Ran;
     expect(expenseReload.payload).toBeNull();
     const locationReload = (await next.dispatch(saveLocation({ productId: "p1" }))) as Ran;
     expect(locationReload.payload).toBeNull();
@@ -382,7 +400,9 @@ describe("thunk branches", () => {
     expect(
       (await next.dispatch(saveOnlineOffer({ id: "c1", body: new FormData() }))).payload,
     ).toBeNull();
-    expect((await next.dispatch(createPurchaseReturn({ id: "p1", body: {} }))).payload).toBeNull();
+    expect(
+      (await next.dispatch(createPurchaseReturn({ id: "p1", body: {}, key: "k" }))).payload,
+    ).toBeNull();
     await flush();
   });
 
@@ -430,13 +450,13 @@ describe("thunk branches", () => {
       "fulfilled",
     );
     expect(
-      (await next.dispatch(recordPaymentRequest({ code: "MED", body: payment }))).meta
+      (await next.dispatch(recordPaymentRequest({ code: "MED", body: payment, key: "k" }))).meta
         .requestStatus,
     ).toBe("fulfilled");
     await next.dispatch(loadStatement({ code: "MED", page: 1, size: 25 }));
     await next.dispatch(loadLedger({ code: "MED", page: 1, size: 25, from: "2026-01-01" }));
     expect(
-      (await next.dispatch(recordPaymentRequest({ code: "MED", body: payment }))).meta
+      (await next.dispatch(recordPaymentRequest({ code: "MED", body: payment, key: "k" }))).meta
         .requestStatus,
     ).toBe("fulfilled");
     expect((await next.dispatch(searchMedicinesRequest("crocin"))).meta.requestStatus).toBe(
@@ -497,7 +517,7 @@ describe("thunk branches", () => {
       "fulfilled",
     );
     expect(
-      (await next.dispatch(repayPatientRequest({ phone: "9000000000", body: {} }))).meta
+      (await next.dispatch(repayPatientRequest({ phone: "9000000000", body: {}, key: "k" }))).meta
         .requestStatus,
     ).toBe("fulfilled");
     const fresh = boot();
@@ -532,7 +552,7 @@ describe("thunk branches", () => {
         .requestStatus,
     ).toBe("rejected");
     expect(
-      (await failed.dispatch(recordPaymentRequest({ code: "MED", body: payment }))).meta
+      (await failed.dispatch(recordPaymentRequest({ code: "MED", body: payment, key: "k" }))).meta
         .requestStatus,
     ).toBe("rejected");
     expect((await failed.dispatch(createEmployee(new FormData()))).meta.requestStatus).toBe(
@@ -574,7 +594,8 @@ describe("thunk branches", () => {
     ).toBe("rejected");
     expect((await failed.dispatch(createPurchaseRequest({}))).meta.requestStatus).toBe("rejected");
     expect(
-      (await failed.dispatch(createPurchaseReturn({ id: "p1", body: {} }))).meta.requestStatus,
+      (await failed.dispatch(createPurchaseReturn({ id: "p1", body: {}, key: "k" }))).meta
+        .requestStatus,
     ).toBe("rejected");
     expect((await failed.dispatch(readPurchaseDetail("pur-1"))).meta.requestStatus).toBe(
       "rejected",
@@ -590,11 +611,12 @@ describe("thunk branches", () => {
     );
     expect((await failed.dispatch(readSaleDetail("sale-1"))).meta.requestStatus).toBe("rejected");
     expect(
-      (await failed.dispatch(createSaleReturnRequest({ id: "s1", body: {} }))).meta.requestStatus,
+      (await failed.dispatch(createSaleReturnRequest({ id: "s1", body: {}, key: "k" }))).meta
+        .requestStatus,
     ).toBe("rejected");
-    expect((await failed.dispatch(createExpenseRequest(expense))).meta.requestStatus).toBe(
-      "rejected",
-    );
+    expect(
+      (await failed.dispatch(createExpenseRequest({ ...expense, key: "k" }))).meta.requestStatus,
+    ).toBe("rejected");
     expect(
       (await failed.dispatch(exportExpensesRequest({ from: "2026-01-01", to: "2026-01-31" }))).meta
         .requestStatus,
@@ -631,7 +653,8 @@ describe("thunk branches", () => {
     expect((await failed.dispatch(loadPatients({ page: 1 }))).meta.requestStatus).toBe("rejected");
     expect((await failed.dispatch(readPatientDetail("1"))).meta.requestStatus).toBe("rejected");
     expect(
-      (await failed.dispatch(repayPatientRequest({ phone: "1", body: {} }))).meta.requestStatus,
+      (await failed.dispatch(repayPatientRequest({ phone: "1", body: {}, key: "k" }))).meta
+        .requestStatus,
     ).toBe("rejected");
     expect((await failed.dispatch(exportPatientsRequest({}))).meta.requestStatus).toBe("rejected");
     expect((await failed.dispatch(postBill(bill))).meta.requestStatus).toBe("rejected");

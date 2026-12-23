@@ -1,6 +1,8 @@
 package in.medmate.pharmacy.domain.riders;
 
+import in.medmate.pharmacy.shared.security.SecretText;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -29,6 +31,7 @@ public class RiderCashout {
   private String accountHolder;
 
   @Column(name = "account_number")
+  @Convert(converter = SecretText.class)
   private String accountNumber;
 
   private String ifsc;

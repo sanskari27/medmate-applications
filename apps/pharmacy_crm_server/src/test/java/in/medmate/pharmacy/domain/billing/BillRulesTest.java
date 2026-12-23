@@ -38,10 +38,10 @@ class BillRulesTest {
         BillRules.priceHospital(
             BillRules.hospital(body, "City Hospital", "9999999999"), List.of(batch), 100, MONTH);
     assertThat(priced.tender()).isEqualTo("udhaar");
-    assertThat(priced.subtotal()).isEqualByComparingTo("20.00");
-    assertThat(priced.payable()).isEqualByComparingTo("20.00");
+    assertThat(priced.subtotal()).isEqualByComparingTo("22.40");
+    assertThat(priced.payable()).isEqualByComparingTo("22.40");
     assertThat(priced.lines().get(0).mrp()).isEqualByComparingTo("30.00");
-    assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("10.00");
+    assertThat(priced.lines().get(0).unitPrice()).isEqualByComparingTo("11.20");
     assertThat(priced.lines().get(0).offerId()).isNull();
     Map<String, Object> discounted = new HashMap<>();
     discounted.put("lines", List.of(line(2, discount("percent", "10"))));
@@ -95,7 +95,7 @@ class BillRulesTest {
                     100,
                     MONTH)
                 .payable())
-        .isEqualByComparingTo("10.00");
+        .isEqualByComparingTo("11.20");
     Map<String, Object> namedPurchase = line(1, null);
     namedPurchase.put("rate", "purchase");
     assertThat(
@@ -106,7 +106,7 @@ class BillRulesTest {
                     100,
                     MONTH)
                 .payable())
-        .isEqualByComparingTo("10.00");
+        .isEqualByComparingTo("11.20");
     Map<String, Object> billOff = new HashMap<>();
     billOff.put("lines", List.of(line(1, null)));
     billOff.put("discount", discount("percent", "10"));
@@ -164,7 +164,7 @@ class BillRulesTest {
             List.of(batch, second),
             100,
             MONTH);
-    assertThat(mixed.payable()).isEqualByComparingTo("40.00");
+    assertThat(mixed.payable()).isEqualByComparingTo("41.20");
     Map<String, Object> clash = line(1, null);
     clash.put("rate", "mrp");
     invalid(
@@ -249,7 +249,7 @@ class BillRulesTest {
             100,
             MONTH);
     assertThat(loosePriced.lines().get(0).looseQty()).isEqualTo(2);
-    assertThat(loosePriced.payable()).isEqualByComparingTo("12.00");
+    assertThat(loosePriced.payable()).isEqualByComparingTo("13.44");
   }
 
   @Test
@@ -482,11 +482,30 @@ class BillRulesTest {
                 request("Ada", "cash", List.of(line(1, discount("flat", "30.01"))), null),
                 shelf(),
                 100));
+    Shelf dear = shelf("10.00", 5, 12, "2027-06", false, "28.00", "100.00");
+    invalid(
+        CAP(),
+        () ->
+            price(
+                request("Ada", "cash", List.of(line(1, null)), discount("percent", "10.01")),
+                dear,
+                10));
+    invalid(
+        CAP(),
+        () ->
+            price(
+                request(
+                    "Ada",
+                    "cash",
+                    List.of(line(1, discount("percent", "10.00"))),
+                    discount("flat", "0.01")),
+                dear,
+                10));
     Priced bill =
         price(
             request("Ada", "cash", List.of(line(1, null)), discount("percent", "50.00")),
-            shelf("10.00", 5, 12, "2027-06", false, "28.00", "100.00"),
-            10);
+            dear,
+            100);
     assertThat(bill.payable()).isEqualByComparingTo("50.00");
     assertThat(bill.extraType()).isEqualTo("percent");
     assertThat(bill.extraValue()).isEqualByComparingTo("50.00");
@@ -497,7 +516,8 @@ class BillRulesTest {
   void billExtraCannotPassTheCostFloor() {
     Shelf batch = shelf("20.00", 5, 12, "2027-06", false, "28.00");
     Priced onFloor =
-        price(request("Ada", "cash", List.of(line(1, null)), discount("flat", "10.00")), batch, 10);
+        price(
+            request("Ada", "cash", List.of(line(1, null)), discount("flat", "10.00")), batch, 100);
     assertThat(onFloor.payable()).isEqualByComparingTo("20.00");
     assertThat(onFloor.discount()).isEqualByComparingTo("10.00");
     assertThat(onFloor.subtotal()).isEqualByComparingTo("30.00");
@@ -508,7 +528,7 @@ class BillRulesTest {
             price(
                 request("Ada", "cash", List.of(line(1, null)), discount("flat", "11.00")),
                 batch,
-                10));
+                100));
     Shelf free = shelf("0.00", 5, 12, "2027-06", false, "28.00");
     Priced cleared =
         price(
@@ -685,13 +705,11 @@ class BillRulesTest {
     assertThat(plain.prescribedBy()).isNull();
     assertThat(plain.prescriptionNumber()).isNull();
     Shelf rx = shelf("10.00", 5, 12, "2027-06", true, "28.00");
-    Priced missing = price(request("Ada", "cash", List.of(line(1, null)), null), rx, 100);
-    assertThat(missing.prescribedBy()).isNull();
-    assertThat(missing.prescriptionNumber()).isNull();
+    assertThatThrownBy(() -> price(request("Ada", "cash", List.of(line(1, null)), null), rx, 100))
+        .hasMessage(BillRules.DOCTOR);
     Map<String, Object> blank = body("Ada", 1, Map.of());
     blank.put("prescribedBy", "  ");
-    Priced blanked = price(BillRules.counter(blank), rx, 100);
-    assertThat(blanked.prescribedBy()).isNull();
+    assertThatThrownBy(() -> price(BillRules.counter(blank), rx, 100)).hasMessage(BillRules.DOCTOR);
     Map<String, Object> number = body("Ada", 1, Map.of());
     number.put("prescribedBy", "Dr Ada");
     Priced partial = price(BillRules.counter(number), rx, 100);
@@ -880,7 +898,7 @@ class BillRulesTest {
             "card",
             new BigDecimal("2.00"),
             new BigDecimal("1.50"),
-            List.of(new OnlineLine("med-a", "B1", 1)),
+            List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
             List.of(shelf()));
     assertThat(card.tender()).isEqualTo("card");
     assertThat(card.subtotal()).isEqualByComparingTo("28.00");
@@ -894,7 +912,12 @@ class BillRulesTest {
     assertThat(card.lines().get(0).amount()).isEqualByComparingTo("27.50");
     assertThat(card.lines().get(0).offerId()).isNull();
     Priced upi =
-        online("upi", null, null, List.of(new OnlineLine("med-a", "B1", 1)), List.of(shelf()));
+        online(
+            "upi",
+            null,
+            null,
+            List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
+            List.of(shelf()));
     assertThat(upi.tender()).isEqualTo("upi");
     assertThat(upi.payable()).isEqualByComparingTo("28.00");
     assertThat(upi.extraType()).isEqualTo("none");
@@ -904,7 +927,7 @@ class BillRulesTest {
             "cod",
             BigDecimal.ZERO.setScale(2),
             new BigDecimal("0.00"),
-            List.of(new OnlineLine("med-a", "B1", 1)),
+            List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
             List.of(shelf()));
     assertThat(cod.tender()).isEqualTo("cod");
     Shelf second =
@@ -925,7 +948,9 @@ class BillRulesTest {
             "card",
             BigDecimal.ZERO.setScale(2),
             new BigDecimal("0.01"),
-            List.of(new OnlineLine("med-a", "B1", 1), new OnlineLine("med-b", "B2", 1)),
+            List.of(
+                new OnlineLine("med-a", "B1", 1, new BigDecimal("10.00")),
+                new OnlineLine("med-b", "B2", 1, new BigDecimal("10.00"))),
             List.of(shelf("10.00", 5, 12, "2027-06", false, "10.00"), second));
     assertThat(split.payable()).isEqualByComparingTo("20.01");
     assertThat(split.lines()).hasSize(2);
@@ -938,7 +963,9 @@ class BillRulesTest {
             "card",
             null,
             null,
-            List.of(new OnlineLine("med-a", "B1", 1), new OnlineLine("med-a", "B1", 1)),
+            List.of(
+                new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00")),
+                new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
             List.of(shelf()));
     assertThat(merged.lines()).hasSize(1);
     assertThat(merged.lines().get(0).qty()).isEqualTo(2);
@@ -946,12 +973,20 @@ class BillRulesTest {
         TENDER(),
         () ->
             online(
-                "udhaar", null, null, List.of(new OnlineLine("med-a", "B1", 1)), List.of(shelf())));
+                "udhaar",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
+                List.of(shelf())));
     invalid(
         TENDER(),
         () ->
             online(
-                "cash", null, null, List.of(new OnlineLine("med-a", "B1", 1)), List.of(shelf())));
+                "cash",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
+                List.of(shelf())));
     invalid(
         EXPIRED(),
         () ->
@@ -959,7 +994,7 @@ class BillRulesTest {
                 "card",
                 null,
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
                 List.of(shelf("10.00", 5, 12, "2020-01", false, null))));
     invalid(
         GST_UNKNOWN(),
@@ -968,7 +1003,7 @@ class BillRulesTest {
                 "card",
                 null,
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
                 List.of(shelf("10.00", 5, null, "2027-06", false, "28.00"))));
     invalid(
         ONLINE_PRICE(),
@@ -977,7 +1012,7 @@ class BillRulesTest {
                 "card",
                 null,
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, null)),
                 List.of(shelf("10.00", 5, 12, "2027-06", false, null))));
     invalid(
         ONLINE_PRICE(),
@@ -986,8 +1021,17 @@ class BillRulesTest {
                 "card",
                 null,
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, BigDecimal.ZERO)),
                 List.of(shelf("10.00", 5, 12, "2027-06", false, "0.00"))));
+    invalid(
+        BillRules.ABOVE_MRP,
+        () ->
+            online(
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("30.01"))),
+                List.of(shelf())));
     invalid(
         DISCOUNT(),
         () ->
@@ -995,7 +1039,7 @@ class BillRulesTest {
                 "card",
                 new BigDecimal("100.00"),
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
                 List.of(shelf())));
     invalid(
         DISCOUNT(),
@@ -1004,7 +1048,7 @@ class BillRulesTest {
                 "card",
                 new BigDecimal("-1.00"),
                 null,
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
                 List.of(shelf())));
     invalid(
         FEE(),
@@ -1013,7 +1057,7 @@ class BillRulesTest {
                 "card",
                 null,
                 new BigDecimal("1.555"),
-                List.of(new OnlineLine("med-a", "B1", 1)),
+                List.of(new OnlineLine("med-a", "B1", 1, new BigDecimal("28.00"))),
                 List.of(shelf())));
     invalid(LINES(), () -> online("card", null, null, null, List.of(shelf())));
     invalid(LINES(), () -> online("card", null, null, List.of(), List.of(shelf())));
@@ -1021,22 +1065,45 @@ class BillRulesTest {
         QTY(),
         () ->
             online(
-                "card", null, null, List.of(new OnlineLine("med-a", "B1", 0)), List.of(shelf())));
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "B1", 0, new BigDecimal("28.00"))),
+                List.of(shelf())));
     invalid(
         PRODUCT(),
-        () -> online("card", null, null, List.of(new OnlineLine(" ", "B1", 1)), List.of(shelf())));
+        () ->
+            online(
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine(" ", "B1", 1, new BigDecimal("28.00"))),
+                List.of(shelf())));
     invalid(
         BATCH(),
         () ->
-            online("card", null, null, List.of(new OnlineLine("med-a", "", 1)), List.of(shelf())));
+            online(
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "", 1, new BigDecimal("28.00"))),
+                List.of(shelf())));
     missing(
         () ->
             online(
-                "card", null, null, List.of(new OnlineLine("missing", "B1", 1)), List.of(shelf())));
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine("missing", "B1", 1, new BigDecimal("28.00"))),
+                List.of(shelf())));
     conflict(
         () ->
             online(
-                "card", null, null, List.of(new OnlineLine("med-a", "B1", 9)), List.of(shelf())));
+                "card",
+                null,
+                null,
+                List.of(new OnlineLine("med-a", "B1", 9, new BigDecimal("28.00"))),
+                List.of(shelf())));
     conflict(() -> price(request("Ada", "cash", List.of(line(9, null)), null), shelf(), 100));
     missing(
         () ->
@@ -1312,7 +1379,9 @@ class BillRulesTest {
       List<OnlineLine> lines,
       List<Shelf> shelf) {
     return BillRules.priceOnline(
-        new OnlineRequest("Ada", "9999999999", tender, discount, fee, lines), shelf, MONTH);
+        new OnlineRequest("Ada", "9999999999", tender, discount, fee, "Dr Rao", "RX-1", lines),
+        shelf,
+        MONTH);
   }
 
   private static Request request(

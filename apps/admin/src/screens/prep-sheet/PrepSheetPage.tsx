@@ -19,6 +19,7 @@ import { cn } from "@/libs/utils/className";
 import { displayDateTime } from "@/libs/utils/dateUtils";
 import type { CatalogHit, LineBody, PrepLine } from "@/libs/utils/prep/model";
 import { fileName, hitsOf } from "@/libs/utils/prep/model";
+import { downloadCsv } from "@/libs/utils/downloadCsv";
 import { problemMessage } from "@/libs/utils/problemMessage";
 
 type DraftLine = {
@@ -233,7 +234,7 @@ export function PrepSheetPage() {
     }
     try {
       const csv = await exportPrep(listId).unwrap();
-      download(fileName(name.trim()), csv);
+      downloadCsv(fileName(name.trim()), csv);
       setError(null);
       setNotice("Exported.");
     } catch (caught) {
@@ -826,13 +827,4 @@ function IconTrash() {
       <path d="M10 11v5M14 11v5" />
     </svg>
   );
-}
-
-function download(name: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }

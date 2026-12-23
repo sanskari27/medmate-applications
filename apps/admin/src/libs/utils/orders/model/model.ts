@@ -21,11 +21,32 @@ export const ORDER_STATUSES: OrderStatus[] = [
   "CANCELLED",
 ];
 
-export const PAYMENT_STATUSES: PaymentStatus[] = ["NOT_REQUIRED", "PENDING", "PAID", "FAILED"];
+export const PAYMENT_STATUSES: PaymentStatus[] = [
+  "NOT_REQUIRED",
+  "PENDING",
+  "PAID",
+  "FAILED",
+  "REFUNDED",
+];
 export const PAYMENT_METHODS: PaymentMethod[] = ["COD", "CARD", "UPI"];
 export const DELIVERY_TYPES: DeliveryType[] = ["INSTANT", "STANDARD"];
 export const PRESCRIPTION_FILTERS: PrescriptionFilter[] = ["any", "required", "none"];
 export const ORDER_SORTS: OrderSort[] = ["newest", "oldest", "payable"];
+
+/** Staff may cancel an order, or renew its delivery code, until it is closed. */
+export function canCancelOrder(status: string): boolean {
+  return status !== "DELIVERED" && status !== "CANCELLED";
+}
+
+/** Another rider can be found only until the parcel leaves the pharmacy. */
+export function canReassignOrder(status: string): boolean {
+  return ["ASSIGNING_RIDER", "RIDER_ASSIGNED", "RIDER_ARRIVED_PHARMACY"].includes(status);
+}
+
+/** Page numbers to read. An older order gives no count and has one page. */
+export function prescriptionPages(count: number | undefined): number[] {
+  return Array.from({ length: Math.max(count ?? 1, 1) }, (_, page) => page);
+}
 
 export function statusLabel(status: string): string {
   return status

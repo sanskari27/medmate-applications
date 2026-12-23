@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 public final class ProfileRules {
 
   public static final String DETAILS = "Profile details are required";
+  public static final String OPEN_ORDER =
+      "Your order is not finished. Cancel it or wait for the delivery first";
   public static final String ACCOUNT = "Account was not found";
   public static final String NAME_REQUIRED = "Full name is required";
   public static final String NAME_LONG = "Full name is too long";

@@ -106,10 +106,15 @@ describe("ReturnDialog", () => {
     ).toBe(true);
     fireEvent.change(screen.getByLabelText("Return reason"), { target: { value: "Damaged" } });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(onReturn).toHaveBeenCalledWith({
-      reason: "Damaged",
-      lines: [{ position: 0, qty: 2, freeQty: 1 }],
-    });
+    expect(onReturn).toHaveBeenCalledWith(
+      {
+        reason: "Damaged",
+        lines: [{ position: 0, qty: 2, freeQty: 1 }],
+      },
+      expect.any(String),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save return" }));
+    expect(onReturn.mock.calls[1][1]).toBe(onReturn.mock.calls[0][1]);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("dialog").parentElement!);
     expect(onClose).toHaveBeenCalledTimes(2);
@@ -132,10 +137,13 @@ describe("ReturnDialog", () => {
       target: { value: "Expired" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save return" }));
-    expect(onReturn).toHaveBeenCalledWith({
-      reason: "Damaged",
-      lines: [{ position: 0, qty: 1, freeQty: 0, reason: "Expired" }],
-    });
+    expect(onReturn).toHaveBeenCalledWith(
+      {
+        reason: "Damaged",
+        lines: [{ position: 0, qty: 1, freeQty: 0, reason: "Expired" }],
+      },
+      expect.any(String),
+    );
   });
 
   it("disables save while the return is posting", () => {

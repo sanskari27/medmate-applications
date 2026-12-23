@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.stock;
 
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DateTimeException;
@@ -20,6 +21,7 @@ public final class StockRules {
   public static final String PURCHASE_RETURN = "purchases:return";
   public static final String INVENTORY_READ = "inventory:read";
   public static final String INVENTORY_UPDATE = "inventory:update";
+  public static final String INVENTORY_ADJUST = "inventory:adjust";
   public static final String INVENTORY_EXPORT = "inventory:export";
   public static final String BILLING_READ = "billing:read";
   public static final String OFFERS_READ = "offers:read";
@@ -44,7 +46,21 @@ public final class StockRules {
   public static final String AMBIGUOUS = "Product id is ambiguous";
   public static final String INVOICE_USED = "Invoice number is already used";
   public static final String BATCH_LINE = "Batch details do not match";
-  public static final String BATCH_TERMS = "Batch terms do not match. Use a new batch code.";
+  public static final String BATCH_TERMS =
+      "Expiry or MRP does not match this batch on the shelf. Correct the batch first.";
+  public static final String BATCH_HELD =
+      "This batch is already on the shelf. Enter a stock count.";
+  public static final String BATCH_MISSING = "Batch was not found";
+  public static final String ADJUST_DENIED = "Stock cannot be adjusted";
+  public static final String ADJUST_REASON = "Choose a reason for the stock change";
+  public static final String ADJUST_NOTE = "Note must be at most 240 characters";
+  public static final String SHORT = "Not enough stock";
+  public static final String LOOSE_COUNT = "Loose units must be fewer than one pack";
+  public static final String NOTHING = "Enter at least one corrected value";
+  public static final String KEY_REQUIRED = "Idempotency key is required";
+  public static final String KEY_LONG = "Idempotency key is too long";
+  public static final String ONLINE_ABOVE_PACK =
+      "Online MRP is above the MRP printed on a batch in stock";
   public static final String PACK = "Tablets per strip must be from 2 to 999";
   public static final String LOOSE_OFF = "This product cannot be sold loose";
   public static final String SELL_LOOSE = "Sell loose is required";
@@ -60,6 +76,13 @@ public final class StockRules {
       Set.of("Expired", "Damaged", "Near expiry", "Excess stock", "Wrong item", "Other");
   public static final String SALE_KIND = "sale";
   public static final String SALE_RETURN_KIND = "sale_return";
+  public static final String OPENING = "opening";
+  public static final String COUNT = "count";
+  public static final String CORRECTION = "correction";
+  public static final String ADJUST_IN = "adjust_in";
+  public static final String ADJUST_OUT = "adjust_out";
+  private static final Set<String> ADJUSTMENTS =
+      Set.of(OPENING, COUNT, CORRECTION, "damaged", "expired", "lost");
   public static final int DEFAULT_REORDER = 20;
 
   private static final String DISTRIBUTOR = "Distributor is required";
@@ -150,6 +173,19 @@ public final class StockRules {
       LocalDate invoiceDate,
       List<Line> lines,
       Bill bill) {}
+
+  /** One batch to change by hand. Only the fields that belong to the reason are set. */
+  public record Change(
+      String productId,
+      String batchNo,
+      int qty,
+      Integer looseQty,
+      String expiry,
+      BigDecimal rate,
+      BigDecimal mrp,
+      Integer gst) {}
+
+  public record Adjustment(String reason, String note, List<Line> opening, List<Change> changes) {}
 
   public record Asked(int position, int qty, int freeQty, String reason) {
     public Asked(int position, int qty, int freeQty) {
@@ -341,15 +377,91 @@ public final class StockRules {
     return taxable.add(tax);
   }
 
-  public static void requireTerms(
-      String expiry, BigDecimal rate, BigDecimal mrp, int gst, Line line) {
-    if (expiry.equals(line.expiry())
-        && rate.compareTo(line.rate()) == 0
-        && mrp.compareTo(line.mrp()) == 0
-        && gst == line.gst()) {
+  /** The rate and the tax of a batch can change between purchases. What is printed on it cannot. */
+  public static void requireTerms(String expiry, BigDecimal mrp, Line line) {
+    if (expiry.equals(line.expiry()) && mrp.compareTo(line.mrp()) == 0) {
       return;
     }
     throw new Conflict(BATCH_TERMS);
+  }
+
+  public static Adjustment adjustment(Map<String, Object> body, YearMonth month) {
+    Map<String, Object> fields = body == null ? Map.of() : body;
+    if (!(fields.get("reason") instanceof String reason) || !ADJUSTMENTS.contains(reason)) {
+      throw new Invalid(ADJUST_REASON);
+    }
+    String note = null;
+    if (fields.get("note") instanceof String raw && !raw.isBlank()) {
+      note = text(raw, 240, ADJUST_NOTE);
+    }
+    if (OPENING.equals(reason)) {
+      return new Adjustment(reason, note, lines(fields.get("lines"), month), List.of());
+    }
+    if (!(fields.get("lines") instanceof List<?> rows) || rows.isEmpty()) {
+      throw new Invalid(LINES);
+    }
+    if (rows.size() > 200) {
+      throw new Invalid(LINES_CAP);
+    }
+    Map<String, Change> changes = new LinkedHashMap<>();
+    for (Object row : rows) {
+      if (!(row instanceof Map<?, ?> values)) {
+        throw new Invalid(PRODUCT);
+      }
+      Change change = change(reason, values);
+      if (changes.put(batchKey(change.productId(), change.batchNo()), change) != null) {
+        throw new Invalid(BATCH_LINE);
+      }
+    }
+    return new Adjustment(reason, note, List.of(), List.copyOf(changes.values()));
+  }
+
+  private static Change change(String reason, Map<?, ?> row) {
+    String productId = text(row.get("productId"), 80, PRODUCT);
+    String batchNo = text(row.get("batchNo"), 40, BATCH);
+    if (CORRECTION.equals(reason)) {
+      Object expiry = row.get("expiry");
+      Object rate = row.get("rate");
+      Object mrp = row.get("mrp");
+      Object gst = row.get("gst");
+      if (expiry == null && rate == null && mrp == null && gst == null) {
+        throw new Invalid(NOTHING);
+      }
+      return new Change(
+          productId,
+          batchNo,
+          0,
+          null,
+          // A batch can turn out to be expired already, so any month is allowed.
+          expiry == null ? null : expiry(expiry, YearMonth.of(2000, 1)),
+          rate == null ? null : money(rate, RATE, MONEY_DIGITS),
+          mrp == null ? null : money(mrp, MRP, MONEY_DIGITS),
+          gst == null ? null : gst(gst));
+    }
+    int qty = units(row.get("qty"));
+    if (COUNT.equals(reason)) {
+      Object loose = row.get("looseQty");
+      return new Change(
+          productId, batchNo, qty, loose == null ? null : units(loose), null, null, null, null);
+    }
+    if (qty == 0) {
+      throw new Invalid(UNIT);
+    }
+    return new Change(productId, batchNo, qty, null, null, null, null, null);
+  }
+
+  /** A key lets a client send a request again without posting it twice. */
+  public static String key(String raw, boolean required) {
+    if (raw == null || raw.isBlank()) {
+      if (required) {
+        throw new Invalid(KEY_REQUIRED);
+      }
+      return null;
+    }
+    if (raw.trim().length() > 64) {
+      throw new Invalid(KEY_LONG);
+    }
+    return raw.trim();
   }
 
   public static Integer packSize(BigDecimal qtyAmount) {
@@ -1182,6 +1294,6 @@ public final class StockRules {
   }
 
   private static String cell(String value) {
-    return "\"" + (value == null ? "" : value).replace("\"", "\"\"") + "\"";
+    return "\"" + Csv.text(value).replace("\"", "\"\"") + "\"";
   }
 }

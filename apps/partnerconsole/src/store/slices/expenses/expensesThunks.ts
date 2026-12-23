@@ -13,9 +13,11 @@ import {
   createExpense,
   exportExpenses,
   listExpenses,
+  saveOpeningCash,
+  voidExpense,
   type ExpenseQuery,
 } from "@/services/expenses";
-import { attempt } from "@/store/attempt";
+import { attempt, writeThen } from "@/store/attempt";
 import type { ExpensesState } from "./expensesSlice";
 
 export const loadExpenses = createAsyncThunk<ExpenseList, ExpenseQuery, { rejectValue: string }>(
@@ -26,11 +28,11 @@ export const loadExpenses = createAsyncThunk<ExpenseList, ExpenseQuery, { reject
 
 export const createExpenseRequest = createAsyncThunk<
   ExpenseList | null,
-  ExpenseDraft,
+  ExpenseDraft & { key: string },
   { rejectValue: string }
->("expenses/create", async (draft, thunkApi) => {
+>("expenses/create", async ({ key, ...draft }, thunkApi) => {
   try {
-    await createExpense(draft);
+    await createExpense(draft, key);
   } catch (error) {
     return thunkApi.rejectWithValue(
       problemMessage(error, "Could not record the expense"),
@@ -44,6 +46,28 @@ export const createExpenseRequest = createAsyncThunk<
     return null;
   }
 });
+
+export const voidExpenseRequest = createAsyncThunk<
+  ExpenseList | null,
+  { number: string; reason: string },
+  { rejectValue: string }
+>("expenses/void", (input, thunkApi) =>
+  writeThen(
+    () => voidExpense(input.number, input.reason),
+    () =>
+      listExpenses((thunkApi.getState() as unknown as { expenses: ExpensesState }).expenses.query!),
+    "Could not void the expense",
+    thunkApi.rejectWithValue,
+  ),
+);
+
+export const saveOpeningCashRequest = createAsyncThunk<
+  null,
+  { amount: string; day: string },
+  { rejectValue: string }
+>("expenses/openingCash", (body, thunkApi) =>
+  attempt(() => saveOpeningCash(body), "Could not save the opening cash", thunkApi.rejectWithValue),
+);
 
 export const exportExpensesRequest = createAsyncThunk<
   string,
@@ -70,6 +94,19 @@ export function bindExpenses(builder: ActionReducerMapBuilder<ExpensesState>) {
     })
     .addCase(createExpenseRequest.rejected, (state, action) => {
       fail(state.save, rejectedText(action.payload, "Could not record the expense"));
+    })
+    .addCase(voidExpenseRequest.pending, (state) => beginTask(state.save))
+    .addCase(voidExpenseRequest.fulfilled, (state, action) => {
+      succeedTask(state.save);
+      if (action.payload) succeed(state.list, action.payload);
+    })
+    .addCase(voidExpenseRequest.rejected, (state, action) => {
+      fail(state.save, rejectedText(action.payload, "Could not void the expense"));
+    })
+    .addCase(saveOpeningCashRequest.pending, (state) => beginTask(state.save))
+    .addCase(saveOpeningCashRequest.fulfilled, (state) => succeedTask(state.save))
+    .addCase(saveOpeningCashRequest.rejected, (state, action) => {
+      fail(state.save, rejectedText(action.payload, "Could not save the opening cash"));
     })
     .addCase(exportExpensesRequest.pending, (state) => beginTask(state.exporting))
     .addCase(exportExpensesRequest.fulfilled, (state) => succeedTask(state.exporting))

@@ -2,6 +2,7 @@ package in.medmate.pharmacy.domain.reports;
 
 import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.stock.StockRules;
+import in.medmate.pharmacy.shared.text.Csv;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -348,16 +349,7 @@ public final class ReportMoney {
   }
 
   public static String csv(String value) {
-    if (value == null) {
-      return "";
-    }
-    if (value.indexOf(',') >= 0
-        || value.indexOf('"') >= 0
-        || value.indexOf('\n') >= 0
-        || value.indexOf('\r') >= 0) {
-      return "\"" + value.replace("\"", "\"\"") + "\"";
-    }
-    return value;
+    return Csv.cell(value);
   }
 
   private static Split finish(BigDecimal taxable, BigDecimal tax, BigDecimal total) {
@@ -451,6 +443,12 @@ public final class ReportMoney {
     add(rows, "purchase-hsn", "Purchase HSN summary", "Inward supplies by HSN", false);
     add(rows, "hourly-sales", "Hourly sales", "Bills by hour of sale", false);
     add(rows, "doctor-sales", "Doctor and Rx sales", "Sales grouped by prescribed by", false);
+    add(
+        rows,
+        "prescription-register",
+        "Prescription register",
+        "Each prescription medicine sold, with patient, doctor and batch",
+        false);
     return Map.copyOf(rows);
   }
 

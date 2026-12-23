@@ -45,6 +45,8 @@ export type SaleDocument = {
   tender: string | null;
   tenderReference?: string | null;
   billedBy?: string | null;
+  buyerGstin?: string | null;
+  interstate?: boolean;
   soldAt: string;
   subtotal: string;
   discount: string;

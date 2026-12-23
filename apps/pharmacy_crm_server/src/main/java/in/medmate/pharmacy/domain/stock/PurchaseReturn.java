@@ -61,7 +61,14 @@ public class PurchaseReturn {
   @Column(columnDefinition = "text")
   private String reason;
 
+  @Column(name = "idempotency_key", columnDefinition = "text")
+  private String idempotencyKey;
+
   protected PurchaseReturn() {}
+
+  public void keyed(String key) {
+    this.idempotencyKey = key;
+  }
 
   public static PurchaseReturn create(
       UUID pharmacyId,

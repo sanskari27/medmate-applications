@@ -17,7 +17,7 @@ public class OfferSweep {
   }
 
   @Scheduled(fixedDelay = 2000, initialDelay = 2000)
-  @SchedulerLock(name = "orderOfferSweep", lockAtMostFor = "PT2S", lockAtLeastFor = "PT1S")
+  @SchedulerLock(name = "orderOfferSweep", lockAtMostFor = "PT1M", lockAtLeastFor = "PT1S")
   public void sweep() {
     dispatch.run(clock.instant());
   }

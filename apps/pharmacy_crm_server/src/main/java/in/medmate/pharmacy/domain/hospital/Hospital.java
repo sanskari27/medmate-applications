@@ -41,6 +41,9 @@ public class Hospital {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  @Column(columnDefinition = "text")
+  private String gstin;
+
   protected Hospital() {}
 
   public static Hospital open(UUID pharmacyId, Draft draft, Instant createdAt) {
@@ -50,6 +53,7 @@ public class Hospital {
     row.name = draft.name();
     row.phone = draft.phone();
     row.contactName = draft.contactName();
+    row.gstin = draft.gstin();
     row.udhaarGiven = ZERO;
     row.udhaarReturned = ZERO;
     row.repaid = ZERO;
@@ -61,6 +65,7 @@ public class Hospital {
     this.name = draft.name();
     this.phone = draft.phone();
     this.contactName = draft.contactName();
+    this.gstin = draft.gstin();
   }
 
   public void addGiven(BigDecimal amount) {
@@ -97,6 +102,10 @@ public class Hospital {
 
   public String getContactName() {
     return contactName;
+  }
+
+  public String getGstin() {
+    return gstin;
   }
 
   public Instant getCreatedAt() {

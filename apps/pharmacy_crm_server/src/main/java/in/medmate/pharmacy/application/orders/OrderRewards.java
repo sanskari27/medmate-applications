@@ -2,62 +2,36 @@ package in.medmate.pharmacy.application.orders;
 
 import in.medmate.pharmacy.application.customer.ports.CustomerWallet;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
+import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.OrderRules;
-import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
-import in.medmate.pharmacy.shared.clock.AppClock;
-import java.util.List;
-import java.util.UUID;
-import org.springframework.beans.factory.ObjectProvider;
+import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class OrderRewards {
 
-  private final CustomerOrderRepository orders;
   private final CustomerWallet wallet;
-  private final AppClock clock;
-  private final ObjectProvider<OrderRewards> self;
+  private final CustomerOrderLineRepository lines;
 
-  public OrderRewards(
-      CustomerOrderRepository orders,
-      CustomerWallet wallet,
-      AppClock clock,
-      ObjectProvider<OrderRewards> self) {
-    this.orders = orders;
+  public OrderRewards(CustomerWallet wallet, CustomerOrderLineRepository lines) {
     this.wallet = wallet;
-    this.clock = clock;
-    this.self = self;
+    this.lines = lines;
   }
 
-  public void schedule(List<UUID> ids) {
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(
-          new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-              self.getObject().grant(ids);
-            }
-          });
+  /** Runs in the delivery transaction. A reward at checkout could be kept by cancelling. */
+  public void grant(CustomerOrder order) {
+    if (order.isRewardGranted()) {
       return;
     }
-    grant(ids);
-  }
-
-  @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void grant(List<UUID> ids) {
-    for (UUID id : ids) {
-      CustomerOrder order = orders.lock(id).orElse(null);
-      if (order == null || order.isRewardGranted()) {
-        continue;
+    BigDecimal health = BigDecimal.ZERO;
+    for (CustomerOrderLine line : lines.findByOrderIdOrderByIdAsc(order.getId())) {
+      if (!line.isRequiresPrescription()) {
+        health = health.add(line.getLineTotal());
       }
-      wallet.credit(order.getAccountId(), "order", OrderRules.REWARD);
-      order.setRewardGranted(true);
-      order.setUpdatedAt(clock.instant());
-      orders.save(order);
     }
+    wallet.reward(
+        order.getAccountId(), order.getId(), health.compareTo(OrderRules.REFERRAL_ABOVE) > 0);
+    order.setRewardGranted(true);
   }
 }

@@ -195,7 +195,8 @@ public class HospitalService {
 
   public Buyer buyer(UUID pharmacyId, UUID id) {
     Hospital hospital = require(pharmacyId, id);
-    return new Buyer(hospital.getId(), hospital.getName(), hospital.getPhone());
+    return new Buyer(
+        hospital.getId(), hospital.getName(), hospital.getPhone(), hospital.getGstin());
   }
 
   public void recordSale(UUID pharmacyId, UUID hospitalId, BigDecimal payable) {
@@ -210,10 +211,16 @@ public class HospitalService {
     hospitals.save(hospital);
   }
 
-  public record Buyer(UUID id, String name, String phone) {}
+  public record Buyer(UUID id, String name, String phone, String gstin) {}
 
   public record HospitalRow(
-      UUID id, String name, String phone, String contactName, String outstanding, String advance) {}
+      UUID id,
+      String name,
+      String phone,
+      String contactName,
+      String outstanding,
+      String advance,
+      String gstin) {}
 
   public record HospitalList(List<HospitalRow> hospitals) {}
 
@@ -248,7 +255,8 @@ public class HospitalService {
         hospital.getPhone(),
         hospital.getContactName(),
         HospitalRules.money(hospital.outstanding()),
-        HospitalRules.money(hospital.advance()));
+        HospitalRules.money(hospital.advance()),
+        hospital.getGstin());
   }
 
   private static RepaymentBody repaymentBody(HospitalRepayment repayment, Hospital hospital) {

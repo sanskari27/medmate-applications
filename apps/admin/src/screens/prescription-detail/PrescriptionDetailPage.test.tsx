@@ -99,6 +99,12 @@ function stub(
   );
 }
 
+function nameDoctor(name: string) {
+  fireEvent.change(screen.getByLabelText("Doctor on the prescription"), {
+    target: { value: name },
+  });
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -163,6 +169,9 @@ describe("PrescriptionDetailPage", () => {
     expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "2026-12-31" } });
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", true);
+    nameDoctor("Dr Rao");
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", false);
     const pending = gate();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       const url = requestUrl(input);
@@ -200,6 +209,7 @@ describe("PrescriptionDetailPage", () => {
     });
     fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "DR1" } });
     fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "2026-12-31" } });
+    nameDoctor("Dr Rao");
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText("Could not approve this prescription")).toBeTruthy();
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
@@ -210,6 +220,45 @@ describe("PrescriptionDetailPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
     expect(await screen.findByText("Blurry")).toBeTruthy();
+  });
+
+  it("approves every medicine on the prescription with the doctor's name", async () => {
+    const posts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const request = input as Request;
+        if (request.url.includes("/file")) return blob("application/pdf");
+        if (request.method === "POST") {
+          posts.push(await request.json());
+          return json({ detail: "Stop here" }, 400);
+        }
+        return json({ uploads: [summary] });
+      }),
+    );
+    renderAt();
+    fireEvent.change(await screen.findByLabelText("Product id"), { target: { value: "DR1" } });
+    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "2026-12-31" } });
+    nameDoctor("  Dr Rao ");
+    fireEvent.click(screen.getByRole("button", { name: "Add another medicine" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add another medicine" }));
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByLabelText("Product id 2"), { target: { value: " DR2 " } });
+    fireEvent.change(screen.getByLabelText("Quantity 2"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove medicine 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(await screen.findByText("Stop here")).toBeTruthy();
+    expect(posts).toEqual([
+      {
+        decision: "approve",
+        expiresOn: "2026-12-31",
+        prescribedBy: "Dr Rao",
+        lines: [
+          { productId: "DR1", qty: 1 },
+          { productId: "DR2", qty: 3 },
+        ],
+      },
+    ]);
   });
 
   it("previews an image, an unsupported file, and a file error", async () => {

@@ -31,11 +31,11 @@ export type CounterCustomer = {
   outstanding: string;
 };
 
-export function createBill(body: BillPayload) {
+export function createBill(body: BillPayload, key: string) {
   return request<{ bill: PostedBill }>("/pharmacy/bills", {
     method: "POST",
     body,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
 }
 

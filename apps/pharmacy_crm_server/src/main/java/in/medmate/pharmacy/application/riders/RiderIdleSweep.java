@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.riders;
 
+import in.medmate.pharmacy.application.riders.ports.RiderBusy;
 import in.medmate.pharmacy.domain.riders.RiderLocation;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
 import in.medmate.pharmacy.domain.riders.RiderRules;
@@ -19,12 +20,17 @@ public class RiderIdleSweep {
 
   private final RiderProfileRepository profiles;
   private final RiderLocationRepository locations;
+  private final RiderBusy busy;
   private final AppClock clock;
 
   public RiderIdleSweep(
-      RiderProfileRepository profiles, RiderLocationRepository locations, AppClock clock) {
+      RiderProfileRepository profiles,
+      RiderLocationRepository locations,
+      RiderBusy busy,
+      AppClock clock) {
     this.profiles = profiles;
     this.locations = locations;
+    this.busy = busy;
     this.clock = clock;
   }
 
@@ -37,7 +43,7 @@ public class RiderIdleSweep {
     for (RiderProfile profile : profiles.findByOnlineTrue()) {
       RiderLocation fix = locations.findById(profile.getAccountId()).orElse(null);
       Instant recorded = fix == null ? null : fix.getRecordedAt();
-      if (RiderRules.idle(recorded, now)) {
+      if (RiderRules.idle(recorded, now) && !busy.busy(profile.getAccountId())) {
         profile.setOnline(false);
         changed.add(profile);
       }

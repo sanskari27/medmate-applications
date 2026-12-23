@@ -63,6 +63,25 @@ function paper(template: InvoiceTemplate, extra: Partial<Parameters<typeof Invoi
 
 describe("InvoicePaper", () => {
   afterEach(() => cleanup());
+  it("prints the buyer GSTIN and IGST on a sale to another state", () => {
+    const other = bill({ buyerGstin: "27ABCDE1234F1Z5", interstate: true });
+    const view = render(paper("classic", { bill: other }));
+    expect(screen.getByText("Buyer GSTIN:")).toBeTruthy();
+    expect(screen.getByText("27ABCDE1234F1Z5")).toBeTruthy();
+    expect(screen.getByText("IGST 12%")).toBeTruthy();
+    expect(screen.queryByText(/CGST/)).toBeNull();
+    view.rerender(paper("thermal", { bill: other }));
+    expect(screen.getByText("Buyer GSTIN 27ABCDE1234F1Z5")).toBeTruthy();
+    expect(screen.getByText("IGST 12%")).toBeTruthy();
+    view.rerender(
+      paper("classic", { bill: bill({ buyerGstin: "29ZZZZZ1234F1Z5", interstate: false }) }),
+    );
+    expect(screen.getByText("29ZZZZZ1234F1Z5")).toBeTruthy();
+    expect(screen.getByText("CGST 6% + SGST 6%")).toBeTruthy();
+    view.rerender(paper("classic", { bill: bill({ buyerGstin: null }) }));
+    expect(screen.queryByText("Buyer GSTIN:")).toBeNull();
+  });
+
   it("renders every template, payment, and optional block", () => {
     const view = render(paper("classic"));
     expect(screen.getByText("14 Residency Road, Bengaluru")).toBeTruthy();

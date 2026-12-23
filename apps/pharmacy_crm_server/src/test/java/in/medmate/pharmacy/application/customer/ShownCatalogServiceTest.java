@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,7 +27,9 @@ import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +54,7 @@ class ShownCatalogServiceTest {
   void customersAndAnonymousSeeOnlyListedProducts() {
     SearchResult listed = new SearchResult(List.of(), List.of());
     when(stock.listedOnline("2026-12")).thenReturn(List.of("DR1", "FM2"));
-    when(search.search("crocin", "5", List.of("DR1", "FM2"))).thenReturn(listed);
+    when(search.search("crocin", "5", Set.of("DR1", "FM2"))).thenReturn(listed);
     assertThat(shown.search("crocin", "5")).isSameAs(listed);
 
     CurrentPrincipal.set(
@@ -65,8 +68,15 @@ class ShownCatalogServiceTest {
             List.of(),
             List.of()));
     CategoryResult page = new CategoryResult(List.of(), List.of(), 1, 5, 0);
-    when(search.browse("Pain", "1", "5", List.of("DR1", "FM2"))).thenReturn(page);
+    when(search.browse("Pain", "1", "5", Set.of("DR1", "FM2"))).thenReturn(page);
     assertThat(shown.browse("Pain", "1", "5")).isSameAs(page);
+    verify(stock, times(1)).listedOnline("2026-12");
+    when(stock.listedOnline(any(), any()))
+        .thenAnswer(
+            call ->
+                call.<Collection<String>>getArgument(1).stream()
+                    .filter(Set.of("DR1", "FM2")::contains)
+                    .toList());
 
     DrugPublic kept = drug("DR1");
     DrugPublic hidden = drug("DR2");
@@ -83,12 +93,31 @@ class ShownCatalogServiceTest {
         .thenReturn(new PublicProducts(List.of(), List.of(soap), List.of("FM1")));
     assertThat(shown.many("FM1").missing()).containsExactly("FM1");
 
+    when(products.many("GONE"))
+        .thenReturn(new PublicProducts(List.of(), List.of(), List.of("GONE")));
+    assertThat(shown.many("GONE").missing()).containsExactly("GONE");
+
     when(products.one("DR1")).thenReturn(new PublicProduct(List.of(kept), List.of()));
     assertThat(shown.one("DR1").drug()).containsExactly(kept);
     when(products.one("DR2")).thenReturn(new PublicProduct(List.of(hidden), List.of()));
     assertThatThrownBy(() -> shown.one("DR2"))
         .isInstanceOf(ApiException.class)
         .hasMessage("Product was not found");
+  }
+
+  @Test
+  void theListOfShownProductsIsReadAgainAfterAWhile() {
+    Clock moving = mock(Clock.class);
+    when(moving.getZone()).thenReturn(ZoneOffset.UTC);
+    when(moving.instant()).thenReturn(NOW);
+    ShownCatalogService later =
+        new ShownCatalogService(search, products, stock, new AppClock(moving));
+    later.search("crocin", "5");
+    later.search("crocin", "5");
+    verify(stock, times(1)).listedOnline(any());
+    when(moving.instant()).thenReturn(NOW.plusSeconds(3600));
+    later.search("crocin", "5");
+    verify(stock, times(2)).listedOnline(any());
   }
 
   @Test
@@ -154,7 +183,7 @@ class ShownCatalogServiceTest {
             List.of(),
             List.of()));
     when(stock.listedOnline("2026-12")).thenReturn(List.of());
-    when(search.search(eq("crocin"), eq("5"), eq(List.of())))
+    when(search.search(eq("crocin"), eq("5"), eq(Set.of())))
         .thenReturn(new SearchResult(List.of(), List.of()));
     assertThat(shown.search("crocin", "5").drug()).isEmpty();
   }

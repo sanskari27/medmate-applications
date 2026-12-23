@@ -1,20 +1,21 @@
 package in.medmate.pharmacy.application.orders;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderList;
 import in.medmate.pharmacy.application.orders.OrderViews.OrderView;
 import in.medmate.pharmacy.application.orders.OrderViews.PersonView;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionFiles;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDownload;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
-import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.CustomerOrderLine;
 import in.medmate.pharmacy.domain.orders.CustomerOrderPharmacy;
 import in.medmate.pharmacy.domain.orders.OrderParcelPhoto;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.domain.orders.OrderRules.DeskQuery;
+import in.medmate.pharmacy.domain.orders.ShipTo;
+import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
-import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderLineRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderPharmacyRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
@@ -27,12 +28,15 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,40 +44,43 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdminOrderService {
 
+  private static final Logger log = LoggerFactory.getLogger(AdminOrderService.class);
+
+  private final SecureRandom random = new SecureRandom();
   private final CustomerOrderRepository orders;
   private final CustomerOrderLineRepository lines;
   private final CustomerOrderPharmacyRepository shops;
-  private final DeliveryAddressRepository addresses;
   private final OrderParcelPhotoRepository photos;
   private final PrescriptionUploadRepository uploads;
   private final OrderDesk desk;
-  private final DocumentStore documents;
+  private final PrescriptionFiles files;
   private final OrderBook book;
-  private final OrderRefunds refunds;
+  private final OrderCancellation cancellation;
+  private final OfferDispatch dispatch;
   private final OrderViews views;
 
   public AdminOrderService(
       CustomerOrderRepository orders,
       CustomerOrderLineRepository lines,
       CustomerOrderPharmacyRepository shops,
-      DeliveryAddressRepository addresses,
       OrderParcelPhotoRepository photos,
       PrescriptionUploadRepository uploads,
       OrderDesk desk,
-      DocumentStore documents,
+      PrescriptionFiles files,
       OrderBook book,
-      OrderRefunds refunds,
+      OrderCancellation cancellation,
+      OfferDispatch dispatch,
       OrderViews views) {
     this.orders = orders;
     this.lines = lines;
     this.shops = shops;
-    this.addresses = addresses;
     this.photos = photos;
     this.uploads = uploads;
     this.desk = desk;
-    this.documents = documents;
+    this.files = files;
     this.book = book;
-    this.refunds = refunds;
+    this.cancellation = cancellation;
+    this.dispatch = dispatch;
     this.views = views;
   }
 
@@ -152,22 +159,11 @@ public class AdminOrderService {
     return views.show(rx(orderId), true);
   }
 
-  @Transactional(readOnly = true)
-  public FileBody prescriptionFile(UUID orderId) {
+  // No transaction: the file store can be slow and must not hold a database connection.
+  public FileBody prescriptionFile(UUID orderId, int page) {
     requireReviewer();
-    CustomerOrder order = rx(orderId);
-    if (order.getPrescriptionUploadId() == null) {
-      throw ApiException.notFound(OrderRules.MISSING);
-    }
-    PrescriptionUpload upload =
-        uploads
-            .findById(order.getPrescriptionUploadId())
-            .orElseThrow(() -> ApiException.notFound(OrderRules.MISSING));
-    byte[] body =
-        documents
-            .get(upload.getObjectKey())
-            .orElseThrow(() -> ApiException.notFound(OrderRules.MISSING));
-    return new FileBody(body, upload.getContentType());
+    FileDownload file = files.page(rx(orderId).getPrescriptionUploadId(), page);
+    return new FileBody(file.body(), file.contentType());
   }
 
   @Transactional
@@ -195,14 +191,75 @@ public class AdminOrderService {
       throw ApiException.conflict(OrderRules.STEP);
     }
     if ("reject".equals(parsed)) {
-      if (OrderRules.PAID.equals(order.getPaymentStatus())) {
-        refunds.refundCapture(order);
-      }
-      book.move(order, OrderRules.CANCELLED, reason.trim());
+      cancellation.byOthers(order, reason.trim(), CurrentPrincipal.require().accountId());
     } else {
-      book.move(order, OrderRules.CONFIRMATION_PENDING, null);
+      name(order.getPrescriptionUploadId(), text(body, "prescribedBy"));
+      book.move(
+          order, OrderRules.CONFIRMATION_PENDING, null, CurrentPrincipal.require().accountId());
     }
     return views.show(order, true);
+  }
+
+  /** The bill must name the doctor, so an order cannot go on without one. */
+  private void name(UUID uploadId, String doctor) {
+    PrescriptionUpload upload = uploadId == null ? null : uploads.lock(uploadId).orElse(null);
+    if (upload == null) {
+      throw ApiException.conflict(PrescriptionRules.NOT_FOUND);
+    }
+    if (doctor != null && !doctor.isBlank() || upload.getPrescribedBy() == null) {
+      upload.prescriber(OrderHttp.get(() -> OrderRules.doctor(doctor)));
+    }
+  }
+
+  /** The way out when the pharmacy, the rider or the customer cannot finish an order. */
+  @Transactional
+  public OrderView cancel(UUID orderId, JsonNode body) {
+    requireDesk();
+    String reason = OrderHttp.get(() -> OrderRules.reason(text(body, "reason")));
+    CustomerOrder order = locked(orderId);
+    if (!OrderRules.open(order.getStatus())) {
+      throw ApiException.conflict(OrderRules.CANCEL);
+    }
+    cancellation.byOthers(order, reason, CurrentPrincipal.require().accountId());
+    return views.show(order, true, false);
+  }
+
+  @Transactional
+  public OrderView reassign(UUID orderId, JsonNode body) {
+    requireDesk();
+    String reason = OrderHttp.get(() -> OrderRules.reason(text(body, "reason")));
+    CustomerOrder order = locked(orderId);
+    if (!OrderRules.reassignable(order.getStatus())) {
+      throw ApiException.conflict(OrderRules.STEP);
+    }
+    // The move frees the old rider, so it must still see that rider.
+    book.move(order, OrderRules.ASSIGNING_RIDER, reason, CurrentPrincipal.require().accountId());
+    order.setRiderAccountId(null);
+    order.setRiderEarnRupees(null);
+    dispatch.open(orderId);
+    return views.show(order, true, false);
+  }
+
+  @Transactional
+  public OrderView newDeliveryCode(UUID orderId) {
+    requireDesk();
+    CustomerOrder order = locked(orderId);
+    if (!OrderRules.open(order.getStatus())) {
+      throw ApiException.conflict(OrderRules.STEP);
+    }
+    order.renewDeliveryOtp(OrderRules.otp(random));
+    log.info(
+        "Delivery code renewed order_id={} by={}", orderId, CurrentPrincipal.require().accountId());
+    return views.show(order, true, false);
+  }
+
+  private CustomerOrder locked(UUID orderId) {
+    return orders.lock(orderId).orElseThrow(() -> ApiException.notFound(OrderRules.MISSING));
+  }
+
+  private static String text(JsonNode body, String field) {
+    JsonNode value = body == null ? null : body.get(field);
+    return value != null && value.isTextual() ? value.asText() : null;
   }
 
   private List<Summary> summaries(List<CustomerOrder> rows) {
@@ -210,12 +267,8 @@ public class AdminOrderService {
       return List.of();
     }
     List<UUID> ids = new ArrayList<>();
-    List<UUID> addressIds = new ArrayList<>();
     for (CustomerOrder order : rows) {
       ids.add(order.getId());
-      if (order.getAddressId() != null) {
-        addressIds.add(order.getAddressId());
-      }
     }
     Map<UUID, List<CustomerOrderLine>> byLine = new HashMap<>();
     for (CustomerOrderLine line : lines.findByOrderIdInOrderByIdAsc(ids)) {
@@ -224,12 +277,6 @@ public class AdminOrderService {
     Map<UUID, List<CustomerOrderPharmacy>> byShop = new HashMap<>();
     for (CustomerOrderPharmacy shop : shops.findByOrderIdInOrderByPharmacyIdAsc(ids)) {
       byShop.computeIfAbsent(shop.getOrderId(), id -> new ArrayList<>()).add(shop);
-    }
-    Map<UUID, DeliveryAddress> byAddress = new HashMap<>();
-    if (!addressIds.isEmpty()) {
-      for (DeliveryAddress address : addresses.findAllById(addressIds)) {
-        byAddress.put(address.getId(), address);
-      }
     }
     List<Summary> summaries = new ArrayList<>();
     for (CustomerOrder order : rows) {
@@ -244,8 +291,7 @@ public class AdminOrderService {
           rx = true;
         }
       }
-      DeliveryAddress address =
-          order.getAddressId() == null ? null : byAddress.get(order.getAddressId());
+      ShipTo address = order.getShipTo();
       summaries.add(
           new Summary(
               order.getId(),
@@ -255,8 +301,8 @@ public class AdminOrderService {
               order.getUpdatedAt(),
               order.getPatientPhone(),
               order.getPatientName(),
-              address == null ? null : address.getCity(),
-              address == null ? null : address.getPincode(),
+              address == null ? null : address.city(),
+              address == null ? null : address.pincode(),
               names,
               orderLines.size(),
               rx,

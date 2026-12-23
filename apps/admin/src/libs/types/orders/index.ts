@@ -10,8 +10,12 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED";
 
-export type PaymentStatus = "NOT_REQUIRED" | "PENDING" | "PAID" | "FAILED";
+/** STUCK is only a filter. No order has it as a status. */
+export type OrderStatusFilter = OrderStatus | "STUCK" | "";
+
+export type PaymentStatus = "NOT_REQUIRED" | "PENDING" | "PAID" | "FAILED" | "REFUNDED";
 export type PaymentMethod = "COD" | "CARD" | "UPI";
+export type OrderAction = "cancel" | "reassign" | "delivery-code";
 export type DeliveryType = "INSTANT" | "STANDARD";
 export type PrescriptionFilter = "any" | "required" | "none";
 export type OrderSort = "newest" | "oldest" | "payable";
@@ -20,7 +24,7 @@ export type OrderListQuery = {
   page: number;
   size: number;
   q?: string;
-  status?: OrderStatus | "";
+  status?: OrderStatusFilter;
   paymentStatus?: PaymentStatus | "";
   paymentMethod?: PaymentMethod | "";
   deliveryType?: DeliveryType | "";
@@ -114,7 +118,6 @@ export type OrderEta = {
 };
 
 export type OrderReward = {
-  earned: number;
   walletBalance: number;
 };
 
@@ -137,6 +140,7 @@ export type OrderDetail = {
   prescriptionUploadId: string | null;
   prescriptionFileName: string | null;
   prescriptionContentType: string | null;
+  prescriptionPages?: number;
   lines: OrderLine[];
   pharmacies: OrderPharmacy[];
   address: OrderAddress | null;

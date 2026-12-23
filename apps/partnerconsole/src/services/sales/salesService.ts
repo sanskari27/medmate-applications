@@ -31,9 +31,10 @@ export function readSale(number: string) {
   return request<SaleOne>(`/pharmacy/bills/${encodeURIComponent(number)}`);
 }
 
-export function createSaleReturn(number: string, body: unknown) {
+export function createSaleReturn(number: string, body: unknown, key: string) {
   return request<SaleReturnBody>(`/pharmacy/bills/${encodeURIComponent(number)}/returns`, {
     method: "POST",
     body,
+    headers: { "Idempotency-Key": key },
   });
 }

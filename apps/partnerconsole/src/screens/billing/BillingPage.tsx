@@ -99,6 +99,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   const results = needle.length === 0 ? [] : searchHits;
   const activeOffers = cost ? [] : (offers.data?.offers ?? []);
   const hospital = hospitalRows.find((row) => row.id === hospitalId) ?? null;
+  const interstate = cost && otherState(hospital?.gstin, settings.data?.pharmacy.gstin);
   const walkIn = !cost && cart.walkIn;
   const partyName = cost ? (hospital?.name ?? "") : walkIn ? WALK_IN_NAME : cart.patientName;
   const partyPhone = cost ? (hospital?.phone ?? "") : walkIn ? WALK_IN_PHONE : cart.patientPhone;
@@ -133,9 +134,14 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         cashReceived,
         payable: totals.payable,
       });
+  const doctorHint =
+    !cost && needsRx && !cart.prescribedBy.trim()
+      ? "Enter the doctor for the prescription medicine."
+      : null;
   const ready =
     chargeAllowed &&
     !cart.posted &&
+    doctorHint == null &&
     settleHint == null &&
     chargeReady({
       lines: cart.lines,
@@ -176,6 +182,8 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       value,
       round2(totals.payable + totals.billOff),
       totals.costFloor,
+      false,
+      totals.lineExtra,
     );
     if (!problem) return false;
     setNotice(problem);
@@ -534,7 +542,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
   }
 
   async function charge() {
-    if (!ready) return;
+    if (!ready || chargeState.isLoading) return;
     for (const line of cart.lines) {
       if (refuseLineDiscount(line, line.discountType, line.discountValue)) return;
     }
@@ -646,8 +654,10 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         }}
         onRemove={removeLine}
         cost={cost}
+        interstate={interstate}
       />
       <BillingSettlement
+        interstate={interstate}
         patientName={cart.patientName}
         patientPhone={cart.patientPhone}
         prescribedBy={cart.prescribedBy}
@@ -663,7 +673,7 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
         balance={balance}
         chargeAllowed={chargeAllowed}
         ready={ready}
-        chargeHint={blockReason ?? settleHint}
+        chargeHint={blockReason ?? doctorHint ?? settleHint}
         charging={chargeState.isLoading}
         error={cart.error}
         walkIn={walkIn}
@@ -706,6 +716,11 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       ) : null}
     </Box>
   );
+}
+
+/** The server's rule: a buyer whose GSTIN starts with another state code pays IGST. */
+function otherState(buyer: string | null | undefined, shop: string | undefined) {
+  return Boolean(buyer && shop && buyer.slice(0, 2) !== shop.slice(0, 2));
 }
 
 function mergeProducts(current: InventoryProduct[], incoming: InventoryProduct[]) {

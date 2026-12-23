@@ -1,17 +1,43 @@
 import { describe, expect, it } from "vitest";
 import {
+  canCancelOrder,
+  canReassignOrder,
   deliveryLabel,
   formatWhen,
   isoToLocalInput,
   localInputToIso,
   money,
+  ORDER_STATUSES,
+  PAYMENT_STATUSES,
   paymentLabel,
   prescriptionFilterLabel,
+  prescriptionPages,
   shortId,
   sortLabel,
   statusLabel,
   statusTone,
 } from "./model";
+
+describe("order actions", () => {
+  it("follows the server states", () => {
+    expect(ORDER_STATUSES.filter(canReassignOrder)).toEqual([
+      "ASSIGNING_RIDER",
+      "RIDER_ASSIGNED",
+      "RIDER_ARRIVED_PHARMACY",
+    ]);
+    expect(ORDER_STATUSES.filter((status) => !canCancelOrder(status))).toEqual([
+      "DELIVERED",
+      "CANCELLED",
+    ]);
+    expect(PAYMENT_STATUSES).toContain("REFUNDED");
+  });
+
+  it("lists every page and falls back to one", () => {
+    expect(prescriptionPages(3)).toEqual([0, 1, 2]);
+    expect(prescriptionPages(undefined)).toEqual([0]);
+    expect(prescriptionPages(0)).toEqual([0]);
+  });
+});
 
 describe("order statusLabel", () => {
   it("turns a status code into words", () => {

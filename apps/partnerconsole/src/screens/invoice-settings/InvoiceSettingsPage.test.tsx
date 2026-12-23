@@ -269,7 +269,7 @@ describe("InvoiceSettingsPage", () => {
     const dialog = screen.getByRole("dialog", { name: "Save invoice settings?" });
     expect(
       within(dialog).getByText(
-        "A signature change is sent for review. You will not be able to use the console until the pharmacy is approved again.",
+        "A signature change is sent for review. Your pharmacy keeps working while we check it.",
       ),
     ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

@@ -161,6 +161,14 @@ public class InventoryProduct {
     this.onlinePrice = price;
   }
 
+  /** The online price can never be above the price printed on a pack in stock. */
+  public void capOnline(BigDecimal printed) {
+    if (this.onlineMrp != null && this.onlineMrp.compareTo(printed) > 0) {
+      this.onlineMrp = printed;
+      this.onlinePrice = this.onlinePrice.min(printed);
+    }
+  }
+
   public void onlineSellable(boolean on) {
     this.onlineSellable = on;
   }
@@ -168,6 +176,10 @@ public class InventoryProduct {
   public void locate(String rack, String rackAlt) {
     this.rack = rack;
     this.rackAlt = rackAlt;
+  }
+
+  public UUID getPharmacyId() {
+    return pharmacyId;
   }
 
   public String getProductId() {

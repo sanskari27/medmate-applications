@@ -8,6 +8,7 @@ import {
   Heading,
   AmountInput,
   Input,
+  Label,
   Stack,
   Text,
 } from "@medmate/ui";
@@ -51,6 +52,7 @@ export function StatementModal({
   onPage,
   onClose,
   onPay,
+  onReverse,
 }: {
   distributor: Distributor;
   canPay: boolean;
@@ -68,6 +70,7 @@ export function StatementModal({
   onPage?: (page: number) => void;
   onClose: () => void;
   onPay: (payment: PaymentPayload) => void;
+  onReverse: (paymentId: string) => void;
 }) {
   const [amount, setAmount] = useState("");
   const [mode, setMode] = useState<PaymentMode>("cash");
@@ -90,12 +93,10 @@ export function StatementModal({
     returns: returnTotal ?? pageTotals.returns,
   };
   const rows = statementRows(distributor);
+  const [advance, setAdvance] = useState(false);
   const parsed = Number(amount);
-  const payable =
-    distributor.outstandingRupees > 0 &&
-    Number.isInteger(parsed) &&
-    parsed >= 1 &&
-    parsed <= distributor.outstandingRupees;
+  const extra = parsed - Math.max(0, distributor.outstandingRupees);
+  const payable = Number.isInteger(parsed) && parsed >= 1 && (extra <= 0 || advance);
 
   return (
     <Box
@@ -204,7 +205,20 @@ export function StatementModal({
                           row.reference
                         )}
                       </td>
-                      <td className="border-t border-line px-3.5 py-3 text-muted">{row.details}</td>
+                      <td className="border-t border-line px-3.5 py-3 text-muted">
+                        {row.details}
+                        {canPay && row.reversible ? (
+                          <Button
+                            type="button"
+                            variant="link"
+                            className="ml-2"
+                            aria-label={`Reverse ${row.id}`}
+                            onClick={() => onReverse(row.id)}
+                          >
+                            Reverse
+                          </Button>
+                        ) : null}
+                      </td>
                       <td
                         className={`border-t border-line px-3.5 py-3 text-right font-bold whitespace-nowrap tabular-nums ${statementAmountTone(row.amount)}`}
                       >
@@ -259,6 +273,16 @@ export function StatementModal({
                   onChange={(event) => setNote(event.target.value)}
                 />
               </Box>
+              {extra > 0 ? (
+                <Label className="mt-3 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={advance}
+                    onChange={(event) => setAdvance(event.target.checked)}
+                  />
+                  Keep {inr(extra)} above the outstanding as advance
+                </Label>
+              ) : null}
               {error ? <Text className="mt-3 text-13 font-bold text-rose">{error}</Text> : null}
               <Stack direction="row" justify="end" className="mt-3">
                 <Button
@@ -269,6 +293,7 @@ export function StatementModal({
                       amountRupees: parsed,
                       mode,
                       note: note.trim() ? note.trim() : null,
+                      ...(extra > 0 ? { advance: true as const } : {}),
                     })
                   }
                 >
@@ -287,6 +312,7 @@ function statementTypeTone(type: string): PillTone {
   if (type === "Purchase bill") return "blue";
   if (type === "Payment") return "green";
   if (type === "Return") return "amber";
+  if (type === "Payment reversed") return "rose";
   return "gray";
 }
 

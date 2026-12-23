@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -54,5 +55,11 @@ public class ExpenseController {
       @RequestBody(required = false) JsonNode body) {
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.ok(expenses.create(idempotencyKey, body)));
+  }
+
+  @PostMapping("/pharmacy/expenses/{number}/void")
+  public ResponseEntity<ApiResponse<ExpenseBody>> cancel(
+      @PathVariable String number, @RequestBody(required = false) JsonNode body) {
+    return ResponseEntity.ok(ApiResponse.ok(expenses.cancel(number, body)));
   }
 }
