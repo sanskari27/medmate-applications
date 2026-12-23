@@ -146,8 +146,10 @@ class OutletServiceTest {
         .hasMessage("Verification is for a pharmacy account");
     Principal staff = new Principal(UUID.randomUUID(), AccountKind.PHARMACY_STAFF, pharmacyId);
     assertThat(outlets.verification(staff).pharmacyId()).isEqualTo(pharmacyId);
-    when(pins.findById(any())).thenReturn(Optional.of(new PinCredential(ownerId, "hash", NOW)));
+    when(pins.findById(any())).thenReturn(Optional.empty());
     assertThat(outlets.verification(owner()).pinSetupRequired()).isTrue();
+    when(pins.findById(any())).thenReturn(Optional.of(new PinCredential(ownerId, "hash", NOW)));
+    assertThat(outlets.verification(owner()).pinSetupRequired()).isFalse();
     when(pins.findById(any())).thenReturn(Optional.empty());
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> outlets.verification(staff)).hasMessage("Pharmacy was not found");
@@ -262,13 +264,13 @@ class OutletServiceTest {
             outlets
                 .updateInvoice(owner(), invoice(PNG, PNG, "bank", "pay", true, false, true))
                 .pinSetupRequired())
-        .isFalse();
+        .isTrue();
     when(pins.findById(ownerId)).thenReturn(Optional.of(new PinCredential(ownerId, "hash", NOW)));
     assertThat(
             outlets
                 .updateInvoice(owner(), invoice(null, null, null, null, false, false, false))
                 .pinSetupRequired())
-        .isTrue();
+        .isFalse();
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy), Optional.empty());
     assertThatThrownBy(
             () -> outlets.updateInvoice(owner(), invoice(null, null, "", "", false, true, false)))

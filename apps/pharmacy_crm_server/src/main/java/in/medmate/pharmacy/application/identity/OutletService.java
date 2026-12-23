@@ -452,7 +452,7 @@ public class OutletService {
         AccountViews.pinSetupRequired(
             AccountKind.PHARMACY_OWNER,
             pharmacy.getVerificationStatus(),
-            !pins.findById(pharmacy.getOwnerAccountId()).isPresent()));
+            pins.findById(pharmacy.getOwnerAccountId()).isPresent()));
   }
 
   private InvoiceView invoiceView(Pharmacy pharmacy, String phone) {
@@ -539,7 +539,7 @@ public class OutletService {
         AccountViews.pinSetupRequired(
             AccountKind.PHARMACY_OWNER,
             pharmacy.getVerificationStatus(),
-            !pins.findById(ownerId).isPresent()));
+            pins.findById(ownerId).isPresent()));
   }
 
   private static List<String> previousKeys(List<Staged> staged) {
