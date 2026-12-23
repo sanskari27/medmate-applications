@@ -32,6 +32,11 @@ public final class CartRules {
   public static final String DELIVERY_REQUIRED = "Delivery type is required";
   public static final String DELIVERY = "Delivery type is not recognised";
   public static final String NOTICE = "Select a delivery address";
+  public static final String MOVED =
+      "Your chosen pharmacy can't take this order right now, so we picked another. Check the price before you order";
+  public static final String NOT_SERVICEABLE = "NOT_SERVICEABLE";
+  public static final String PHARMACIES_PAUSED = "PHARMACIES_PAUSED";
+  public static final String PHARMACY_CLOSED = "PHARMACY_CLOSED";
   public static final String CURRENCY = "INR";
   public static final String UPLOAD = "Prescription is required";
 
@@ -140,13 +145,12 @@ public final class CartRules {
   }
 
   public static List<UUID> quotePharmacies(List<UUID> stored, List<UUID> assigned) {
-    if (stored != null && !stored.isEmpty()) {
+    List<UUID> used = assigned == null ? List.of() : List.copyOf(assigned);
+    // A coupon must not follow a chosen pharmacy that the cart had to leave.
+    if (stored != null && !stored.isEmpty() && stored.containsAll(used)) {
       return List.copyOf(stored);
     }
-    if (assigned == null || assigned.isEmpty()) {
-      return List.of();
-    }
-    return List.copyOf(assigned);
+    return used;
   }
 
   public static Offer pick(List<Offer> offers) {
@@ -257,13 +261,17 @@ public final class CartRules {
       boolean stack,
       boolean payment,
       boolean delivery,
-      boolean prescription) {
+      boolean prescription,
+      String unavailable) {
     List<String> codes = new ArrayList<>();
     if (empty) {
       codes.add("EMPTY_CART");
     }
     if (!address) {
       codes.add("SELECT_ADDRESS");
+    }
+    if (unavailable != null) {
+      codes.add(unavailable);
     }
     if (!empty && !stack) {
       codes.add("NO_STACK");
@@ -278,6 +286,32 @@ public final class CartRules {
       codes.add("PRESCRIPTION_REQUIRED");
     }
     return List.copyOf(codes);
+  }
+
+  /** Why no nearby pharmacy can take the order now, or null when one can. */
+  public static String unavailable(
+      boolean address, boolean nearby, boolean accepting, boolean closed) {
+    if (address && !nearby) {
+      return NOT_SERVICEABLE;
+    }
+    if (address && !accepting) {
+      return PHARMACIES_PAUSED;
+    }
+    return closed ? PHARMACY_CLOSED : null;
+  }
+
+  /** The sentence checkout answers with, or the fallback when availability is not the cause. */
+  public static String refusal(List<String> blockers, String fallback) {
+    if (blockers.contains(NOT_SERVICEABLE)) {
+      return "We don't deliver to this address yet";
+    }
+    if (blockers.contains(PHARMACIES_PAUSED)) {
+      return "Pharmacies near you aren't taking orders right now";
+    }
+    if (blockers.contains(PHARMACY_CLOSED)) {
+      return "The pharmacy is closed right now";
+    }
+    return fallback;
   }
 
   private static boolean cheaper(Offer offer, Offer best) {

@@ -16,8 +16,10 @@ import in.medmate.pharmacy.domain.customer.AddressRules;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.customer.ShopRules;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.identity.PharmacyHour;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
+import in.medmate.pharmacy.persistence.identity.PharmacyHourRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPin;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
@@ -29,7 +31,7 @@ import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,9 +52,16 @@ class CustomerShopServiceTest {
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
   private final InventoryProductRepository products = mock(InventoryProductRepository.class);
   private final CatalogProductService catalog = mock(CatalogProductService.class);
+  private final PharmacyHourRepository hours = mock(PharmacyHourRepository.class);
+  private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final CustomerShopService service =
       new CustomerShopService(
-          addresses, pharmacies, products, catalog, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
+          addresses,
+          pharmacies,
+          new NearbyShops(pharmacies, hours, clock),
+          products,
+          catalog,
+          clock);
   private final UUID accountId = UUID.randomUUID();
   private final UUID pharmacyId = UUID.randomUUID();
 
@@ -96,6 +105,18 @@ class CustomerShopServiceTest {
     assertThat(rows.get(0).pharmacyId()).isEqualTo(pharmacyId);
     assertThat(rows.get(0).distanceKm()).isEqualByComparingTo("0.000");
     assertThat(rows.get(0).name()).isEqualTo("Sample");
+    assertThat(rows.get(0).acceptOnlineOrders()).isTrue();
+    assertThat(rows.get(0).closed()).isFalse();
+
+    // NOW is Sunday 10:00 in Kolkata.
+    when(hours.findByPharmacyIdIn(List.of(pharmacyId)))
+        .thenReturn(
+            List.of(
+                new PharmacyHour(
+                    UUID.randomUUID(), pharmacyId, "sunday", false, "11:00", "20:00")));
+    var shut = service.nearby().pharmacies().get(0);
+    assertThat(shut.closed()).isTrue();
+    assertThat(shut.opensAt()).isEqualTo(Instant.parse("2026-12-13T05:30:00Z"));
   }
 
   @Test

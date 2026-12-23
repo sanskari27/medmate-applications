@@ -4,6 +4,7 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
+import in.medmate.pharmacy.application.customer.NearbyShops.Shop;
 import in.medmate.pharmacy.domain.cart.CartRules;
 import in.medmate.pharmacy.domain.catalog.CatalogRules;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
@@ -11,11 +12,9 @@ import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.customer.ShopRules;
 import in.medmate.pharmacy.domain.customer.ShopRules.Hit;
 import in.medmate.pharmacy.domain.customer.ShopRules.Page;
-import in.medmate.pharmacy.domain.customer.ShopRules.Place;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.stock.InventoryProduct;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
-import in.medmate.pharmacy.persistence.identity.PharmacyPin;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -23,6 +22,7 @@ import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +37,7 @@ public class CustomerShopService {
 
   private final DeliveryAddressRepository addresses;
   private final PharmacyRepository pharmacies;
+  private final NearbyShops shops;
   private final InventoryProductRepository products;
   private final CatalogProductService catalog;
   private final AppClock clock;
@@ -44,11 +45,13 @@ public class CustomerShopService {
   public CustomerShopService(
       DeliveryAddressRepository addresses,
       PharmacyRepository pharmacies,
+      NearbyShops shops,
       InventoryProductRepository products,
       CatalogProductService catalog,
       AppClock clock) {
     this.addresses = addresses;
     this.pharmacies = pharmacies;
+    this.shops = shops;
     this.products = products;
     this.catalog = catalog;
     this.clock = clock;
@@ -60,20 +63,9 @@ public class CustomerShopService {
     if (selected == null) {
       return new NearbyList(List.of());
     }
-    List<Place> places = new ArrayList<>();
-    for (PharmacyPin pin : pharmacies.pins()) {
-      places.add(
-          new Place(
-              pin.getId(),
-              pin.getName(),
-              pin.getAddress(),
-              pin.getCity(),
-              pin.getLatitude(),
-              pin.getLongitude(),
-              pin.isAcceptOnlineOrders()));
-    }
     List<NearbyPharmacy> rows = new ArrayList<>();
-    for (Hit hit : ShopRules.nearby(selected.getLatitude(), selected.getLongitude(), places)) {
+    for (Shop shop : shops.around(selected)) {
+      Hit hit = shop.place();
       rows.add(
           new NearbyPharmacy(
               hit.id(),
@@ -82,7 +74,12 @@ public class CustomerShopService {
               hit.city(),
               hit.latitude(),
               hit.longitude(),
-              hit.distanceKm()));
+              hit.distanceKm(),
+              hit.acceptOnlineOrders(),
+              shop.hours().closed(),
+              shop.hours().closesOn(),
+              shop.hours().opensAt(),
+              shop.hours().allHours()));
     }
     return new NearbyList(rows);
   }
@@ -136,7 +133,12 @@ public class CustomerShopService {
       String city,
       double latitude,
       double longitude,
-      BigDecimal distanceKm) {}
+      BigDecimal distanceKm,
+      boolean acceptOnlineOrders,
+      boolean closed,
+      String closesOn,
+      Instant opensAt,
+      boolean openAllHours) {}
 
   public record NearbyList(List<NearbyPharmacy> pharmacies) {}
 

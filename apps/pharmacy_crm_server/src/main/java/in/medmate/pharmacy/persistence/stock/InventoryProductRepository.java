@@ -71,17 +71,6 @@ public interface InventoryProductRepository extends JpaRepository<InventoryProdu
       select new in.medmate.pharmacy.domain.stock.OnlineOffer(
           product.pharmacyId, product.productId, product.onlineMrp, product.onlinePrice)
       from InventoryProduct product
-      where product.productId in :productIds
-        and product.onlinePrice is not null
-        and product.onlineSellable = true
-      """)
-  List<OnlineOffer> offersFor(@Param("productIds") Collection<String> productIds);
-
-  @Query(
-      """
-      select new in.medmate.pharmacy.domain.stock.OnlineOffer(
-          product.pharmacyId, product.productId, product.onlineMrp, product.onlinePrice)
-      from InventoryProduct product
       where product.pharmacyId in :pharmacyIds
         and product.productId in :productIds
         and product.onlinePrice is not null

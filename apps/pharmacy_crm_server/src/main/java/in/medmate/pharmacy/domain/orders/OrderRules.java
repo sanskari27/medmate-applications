@@ -48,6 +48,7 @@ public final class OrderRules {
   public static final String KEY = "Idempotency-Key is required";
   public static final String KEY_LONG = "Idempotency-Key is too long";
   public static final String BLOCKED = "Checkout blocked";
+  public static final String CHANGED = "The cart total changed. Check it and order again";
   public static final String MIN_ONLINE = "Online payment needs at least 1.00";
   public static final String METHOD = "Payment method is not enabled";
   public static final String UNCONFIGURED = "Cashfree is not configured";

@@ -35,7 +35,8 @@ public final class ShopRules {
       String city,
       double latitude,
       double longitude,
-      BigDecimal distanceKm) {}
+      BigDecimal distanceKm,
+      boolean acceptOnlineOrders) {}
 
   public static Page page(String page, String size) {
     int number = page == null || page.isBlank() ? 1 : integer(page);
@@ -63,25 +64,40 @@ public final class ShopRules {
   public static List<Hit> nearby(double latitude, double longitude, List<Place> places) {
     List<Hit> hits = new ArrayList<>();
     for (Place place : places) {
-      if (!place.acceptOnlineOrders() || place.latitude() == null || place.longitude() == null) {
+      if (place.latitude() == null || place.longitude() == null) {
         continue;
       }
       BigDecimal distance = kilometres(latitude, longitude, place.latitude(), place.longitude());
       if (distance.compareTo(MAX_KM) > 0) {
         continue;
       }
-      hits.add(
-          new Hit(
-              place.id(),
-              place.name(),
-              place.address(),
-              place.city(),
-              place.latitude(),
-              place.longitude(),
-              distance));
+      hits.add(hit(place, distance));
     }
     hits.sort(Comparator.comparing(Hit::distanceKm).thenComparing(Hit::id));
     return hits;
+  }
+
+  /** Every place with a map pin, for a customer who has not chosen an address. */
+  public static List<Hit> pinned(List<Place> places) {
+    List<Hit> hits = new ArrayList<>();
+    for (Place place : places) {
+      if (place.latitude() != null && place.longitude() != null) {
+        hits.add(hit(place, null));
+      }
+    }
+    return hits;
+  }
+
+  private static Hit hit(Place place, BigDecimal distance) {
+    return new Hit(
+        place.id(),
+        place.name(),
+        place.address(),
+        place.city(),
+        place.latitude(),
+        place.longitude(),
+        distance,
+        place.acceptOnlineOrders());
   }
 
   public static String label(String catalogName, String displayName, String inventoryName) {

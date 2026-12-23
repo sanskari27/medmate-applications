@@ -82,7 +82,18 @@ class CustomerControllerTest {
         new NearbyList(
             List.of(
                 new NearbyPharmacy(
-                    id, "Sample", null, "Bengaluru", 12.9716, 77.5946, new BigDecimal("0.000"))));
+                    id,
+                    "Sample",
+                    null,
+                    "Bengaluru",
+                    12.9716,
+                    77.5946,
+                    new BigDecimal("0.000"),
+                    true,
+                    false,
+                    "21:00",
+                    null,
+                    false)));
     Shelf shelf =
         new Shelf(
             List.of(new Item("DR1", "Display", null, null, false, "20.00", "18.00", "Pain", null)),

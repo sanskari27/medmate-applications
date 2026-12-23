@@ -125,6 +125,15 @@ class CartFlowIT {
           .andExpect(jsonPath("$.data.stacks[0].pharmacies[0].payable").value("180.00"))
           .andExpect(jsonPath("$.data.stacks[0].estimatedTotal").value("180.00"));
       jdbc.update(
+          "insert into pharmacy_hours (id, pharmacy_id, day, closed) values (?, ?, 'monday', true)",
+          UUID.randomUUID(),
+          pharmacyId);
+      mvc.perform(get("/api/v1/customer/cart").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.data.lines[0].lineTotal").value("180.00"))
+          .andExpect(jsonPath("$.data.checkoutBlockers[1]").value("PHARMACY_CLOSED"));
+      jdbc.update("delete from pharmacy_hours where pharmacy_id = ?", pharmacyId);
+      jdbc.update(
           "update inventory_product set online_sellable = false where pharmacy_id = ? and product_id = ?",
           pharmacyId,
           productId);

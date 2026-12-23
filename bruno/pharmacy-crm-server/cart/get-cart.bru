@@ -27,5 +27,7 @@ assert {
 docs {
   Reads the signed-in customer's cart. Does not create a row.
   Handling, platform, tax, COD, and instant fees come from app.cart.fees.
+  Items are priced only from pharmacies within 40 km of the selected address that take online orders.
+  checkoutBlockers includes NOT_SERVICEABLE, PHARMACIES_PAUSED, or PHARMACY_CLOSED with opensAt.
   Fees are added only when merchandise is above zero.
 }

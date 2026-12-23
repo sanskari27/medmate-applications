@@ -14,22 +14,28 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
 import in.medmate.pharmacy.application.coupons.CouponService;
+import in.medmate.pharmacy.application.customer.NearbyShops;
+import in.medmate.pharmacy.application.customer.NearbyShops.Shop;
+import in.medmate.pharmacy.domain.cart.CartRules;
 import in.medmate.pharmacy.domain.cart.CustomerCart;
 import in.medmate.pharmacy.domain.cart.CustomerCartLine;
 import in.medmate.pharmacy.domain.cart.CustomerCartPharmacy;
 import in.medmate.pharmacy.domain.coupons.CouponRules;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
-import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.customer.OpenHours.State;
+import in.medmate.pharmacy.domain.customer.ShopRules.Hit;
 import in.medmate.pharmacy.domain.stock.OnlineOffer;
 import in.medmate.pharmacy.persistence.cart.CustomerCartLineRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartPharmacyRepository;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
-import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,10 +48,14 @@ class CartQuoteTest {
   private static final UUID HIGH = UUID.fromString("00000000-0000-4000-8000-000000000003");
   private static final Instant NOW = Instant.parse("2026-12-13T04:30:00Z");
 
+  private static final Instant OPENS = Instant.parse("2026-12-14T03:30:00Z");
+  private static final State OPEN = new State(false, "21:00", null, false);
+
+  private List<OnlineOffer> stock = List.of();
   private final CustomerCartLineRepository lines = mock(CustomerCartLineRepository.class);
   private final CustomerCartPharmacyRepository links = mock(CustomerCartPharmacyRepository.class);
   private final InventoryProductRepository products = mock(InventoryProductRepository.class);
-  private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
+  private final NearbyShops shops = mock(NearbyShops.class);
   private final DeliveryAddressRepository addresses = mock(DeliveryAddressRepository.class);
   private final CatalogProductService catalog = mock(CatalogProductService.class);
   private final CouponService coupons = mock(CouponService.class);
@@ -59,10 +69,16 @@ class CartQuoteTest {
           new BigDecimal("25.00"));
   private final CartQuote quote =
       new CartQuote(
-          lines, links, products, pharmacies, addresses, catalog, coupons, prescriptions, fees);
+          lines, links, products, shops, addresses, catalog, coupons, prescriptions, fees);
 
   @BeforeEach
   void stubs() {
+    when(shops.around(any()))
+        .thenReturn(
+            List.of(
+                shop(LOW, "Low", true, OPEN),
+                shop(MID, "Mid", true, OPEN),
+                shop(HIGH, null, true, OPEN)));
     when(links.findByAccountIdOrderByPharmacyIdAsc(ACCOUNT)).thenReturn(List.of());
     when(addresses.findByAccountIdAndSelectedTrue(ACCOUNT)).thenReturn(Optional.empty());
   }
@@ -89,7 +105,7 @@ class CartQuoteTest {
     assertThat(cart.coupon()).isNull();
     assertThat(cart.prescriptionUploadId()).isNull();
     verify(catalog, never()).many(any());
-    verify(products, never()).offersFor(any());
+    verify(products, never()).offersAt(any(), any());
   }
 
   @Test
@@ -97,15 +113,12 @@ class CartQuoteTest {
     CustomerCart cart = CustomerCart.open(ACCOUNT, NOW);
     when(lines.findByAccountIdOrderByProductIdAsc(ACCOUNT))
         .thenReturn(List.of(CustomerCartLine.create(ACCOUNT, "CART1", 1)));
-    when(products.offersFor(any()))
+    when(products.offersAt(any(), any()))
         .thenReturn(
             List.of(
                 offer(LOW, "CART1", "90.00"),
                 offer(MID, "CART1", "80.00"),
                 offer(HIGH, "CART1", "90.00")));
-    Pharmacy low = pharmacy(LOW, "Low");
-    Pharmacy mid = pharmacy(MID, "Mid");
-    when(pharmacies.findAllById(any())).thenReturn(List.of(low, mid));
     when(catalog.many(any()))
         .thenReturn(
             new PublicProducts(
@@ -138,7 +151,6 @@ class CartQuoteTest {
     assertThat(view.prescription().items().get(0).status()).isEqualTo("NOT_UPLOADED");
     assertThat(view.checkoutBlockers()).contains("PRESCRIPTION_REQUIRED", "SELECT_PAYMENT_METHOD");
     assertThat(view.selectionSource()).isEqualTo("recommended");
-    verify(products, never()).offersAt(any(), any());
   }
 
   @Test
@@ -150,11 +162,8 @@ class CartQuoteTest {
             List.of(
                 CustomerCartLine.create(ACCOUNT, "B", 2),
                 CustomerCartLine.create(ACCOUNT, "A", 1)));
-    when(products.offersFor(any()))
+    when(products.offersAt(any(), any()))
         .thenReturn(List.of(offer(LOW, "A", "90.00"), offer(HIGH, "B", "90.00")));
-    Pharmacy low = pharmacy(LOW, "Low");
-    Pharmacy high = pharmacy(HIGH, "High");
-    when(pharmacies.findAllById(any())).thenReturn(List.of(low, high));
     when(catalog.many(any()))
         .thenReturn(
             new PublicProducts(
@@ -190,8 +199,7 @@ class CartQuoteTest {
     CustomerCart cart = CustomerCart.open(ACCOUNT, NOW);
     when(lines.findByAccountIdOrderByProductIdAsc(ACCOUNT))
         .thenReturn(List.of(CustomerCartLine.create(ACCOUNT, "SOAP", 1)));
-    when(products.offersFor(any())).thenReturn(List.of(offer(LOW, "SOAP", "15.00")));
-    when(pharmacies.findAllById(any())).thenReturn(List.of());
+    when(products.offersAt(any(), any())).thenReturn(List.of(offer(LOW, "SOAP", "15.00")));
     when(catalog.many(any()))
         .thenReturn(
             new PublicProducts(
@@ -202,7 +210,7 @@ class CartQuoteTest {
     assertThat(view.lines().get(0).name()).isEqualTo("Soap");
     assertThat(view.lines().get(0).requiresPrescription()).isFalse();
     assertThat(view.lines().get(0).image()).isNull();
-    assertThat(view.pharmacies().get(0).name()).isNull();
+    assertThat(view.pharmacies().get(0).name()).isEqualTo("Low");
   }
 
   @Test
@@ -214,9 +222,7 @@ class CartQuoteTest {
             List.of(
                 CustomerCartLine.create(ACCOUNT, "CART1", 2),
                 CustomerCartLine.create(ACCOUNT, "GONE", 1)));
-    when(products.offersFor(any())).thenReturn(List.of(offer(LOW, "CART1", "90.00")));
-    Pharmacy low = pharmacy(LOW, "Low");
-    when(pharmacies.findAllById(any())).thenReturn(List.of(low));
+    when(products.offersAt(any(), any())).thenReturn(List.of(offer(LOW, "CART1", "90.00")));
     when(catalog.many(any()))
         .thenReturn(
             new PublicProducts(
@@ -250,8 +256,6 @@ class CartQuoteTest {
         .thenReturn(List.of(CustomerCartPharmacy.create(ACCOUNT, LOW)));
     when(products.offersAt(any(), any()))
         .thenReturn(List.of(offer(LOW, "M1", "10.00"), offer(LOW, "M2", "10.00")));
-    Pharmacy low = pharmacy(LOW, "Low");
-    when(pharmacies.findAllById(any())).thenReturn(List.of(low));
     when(addresses.findByAccountIdAndSelectedTrue(ACCOUNT))
         .thenReturn(Optional.of(mock(DeliveryAddress.class)));
     when(catalog.many(any()))
@@ -275,19 +279,124 @@ class CartQuoteTest {
     assertThat(view.selectionSource()).isEqualTo("chosen");
     assertThat(view.paymentMethod()).isEqualTo("COD");
     assertThat(view.deliveryType()).isEqualTo("INSTANT");
-    verify(products).offersAt(List.of(LOW), List.of("M1", "M2"));
-    verify(products, never()).offersFor(any());
+    verify(products).offersAt(List.of(LOW), Set.of("M1", "M2"));
+  }
+
+  @Test
+  void noShopNearbyKeepsTheItemsAndBlocksCheckout() {
+    CustomerCart cart = ready();
+    when(shops.around(any())).thenReturn(List.of());
+
+    Cart view = quote.build(ACCOUNT, cart);
+
+    assertThat(view.lines()).hasSize(1);
+    assertThat(view.checkoutAllowed()).isFalse();
+    assertThat(view.checkoutBlockers()).containsExactly("NOT_SERVICEABLE", "NO_STACK");
+    verify(products, never()).offersAt(any(), any());
+  }
+
+  @Test
+  void pausedShopsNearbyBlockCheckout() {
+    CustomerCart cart = ready(LOW);
+    when(shops.around(any())).thenReturn(List.of(shop(LOW, "Low", false, OPEN)));
+
+    Cart view = quote.build(ACCOUNT, cart);
+
+    assertThat(view.checkoutBlockers()).containsExactly("PHARMACIES_PAUSED", "NO_STACK");
+    verify(products, never()).offersAt(any(), any());
+  }
+
+  @Test
+  void aClosedShopIsQuotedWithItsOpeningTimeButCannotBeOrderedFrom() {
+    CustomerCart cart = ready(LOW);
+    stock = List.of(offer(LOW, "M1", "10.00"));
+    when(shops.around(any()))
+        .thenReturn(List.of(shop(LOW, "Low", true, closed(OPENS)), shop(MID, "Mid", true, OPEN)));
+
+    Cart view = quote.build(ACCOUNT, cart);
+
+    assertThat(view.lines().get(0).onlinePrice()).isEqualTo("10.00");
+    assertThat(view.checkoutAllowed()).isFalse();
+    assertThat(view.checkoutBlockers()).containsExactly("PHARMACY_CLOSED");
+    assertThat(view.opensAt()).isEqualTo(OPENS);
+    assertThat(view.notice()).isNull();
+  }
+
+  @Test
+  void aClosedChoiceMovesToAnOpenShopAndSaysSo() {
+    CustomerCart cart = ready(LOW);
+    stock = List.of(offer(LOW, "M1", "10.00"), offer(HIGH, "M1", "30.00"));
+    when(shops.around(any()))
+        .thenReturn(List.of(shop(LOW, "Low", true, closed(OPENS)), shop(HIGH, "High", true, OPEN)));
+
+    Cart view = quote.build(ACCOUNT, cart);
+
+    assertThat(view.lines().get(0).assignedPharmacyId()).isEqualTo(HIGH);
+    assertThat(view.lines().get(0).onlinePrice()).isEqualTo("30.00");
+    assertThat(view.checkoutAllowed()).isTrue();
+    assertThat(view.notice()).isEqualTo(CartRules.MOVED);
+    assertThat(view.opensAt()).isNull();
+  }
+
+  @Test
+  void aSplitCartWaitsForTheLastShopToOpen() {
+    CustomerCart cart = ready();
+    when(lines.findByAccountIdOrderByProductIdAsc(ACCOUNT))
+        .thenReturn(
+            List.of(
+                CustomerCartLine.create(ACCOUNT, "M1", 1),
+                CustomerCartLine.create(ACCOUNT, "M2", 1),
+                CustomerCartLine.create(ACCOUNT, "M3", 1)));
+    stock =
+        List.of(offer(LOW, "M1", "10.00"), offer(MID, "M2", "10.00"), offer(HIGH, "M3", "10.00"));
+    Shop open = shop(HIGH, "High", true, OPEN);
+    Shop first = shop(LOW, "Low", true, closed(OPENS));
+    when(shops.around(any()))
+        .thenReturn(List.of(first, shop(MID, "Mid", true, closed(OPENS.minusSeconds(60))), open));
+    assertThat(quote.build(ACCOUNT, cart).opensAt()).isEqualTo(OPENS);
+
+    when(shops.around(any()))
+        .thenReturn(List.of(first, shop(MID, "Mid", true, closed(null)), open));
+    Cart never = quote.build(ACCOUNT, cart);
+    assertThat(never.opensAt()).isNull();
+    assertThat(never.checkoutBlockers()).containsExactly("PHARMACY_CLOSED");
+  }
+
+  private static State closed(Instant opensAt) {
+    return new State(true, null, opensAt, false);
   }
 
   private static OnlineOffer offer(UUID pharmacyId, String productId, String price) {
     return new OnlineOffer(pharmacyId, productId, new BigDecimal("100.00"), new BigDecimal(price));
   }
 
-  private static Pharmacy pharmacy(UUID id, String name) {
-    Pharmacy pharmacy = mock(Pharmacy.class);
-    when(pharmacy.getId()).thenReturn(id);
-    when(pharmacy.getName()).thenReturn(name);
-    return pharmacy;
+  private static Shop shop(UUID id, String name, boolean accepting, State hours) {
+    return new Shop(
+        new Hit(id, name, null, null, 12.97, 77.59, new BigDecimal("1.000"), accepting), hours);
+  }
+
+  /** A complete cart for one product, with an address, payment, and delivery already chosen. */
+  private CustomerCart ready(UUID... chosen) {
+    CustomerCart cart = CustomerCart.open(ACCOUNT, NOW);
+    cart.payment("COD", NOW);
+    cart.delivery("STANDARD", NOW);
+    when(lines.findByAccountIdOrderByProductIdAsc(ACCOUNT))
+        .thenReturn(List.of(CustomerCartLine.create(ACCOUNT, "M1", 1)));
+    when(links.findByAccountIdOrderByPharmacyIdAsc(ACCOUNT))
+        .thenReturn(
+            Arrays.stream(chosen).map(id -> CustomerCartPharmacy.create(ACCOUNT, id)).toList());
+    when(addresses.findByAccountIdAndSelectedTrue(ACCOUNT))
+        .thenReturn(Optional.of(mock(DeliveryAddress.class)));
+    when(catalog.many(any()))
+        .thenReturn(
+            new PublicProducts(List.of(drug("M1", null, false, null)), List.of(), List.of()));
+    when(products.offersAt(any(), any()))
+        .thenAnswer(
+            call -> {
+              Collection<UUID> ids = call.getArgument(0);
+              return stock.stream().filter(offer -> ids.contains(offer.pharmacyId())).toList();
+            });
+    return cart;
   }
 
   private static DrugPublic drug(String id, String display, boolean rx, List<String> images) {
