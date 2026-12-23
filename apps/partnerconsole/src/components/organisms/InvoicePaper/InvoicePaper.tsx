@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useStoredImage } from "@/libs/utils/storedImage";
 import { Box, Heading, Stack, Text } from "@medmate/ui";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 import { cn } from "@/libs/utils/className";
@@ -490,7 +491,8 @@ function TaxRow({ line }: { line: TaxLine }) {
 }
 
 function SafeImg({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const resolved = useStoredImage(src);
   const [ok, setOk] = useState(true);
-  if (!ok) return null;
-  return <img src={src} alt={alt} className={className} onError={() => setOk(false)} />;
+  if (!resolved || !ok) return null;
+  return <img src={resolved} alt={alt} className={className} onError={() => setOk(false)} />;
 }

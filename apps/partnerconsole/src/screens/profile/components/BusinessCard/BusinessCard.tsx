@@ -34,6 +34,7 @@ export function BusinessCard({
           accept={IMAGE_ACCEPT}
           file={logoFile}
           stored={Boolean(logo) && !draft.removeLogo}
+          storedUrl={logo?.url}
           contentType={logo?.contentType}
           onFile={(file) => onChange({ removeLogo: false, files: { logo: file } })}
           onRemove={() => onChange({ removeLogo: true, files: { logo: undefined } })}
@@ -62,6 +63,7 @@ export function BusinessCard({
         accept={IMAGE_ACCEPT}
         file={bannerFile}
         stored={Boolean(banner) && !draft.removeBanner}
+        storedUrl={banner?.url}
         contentType={banner?.contentType}
         onFile={(file) => onChange({ removeBanner: false, files: { banner: file } })}
         onRemove={() => onChange({ removeBanner: true, files: { banner: undefined } })}

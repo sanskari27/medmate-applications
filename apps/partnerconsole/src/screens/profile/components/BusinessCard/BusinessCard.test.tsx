@@ -39,8 +39,8 @@ function draft(patch: Partial<ProfileForm> = {}): ProfileForm {
 }
 
 const documents: ProfileDocument[] = [
-  { slot: "logo", contentType: "image/png", url: "/logo" },
-  { slot: "banner", contentType: "image/png", url: "/banner" },
+  { slot: "logo", contentType: "image/png", url: "https://example.com/logo.png" },
+  { slot: "banner", contentType: "image/png", url: "https://example.com/banner.png" },
 ];
 
 describe("BusinessCard", () => {

@@ -55,6 +55,18 @@ describe("CategoriesCard", () => {
       businessTypes: [BUSINESS_TYPES[0], BUSINESS_TYPES[1]],
     });
     view.rerender(
+      <CategoriesCard
+        draft={draft({
+          pharmacyType: "pharmacy",
+          industry: "Custom industry",
+          registrationType: "Trust",
+        })}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByRole("option", { name: "Custom industry" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Trust" })).toBeTruthy();
+    view.rerender(
       <CategoriesCard draft={draft({ pharmacyType: "pharmacy" })} onChange={onChange} />,
     );
     fireEvent.click(screen.getByRole("button", { name: BUSINESS_TYPES[0], pressed: true }));

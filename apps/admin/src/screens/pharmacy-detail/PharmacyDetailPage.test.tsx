@@ -150,6 +150,14 @@ describe("PharmacyDetailPage", () => {
     expect(screen.getByText("No closed block requests.")).toBeTruthy();
   });
 
+  it("opens a pharmacy whose owner payload omitted business types", async () => {
+    const sparse = owner();
+    delete (sparse as { businessTypes?: string[] }).businessTypes;
+    renderDetail(adminAccount, sparse);
+    expect(await screen.findByRole("heading", { name: "Care Pharmacy" })).toBeTruthy();
+    expect(screen.getByText("Business types")).toBeTruthy();
+  });
+
   it("lets staff request a block and refuses an empty reason", async () => {
     const posts = renderDetail(
       staffAccount,

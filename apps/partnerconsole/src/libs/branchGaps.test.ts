@@ -1003,7 +1003,12 @@ describe("setup, racks, purchases csv, and profile", () => {
       enableTcs: false,
       eInvoicing: false,
       pharmacistName: null,
+      invoicePrefix: null,
       terms: null,
+      acceptOnlineOrders: false,
+      selfOrderKiosk: false,
+      looseSelling: false,
+      lowStockAlerts: false,
       documents: [],
     };
     const form = formFromApplication(application);

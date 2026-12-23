@@ -54,13 +54,25 @@ const LICENCES: {
 export function TaxCard({
   draft,
   documents,
+  terms,
+  invoicePrefix,
+  features,
   onChange,
 }: {
   draft: ProfileForm;
   documents: ProfileDocument[];
+  terms: string;
+  invoicePrefix: string;
+  features: {
+    acceptOnlineOrders: boolean;
+    selfOrderKiosk: boolean;
+    looseSelling: boolean;
+    lowStockAlerts: boolean;
+  };
   onChange: (patch: Patch) => void;
 }) {
   const certificate = documents.find((document) => document.slot === "pharmacist-certificate");
+  const signature = documents.find((document) => document.slot === "signature");
   const numberError = {
     gstin: gstinProblem(draft.gstin),
     pan: panProblem(draft.pan),
@@ -116,6 +128,7 @@ export function TaxCard({
               accept={DOCUMENT_ACCEPT}
               file={fileOf(draft, licence.slot)}
               stored={Boolean(documents.some((document) => document.slot === licence.slot))}
+              storedUrl={documents.find((document) => document.slot === licence.slot)?.url}
               contentType={
                 documents.find((document) => document.slot === licence.slot)?.contentType
               }
@@ -161,13 +174,54 @@ export function TaxCard({
             accept={DOCUMENT_ACCEPT}
             file={fileOf(draft, "pharmacist-certificate")}
             stored={Boolean(certificate)}
+            storedUrl={certificate?.url}
             contentType={certificate?.contentType}
             onFile={(file) => onChange({ files: { "pharmacist-certificate": file } })}
           />
         </Stack>
       </div>
+      <div className="grid grid-cols-1 items-center gap-3 border-t border-line pt-4 md:grid-cols-[minmax(0,1fr)_180px]">
+        <Field label="Invoice number prefix" htmlFor="profile-invoice-prefix">
+          <Input id="profile-invoice-prefix" value={invoicePrefix} readOnly aria-readonly="true" />
+        </Field>
+        <Stack className="gap-1.5">
+          <Text as="span" className="text-xs font-bold tracking-wide text-ink-2">
+            Signature
+          </Text>
+          <DocumentField
+            layout="inline"
+            label="Signature"
+            accept="image/jpeg,image/png,image/webp"
+            stored={Boolean(signature)}
+            storedUrl={signature?.url}
+            contentType={signature?.contentType}
+            locked
+          />
+        </Stack>
+      </div>
+      <Field label="Terms & Conditions" htmlFor="profile-terms">
+        <textarea
+          id="profile-terms"
+          value={terms}
+          readOnly
+          aria-readonly="true"
+          className="min-h-16 w-full resize-y rounded-sm border border-line-2 bg-wash-2 px-3 py-[9px] text-sm text-ink outline-none"
+        />
+      </Field>
+      <Stack className="gap-1">
+        <Text className="text-13 font-bold text-ink">Store features</Text>
+        <Text className="text-13 text-muted">
+          Online orders {yesNo(features.acceptOnlineOrders)} · Kiosk{" "}
+          {yesNo(features.selfOrderKiosk)} · Loose selling {yesNo(features.looseSelling)} ·
+          Low-stock alerts {yesNo(features.lowStockAlerts)}
+        </Text>
+      </Stack>
     </Stack>
   );
+}
+
+function yesNo(value: boolean) {
+  return value ? "On" : "Off";
 }
 
 function fileOf(draft: ProfileForm, slot: DocumentSlot) {

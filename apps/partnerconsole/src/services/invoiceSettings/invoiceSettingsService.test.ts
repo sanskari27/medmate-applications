@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureStore } from "@reduxjs/toolkit";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
-import { readInvoiceSettings } from "./invoiceSettingsService";
+import { readInvoiceSettings, updateInvoiceSettings } from "./invoiceSettingsService";
 
 const session: Session = {
   accessToken: "access",
@@ -48,7 +48,42 @@ describe("readInvoiceSettings", () => {
       "fetch",
       vi.fn(async () => json({ template: "classic" })),
     );
-    await expect(readInvoiceSettings()).resolves.toEqual({ template: "classic" });
+    await expect(readInvoiceSettings()).resolves.toEqual({
+      template: "classic",
+      logo: null,
+      signature: null,
+    });
+  });
+
+  it("turns stored logo and signature addresses into files", async () => {
+    authed();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          template: "classic",
+          logo: "/pharmacies/1/documents/logo",
+          signature: { contentType: "image/png", url: "/pharmacies/1/documents/signature" },
+        }),
+      ),
+    );
+    await expect(readInvoiceSettings()).resolves.toEqual({
+      template: "classic",
+      logo: { contentType: "", url: "/pharmacies/1/documents/logo" },
+      signature: { contentType: "image/png", url: "/pharmacies/1/documents/signature" },
+    });
+  });
+
+  it("drops a stored file that has no address", async () => {
+    authed();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ logo: { contentType: "image/png" }, signature: "" })),
+    );
+    await expect(updateInvoiceSettings(new FormData())).resolves.toEqual({
+      logo: null,
+      signature: null,
+    });
   });
 
   it("throws the problem detail when the server rejects the call", async () => {

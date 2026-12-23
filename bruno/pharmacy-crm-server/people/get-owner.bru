@@ -1,0 +1,19 @@
+meta {
+  name: Get pharmacy owner
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/pharmacy-owners/{{pharmacyId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Admin owner record. Includes the application fields the admin pharmacy page already shows.
+}

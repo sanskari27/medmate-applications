@@ -71,11 +71,18 @@ const loaded: ProfileApplication = {
   enableTcs: false,
   eInvoicing: false,
   pharmacistName: "Asha Rao",
+  invoicePrefix: "CARE",
   terms: "Goods once sold",
+  acceptOnlineOrders: true,
+  selfOrderKiosk: false,
+  looseSelling: true,
+  lowStockAlerts: true,
   extraDetails: [],
   documents: [
-    { slot: "gst", contentType: "application/pdf", url: "/gst" },
-    { slot: "signature", contentType: "image/png", url: "/signature" },
+    { slot: "logo", contentType: "image/png", url: "https://example.com/logo.png" },
+    { slot: "banner", contentType: "image/png", url: "https://example.com/banner.png" },
+    { slot: "gst", contentType: "application/pdf", url: "https://example.com/gst.pdf" },
+    { slot: "signature", contentType: "image/png", url: "https://example.com/sign.png" },
   ],
 };
 
@@ -146,11 +153,18 @@ describe("ProfilePage", () => {
     expect(pharmacyType.disabled).toBe(true);
     expect(pharmacyType.value).toBe("pharmacy");
     expect(screen.getByText("Set during setup, so it cannot be changed.")).toBeTruthy();
+    expect((screen.getByLabelText("Business Registration Type") as HTMLSelectElement).value).toBe(
+      "Proprietorship",
+    );
     expect(screen.queryByText("Online store")).toBeNull();
     expect(screen.queryByText("Distributors")).toBeNull();
     expect(screen.queryByText("Store setup wizard")).toBeNull();
-    expect(screen.queryByText("Terms & Conditions")).toBeNull();
-    expect(screen.queryByLabelText("Signature")).toBeNull();
+    expect((screen.getByLabelText("Terms & Conditions") as HTMLTextAreaElement).value).toBe(
+      "Goods once sold",
+    );
+    expect(screen.getByText("Signature")).toBeTruthy();
+    expect(document.querySelector("img[src='https://example.com/logo.png']")).toBeTruthy();
+    expect(document.querySelector("img[src='https://example.com/banner.png']")).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -251,7 +265,9 @@ describe("ProfilePage", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes("/pharmacy/application")) return json({ ...loaded, documents: null });
+        if (url.includes("/pharmacy/application")) {
+          return json({ ...loaded, documents: null, terms: null, invoicePrefix: null });
+        }
         return json({ detail: "Not found" }, 404);
       }),
     );

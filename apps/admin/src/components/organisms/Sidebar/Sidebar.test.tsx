@@ -29,6 +29,7 @@ describe("Sidebar", () => {
       />,
     );
     expect(screen.getByText("Ada")).toBeTruthy();
+    expect(screen.getByText("Admin Console")).toBeTruthy();
   });
 
   it("navigates, groups a section, and uses a placeholder initial", () => {

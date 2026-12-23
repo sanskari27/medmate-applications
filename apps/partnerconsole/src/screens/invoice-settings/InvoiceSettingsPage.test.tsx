@@ -58,8 +58,8 @@ const loaded: InvoiceSettingsView = {
   terms: "Goods once sold",
   showLogo: true,
   showStamp: false,
-  logo: { contentType: "image/png", url: "/logo" },
-  signature: { contentType: "image/png", url: "/signature" },
+  logo: "/logo" as unknown as InvoiceSettingsView["logo"],
+  signature: "/signature" as unknown as InvoiceSettingsView["signature"],
   pharmacy: {
     name: "Care Pharmacy",
     address: "12 Market Road, Bengaluru, Karnataka, 560001",
@@ -94,19 +94,31 @@ async function readPost(request: Request) {
     const body = await request.formData();
     return {
       hasSignature: body.has("signature"),
+      hasLogo: body.has("logo"),
       title: String(body.get("title") ?? ""),
     };
   } catch {
     const raw = await copy.text();
     const title = /name="title"[\s\S]*?\r\n\r\n([^\r\n]*)/.exec(raw)?.[1] ?? "";
-    return { hasSignature: raw.includes('name="signature"'), title };
+    return {
+      hasSignature: raw.includes('name="signature"'),
+      hasLogo: raw.includes('name="logo"'),
+      title,
+    };
   }
+}
+
+function imageResponse() {
+  return new Response(new Blob(["img"], { type: "image/png" }), {
+    status: 200,
+    headers: { "content-type": "image/png" },
+  });
 }
 
 function renderPage(
   role: Session["account"]["pharmacyRole"] = "owner",
   permissions: string[] = [],
-  onSave?: (body: { hasSignature: boolean; title: string }) => {
+  onSave?: (body: { hasSignature: boolean; hasLogo: boolean; title: string }) => {
     status: "approved" | "pending_compliance";
   },
 ) {
@@ -114,6 +126,8 @@ function renderPage(
     ...session,
     account: { ...session.account, pharmacyRole: role, permissions },
   });
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:stored");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
   let current = loaded;
   vi.stubGlobal(
     "fetch",
@@ -122,7 +136,11 @@ function renderPage(
       if (request.method === "POST" && request.url.includes("/pharmacy/invoice-settings")) {
         const body = await readPost(request);
         const saved = onSave?.(body) ?? { status: "approved" as const };
-        current = { ...current, title: body.title || current.title };
+        current = {
+          ...current,
+          title: body.title || current.title,
+          logo: (body.hasLogo ? "/logo" : current.logo) as InvoiceSettingsView["logo"],
+        };
         return json({
           ...current,
           status: saved.status,
@@ -131,6 +149,9 @@ function renderPage(
         });
       }
       if (request.url.includes("/pharmacy/invoice-settings")) return json(current);
+      if (request.url.includes("/logo") || request.url.includes("/signature")) {
+        return imageResponse();
+      }
       return json({ detail: "Not found" }, 404);
     }),
   );
@@ -144,6 +165,7 @@ function renderPage(
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   sessionStorage.clear();
 });
 
@@ -151,14 +173,15 @@ describe("InvoiceSettingsPage", () => {
   it("shows the three cards and a sample bill without the dropped fields", async () => {
     renderPage();
     expect(await screen.findByText("Invoice template")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "logo" })).toBeTruthy();
     expect(screen.getByText("Classic")).toBeTruthy();
     expect(screen.getByText("Modern")).toBeTruthy();
     expect(screen.getByText("Minimal")).toBeTruthy();
     expect(screen.getByText("Thermal")).toBeTruthy();
     expect(screen.getByText("Accent colour")).toBeTruthy();
     expect(screen.getByText("Branding")).toBeTruthy();
-    expect(screen.getByText("Brand logo")).toBeTruthy();
-    expect(screen.getByText("Signature / seal stamp")).toBeTruthy();
+    expect(screen.getAllByText("Brand logo").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Signature / seal stamp").length).toBeGreaterThan(0);
     expect(screen.getByText("Content")).toBeTruthy();
     expect(screen.getByLabelText("Document title")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Live preview" })).toBeTruthy();
@@ -169,7 +192,7 @@ describe("InvoiceSettingsPage", () => {
     expect(screen.getByText("Dr. Rao")).toBeTruthy();
     expect(screen.getAllByText(/You saved/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Thank you — get well soon/)).toBeTruthy();
-    expect(screen.getByRole("img", { name: "logo" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "logo" })).toBeTruthy();
     expect(document.querySelector("[data-template='classic']")?.className).toContain("w-[210mm]");
     expect(document.querySelector("[data-template='classic']")?.className).toContain(
       "min-h-[297mm]",
@@ -222,6 +245,19 @@ describe("InvoiceSettingsPage", () => {
     session.account.displayName = "Ada";
   });
 
+  it("keeps a saved logo on the branding card and the preview", async () => {
+    renderPage();
+    const input = (await screen.findByLabelText("Brand logo")) as HTMLInputElement;
+    const logo = new File([new Uint8Array([1])], "logo.png", { type: "image/png" });
+    fireEvent.change(input, { target: { files: [logo] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("img", { name: "logo" })).toBeTruthy();
+    expect(
+      screen.getAllByRole("img").some((img) => img.getAttribute("src") === "blob:stored"),
+    ).toBe(true);
+  });
+
   it("warns when a new signature will leave the console", async () => {
     renderPage("owner", [], (body) => ({
       status: body.hasSignature ? "pending_compliance" : "approved",
@@ -266,6 +302,9 @@ describe("InvoiceSettingsPage", () => {
           });
         }
         if (request.url.includes("/pharmacy/invoice-settings")) return json(loaded);
+        if (request.url.includes("/logo") || request.url.includes("/signature")) {
+          return imageResponse();
+        }
         return json({ detail: "Not found" }, 404);
       }),
     );

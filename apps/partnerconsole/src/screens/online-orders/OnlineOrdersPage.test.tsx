@@ -41,8 +41,8 @@ const settings = {
   terms: "",
   showLogo: true,
   showStamp: true,
-  logo: { contentType: "image/png", url: "/logo" },
-  signature: { contentType: "image/png", url: "/signature" },
+  logo: { contentType: "image/png", url: "https://example.com/logo.png" },
+  signature: { contentType: "image/png", url: "https://example.com/signature.png" },
   pharmacy: {
     name: "Care Pharmacy",
     address: "12 Market Road",

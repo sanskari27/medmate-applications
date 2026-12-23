@@ -21,6 +21,11 @@ export function CategoriesCard({
   const typeOptions = PHARMACY_TYPE_OPTIONS.some((option) => option.value === draft.pharmacyType)
     ? PHARMACY_TYPE_OPTIONS
     : [...PHARMACY_TYPE_OPTIONS, { value: draft.pharmacyType, label: draft.pharmacyType }];
+  const industryOptions = withCurrent(choiceOptions(INDUSTRIES), draft.industry);
+  const registrationOptions = withCurrent(
+    choiceOptions(REGISTRATION_TYPES),
+    draft.registrationType,
+  );
   function toggleType(type: string) {
     const businessTypes = draft.businessTypes.includes(type)
       ? draft.businessTypes.filter((item) => item !== type)
@@ -48,7 +53,7 @@ export function CategoriesCard({
           <ProfileSelect
             id="profile-industry"
             value={draft.industry}
-            options={choiceOptions(INDUSTRIES)}
+            options={industryOptions}
             onChange={(industry) => onChange({ industry })}
           />
         </Field>
@@ -56,7 +61,7 @@ export function CategoriesCard({
           <ProfileSelect
             id="profile-registration"
             value={draft.registrationType}
-            options={choiceOptions(REGISTRATION_TYPES)}
+            options={registrationOptions}
             onChange={(registrationType) => onChange({ registrationType })}
           />
         </Field>
@@ -83,4 +88,12 @@ export function CategoriesCard({
       </Field>
     </Stack>
   );
+}
+
+function withCurrent(
+  options: { value: string; label: string }[],
+  value: string,
+): { value: string; label: string }[] {
+  if (!value || options.some((option) => option.value === value)) return options;
+  return [...options, { value, label: value }];
 }

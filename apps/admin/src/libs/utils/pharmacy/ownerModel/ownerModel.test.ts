@@ -93,6 +93,7 @@ describe("owner statusLabel", () => {
     expect(yesNo(true)).toBe("Yes");
     expect(yesNo(false)).toBe("No");
     expect(listValue([])).toBe("—");
+    expect(listValue(undefined)).toBe("—");
     expect(listValue(["A", "B"])).toBe("A, B");
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-01-02T03:04:00Z")).not.toBe("2026-01-02T03:04:00Z");

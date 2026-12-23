@@ -39,33 +39,56 @@ public class OwnerService {
       String stage, String decision, String comment, String actor, Instant at) {}
 
   public record BlockItem(
-      UUID id, String reason, String status, Instant requestedAt, Instant decidedAt) {}
+      UUID id,
+      String reason,
+      String status,
+      String requestedBy,
+      Instant requestedAt,
+      String decidedBy,
+      Instant decidedAt) {}
 
   public record OpenRequest(UUID id, String reason, Instant requestedAt) {}
 
   public record Detail(
       UUID pharmacyId,
-      String name,
-      String phone,
       String status,
-      String blockState,
+      AccountViews.Rejection rejection,
+      String phone,
+      String name,
+      String tagline,
       String email,
       String address,
       String city,
       String state,
       String pincode,
+      Double latitude,
+      Double longitude,
+      List<String> businessTypes,
+      String industry,
+      String registrationType,
+      String pharmacyType,
       String gstin,
       String pan,
       String drugLicenceNo,
       String fssaiNo,
       String tradeLicenceNo,
+      boolean enableTds,
+      boolean enableTcs,
       String pharmacistName,
+      String invoicePrefix,
+      String terms,
+      boolean acceptOnlineOrders,
+      boolean selfOrderKiosk,
+      boolean eInvoicing,
+      boolean looseSelling,
       boolean lowStockAlerts,
+      Instant submittedAt,
       Instant createdAt,
+      List<ExtraView> extraDetails,
       List<ReviewItem> reviews,
       List<BlockItem> blockHistory,
       List<DocumentLink> documents,
-      List<ExtraView> extraDetails,
+      String blockState,
       OpenRequest request) {}
 
   private final PharmacyRepository pharmacies;
@@ -219,23 +242,40 @@ public class OwnerService {
     boolean openRequest = open != null;
     return new Detail(
         pharmacy.getId(),
-        pharmacy.getName(),
-        owner.getPhone(),
         pharmacy.getVerificationStatus(),
-        ReviewRules.blockState(owner.isDisabled(), openRequest),
+        AccountViews.rejection(pharmacy.getVerificationStatus(), pharmacy),
+        owner.getPhone(),
+        pharmacy.getName(),
+        pharmacy.getTagline(),
         pharmacy.getEmail(),
         pharmacy.getAddress(),
         pharmacy.getCity(),
         pharmacy.getState(),
         pharmacy.getPincode(),
+        pharmacy.getLatitude(),
+        pharmacy.getLongitude(),
+        views.strings(pharmacy.getBusinessTypes()),
+        pharmacy.getIndustry(),
+        pharmacy.getRegistrationType(),
+        pharmacy.getPharmacyType(),
         pharmacy.getGstin(),
         pharmacy.getPan(),
         pharmacy.getDrugLicenceNo(),
         pharmacy.getFssaiNo(),
         pharmacy.getTradeLicenceNo(),
+        pharmacy.isEnableTds(),
+        pharmacy.isEnableTcs(),
         pharmacy.getPharmacistName(),
+        pharmacy.getInvoicePrefix(),
+        pharmacy.getTerms(),
+        pharmacy.isAcceptOnlineOrders(),
+        pharmacy.isSelfOrderKiosk(),
+        pharmacy.isEInvoicing(),
+        pharmacy.isLooseSelling(),
         pharmacy.isLowStockAlerts(),
+        pharmacy.getSubmittedAt(),
         views.createdAt(pharmacy),
+        views.extras(pharmacy.getExtraDetails()),
         reviews.findByPharmacyIdOrderByCreatedAtAsc(pharmacy.getId()).stream()
             .map(this::review)
             .toList(),
@@ -250,7 +290,7 @@ public class OwnerService {
                         document.getContentType(),
                         store.url(document.getObjectKey())))
             .toList(),
-        views.extras(pharmacy.getExtraDetails()),
+        ReviewRules.blockState(owner.isDisabled(), openRequest),
         open == null
             ? null
             : new OpenRequest(open.getId(), open.getReason(), open.getRequestedAt()));
@@ -272,8 +312,14 @@ public class OwnerService {
         request.getId(),
         request.getReason(),
         request.getStatus(),
+        actorName(request.getRequestedBy()),
         request.getRequestedAt(),
+        request.getDecidedBy() == null ? "" : actorName(request.getDecidedBy()),
         request.getDecidedAt());
+  }
+
+  private String actorName(UUID accountId) {
+    return accounts.findById(accountId).map(Account::getDisplayName).orElse("");
   }
 
   private Summary summary(Pharmacy pharmacy) {

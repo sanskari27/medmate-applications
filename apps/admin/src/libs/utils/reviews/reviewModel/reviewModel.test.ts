@@ -97,6 +97,7 @@ describe("review labels", () => {
     expect(yesNo(false)).toBe("No");
     expect(yesNo(true)).toBe("Yes");
     expect(listValue([])).toBe("—");
+    expect(listValue(undefined)).toBe("—");
     expect(listValue(["A"])).toBe("A");
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-01-02T03:04:00Z")).not.toBe("2026-01-02T03:04:00Z");

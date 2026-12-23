@@ -97,7 +97,19 @@ export function ProfilePage() {
           <ExtraDetailsCard details={draft.extraDetails} onChange={patch} />
         </div>
         <div className="w-full flex flex-col gap-2">
-          <TaxCard draft={draft} documents={profile.data?.documents ?? []} onChange={patch} />
+          <TaxCard
+            draft={draft}
+            documents={profile.data?.documents ?? []}
+            terms={profile.data?.terms ?? ""}
+            invoicePrefix={profile.data?.invoicePrefix ?? ""}
+            features={{
+              acceptOnlineOrders: Boolean(profile.data?.acceptOnlineOrders),
+              selfOrderKiosk: Boolean(profile.data?.selfOrderKiosk),
+              looseSelling: Boolean(profile.data?.looseSelling),
+              lowStockAlerts: Boolean(profile.data?.lowStockAlerts),
+            }}
+            onChange={patch}
+          />
         </div>
       </div>
       <SaveBar

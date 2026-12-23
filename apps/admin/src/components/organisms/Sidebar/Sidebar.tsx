@@ -63,7 +63,7 @@ export function Sidebar({
             <span className="text-gold">Namma</span> MedMate
           </Text>
           <Text as="span" className="text-[9px] font-bold tracking-[0.14em] text-mint uppercase">
-            Partner Console
+            Admin Console
           </Text>
         </span>
       </Stack>
