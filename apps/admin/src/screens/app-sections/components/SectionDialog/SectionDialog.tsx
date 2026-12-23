@@ -5,12 +5,14 @@ import { appSectionsService } from "@/services/appSections";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import {
   blankCategory,
+  imageUrls,
   sectionProblem,
   type AppSection,
   type DraftCategory,
   type SectionDraft,
 } from "@/libs/utils/appSections/model";
 import { CategoryPicker } from "../CategoryPicker/CategoryPicker";
+import { TilePreview } from "../TilePreview/TilePreview";
 
 const dialogClass =
   "m-auto max-h-[min(92dvh,860px)] w-[min(920px,calc(100%-2rem))] overflow-hidden overscroll-contain rounded-xl border-0 bg-paper p-0 text-ink shadow-pop open:flex open:flex-col backdrop:overflow-hidden backdrop:bg-[rgba(13,32,21,0.5)] backdrop:backdrop-blur-[3px] backdrop:overscroll-contain";
@@ -158,7 +160,7 @@ export function SectionDialog({
                     Categories
                   </Heading>
                   <Text variant="muted" className="mt-0.5">
-                    A category is a name plus any image links you want to show.
+                    A category is a name and an image. The app hides a category without one.
                   </Text>
                 </div>
                 <Button
@@ -318,7 +320,8 @@ function CategoryFields({
         >
           Add image URL
         </Button>
-        <Text variant="caption">Optional. Paste a link for each image.</Text>
+        <Text variant="caption">Paste a link for each image. The app shows the first one.</Text>
+        <TilePreview name={category.name} url={imageUrls(category.images)[0]} />
       </fieldset>
     </div>
   );

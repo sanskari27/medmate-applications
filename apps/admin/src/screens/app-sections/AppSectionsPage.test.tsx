@@ -146,6 +146,7 @@ describe("AppSectionsPage", () => {
     expect(screen.getByText(/Position 4 · Published · 2 categories/)).toBeTruthy();
     expect(screen.getByText("+1")).toBeTruthy();
     expect(screen.getByText("Bath")).toBeTruthy();
+    expect(screen.getAllByText("No image, hidden in the app")).toHaveLength(1);
     expect(
       [...document.querySelectorAll("article img")].map((img) => img.getAttribute("src")),
     ).toEqual(["http://127.0.0.1/skin.png"]);

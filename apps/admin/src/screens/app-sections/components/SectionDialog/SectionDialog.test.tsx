@@ -129,7 +129,11 @@ describe("SectionDialog", () => {
     fireEvent.change(screen.getByLabelText("Image URL 1"), {
       target: { value: "http://127.0.0.1/pain.png" },
     });
+    expect(
+      document.querySelector('figure[aria-label="Light preview"] img')?.getAttribute("src"),
+    ).toBe("http://127.0.0.1/pain.png");
     fireEvent.click(screen.getByRole("button", { name: "Remove image" }));
+    expect(document.querySelector("figure")).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
 
     submitDialog();
