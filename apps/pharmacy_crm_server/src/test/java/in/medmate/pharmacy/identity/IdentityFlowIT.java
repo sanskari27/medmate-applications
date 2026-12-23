@@ -165,6 +165,10 @@ class IdentityFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("approved"))
         .andExpect(jsonPath("$.data.pinSetupRequired").value(true));
+    mvc.perform(get("/pharmacy/verification").header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("approved"))
+        .andExpect(jsonPath("$.data.pinSetupRequired").value(true));
     mvc.perform(
             post("/auth/pin/set")
                 .header("Authorization", "Bearer " + token)
@@ -186,6 +190,9 @@ class IdentityFlowIT {
                 .andExpect(status().isOk())
                 .andReturn());
     String owner = pinSession.path("accessToken").asText();
+    mvc.perform(get("/pharmacy/verification").header("Authorization", "Bearer " + owner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.pinSetupRequired").value(false));
     String counterPhone = phone();
     String counterId =
         body(mvc.perform(
@@ -344,6 +351,7 @@ class IdentityFlowIT {
     String pharmacyId =
         body(mvc.perform(get("/pharmacy/verification").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pinSetupRequired").value(false))
                 .andReturn())
             .path("pharmacyId")
             .asText();
