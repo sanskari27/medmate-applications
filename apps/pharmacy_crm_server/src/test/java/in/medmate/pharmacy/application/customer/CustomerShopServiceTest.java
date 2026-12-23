@@ -120,6 +120,15 @@ class CustomerShopServiceTest {
   }
 
   @Test
+  void noAddressFindsEveryPinnedShop() {
+    when(pharmacies.pins())
+        .thenReturn(List.of(new Pin(pharmacyId, "Far", null, null, 28.6139, 77.2090, true)));
+    assertThat(new NearbyShops(pharmacies, hours, clock).around(null))
+        .extracting(shop -> shop.place().id())
+        .containsExactly(pharmacyId);
+  }
+
+  @Test
   void shelfPagesTheOnlinePriceAndReadsTheCatalog() {
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy(true, true)));
     InventoryProduct drug = product("DR1", "Shelf drug");

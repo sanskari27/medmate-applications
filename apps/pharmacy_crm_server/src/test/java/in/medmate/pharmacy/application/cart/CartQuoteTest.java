@@ -323,6 +323,19 @@ class CartQuoteTest {
   }
 
   @Test
+  void everyShopClosedStillShowsPricesAndTheOpeningTime() {
+    CustomerCart cart = ready();
+    stock = List.of(offer(LOW, "M1", "10.00"));
+    when(shops.around(any())).thenReturn(List.of(shop(LOW, "Low", true, closed(OPENS))));
+
+    Cart view = quote.build(ACCOUNT, cart);
+
+    assertThat(view.lines().get(0).onlinePrice()).isEqualTo("10.00");
+    assertThat(view.checkoutBlockers()).containsExactly("PHARMACY_CLOSED");
+    assertThat(view.opensAt()).isEqualTo(OPENS);
+  }
+
+  @Test
   void aClosedChoiceMovesToAnOpenShopAndSaysSo() {
     CustomerCart cart = ready(LOW);
     stock = List.of(offer(LOW, "M1", "10.00"), offer(HIGH, "M1", "30.00"));
