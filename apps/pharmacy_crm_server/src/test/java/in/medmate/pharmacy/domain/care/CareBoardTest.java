@@ -254,6 +254,9 @@ class CareBoardTest {
     assertThat(board.week().get(6).selected()).isTrue();
     assertThat(board.week().get(6).complete()).isFalse();
     assertThat(board.week().get(0).percent()).isZero();
+    assertThat(board.week())
+        .extracting(CareViews.WeekDay::total)
+        .containsExactly(0, 0, 0, 0, 0, 1, 7);
     assertThat(board.groups())
         .extracting(CareViews.Group::slot)
         .containsExactly("morning", "evening", "night");

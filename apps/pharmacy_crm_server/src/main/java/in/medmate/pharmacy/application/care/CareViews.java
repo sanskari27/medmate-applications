@@ -72,7 +72,8 @@ public final class CareViews {
               complete(rows),
               day.equals(today),
               day.equals(selected),
-              percent(dayTaken, rows.size())));
+              percent(dayTaken, rows.size()),
+              rows.size()));
     }
     List<Group> groups = new ArrayList<>();
     for (String name : SLOTS) {
@@ -287,7 +288,8 @@ public final class CareViews {
       boolean complete,
       boolean today,
       boolean selected,
-      int percent) {}
+      int percent,
+      int total) {}
 
   public record DoseView(
       UUID id,
