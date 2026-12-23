@@ -35,7 +35,7 @@ describe("InvoicePreview", () => {
     const view = render(
       <InvoicePreview
         draft={{ ...draft, logoFile: file }}
-        logo={{ contentType: "image/png", url: "/logo" }}
+        logo={{ contentType: "image/png", url: "https://example.com/logo.png" }}
         signature={null}
         pharmacy={pharmacy}
       />,
@@ -48,12 +48,12 @@ describe("InvoicePreview", () => {
       <InvoicePreview
         draft={{ ...draft, template: "thermal" }}
         logo={null}
-        signature={{ contentType: "image/png", url: "/stamp" }}
+        signature={{ contentType: "image/png", url: "https://example.com/stamp.png" }}
         pharmacy={pharmacy}
       />,
     );
     expect(document.querySelector("[data-template='thermal']")).toBeTruthy();
-    expect(document.querySelector("img[src='/stamp']")).toBeTruthy();
+    expect(document.querySelector("img[src='https://example.com/stamp.png']")).toBeTruthy();
     vi.restoreAllMocks();
   });
 });

@@ -73,7 +73,12 @@ export type ProfileApplication = {
   enableTcs: boolean;
   eInvoicing: boolean;
   pharmacistName: string | null;
+  invoicePrefix: string | null;
   terms: string | null;
+  acceptOnlineOrders: boolean;
+  selfOrderKiosk: boolean;
+  looseSelling: boolean;
+  lowStockAlerts: boolean;
   extraDetails?: ExtraDetail[];
   openingHours?: OpeningHourWire[];
   documents: ProfileDocument[];

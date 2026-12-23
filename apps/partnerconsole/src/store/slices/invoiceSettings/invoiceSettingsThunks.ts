@@ -50,8 +50,24 @@ export function bindInvoiceSettings(builder: ActionReducerMapBuilder<InvoiceSett
       fail(state.settings, rejectedText(action.payload, "Could not load invoice settings"));
     })
     .addCase(saveInvoiceSettings.pending, (state) => beginTask(state.save))
-    .addCase(saveInvoiceSettings.fulfilled, (state) => {
+    .addCase(saveInvoiceSettings.fulfilled, (state, action) => {
       succeedTask(state.save);
+      if (!state.settings.data) return;
+      state.settings.data = {
+        ...state.settings.data,
+        template: action.payload.template,
+        accent: action.payload.accent,
+        title: action.payload.title,
+        prefix: action.payload.prefix,
+        signatory: action.payload.signatory,
+        bankLine: action.payload.bankLine,
+        showBank: action.payload.showBank,
+        terms: action.payload.terms,
+        showLogo: action.payload.showLogo,
+        showStamp: action.payload.showStamp,
+        logo: action.payload.logo,
+        signature: action.payload.signature,
+      };
     })
     .addCase(saveInvoiceSettings.rejected, (state, action) => {
       fail(state.save, rejectedText(action.payload, "Could not save invoice settings"));

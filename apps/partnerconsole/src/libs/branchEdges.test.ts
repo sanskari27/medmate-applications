@@ -317,7 +317,12 @@ describe("access and leftover branches", () => {
       enableTcs: false,
       eInvoicing: false,
       pharmacistName: null,
+      invoicePrefix: null,
       terms: null,
+      acceptOnlineOrders: false,
+      selfOrderKiosk: false,
+      looseSelling: false,
+      lowStockAlerts: false,
       extraDetails: [{ label: "Desk", value: "1" }],
       documents: [],
     };

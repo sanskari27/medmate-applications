@@ -58,8 +58,8 @@ export function yesNo(value: boolean): string {
   return value ? "Yes" : "No";
 }
 
-export function listValue(values: string[]): string {
-  return values.length > 0 ? values.join(", ") : "—";
+export function listValue(values: string[] | null | undefined): string {
+  return values && values.length > 0 ? values.join(", ") : "—";
 }
 
 export function formatWhen(value: string): string {

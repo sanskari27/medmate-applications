@@ -11,7 +11,7 @@ export const saveProfile = createAsyncThunk<ProfileSaveResult, FormData, { rejec
   async (body, thunkApi) => {
     try {
       const saved = await updateProfile(body);
-      void thunkApi.dispatch(loadApplication());
+      await thunkApi.dispatch(loadApplication());
       return saved;
     } catch (error) {
       return thunkApi.rejectWithValue(

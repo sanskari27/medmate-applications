@@ -2,6 +2,7 @@ package in.medmate.pharmacy.application.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -137,8 +138,11 @@ class OwnerServiceTest {
     PharmacyBlockRequest closed =
         new PharmacyBlockRequest(UUID.randomUUID(), pharmacyId, "old", actorId, NOW);
     closed.decide("reject", actorId, NOW);
+    PharmacyBlockRequest unnamed =
+        new PharmacyBlockRequest(UUID.randomUUID(), pharmacyId, "older", actorId, NOW);
+    unnamed.decide("reject", null, NOW);
     when(blocks.findByPharmacyIdAndStatusNotOrderByRequestedAtAsc(pharmacyId, "open"))
-        .thenReturn(List.of(closed));
+        .thenReturn(List.of(closed, unnamed));
     when(documents.findByPharmacyId(pharmacyId))
         .thenReturn(
             List.of(
@@ -151,6 +155,12 @@ class OwnerServiceTest {
         .containsExactly("Nina", "");
     assertThat(without.documents()).hasSize(1);
     assertThat(without.extraDetails()).hasSize(1);
+    assertThat(without.businessTypes()).isEmpty();
+    assertThat(without.latitude()).isEqualTo(12.9);
+    assertThat(without.invoicePrefix()).isEqualTo("MM");
+    assertThat(without.blockHistory())
+        .extracting(OwnerService.BlockItem::requestedBy, OwnerService.BlockItem::decidedBy)
+        .containsExactly(tuple("Nina", "Nina"), tuple("Nina", ""));
 
     PharmacyBlockRequest open =
         new PharmacyBlockRequest(UUID.randomUUID(), pharmacyId, "licence", actorId, NOW);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Box, Button, Text } from "@medmate/ui";
 import type { InvoiceDraft, InvoiceFile } from "@/libs/utils/invoiceSettingsUtils/model";
+import { useStoredImage } from "@/libs/utils/storedImage";
 import { ToggleRow } from "../ToggleRow";
 
 const cardClass = "flex flex-col rounded-md border border-line bg-paper p-[18px] shadow-sm";
@@ -82,7 +83,8 @@ function ImageSlot({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const preview = useObjectUrl(file);
-  const src = preview ?? stored?.url;
+  const storedSrc = useStoredImage(file ? undefined : stored?.url);
+  const src = preview ?? storedSrc;
   return (
     <Box className="flex flex-col gap-2">
       <Text className="text-xs font-bold text-ink-2">{label}</Text>

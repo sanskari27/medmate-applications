@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InvoiceDraft, InvoiceFile } from "@/libs/utils/invoiceSettingsUtils/model";
 import { BrandingCard } from "./BrandingCard";
 
@@ -16,9 +16,24 @@ const draft: InvoiceDraft = {
   showStamp: false,
 };
 
-const stored: InvoiceFile = { contentType: "image/png", url: "/logo.png" };
+const stored: InvoiceFile = { contentType: "image/png", url: "https://example.com/logo.png" };
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("BrandingCard", () => {
+  it("shows a stored logo and stamp", () => {
+    const view = render(
+      <BrandingCard draft={draft} logo={stored} signature={stored} onChange={vi.fn()} />,
+    );
+    expect(
+      [...view.container.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["https://example.com/logo.png", "https://example.com/logo.png"]);
+  });
+
   it("uploads a logo and a stamp", () => {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:logo");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);

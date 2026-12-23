@@ -75,8 +75,8 @@ export function yesNo(value: boolean): string {
   return value ? "Yes" : "No";
 }
 
-export function listValue(values: string[]): string {
-  return values.length > 0 ? values.join(", ") : "—";
+export function listValue(values: string[] | null | undefined): string {
+  return values && values.length > 0 ? values.join(", ") : "—";
 }
 
 export function formatWhen(value: string): string {
@@ -84,8 +84,8 @@ export function formatWhen(value: string): string {
   return formatted === "—" ? value : formatted;
 }
 
-export function isRemoteFile(url: string): boolean {
-  return url.startsWith("https://");
+export function isRemoteFile(url: string | null | undefined): boolean {
+  return typeof url === "string" && url.startsWith("https://");
 }
 
 export function rowName(name: string | null, phone: string): string {

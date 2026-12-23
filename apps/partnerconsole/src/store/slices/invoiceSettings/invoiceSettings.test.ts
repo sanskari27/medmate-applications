@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { authReducer, sessionStarted } from "@/store/slices/auth/authSlice";
 import { injectStore } from "@/services/http";
 import { invoiceSettingsReducer } from "./invoiceSettingsSlice";
-import { loadInvoiceSettings } from "./invoiceSettingsThunks";
+import { loadInvoiceSettings, saveInvoiceSettings } from "./invoiceSettingsThunks";
 const session: Session = {
   accessToken: "access",
   refreshToken: "refresh",
@@ -61,5 +61,47 @@ describe("invoiceSettings slice", () => {
     expect(next.getState().invoiceSettings.settings.error).toBe(
       "The pharmacy server rejected this request. Try again.",
     );
+  });
+  it("keeps the saved logo on the loaded settings", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        if (request.method === "POST") {
+          return json({
+            template: "classic",
+            accent: "#1B3D29",
+            title: "TAX INVOICE",
+            prefix: "CARE",
+            signatory: "Owner",
+            bankLine: "",
+            showBank: false,
+            terms: "",
+            showLogo: true,
+            showStamp: true,
+            logo: "/pharmacies/1/documents/logo",
+            signature: "/pharmacies/1/documents/signature",
+            status: "approved",
+            rejection: null,
+            pinSetupRequired: false,
+          });
+        }
+        return json({
+          template: "classic",
+          logo: null,
+          signature: null,
+          pharmacy: { name: "Care" },
+        });
+      }),
+    );
+    const next = store();
+    await next.dispatch(saveInvoiceSettings(new FormData()));
+    expect(next.getState().invoiceSettings.settings.data).toBeNull();
+    await next.dispatch(loadInvoiceSettings());
+    await next.dispatch(saveInvoiceSettings(new FormData()));
+    expect(next.getState().invoiceSettings.settings.data?.logo).toEqual({
+      contentType: "",
+      url: "/pharmacies/1/documents/logo",
+    });
   });
 });

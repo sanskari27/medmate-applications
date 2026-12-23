@@ -275,6 +275,11 @@ class IdentityFlowIT {
         .andExpect(status().isOk());
     mvc.perform(get("/pharmacy-owners").header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk());
+    mvc.perform(
+            get("/pharmacy-owners/" + pharmacyId).header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.businessTypes").isArray())
+        .andExpect(jsonPath("$.data.invoicePrefix").isString());
   }
 
   @Test

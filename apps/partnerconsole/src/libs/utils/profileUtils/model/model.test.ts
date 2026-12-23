@@ -34,7 +34,12 @@ const application: ProfileApplication = {
   enableTcs: false,
   eInvoicing: false,
   pharmacistName: "Asha Rao",
+  invoicePrefix: "CARE",
   terms: "Goods once sold",
+  acceptOnlineOrders: false,
+  selfOrderKiosk: false,
+  looseSelling: false,
+  lowStockAlerts: false,
   extraDetails: [],
   documents: [],
 };
