@@ -15,6 +15,7 @@ import in.medmate.pharmacy.application.orders.ports.Payments.Charge;
 import in.medmate.pharmacy.application.orders.ports.Payments.Session;
 import in.medmate.pharmacy.application.stock.ShelfBatch;
 import in.medmate.pharmacy.application.stock.ShelfMoves;
+import in.medmate.pharmacy.domain.cart.CartRules;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.identity.Account;
@@ -132,7 +133,13 @@ public class CheckoutService {
     }
     Cart cart = carts.get();
     if (!cart.checkoutAllowed()) {
-      throw ApiException.conflict(OrderRules.BLOCKED);
+      throw ApiException.conflict(CartRules.refusal(cart.checkoutBlockers(), OrderRules.BLOCKED));
+    }
+    // The cart can move to another pharmacy between the customer's last look and this request.
+    if (body != null
+        && body.hasNonNull("expectedPayable")
+        && !cart.totals().payable().equals(body.get("expectedPayable").asText())) {
+      throw ApiException.conflict(OrderRules.CHANGED);
     }
     if (!enabled(cart)) {
       throw new ApiException(

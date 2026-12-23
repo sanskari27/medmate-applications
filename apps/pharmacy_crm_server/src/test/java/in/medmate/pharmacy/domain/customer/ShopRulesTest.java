@@ -32,7 +32,7 @@ class ShopRulesTest {
   }
 
   @Test
-  void nearbySkipsOfflineAndDistantPharmacies() {
+  void nearbySkipsDistantPharmaciesAndFlagsPausedOnes() {
     assertThat(ShopRules.kilometres(12.9716, 77.5946, 12.9716, 77.5946))
         .isEqualByComparingTo("0.000");
     Place offline = place(NEAR, false, 12.9716, 77.5946);
@@ -44,7 +44,11 @@ class ShopRulesTest {
     List<Hit> hits =
         ShopRules.nearby(
             12.9716, 77.5946, List.of(offline, unpinned, missingLongitude, distant, first, second));
-    assertThat(hits).extracting(Hit::id).containsExactly(NEAR, LATER);
+    assertThat(hits).extracting(Hit::id).containsExactly(NEAR, NEAR, LATER);
+    assertThat(hits).extracting(Hit::acceptOnlineOrders).containsExactly(false, true, true);
+    assertThat(ShopRules.pinned(List.of(unpinned, missingLongitude, distant)))
+        .extracting(Hit::id)
+        .containsExactly(FAR);
     assertThat(hits.get(0).distanceKm()).isEqualByComparingTo("0.000");
   }
 

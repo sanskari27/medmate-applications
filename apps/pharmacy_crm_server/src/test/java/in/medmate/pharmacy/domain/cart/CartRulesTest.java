@@ -124,7 +124,10 @@ class CartRulesTest {
 
   @Test
   void quoteUsesStoredPharmaciesWhenTheCustomerChoseThem() {
-    assertThat(CartRules.quotePharmacies(List.of(LOW), List.of(HIGH))).containsExactly(LOW);
+    assertThat(CartRules.quotePharmacies(List.of(LOW, HIGH), List.of(HIGH)))
+        .containsExactly(LOW, HIGH);
+    assertThat(CartRules.quotePharmacies(List.of(LOW), List.of())).containsExactly(LOW);
+    assertThat(CartRules.quotePharmacies(List.of(LOW), List.of(HIGH))).containsExactly(HIGH);
     assertThat(CartRules.quotePharmacies(null, List.of(HIGH))).containsExactly(HIGH);
     assertThat(CartRules.quotePharmacies(List.of(), null)).isEmpty();
     assertThat(CartRules.quotePharmacies(List.of(), List.of())).isEmpty();
@@ -181,11 +184,29 @@ class CartRulesTest {
     assertThat(CartRules.prescriptionBlocks(true, "PENDING_VERIFICATION")).isFalse();
     assertThat(CartRules.prescriptionBlocks(true, "VERIFIED")).isFalse();
     assertThat(CartRules.prescriptionBlocks(true, "NOT_UPLOADED")).isTrue();
-    assertThat(CartRules.blockers(true, false, false, false, false, true))
+    assertThat(CartRules.blockers(true, false, false, false, false, true, null))
         .containsExactly("EMPTY_CART", "SELECT_ADDRESS", "PRESCRIPTION_REQUIRED");
-    assertThat(CartRules.blockers(false, true, false, false, false, false))
-        .containsExactly("NO_STACK", "SELECT_PAYMENT_METHOD", "SELECT_DELIVERY_TYPE");
-    assertThat(CartRules.blockers(false, true, true, true, true, false)).isEmpty();
+    assertThat(
+            CartRules.blockers(false, true, false, false, false, false, CartRules.NOT_SERVICEABLE))
+        .containsExactly(
+            "NOT_SERVICEABLE", "NO_STACK", "SELECT_PAYMENT_METHOD", "SELECT_DELIVERY_TYPE");
+    assertThat(CartRules.blockers(false, true, true, true, true, false, null)).isEmpty();
+  }
+
+  @Test
+  void availabilityNamesTheFirstReasonAndCheckoutRepeatsIt() {
+    assertThat(CartRules.unavailable(true, false, false, false)).isEqualTo("NOT_SERVICEABLE");
+    assertThat(CartRules.unavailable(true, true, false, false)).isEqualTo("PHARMACIES_PAUSED");
+    assertThat(CartRules.unavailable(true, true, true, true)).isEqualTo("PHARMACY_CLOSED");
+    assertThat(CartRules.unavailable(true, true, true, false)).isNull();
+    assertThat(CartRules.unavailable(false, false, false, false)).isNull();
+    assertThat(CartRules.refusal(List.of("NOT_SERVICEABLE", "NO_STACK"), "Blocked"))
+        .isEqualTo("We don't deliver to this address yet");
+    assertThat(CartRules.refusal(List.of("PHARMACIES_PAUSED"), "Blocked"))
+        .isEqualTo("Pharmacies near you aren't taking orders right now");
+    assertThat(CartRules.refusal(List.of("PHARMACY_CLOSED"), "Blocked"))
+        .isEqualTo("The pharmacy is closed right now");
+    assertThat(CartRules.refusal(List.of("NO_STACK"), "Blocked")).isEqualTo("Blocked");
   }
 
   private static CartRules.Offer offer(UUID pharmacyId, String price) {

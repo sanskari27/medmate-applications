@@ -29,5 +29,7 @@ body:json {
 docs {
   Re-reads the online price and stock. COD returns one order per pharmacy and clears the cart.
   Card or UPI returns one PAYMENT_PENDING order and a Cashfree session. The same Idempotency-Key returns those orders again.
+  expectedPayable is optional. When it differs from the re-read cart total, checkout answers 409 and places nothing.
+  Checkout also answers 409 when no pharmacy delivers to the address, none takes online orders, or the pharmacy is closed.
   Online payable is at least 1.00. A blank Cashfree secret does not invent a charge.
 }

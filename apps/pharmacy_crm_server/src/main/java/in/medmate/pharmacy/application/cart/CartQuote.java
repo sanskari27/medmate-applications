@@ -6,6 +6,8 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
 import in.medmate.pharmacy.application.coupons.CouponService;
+import in.medmate.pharmacy.application.customer.NearbyShops;
+import in.medmate.pharmacy.application.customer.NearbyShops.Shop;
 import in.medmate.pharmacy.domain.cart.CartRules;
 import in.medmate.pharmacy.domain.cart.CartRules.Group;
 import in.medmate.pharmacy.domain.cart.CartRules.Offer;
@@ -14,20 +16,24 @@ import in.medmate.pharmacy.domain.cart.CustomerCart;
 import in.medmate.pharmacy.domain.cart.CustomerCartLine;
 import in.medmate.pharmacy.domain.cart.CustomerCartPharmacy;
 import in.medmate.pharmacy.domain.coupons.CouponRules;
-import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.customer.DeliveryAddress;
+import in.medmate.pharmacy.domain.customer.OpenHours;
 import in.medmate.pharmacy.domain.stock.OnlineOffer;
 import in.medmate.pharmacy.persistence.cart.CustomerCartLineRepository;
 import in.medmate.pharmacy.persistence.cart.CustomerCartPharmacyRepository;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
-import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -39,7 +45,7 @@ public class CartQuote {
   private final CustomerCartLineRepository lines;
   private final CustomerCartPharmacyRepository links;
   private final InventoryProductRepository products;
-  private final PharmacyRepository pharmacies;
+  private final NearbyShops shops;
   private final DeliveryAddressRepository addresses;
   private final CatalogProductService catalog;
   private final CouponService coupons;
@@ -50,7 +56,7 @@ public class CartQuote {
       CustomerCartLineRepository lines,
       CustomerCartPharmacyRepository links,
       InventoryProductRepository products,
-      PharmacyRepository pharmacies,
+      NearbyShops shops,
       DeliveryAddressRepository addresses,
       CatalogProductService catalog,
       CouponService coupons,
@@ -59,7 +65,7 @@ public class CartQuote {
     this.lines = lines;
     this.links = links;
     this.products = products;
-    this.pharmacies = pharmacies;
+    this.shops = shops;
     this.addresses = addresses;
     this.catalog = catalog;
     this.coupons = coupons;
@@ -70,8 +76,23 @@ public class CartQuote {
   public Cart build(UUID accountId, CustomerCart cart) {
     List<CustomerCartLine> stored = stored(accountId, cart);
     List<UUID> chosen = chosen(accountId, cart);
-    List<OnlineOffer> stock = offers(chosen, stored);
-    Map<UUID, String> names = names(stock);
+    DeliveryAddress selected = addresses.findByAccountIdAndSelectedTrue(accountId).orElse(null);
+    boolean address = selected != null;
+    List<Shop> nearby = stored.isEmpty() ? List.of() : shops.around(selected);
+    Map<UUID, String> names = new HashMap<>();
+    Map<UUID, OpenHours.State> accepting = new HashMap<>();
+    List<UUID> open = new ArrayList<>();
+    for (Shop shop : nearby) {
+      UUID id = shop.place().id();
+      names.put(id, shop.place().name());
+      if (shop.place().acceptOnlineOrders()) {
+        accepting.put(id, shop.hours());
+        if (!shop.hours().closed()) {
+          open.add(id);
+        }
+      }
+    }
+    List<OnlineOffer> stock = offers(chosen, open, accepting.keySet(), stored);
     PublicProducts found = stored.isEmpty() ? null : catalog.many(ids(stored));
     Map<String, List<Offer>> byProduct = offersByProduct(stock, names);
     List<Priced> priced = new ArrayList<>();
@@ -117,6 +138,12 @@ public class CartQuote {
     }
     BigDecimal discount = CartRules.once(problem == null ? quoted : null, merchandise);
     boolean complete = !priced.isEmpty() && unfulfillable.isEmpty();
+    boolean closed = false;
+    Instant opensAt = null;
+    if (complete && !open.containsAll(assignedIds)) {
+      closed = true;
+      opensAt = opensAt(assignedIds, accepting);
+    }
     QuoteShops built = complete ? shops(priced, names, discount) : new QuoteShops(List.of(), ZERO);
     String status = CartRules.rxStatus(prescriptions.of(accountId, upload(cart)));
     List<RxItem> rx = new ArrayList<>();
@@ -125,7 +152,6 @@ public class CartQuote {
         rx.add(new RxItem(line.productId(), status));
       }
     }
-    boolean address = addresses.findByAccountIdAndSelectedTrue(accountId).isPresent();
     String payment = cart == null ? null : cart.getPaymentMethod();
     String delivery = cart == null ? null : cart.getDeliveryType();
     boolean goods = merchandise.signum() > 0;
@@ -144,7 +170,11 @@ public class CartQuote {
             complete,
             payment != null,
             delivery != null,
-            CartRules.prescriptionBlocks(!rx.isEmpty(), status));
+            CartRules.prescriptionBlocks(!rx.isEmpty(), status),
+            priced.isEmpty()
+                ? null
+                : CartRules.unavailable(address, !nearby.isEmpty(), !accepting.isEmpty(), closed));
+    boolean moved = complete && !closed && !open.containsAll(chosen);
     return new Cart(
         views(priced),
         stacks(built),
@@ -166,12 +196,13 @@ public class CartQuote {
         payments(),
         deliveries(),
         source(chosen, assignedIds),
-        address ? null : CartRules.NOTICE,
+        notice(address, moved),
         blockers.isEmpty(),
         blockers,
         payment,
         delivery,
-        upload(cart));
+        upload(cart),
+        opensAt);
   }
 
   public record Cart(
@@ -190,7 +221,8 @@ public class CartQuote {
       List<String> checkoutBlockers,
       String paymentMethod,
       String deliveryType,
-      UUID prescriptionUploadId) {}
+      UUID prescriptionUploadId,
+      Instant opensAt) {}
 
   public record Line(
       String productId,
@@ -266,33 +298,57 @@ public class CartQuote {
     return ids;
   }
 
-  private List<OnlineOffer> offers(List<UUID> chosen, List<CustomerCartLine> stored) {
-    if (stored.isEmpty()) {
+  /**
+   * Prices from the chosen shops while they are all open, otherwise from any open shop nearby. When
+   * the open shops cannot fill the cart, closed ones are quoted too so the customer sees when to
+   * order.
+   */
+  private List<OnlineOffer> offers(
+      List<UUID> chosen,
+      List<UUID> open,
+      Collection<UUID> accepting,
+      List<CustomerCartLine> stored) {
+    if (accepting.isEmpty()) {
       return List.of();
     }
-    List<String> productIds = new ArrayList<>();
+    Set<String> productIds = new LinkedHashSet<>();
     for (CustomerCartLine line : stored) {
       productIds.add(line.getProductId());
     }
-    if (chosen.isEmpty()) {
-      return products.offersFor(productIds);
+    if (!chosen.isEmpty() && open.containsAll(chosen)) {
+      return products.offersAt(chosen, productIds);
     }
-    return products.offersAt(chosen, productIds);
+    List<OnlineOffer> now = open.isEmpty() ? List.of() : products.offersAt(open, productIds);
+    Set<String> found = new HashSet<>();
+    for (OnlineOffer offer : now) {
+      found.add(offer.productId());
+    }
+    return found.containsAll(productIds) ? now : products.offersAt(accepting, productIds);
   }
 
-  private Map<UUID, String> names(List<OnlineOffer> stock) {
-    Map<UUID, String> names = new HashMap<>();
-    if (stock.isEmpty()) {
-      return names;
+  /** The last of the closed shops to open, or null when one of them never does. */
+  private static Instant opensAt(List<UUID> assigned, Map<UUID, OpenHours.State> hours) {
+    Instant latest = Instant.MIN;
+    for (UUID id : assigned) {
+      OpenHours.State state = hours.get(id);
+      if (!state.closed()) {
+        continue;
+      }
+      if (state.opensAt() == null) {
+        return null;
+      }
+      if (state.opensAt().isAfter(latest)) {
+        latest = state.opensAt();
+      }
     }
-    List<UUID> ids = new ArrayList<>();
-    for (OnlineOffer offer : stock) {
-      ids.add(offer.pharmacyId());
+    return latest;
+  }
+
+  private static String notice(boolean address, boolean moved) {
+    if (!address) {
+      return CartRules.NOTICE;
     }
-    for (Pharmacy pharmacy : pharmacies.findAllById(ids)) {
-      names.put(pharmacy.getId(), pharmacy.getName());
-    }
-    return names;
+    return moved ? CartRules.MOVED : null;
   }
 
   private static Map<String, List<Offer>> offersByProduct(

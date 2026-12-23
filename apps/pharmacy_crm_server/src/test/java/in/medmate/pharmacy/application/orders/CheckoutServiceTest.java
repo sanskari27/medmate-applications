@@ -196,7 +196,22 @@ class CheckoutServiceTest {
     when(orders.findByAccountIdAndCheckoutKeyOrderByIdAsc(any(), any())).thenReturn(List.of());
     when(carts.get()).thenReturn(cart("COD", "10.00", false, false, null));
     assertThatThrownBy(() -> service.checkout("key", null)).hasMessage(OrderRules.BLOCKED);
+    Cart shut = mock(Cart.class);
+    when(shut.checkoutBlockers()).thenReturn(List.of("PHARMACY_CLOSED"));
+    when(carts.get()).thenReturn(shut);
+    assertThatThrownBy(() -> service.checkout("key", null))
+        .isInstanceOf(ApiException.class)
+        .hasMessage("The pharmacy is closed right now");
+    verify(orders, never()).save(any());
     when(carts.get()).thenReturn(cart("COD", "10.00", true, false, null));
+    assertThatThrownBy(
+            () -> service.checkout("key", JSON.readTree("{\"expectedPayable\":\"9.00\"}")))
+        .hasMessage(OrderRules.CHANGED);
+    assertThatThrownBy(
+            () -> service.checkout("key", JSON.readTree("{\"expectedPayable\":\"10.00\"}")))
+        .hasMessage(OrderRules.METHOD);
+    assertThatThrownBy(() -> service.checkout("key", JSON.readTree("{}")))
+        .hasMessage(OrderRules.METHOD);
     assertThatThrownBy(() -> service.checkout("key", null))
         .isInstanceOf(ApiException.class)
         .hasMessage(OrderRules.METHOD);
@@ -244,6 +259,7 @@ class CheckoutServiceTest {
                 List.of(),
                 "COD",
                 "STANDARD",
+                null,
                 null));
     assertThatThrownBy(() -> service.checkout("empty", null)).hasMessage(OrderRules.EMPTY);
     when(carts.get()).thenReturn(cart(null, "10.00", true, true, null));
@@ -296,6 +312,7 @@ class CheckoutServiceTest {
         List.of(),
         "COD",
         "STANDARD",
+        null,
         null);
   }
 
@@ -343,6 +360,7 @@ class CheckoutServiceTest {
         List.of(),
         method,
         "STANDARD",
+        null,
         null);
   }
 
