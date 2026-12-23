@@ -144,6 +144,11 @@ export function AppSectionsPage() {
                           />
                         ) : null}
                         <span className="text-[13px] font-bold text-ink">{category.name}</span>
+                        {cover ? null : (
+                          <span className="rounded-md bg-amber-bg px-1.5 py-0.5 text-[12px] font-bold text-ink">
+                            No image, hidden in the app
+                          </span>
+                        )}
                         {extra > 0 ? (
                           <span className="text-[12px] font-bold text-muted">+{extra}</span>
                         ) : null}
