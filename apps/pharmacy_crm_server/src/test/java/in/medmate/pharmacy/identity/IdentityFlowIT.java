@@ -372,6 +372,9 @@ class IdentityFlowIT {
                 .param("extraDetails", "[{\"label\":\"Shop\",\"value\":\"1\"}]"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.status").value("approved"));
+    mvc.perform(profile(token, phone, "DL2", false).param("openingHours", hours()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.status").value("approved"));
     mvc.perform(
             multipart("/pharmacy/invoice-settings")
                 .file(file("signature", "b.png", "image/png", PNG))
