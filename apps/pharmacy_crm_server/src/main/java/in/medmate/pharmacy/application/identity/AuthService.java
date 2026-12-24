@@ -133,7 +133,8 @@ public class AuthService {
     }
     if ("pin_reset".equals(purpose)) {
       if (!pinResetAllowed(phone)) {
-        throw ApiException.badRequest("PIN reset is not available");
+        throw ApiException.badRequest(
+            "PIN reset is not available. Staff: ask your pharmacy owner for a new PIN.");
       }
       return dispatch(phone, "pharmacy", purpose, clientIp);
     }
@@ -141,7 +142,9 @@ public class AuthService {
       return new OtpMode("pin");
     }
     if ("pharmacy".equals(type) && !accounts.existsByPhoneAndAccountType(phone, type)) {
-      throw ApiException.notFound("No account uses this phone number. Sign up to continue.");
+      // Verifying this code opens a new pharmacy, so the caller must verify it as a signup.
+      dispatch(phone, "pharmacy", "signup", clientIp);
+      return new OtpMode("signup");
     }
     return dispatch(phone, type, purpose, clientIp);
   }

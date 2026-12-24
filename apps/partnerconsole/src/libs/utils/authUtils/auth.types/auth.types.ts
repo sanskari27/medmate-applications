@@ -9,7 +9,8 @@ export type OtpSendRequest = {
 };
 
 export type OtpSendResponse = {
-  mode: "otp" | "pin";
+  /** "signup": the number is new, and the code that was sent opens a pharmacy. */
+  mode: "otp" | "pin" | "signup";
 };
 
 export type OtpVerifyRequest = OtpSendRequest & {

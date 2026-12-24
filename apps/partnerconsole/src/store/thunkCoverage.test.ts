@@ -10,7 +10,7 @@ import { sessionStarted } from "@/store/slices/auth/authSlice";
 import { billFailed, prescriptionSet } from "@/store/slices/billing/billingSlice";
 import { postBill } from "@/store/slices/billing/billingThunks";
 import { submitApplication } from "@/store/slices/application/applicationThunks";
-import { pinLogin, setPin, signOutRequest, verifyOtp } from "@/store/slices/auth/authThunks";
+import { pinLogin, setPin, verifyOtp } from "@/store/slices/auth/authThunks";
 import {
   createDistributorRequest,
   loadLedger,
@@ -437,9 +437,6 @@ describe("thunk branches", () => {
     ).toBe("fulfilled");
     expect((await next.dispatch(setPin({ pin: "1234" }))).meta.requestStatus).toBe("fulfilled");
     expect(
-      (await next.dispatch(signOutRequest({ refreshToken: "refresh" }))).meta.requestStatus,
-    ).toBe("fulfilled");
-    expect(
       (await next.dispatch(loadEmployeeImage("/pharmacy/employees/E1/photo"))).meta.requestStatus,
     ).toBe("fulfilled");
     expect((await next.dispatch(submitApplication(new FormData()))).meta.requestStatus).toBe(
@@ -678,9 +675,6 @@ describe("thunk branches", () => {
       ).meta.requestStatus,
     ).toBe("rejected");
     expect((await failed.dispatch(setPin({ pin: "0000" }))).meta.requestStatus).toBe("rejected");
-    expect(
-      (await failed.dispatch(signOutRequest({ refreshToken: "refresh" }))).meta.requestStatus,
-    ).toBe("rejected");
     expect((await failed.dispatch(submitApplication(new FormData()))).meta.requestStatus).toBe(
       "rejected",
     );

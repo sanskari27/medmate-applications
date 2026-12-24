@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("OnboardingCarousel", () => {
-  it("advances slides, opens signup and login, and returns", () => {
+  it("advances slides, opens the number step, and returns", () => {
     vi.useFakeTimers();
     const view = renderCarousel("extra");
     expect(view.container.querySelector("[data-slot=onboarding-carousel]")?.className).toContain(
@@ -44,15 +44,12 @@ describe("OnboardingCarousel", () => {
     });
     expect(screen.getByRole("heading", { name: titles[2] })).toBeTruthy();
 
+    expect(screen.queryByRole("button", { name: /Log in/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Get started/ }));
-    expect(screen.getByRole("heading", { name: "Create your pharmacy" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Log in or register" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     fireEvent.click(screen.getByRole("button", { name: "Slide 1" }));
     expect(screen.getByRole("heading", { name: titles[0] })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /Log in/ }));
-    expect(screen.getByRole("heading", { name: "Log in to continue" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Pharmacy owner" })).toBeTruthy();
     view.unmount();
   });
 });

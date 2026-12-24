@@ -89,16 +89,25 @@ class IdentityFlowIT {
   }
 
   @Test
-  void unknownLoginDoesNotRevealTheAccount() throws Exception {
+  void unknownPharmacyLoginBecomesASignup() throws Exception {
     String phone = phone();
     mvc.perform(jsonPost("/auth/otp/send", otp(phone, "pharmacy", "login")))
-        .andExpect(status().isNotFound())
-        .andExpect(
-            jsonPath("$.message").value("No account uses this phone number. Sign up to continue."));
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.mode").value("signup"));
     assertThat(sms.lastCode(phone, "login")).isNull();
     mvc.perform(jsonPost("/auth/otp/verify", verifyBody(phone, "pharmacy", "login", "000000")))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.message").value("Code was not accepted"));
+    assertThat(verify(phone, "pharmacy", "signup").path("account").path("pharmacyRole").asText())
+        .isEqualTo("owner");
+    mvc.perform(jsonPost("/auth/otp/send", otp(phone, "pharmacy", "login")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.data.mode").value("otp"));
+  }
+
+  @Test
+  void sendRefusesAWrongPurposeNumberOrType() throws Exception {
+    String phone = phone();
     mvc.perform(jsonPost("/auth/otp/send", otp(phone, "rider", "signup")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.message").value("Signup is only for a pharmacy owner"));

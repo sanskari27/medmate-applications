@@ -71,7 +71,7 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
@@ -103,7 +103,7 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
@@ -125,36 +125,12 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("4-digit PIN")).toBeTruthy();
-  });
-
-  it("opens the PIN step on the Staff tab when login uses a PIN", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/auth/otp/send")) return json({ mode: "pin" });
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-
-    renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await screen.findByText("4-digit PIN")).toBeTruthy();
-    expect(screen.queryByText("6-digit OTP")).toBeNull();
-    expect(
-      screen.queryByText("This number is a pharmacy owner. Choose Pharmacy owner to sign in."),
-    ).toBeNull();
   });
 
   it("redirects a signed-out visit to the login screen", () => {
@@ -175,7 +151,7 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
@@ -192,7 +168,7 @@ describe("AppRouter", () => {
     expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
   });
 
-  it("does not keep a session when the account role does not match", async () => {
+  it("opens the console for staff without asking for a role", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo) => {
@@ -210,7 +186,7 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });
@@ -219,19 +195,15 @@ describe("AppRouter", () => {
       target: { value: "654321" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
-    expect(
-      await screen.findByText("This number is a staff account. Choose Staff to sign in."),
-    ).toBeTruthy();
-    expect(screen.queryByText("Loading dashboard")).toBeNull();
+    expect(await screen.findByText("Pharmacy staff")).toBeTruthy();
   });
 
-  it("signs up with a mobile number and no role selector", () => {
+  it("asks only for a mobile number", () => {
     renderAt("/");
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    expect(screen.getByRole("heading", { name: "Create your pharmacy" })).toBeTruthy();
-    expect(screen.queryByRole("radio", { name: "Staff" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Log in or register" })).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByPlaceholderText("98XXXXXXXX")).toBeTruthy();
-    expect(screen.queryByPlaceholderText("Sri Sai Medicals")).toBeNull();
   });
 
   it("opens setup for an incomplete or rejected owner and keeps them out of the dashboard", async () => {
@@ -515,8 +487,7 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "I already have an account · Log in" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
       target: { value: "9876543210" },
     });

@@ -4,7 +4,6 @@ import type {
   OtpVerifyRequest,
   PinRequest,
   PinSetRequest,
-  SignOutRequest,
 } from "@/libs/utils/authUtils/auth.types";
 import { AUTH_SESSION_CLEARED } from "@/libs/constants";
 import { RequestError } from "@/services/http";
@@ -17,7 +16,7 @@ import {
   verifyOtp as verifyOtpRequest,
 } from "@/services/auth/authService";
 import type { ActionReducerMapBuilder } from "@reduxjs/toolkit";
-import { beginTask, fail, rejectedText, succeed, succeedTask } from "@/libs/types/asyncState";
+import { beginTask, fail, rejectedText, succeed } from "@/libs/types/asyncState";
 import type { AuthState } from "./authSlice";
 
 export const sendOtp = createAsyncThunk(
@@ -38,12 +37,6 @@ export const pinLogin = createAsyncThunk("auth/pinLogin", (body: PinRequest, { r
 
 export const setPin = createAsyncThunk("auth/setPin", (body: PinSetRequest, { rejectWithValue }) =>
   attempt(() => setPinRequest(body), "Could not save PIN", rejectWithValue),
-);
-
-export const signOutRequest = createAsyncThunk(
-  "auth/signOut",
-  (body: SignOutRequest, { rejectWithValue }) =>
-    attempt(() => signOutRequestCall(body), "Could not sign out", rejectWithValue),
 );
 
 /** Ends the session of this browser, and tells the server first. */
@@ -91,10 +84,5 @@ export function bindAuth(builder: ActionReducerMapBuilder<AuthState>) {
     .addCase(setPin.rejected, (state, action) =>
       fail(state.setPin, rejectedText(action.payload, "Could not save PIN")),
     )
-    .addCase(signOutAccount.pending, (state) => beginTask(state.signOut))
-    .addCase(signOutRequest.pending, (state) => beginTask(state.signOut))
-    .addCase(signOutRequest.fulfilled, (state) => succeedTask(state.signOut))
-    .addCase(signOutRequest.rejected, (state, action) =>
-      fail(state.signOut, rejectedText(action.payload, "Could not sign out")),
-    );
+    .addCase(signOutAccount.pending, (state) => beginTask(state.signOut));
 }

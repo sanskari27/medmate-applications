@@ -3,8 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Button, Field, Heading, Input, PhoneInput, Stack, Text } from "@medmate/ui";
 import { IconArrowRight, IconCheck } from "@/components/atoms/Icon";
-import type { PharmacyPortalRole } from "@/libs/types";
-import { RoleTabs } from "../RoleTabs";
+import type { OtpPurpose } from "@/libs/types";
 import { useAuthActions } from "@/store/slices/auth";
 import {
   loginFieldsSchema,
@@ -16,26 +15,13 @@ import {
 import type { FieldFault } from "@/libs/utils/authUtils/auth.types";
 import { displayPhone } from "@/libs/utils/phoneUtils";
 
-const SIGN_UP = "No account uses this phone number. Sign up to continue.";
+/** The number, then what the server asks for: the PIN, or a code for one of the purposes. */
+type Step = "phone" | "pin" | OtpPurpose;
 
-export function LoginPhase({
-  mode,
-  role,
-  onRole,
-  onBack,
-  onSignUp,
-}: {
-  mode: "login" | "signup";
-  role: PharmacyPortalRole;
-  onRole: (role: PharmacyPortalRole) => void;
-  onBack: () => void;
-  onSignUp: () => void;
-}) {
+export function LoginPhase({ onBack }: { onBack: () => void }) {
   const auth = useAuthActions();
   const otpRef = useRef<HTMLInputElement>(null);
-  const [otpSent, setOtpSent] = useState(false);
-  const [pinMode, setPinMode] = useState(false);
-  const [resetPin, setResetPin] = useState(false);
+  const [step, setStep] = useState<Step>("phone");
   const [fault, setFault] = useState<FieldFault | null>(null);
   const form = useForm<LoginFields>({
     resolver: zodResolver(loginFieldsSchema),
@@ -45,7 +31,7 @@ export function LoginPhase({
   const otp = form.watch("otp");
   const pin = form.watch("pin");
   const phoneOk = /^[0-9]{10}$/.test(phone);
-  const expectedRole = mode === "signup" ? "owner" : role;
+  const otpSent = step !== "phone" && step !== "pin";
 
   useEffect(
     function focusOtp() {
@@ -54,17 +40,7 @@ export function LoginPhase({
     [otpSent],
   );
 
-  function selectRole(next: PharmacyPortalRole) {
-    onRole(next);
-    setOtpSent(false);
-    setPinMode(false);
-    setResetPin(false);
-    setFault(null);
-    form.setValue("otp", "");
-    form.setValue("pin", "");
-  }
-
-  async function sendCode(purpose: "login" | "pin_reset" | "signup") {
+  async function sendCode(purpose: "login" | "pin_reset") {
     const parsed = phoneSchema.safeParse(phone);
     if (!parsed.success) {
       setFault({
@@ -79,69 +55,58 @@ export function LoginPhase({
     const result = await auth.sendCode(parsed.data, purpose);
     if (result.error || !result.mode) {
       setFault({
-        field: purpose === "pin_reset" ? "otp" : "phone",
+        field: purpose === "pin_reset" ? "pin" : "phone",
         message: result.error ?? "Could not send OTP",
       });
       return;
     }
     if (result.mode === "pin") {
-      if (purpose === "signup") {
-        setFault({
-          field: "phone",
-          message: "This number is a pharmacy owner. Choose Pharmacy owner to sign in.",
-        });
-        return;
-      }
-      setPinMode(true);
-      setOtpSent(false);
+      setStep("pin");
       form.setValue("pin", "");
       return;
     }
-    setOtpSent(true);
-    setPinMode(false);
-    setResetPin(purpose === "pin_reset");
+    setStep(result.mode === "signup" ? "signup" : purpose);
     form.setValue("otp", "");
   }
 
   async function continuePhone() {
     if (!phoneOk) return;
-    await sendCode(mode === "signup" ? "signup" : "login");
+    await sendCode("login");
   }
 
-  async function verify() {
-    if (pinMode && !otpSent) {
-      const parsed = pinSchema.safeParse(pin);
-      if (!parsed.success) return;
-      const message = await auth.signInWithPin(phone, parsed.data, expectedRole);
-      if (message) setFault({ field: "pin", message });
-      return;
-    }
+  async function signIn() {
+    const parsed = pinSchema.safeParse(pin);
+    if (!parsed.success) return;
+    const message = await auth.signInWithPin(phone, parsed.data);
+    if (message) setFault({ field: "pin", message });
+  }
+
+  async function verify(purpose: OtpPurpose) {
     const parsed = otpSchema.safeParse(otp);
     if (!parsed.success) return;
-    const purpose = resetPin ? "pin_reset" : mode === "signup" ? "signup" : "login";
-    const message = await auth.verifyCode(phone, parsed.data, purpose, expectedRole);
+    const message = await auth.verifyCode(phone, parsed.data, purpose);
     if (message) setFault({ field: "otp", message });
   }
 
   function onChangeNumber() {
-    setOtpSent(false);
-    setPinMode(false);
-    setResetPin(false);
+    setStep("phone");
     form.setValue("otp", "");
   }
 
-  const heading = otpSent
-    ? "Enter the OTP"
-    : pinMode
-      ? "Enter your PIN"
-      : mode === "signup"
-        ? "Create your pharmacy"
-        : "Log in to continue";
-  const subtitle = otpSent
-    ? `We sent a 6-digit code to ${displayPhone(phone)}.`
-    : pinMode
-      ? `Signing in as ${displayPhone(phone)}.`
-      : "Your pharmacy, on one screen.";
+  const heading =
+    step === "phone"
+      ? "Log in or register"
+      : step === "pin"
+        ? "Enter your PIN"
+        : step === "signup"
+          ? "Create your pharmacy"
+          : "Enter the OTP";
+  const subtitle =
+    step === "phone"
+      ? "Enter your mobile number to continue."
+      : step === "pin"
+        ? `Signing in as ${displayPhone(phone)}.`
+        : `We sent a 6-digit code to ${displayPhone(phone)}.`;
 
   return (
     <Stack className="animate-[pd-ob-in_0.25s_ease] motion-reduce:animate-none max-[860px]:text-center">
@@ -149,10 +114,13 @@ export function LoginPhase({
         {heading}
       </Heading>
       <Text className="mt-1.5 mb-[22px] text-sm text-muted">{subtitle}</Text>
-      {!otpSent && !pinMode && mode === "login" ? (
-        <RoleTabs value={role} onChange={selectRole} className="mb-5" />
+      {step === "signup" ? (
+        <Text className="mb-5 text-13 text-ink" role="status">
+          This number is new. Verifying it registers a new pharmacy. Joining as staff? Ask the owner
+          to add you first.
+        </Text>
       ) : null}
-      {!otpSent && !pinMode ? (
+      {step === "phone" ? (
         <Stack className="gap-0">
           <Field
             label="Mobile number"
@@ -184,18 +152,9 @@ export function LoginPhase({
           >
             Continue <IconArrowRight size={16} />
           </Button>
-          {mode === "login" && fault?.field === "phone" && fault.message === SIGN_UP ? (
-            <Button
-              variant="link"
-              className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"
-              onClick={onSignUp}
-            >
-              Sign up
-            </Button>
-          ) : null}
         </Stack>
       ) : null}
-      {pinMode && !otpSent ? (
+      {step === "pin" ? (
         <Stack className="gap-0">
           <Field
             label="4-digit PIN"
@@ -212,7 +171,7 @@ export function LoginPhase({
               value={pin}
               onChange={(event) => form.setValue("pin", event.target.value.replace(/\D/g, ""))}
               onKeyDown={(event) => {
-                if (event.key === "Enter") void verify();
+                if (event.key === "Enter") void signIn();
               }}
               placeholder="••••"
               autoFocus
@@ -224,7 +183,7 @@ export function LoginPhase({
             block
             className="mt-[22px]"
             disabled={pin.length !== 4}
-            onClick={() => void verify()}
+            onClick={() => void signIn()}
           >
             <IconCheck size={16} /> Log in
           </Button>
@@ -261,7 +220,7 @@ export function LoginPhase({
               value={otp}
               onChange={(event) => form.setValue("otp", event.target.value.replace(/\D/g, ""))}
               onKeyDown={(event) => {
-                if (event.key === "Enter") void verify();
+                if (event.key === "Enter") void verify(step);
               }}
               placeholder="••••••"
               aria-invalid={fault?.field === "otp"}
@@ -272,9 +231,9 @@ export function LoginPhase({
             block
             className="mt-[22px]"
             disabled={otp.replace(/\D/g, "").length !== 6}
-            onClick={() => void verify()}
+            onClick={() => void verify(step)}
           >
-            <IconCheck size={16} /> {mode === "signup" ? "Verify & continue" : "Verify & log in"}
+            <IconCheck size={16} /> {step === "signup" ? "Verify & continue" : "Verify & log in"}
           </Button>
           <Text className="mt-3.5 text-center text-xs text-muted">
             No SMS after a minute? Check the number and send the code again with "Change number".

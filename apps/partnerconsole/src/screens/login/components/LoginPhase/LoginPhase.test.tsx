@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
-import type { PharmacyPortalRole, Session } from "@/libs/types";
+import type { Session } from "@/libs/types";
 import { LoginPhase } from "./LoginPhase";
 
 const authFlags = vi.hoisted(() => ({ emptyIssue: false }));
@@ -65,17 +65,15 @@ function stub(handler: (url: string) => Response | Promise<Response>) {
   );
 }
 
-function renderPhase(mode: "login" | "signup" = "login", role: PharmacyPortalRole = "owner") {
-  const onRole = vi.fn();
+function renderPhase() {
   const onBack = vi.fn();
-  const onSignUp = vi.fn();
   const store = createAppStore();
   render(
     <Provider store={store}>
-      <LoginPhase mode={mode} role={role} onRole={onRole} onBack={onBack} onSignUp={onSignUp} />
+      <LoginPhase onBack={onBack} />
     </Provider>,
   );
-  return { onRole, onBack, onSignUp, store };
+  return { onBack, store };
 }
 
 afterEach(() => {
@@ -91,7 +89,7 @@ describe("LoginPhase", () => {
       if (url.includes("/auth/otp/send")) return json({ detail: "line busy" }, 400);
       return json({});
     });
-    const { onBack, onRole, store } = renderPhase();
+    const { onBack, store } = renderPhase();
     const phone = screen.getByLabelText("Mobile number");
     fireEvent.keyDown(phone, { key: "Tab" });
     fireEvent.change(phone, { target: { value: "98ab" } });
@@ -114,8 +112,6 @@ describe("LoginPhase", () => {
       await screen.findByText("Enter a 10-digit mobile number, with no spaces or country code."),
     ).toBeTruthy();
     authFlags.emptyIssue = false;
-    fireEvent.click(screen.getByRole("radio", { name: "Staff" }));
-    expect(onRole).toHaveBeenCalledWith("staff");
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
     expect(onBack).toHaveBeenCalled();
     stub((url) => {
@@ -131,7 +127,7 @@ describe("LoginPhase", () => {
     await waitFor(() => expect(store.getState().auth.session?.accessToken).toBe("access"));
   });
 
-  it("signs in with a PIN, resets it, and reports a role mismatch", async () => {
+  it("signs in with a PIN, resets it, and signs staff in the same way", async () => {
     stub((url) => {
       if (url.includes("/auth/otp/send")) return json({ mode: "pin" });
       if (url.includes("/auth/pin")) return json({ detail: "bad pin" }, 400);
@@ -156,9 +152,8 @@ describe("LoginPhase", () => {
       if (url.includes("/auth/otp/send")) return json({ detail: "no reset" }, 400);
       return json({});
     });
-    const before = vi.mocked(fetch).mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Forgot PIN" }));
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(before));
+    expect(await screen.findByText("no reset")).toBeTruthy();
 
     stub((url) => {
       if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
@@ -194,52 +189,31 @@ describe("LoginPhase", () => {
       return json({});
     });
     fireEvent.click(screen.getByRole("button", { name: /Log in/ }));
-    expect(await screen.findByText(/staff account/)).toBeTruthy();
+    await waitFor(() =>
+      expect(view.store.getState().auth.session?.account.pharmacyRole).toBe("staff"),
+    );
   });
 
-  it("asks an unknown number to sign up and does not open the code step", async () => {
-    stub((url) => {
-      if (url.includes("/auth/otp/send")) {
-        return json(
-          {
-            success: false,
-            message: "No account uses this phone number. Sign up to continue.",
-            code: "NOT_FOUND",
-          },
-          404,
-        );
-      }
-      return json({});
-    });
-    const { onSignUp } = renderPhase();
-    fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "6205667548" } });
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(
-      await screen.findByText("No account uses this phone number. Sign up to continue."),
-    ).toBeTruthy();
-    expect(screen.queryByLabelText("6-digit OTP")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
-    expect(onSignUp).toHaveBeenCalled();
-  });
-
-  it("sends a signup code and blocks an owner number", async () => {
-    stub((url) => (url.includes("/auth/otp/send") ? json({ mode: "pin" }) : json({})));
-    const view = renderPhase("signup");
-    expect(screen.getByRole("heading", { name: "Create your pharmacy" })).toBeTruthy();
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+  it("registers a new number when the server answers signup", async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return json(String(input).includes("/send") ? { mode: "signup" } : session("owner"));
+      }),
+    );
+    const { store } = renderPhase();
     fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9886012345" } });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(await screen.findByText(/Choose Pharmacy owner/)).toBeTruthy();
-
-    stub((url) => {
-      if (url.includes("/auth/otp/send")) return json({ mode: "otp" });
-      if (url.includes("/auth/otp/verify")) return json(session("owner"));
-      return json({});
-    });
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(await screen.findByRole("heading", { name: "Enter the OTP" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Create your pharmacy" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Joining as staff\? Ask the owner/);
     fireEvent.change(screen.getByLabelText("6-digit OTP"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify & continue/ }));
-    await waitFor(() => expect(view.store.getState().auth.session?.accessToken).toBe("access"));
+    await waitFor(() => expect(store.getState().auth.session?.accessToken).toBe("access"));
+    expect(bodies).toEqual([
+      expect.objectContaining({ purpose: "login" }),
+      expect.objectContaining({ purpose: "signup", code: "123456" }),
+    ]);
   });
 });
