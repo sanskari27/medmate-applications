@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CardTitle, ProfileSelect, ToggleRow } from "./controls";
+import { ProfileSection, ProfileSelect, ToggleRow } from "./controls";
 
 describe("profile controls", () => {
   it("renders a title, a select, and a labelled toggle", () => {
@@ -8,7 +8,9 @@ describe("profile controls", () => {
     const onToggle = vi.fn();
     const view = render(
       <div>
-        <CardTitle>Business</CardTitle>
+        <ProfileSection id="business" title="Business" hint="Shown to customers">
+          Body
+        </ProfileSection>
         <ProfileSelect
           id="state"
           value=""
@@ -21,6 +23,8 @@ describe("profile controls", () => {
         <ToggleRow label="TDS" on onToggle={onToggle} />
       </div>,
     );
+    expect(screen.getByRole("region", { name: "Business" })).toBeTruthy();
+    expect(screen.getByText("Shown to customers")).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "KA" } });
     expect(onChange).toHaveBeenCalledWith("KA");
     fireEvent.click(screen.getByRole("switch", { name: "TDS" }));

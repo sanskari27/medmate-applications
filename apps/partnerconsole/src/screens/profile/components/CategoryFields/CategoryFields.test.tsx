@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ProfileForm } from "@/libs/utils/profileUtils/model";
 import { BUSINESS_TYPES } from "@/screens/profile/model/options";
-import { CategoriesCard } from "./CategoriesCard";
+import { CategoryFields } from "./CategoryFields";
 
 function draft(patch: Partial<ProfileForm> = {}): ProfileForm {
   return {
@@ -38,15 +38,15 @@ function draft(patch: Partial<ProfileForm> = {}): ProfileForm {
   };
 }
 
-describe("CategoriesCard", () => {
+describe("CategoryFields", () => {
   it("keeps an unknown pharmacy type and toggles store categories", () => {
     const onChange = vi.fn();
-    const view = render(<CategoriesCard draft={draft()} onChange={onChange} />);
+    const view = render(<CategoryFields draft={draft()} onChange={onChange} />);
     expect(screen.getByRole("option", { name: "clinic" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Pharmacy type"), { target: { value: "pharmacy" } });
-    fireEvent.change(screen.getByLabelText("Industry Type"), { target: { value: "Retail" } });
+    fireEvent.change(screen.getByLabelText("Industry"), { target: { value: "Retail" } });
     expect(onChange).toHaveBeenCalledWith({ industry: "Retail" });
-    fireEvent.change(screen.getByLabelText("Business Registration Type"), {
+    fireEvent.change(screen.getByLabelText("Registration type"), {
       target: { value: "LLP" },
     });
     expect(onChange).toHaveBeenCalledWith({ registrationType: "LLP" });
@@ -55,7 +55,7 @@ describe("CategoriesCard", () => {
       businessTypes: [BUSINESS_TYPES[0], BUSINESS_TYPES[1]],
     });
     view.rerender(
-      <CategoriesCard
+      <CategoryFields
         draft={draft({
           pharmacyType: "pharmacy",
           industry: "Custom industry",
@@ -67,7 +67,7 @@ describe("CategoriesCard", () => {
     expect(screen.getByRole("option", { name: "Custom industry" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Trust" })).toBeTruthy();
     view.rerender(
-      <CategoriesCard draft={draft({ pharmacyType: "pharmacy" })} onChange={onChange} />,
+      <CategoryFields draft={draft({ pharmacyType: "pharmacy" })} onChange={onChange} />,
     );
     fireEvent.click(screen.getByRole("button", { name: BUSINESS_TYPES[0], pressed: true }));
     expect(onChange).toHaveBeenCalledWith({ businessTypes: [] });

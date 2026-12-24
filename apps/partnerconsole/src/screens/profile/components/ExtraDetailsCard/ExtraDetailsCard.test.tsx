@@ -10,15 +10,15 @@ describe("ExtraDetailsCard", () => {
     const key = Object.keys(add).find((name) => name.startsWith("__reactProps"));
     (add as unknown as Record<string, { onClick?: () => void }>)[key ?? ""]?.onClick?.();
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Detail label"), { target: { value: "  MSME  " } });
-    fireEvent.change(screen.getByLabelText("Detail value"), { target: { value: "  12  " } });
+    fireEvent.change(screen.getByLabelText("Detail"), { target: { value: "  MSME  " } });
+    fireEvent.change(screen.getByLabelText("Value"), { target: { value: "  12  " } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(onChange).toHaveBeenCalledWith({ extraDetails: [{ label: "MSME", value: "12" }] });
 
     const full = Array.from({ length: 20 }, (_, index) => ({ label: `L${index}`, value: "v" }));
     view.rerender(<ExtraDetailsCard details={full} onChange={onChange} />);
     expect((screen.getByRole("button", { name: "Add" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove L0" }));
     expect(onChange).toHaveBeenCalledWith({ extraDetails: full.slice(1) });
   });
 });

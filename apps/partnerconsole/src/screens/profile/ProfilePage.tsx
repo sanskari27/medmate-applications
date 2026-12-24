@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Text } from "@medmate/ui";
+import { LoadingState, Text } from "@medmate/ui";
 import { asyncView } from "@/libs/types/asyncState";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -7,14 +7,18 @@ import { applicationSubmitted, useAuthState } from "@/store/slices/auth";
 import { loadApplication, selectApplication } from "@/store/slices/application";
 import { saveProfile, selectProfileSave } from "@/store/slices/profile";
 import { BusinessCard } from "./components/BusinessCard";
-import { CategoriesCard } from "./components/CategoriesCard";
 import { ExtraDetailsCard } from "./components/ExtraDetailsCard";
+import { IdentityCard } from "./components/IdentityCard";
+import { InvoiceCard } from "./components/InvoiceCard";
+import { LocationCard } from "./components/LocationCard";
 import { OpeningHoursCard } from "./components/OpeningHoursCard";
 import { SaveBar } from "./components/SaveBar";
 import { SaveConfirm } from "./components/SaveConfirm";
+import { SectionMenu } from "./components/SectionMenu";
 import { TaxCard } from "./components/TaxCard";
 import {
   formFromApplication,
+  gstinProblem,
   isDirty,
   needsReview,
   profileProblem,
@@ -77,54 +81,49 @@ export function ProfilePage() {
     }
   }
 
-  if (profile.isError) return <Text>Could not load the profile</Text>;
-  if (!draft || !baseline) return <Text>Loading your profile</Text>;
+  if (profile.isError) return <Text role="alert">Could not load the profile</Text>;
+  if (!profile.data || !draft || !baseline) {
+    return <LoadingState label="Loading your profile" />;
+  }
   const dirty = isDirty(baseline, draft);
   const review = needsReview(baseline, draft);
   const problem = profileProblem(draft);
+  const phone = session?.account.phone ?? "";
+  const documents = profile.data.documents ?? [];
   return (
-    <div className="mx-auto flex w-full flex-col">
-      <div className="flex flex-row gap-4">
-        <div className="w-full flex flex-col gap-2">
-          <BusinessCard
-            draft={draft}
-            phone={session?.account.phone ?? ""}
-            documents={profile.data?.documents ?? []}
-            onChange={patch}
-          />
+    // relative keeps the hidden file inputs in the page scroller, so a jump cannot scroll the app header away
+    <div className="relative mx-auto flex w-full max-w-[1280px] flex-col gap-4">
+      <IdentityCard draft={draft} phone={phone} documents={documents} onChange={patch} />
+      <div className="flex flex-col gap-4 min-[1280px]:flex-row min-[1280px]:gap-5">
+        <SectionMenu problemIn={problem ? "section-licences" : null} />
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <BusinessCard draft={draft} phone={phone} onChange={patch} />
+          <LocationCard draft={draft} onChange={patch} />
           <OpeningHoursCard draft={draft} onChange={patch} />
-          <CategoriesCard draft={draft} onChange={patch} />
+          <TaxCard draft={draft} documents={documents} onChange={patch} />
+          <InvoiceCard profile={profile.data} documents={documents} />
           <ExtraDetailsCard details={draft.extraDetails} onChange={patch} />
-        </div>
-        <div className="w-full flex flex-col gap-2">
-          <TaxCard
-            draft={draft}
-            documents={profile.data?.documents ?? []}
-            terms={profile.data?.terms ?? ""}
-            invoicePrefix={profile.data?.invoicePrefix ?? ""}
-            features={{
-              acceptOnlineOrders: Boolean(profile.data?.acceptOnlineOrders),
-              selfOrderKiosk: Boolean(profile.data?.selfOrderKiosk),
-              looseSelling: Boolean(profile.data?.looseSelling),
-              lowStockAlerts: Boolean(profile.data?.lowStockAlerts),
-            }}
-            onChange={patch}
-          />
+          {dirty ? (
+            <SaveBar
+              problem={problem}
+              onProblem={() =>
+                document
+                  .getElementById(gstinProblem(draft.gstin) ? "profile-gstin" : "profile-pan")!
+                  .focus()
+              }
+              onDiscard={() => {
+                setDraft(baseline);
+                setConfirming(false);
+                setError(null);
+              }}
+              onSave={() => {
+                setError(null);
+                setConfirming(true);
+              }}
+            />
+          ) : null}
         </div>
       </div>
-      <SaveBar
-        dirty={dirty}
-        problem={problem}
-        onDiscard={() => {
-          setDraft(baseline);
-          setConfirming(false);
-          setError(null);
-        }}
-        onSave={() => {
-          setError(null);
-          setConfirming(true);
-        }}
-      />
       {confirming ? (
         <SaveConfirm
           review={review}

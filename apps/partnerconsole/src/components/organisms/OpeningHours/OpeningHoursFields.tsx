@@ -1,4 +1,4 @@
-import { Field, Input, Text } from "@medmate/ui";
+import { Button, Input, Stack, Text, Toggle } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import { WEEKDAYS, type OpeningHour } from "./hours";
 
@@ -11,92 +11,87 @@ export function OpeningHoursFields({
   onChange: (hours: OpeningHour[]) => void;
   className?: string;
 }) {
+  const monday = hours.find((hour) => hour.day === "monday");
+
   function patch(day: string, next: Partial<OpeningHour>) {
     onChange(hours.map((hour) => (hour.day === day ? { ...hour, ...next } : hour)));
   }
 
   return (
-    <fieldset className={cn("flex flex-col gap-3 border-0 p-0", className)}>
-      <legend className="text-base font-bold tracking-tight text-ink">Open timings</legend>
-      <Text variant="muted" className="text-13">
-        Each day is closed, or has one open time and one close time. Customers see this on nearby
-        pharmacies.
-      </Text>
+    <fieldset className={cn("m-0 min-w-0 border-0 p-0", className)}>
+      <legend className="p-0 text-base font-bold tracking-tight text-ink">Opening hours</legend>
+      <Stack
+        direction="row"
+        align="center"
+        justify="between"
+        wrap
+        className="gap-x-4 gap-y-2 pt-1 pb-3"
+      >
+        <Text variant="muted">Customers see these hours on nearby pharmacies.</Text>
+        <Button
+          type="button"
+          variant="line"
+          size="sm"
+          disabled={!monday?.opensAt || !monday.closesAt}
+          onClick={() => onChange(WEEKDAYS.map(([day]) => ({ ...monday!, day })))}
+        >
+          Copy Monday to all days
+        </Button>
+      </Stack>
       {WEEKDAYS.map(([day, label]) => {
-        const hour = hours.find((item) => item.day === day) ?? {
-          day,
-          closed: true,
-          opensAt: "",
-          closesAt: "",
-        };
-        const closedId = `opening-${day}-closed`;
-        const openId = `opening-${day}-opens`;
-        const closeId = `opening-${day}-closes`;
+        const hour = hours.find((item) => item.day === day);
+        const open = hour ? !hour.closed : false;
         return (
-          <div
+          <Stack
             key={day}
-            className="grid grid-cols-1 items-end gap-2 border-t border-line pt-3 sm:grid-cols-[8rem_auto_minmax(0,1fr)_minmax(0,1fr)]"
+            direction="row"
+            align="center"
+            wrap
+            className="min-h-[52px] gap-x-4 gap-y-2 border-t border-line py-2"
           >
-            <Text as="span" className="pb-2 text-sm font-bold text-ink">
-              {label}
-            </Text>
-            <span className="inline-flex items-center gap-2 pb-2">
-              <input
-                id={closedId}
-                type="checkbox"
-                checked={hour.closed}
-                onChange={(event) =>
-                  patch(day, {
-                    closed: event.target.checked,
-                    opensAt: event.target.checked ? "" : hour.opensAt,
-                    closesAt: event.target.checked ? "" : hour.closesAt,
-                  })
-                }
+            <Stack direction="row" align="center" gap={3} className="w-[150px] shrink-0">
+              <Toggle
+                checked={open}
+                aria-label={`${label} open`}
+                onChange={(next) => patch(day, { closed: !next, opensAt: "", closesAt: "" })}
               />
-              <label htmlFor={closedId} className="text-13 text-ink-2">
-                <span className="sr-only">{label} </span>
+              <Text as="span" className="font-bold">
+                {label}
+              </Text>
+            </Stack>
+            {hour && open ? (
+              <Stack
+                direction="row"
+                align="center"
+                gap={2}
+                className="max-w-[360px] min-w-[240px] flex-1"
+              >
+                <Input
+                  type="time"
+                  step={60}
+                  autoComplete="off"
+                  aria-label={`${label} opens`}
+                  value={hour.opensAt}
+                  onChange={(event) => patch(day, { opensAt: event.target.value.slice(0, 5) })}
+                />
+                <Text as="span" variant="muted">
+                  to
+                </Text>
+                <Input
+                  type="time"
+                  step={60}
+                  autoComplete="off"
+                  aria-label={`${label} closes`}
+                  value={hour.closesAt}
+                  onChange={(event) => patch(day, { closesAt: event.target.value.slice(0, 5) })}
+                />
+              </Stack>
+            ) : (
+              <Text as="span" variant="muted">
                 Closed
-              </label>
-            </span>
-            <Field
-              label={
-                <>
-                  <span className="sr-only">{label} </span>
-                  Opens
-                </>
-              }
-              htmlFor={openId}
-            >
-              <Input
-                id={openId}
-                type="time"
-                step={60}
-                autoComplete="off"
-                disabled={hour.closed}
-                value={hour.opensAt}
-                onChange={(event) => patch(day, { opensAt: event.target.value.slice(0, 5) })}
-              />
-            </Field>
-            <Field
-              label={
-                <>
-                  <span className="sr-only">{label} </span>
-                  Closes
-                </>
-              }
-              htmlFor={closeId}
-            >
-              <Input
-                id={closeId}
-                type="time"
-                step={60}
-                autoComplete="off"
-                disabled={hour.closed}
-                value={hour.closesAt}
-                onChange={(event) => patch(day, { closesAt: event.target.value.slice(0, 5) })}
-              />
-            </Field>
-          </div>
+              </Text>
+            )}
+          </Stack>
         );
       })}
     </fieldset>

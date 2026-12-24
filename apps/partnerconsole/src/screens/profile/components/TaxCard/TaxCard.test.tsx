@@ -37,17 +37,6 @@ function draft(patch: Partial<ProfileForm> = {}): ProfileForm {
   };
 }
 
-const extras = {
-  terms: "Goods once sold",
-  invoicePrefix: "CARE",
-  features: {
-    acceptOnlineOrders: true,
-    selfOrderKiosk: false,
-    looseSelling: true,
-    lowStockAlerts: false,
-  },
-};
-
 describe("TaxCard", () => {
   it("uppercases tax ids, toggles the flags, and attaches a certificate", () => {
     const onChange = vi.fn();
@@ -58,21 +47,13 @@ describe("TaxCard", () => {
         contentType: "image/png",
         url: "https://example.com/cert.png",
       },
-      { slot: "signature", contentType: "image/png", url: "https://example.com/sign.png" },
     ];
-    const view = render(
-      <TaxCard draft={draft()} documents={documents} onChange={onChange} {...extras} />,
-    );
-    expect((screen.getByLabelText("Invoice number prefix") as HTMLInputElement).value).toBe("CARE");
-    expect((screen.getByLabelText("Terms & Conditions") as HTMLTextAreaElement).value).toBe(
-      "Goods once sold",
-    );
-    expect(screen.getByText(/Online orders On/)).toBeTruthy();
+    const view = render(<TaxCard draft={draft()} documents={documents} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText("GSTIN *"), { target: { value: "29abd" } });
     expect(onChange).toHaveBeenCalledWith({ gstin: "29ABD" });
-    fireEvent.change(screen.getByLabelText("PAN Number"), { target: { value: "abcdf" } });
+    fireEvent.change(screen.getByLabelText("PAN *"), { target: { value: "abcdf" } });
     expect(onChange).toHaveBeenCalledWith({ pan: "ABCDF" });
-    fireEvent.change(screen.getByLabelText("Drug Licence No. (D.L.)"), {
+    fireEvent.change(screen.getByLabelText("Drug licence (D.L.)"), {
       target: { value: "dl-1" },
     });
     expect(onChange).toHaveBeenCalledWith({ drugLicenceNo: "dl-1" });
@@ -96,7 +77,6 @@ describe("TaxCard", () => {
         draft={draft({ files: { gst: file, pan: undefined } })}
         documents={[]}
         onChange={onChange}
-        {...extras}
       />,
     );
     expect(screen.getByLabelText("GSTIN *")).toBeTruthy();
@@ -108,7 +88,6 @@ describe("TaxCard", () => {
         draft={draft({ gstin: "29ABCDE1234F1Z5", pan: "ABCDE1234F" })}
         documents={[]}
         onChange={onChange}
-        {...extras}
       />,
     );
     expect(screen.queryByText("Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5.")).toBeNull();

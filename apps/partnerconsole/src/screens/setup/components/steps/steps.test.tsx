@@ -90,7 +90,7 @@ describe("setup steps", () => {
       target: { value: "a@b.co" },
     });
     expect((screen.getByDisplayValue("+91 98860 12345") as HTMLInputElement).readOnly).toBe(true);
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("switch", { name: "Monday open" }));
     const logo = new File(["a"], "logo.png", { type: "image/png" });
     fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [logo] },

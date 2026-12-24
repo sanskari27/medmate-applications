@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Button, Input, Stack, Text } from "@medmate/ui";
+import { Button, Field, Input, Stack, Text } from "@medmate/ui";
 import type { ExtraDetail, ProfileForm } from "@/libs/utils/profileUtils/model";
-import { CardTitle } from "../controls";
-import { cardClass } from "../formStyles";
+import { ProfileSection } from "../controls";
 
 export function ExtraDetailsCard({
   details,
@@ -21,62 +20,63 @@ export function ExtraDetailsCard({
     setValue("");
   }
   return (
-    <Stack className={cardClass}>
-      <Stack className="gap-1">
-        <CardTitle>Additional details</CardTitle>
-        <Text variant="muted" className="text-13">
-          Additional info such as MSME number, Website, etc.
-        </Text>
-      </Stack>
-      <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
-        <Input
-          aria-label="Detail label"
-          placeholder="Label (e.g. MSME)"
-          value={label}
-          maxLength={80}
-          onChange={(event) => setLabel(event.target.value)}
-        />
-        <Text as="span" variant="muted" className="hidden sm:inline">
-          =
-        </Text>
-        <Input
-          aria-label="Detail value"
-          placeholder="Value"
-          value={value}
-          maxLength={200}
-          onChange={(event) => setValue(event.target.value)}
-        />
-        <Button type="button" disabled={!ready} onClick={add}>
-          Add
-        </Button>
-      </div>
+    <ProfileSection
+      id="section-more"
+      title="More details"
+      hint="Anything else about your pharmacy, such as an MSME number or website. Up to 20."
+    >
       {details.length > 0 ? (
-        <Stack className="gap-2">
+        <ul className="m-0 list-none rounded-sm border border-line p-0">
           {details.map((detail, index) => (
-            <Stack
+            <li
               key={`${detail.label}-${index}`}
-              direction="row"
-              align="center"
-              justify="between"
-              className="gap-2 rounded-sm border border-line bg-wash-2 px-3 py-2"
+              className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0"
             >
-              <Text as="span" className="min-w-0 text-13 font-bold">
-                {detail.label} = {detail.value}
-              </Text>
+              <Stack className="min-w-0 flex-1 gap-x-3 sm:flex-row">
+                <Text as="span" variant="muted" className="break-words sm:w-[150px] sm:shrink-0">
+                  {detail.label}
+                </Text>
+                <Text as="span" className="min-w-0 text-13 font-bold break-words">
+                  {detail.value}
+                </Text>
+              </Stack>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={`Remove ${detail.label}`}
                 onClick={() =>
                   onChange({ extraDetails: details.filter((_, item) => item !== index) })
                 }
               >
                 Remove
               </Button>
-            </Stack>
+            </li>
           ))}
-        </Stack>
+        </ul>
       ) : null}
-    </Stack>
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <Field label="Detail" htmlFor="profile-detail-label">
+          <Input
+            id="profile-detail-label"
+            placeholder="MSME"
+            value={label}
+            maxLength={80}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </Field>
+        <Field label="Value" htmlFor="profile-detail-value">
+          <Input
+            id="profile-detail-value"
+            value={value}
+            maxLength={200}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </Field>
+        <Button type="button" variant="line" disabled={!ready} onClick={add}>
+          Add
+        </Button>
+      </div>
+    </ProfileSection>
   );
 }
