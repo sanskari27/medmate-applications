@@ -3,7 +3,7 @@ import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Employee, Workplace } from "@/libs/utils/employeesUtils/model";
 import { createAppStore } from "@/store";
-import * as barcode from "@/screens/employees/model/barcode";
+import * as barcode from "@/libs/utils/barcodeUtils";
 import { EmployeeIdCard } from "./EmployeeIdCard";
 
 function employee(overrides: Partial<Employee> = {}): Employee {
