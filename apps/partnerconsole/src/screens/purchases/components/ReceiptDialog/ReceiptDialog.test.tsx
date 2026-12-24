@@ -140,4 +140,33 @@ describe("ReceiptDialog", () => {
     expect(screen.getByText("Near expiry")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create return" })).toBeNull();
   });
+
+  it("prints a label for each pack kept, with the batches of a product together", () => {
+    const line = { ...document().lines[0], productId: "DR100", name: "Crocin" };
+    const receipt = (type: PurchaseDocument["type"]) => (
+      <MemoryRouter>
+        <ReceiptDialog
+          document={document({
+            type,
+            lines: [
+              { ...line, qty: 10, freeQty: 2, returnedQty: 3, returnedFree: 1 },
+              { ...line, position: 1, batchNo: "B2", qty: 5, freeQty: 0 },
+              document().lines[0],
+            ],
+          })}
+          canCreateReturn={false}
+          onClose={vi.fn()}
+          onCreateReturn={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(receipt("purchase"));
+    fireEvent.click(screen.getByRole("button", { name: "Print labels" }));
+    expect((screen.getByLabelText("Copies of Crocin") as HTMLInputElement).value).toBe("13");
+    expect(screen.getByText("Code cannot be printed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog", { name: "PUR-1 receipt" })).toBeTruthy();
+    rerender(receipt("return"));
+    expect(screen.queryByRole("button", { name: "Print labels" })).toBeNull();
+  });
 });

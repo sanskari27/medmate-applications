@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { createPortal } from "react-dom";
 import { Box, Button, Text } from "@medmate/ui";
 import { IconPrint } from "@/components/atoms/Icon";
@@ -16,10 +17,14 @@ const labelPrint = `
 const MODULE_MM = 0.25;
 const PRINTABLE_CODE = /^[\x20-\x7e]{1,13}$/;
 
-type LabelProduct = { productId: string; name: string };
+export type LabelProduct = { productId: string; name: string };
+
+export function canPrintLabel(productId: string) {
+  return PRINTABLE_CODE.test(productId);
+}
 
 export function ProductLabel({ product }: { product: LabelProduct }) {
-  if (!PRINTABLE_CODE.test(product.productId)) {
+  if (!canPrintLabel(product.productId)) {
     return (
       <Text className="text-13 text-muted">
         Product code {product.productId} is too long or has characters a barcode cannot hold.
@@ -34,18 +39,32 @@ export function ProductLabel({ product }: { product: LabelProduct }) {
       <Button type="button" size="md" variant="secondary" onClick={() => window.print()}>
         <IconPrint size={15} /> Print label
       </Button>
-      {createPortal(
-        <Box className="product-label-print print-area hidden !static !p-0 print:block">
-          <style>{labelPrint}</style>
-          <LabelFace product={product} />
-        </Box>,
-        document.body,
-      )}
+      <PrintedLabels labels={[{ product, copies: 1 }]} />
     </Box>
   );
 }
 
-function LabelFace({ product }: { product: LabelProduct }) {
+/** The labels on paper only, one to a sticker. window.print() prints them. */
+export function PrintedLabels({ labels }: { labels: { product: LabelProduct; copies: number }[] }) {
+  return createPortal(
+    <Box className="product-label-print print-area hidden !static !p-0 print:block">
+      <style>{labelPrint}</style>
+      {labels.flatMap(({ product, copies }) =>
+        Array.from({ length: copies }, (_, copy) => (
+          <Box
+            key={`${product.productId} ${copy}`}
+            className="break-inside-avoid break-after-page last:break-after-auto"
+          >
+            <LabelFace product={product} />
+          </Box>
+        )),
+      )}
+    </Box>,
+    document.body,
+  );
+}
+
+const LabelFace = memo(function LabelFace({ product }: { product: LabelProduct }) {
   const bars = code128Bars(product.productId);
   const total = bars[0].total;
   return (
@@ -68,4 +87,4 @@ function LabelFace({ product }: { product: LabelProduct }) {
       </Text>
     </Box>
   );
-}
+});

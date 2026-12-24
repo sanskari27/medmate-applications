@@ -11,6 +11,7 @@ import {
   hashTone,
   expiryPillTone,
 } from "@/components/molecules/TonePill/TonePill";
+import { LabelsDialog } from "@/components/organisms/LabelsDialog";
 import { ProductDialog } from "@/components/organisms/ProductDialog/ProductDialog";
 import { AdjustmentsDialog } from "./components/AdjustmentsDialog";
 import { AdjustStockDialog } from "./components/AdjustStockDialog";
@@ -77,6 +78,9 @@ export function InventoryPage() {
   const [showPast, setShowPast] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // Ticked products are kept whole: they stay ticked when the page or the search moves on.
+  const [ticked, setTicked] = useState<Map<string, InventoryProduct>>(new Map());
+  const [labelling, setLabelling] = useState(false);
   const needle = useDebounced(register.q.trim());
   const dispatch = useAppDispatch();
   const list = asyncView(useAppSelector(selectInventory));
@@ -95,6 +99,18 @@ export function InventoryPage() {
   const productCache = useRef<InventoryProduct[]>([]);
   if (list.data?.products) productCache.current = list.data.products;
   const products = list.data?.products ?? productCache.current;
+  const allTicked =
+    products.length > 0 && products.every((product) => ticked.has(product.productId));
+  function tick(changed: InventoryProduct[], on: boolean) {
+    setTicked((current) => {
+      const next = new Map(current);
+      for (const product of changed) {
+        if (on) next.set(product.productId, product);
+        else next.delete(product.productId);
+      }
+      return next;
+    });
+  }
   const summary = list.data?.summary;
   const stockUnits =
     summary?.unitCount ?? products.reduce((sum, product) => sum + units(product), 0);
@@ -209,12 +225,44 @@ export function InventoryPage() {
           ))}
         </Stack>
       </FilterBar>
+      {ticked.size > 0 ? (
+        <Stack direction="row" align="center" gap={2} className="mb-3">
+          <Text className="text-13 font-semibold">{countLabel(ticked.size, "product")} ticked</Text>
+          <Button type="button" size="sm" onClick={() => setLabelling(true)}>
+            Print labels
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setTicked(new Map())}>
+            Clear
+          </Button>
+        </Stack>
+      ) : null}
       <DataTable
         rows={products}
         rowKey={(product) => product.productId}
         empty="No products match this filter."
         onRowActivate={(product) => setSelected(product.productId)}
         columns={[
+          {
+            key: "tick",
+            header: (
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-mid"
+                aria-label="Tick all products on this page"
+                checked={allTicked}
+                onChange={(event) => tick(products, event.target.checked)}
+              />
+            ),
+            render: (product) => (
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-mid"
+                aria-label={`Tick ${product.name}`}
+                checked={ticked.has(product.productId)}
+                onChange={(event) => tick([product], event.target.checked)}
+              />
+            ),
+          },
           {
             key: "product",
             header: "Product",
@@ -380,6 +428,16 @@ export function InventoryPage() {
       />
       {showPast ? <AdjustmentsDialog onClose={() => setShowPast(false)} /> : null}
       {adjusting ? <AdjustStockDialog onClose={() => setAdjusting(false)} /> : null}
+      {labelling ? (
+        <LabelsDialog
+          items={[...ticked.values()].map((product) => ({
+            productId: product.productId,
+            name: product.name,
+            copies: product.batches.reduce((sum, batch) => sum + batch.qty, 0),
+          }))}
+          onClose={() => setLabelling(false)}
+        />
+      ) : null}
       {selected ? (
         <ProductDialog
           product={products.find((product) => product.productId === selected) ?? null}
