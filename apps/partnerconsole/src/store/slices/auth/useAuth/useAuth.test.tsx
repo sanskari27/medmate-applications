@@ -83,43 +83,28 @@ describe("useAuth", () => {
     );
     const owner = hook();
     await expect(
-      owner.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
+      owner.result.current.actions.verifyCode("9876543210", "123456", "login"),
     ).resolves.toBeNull();
     expect(owner.store.getState().auth.session?.accessToken).toBe("access");
 
     const reset = hook();
     await expect(
-      reset.result.current.actions.verifyCode("9876543210", "123456", "pin_reset", "owner"),
+      reset.result.current.actions.verifyCode("9876543210", "123456", "pin_reset"),
     ).resolves.toBeNull();
     expect(reset.store.getState().auth.pinReset).toBe(true);
   });
 
-  it("rejects a role mismatch and still rejects when revoke fails", async () => {
+  it("signs staff in with a code, as the server decided", async () => {
     const staff = { ...session, account: { ...account, pharmacyRole: "staff" } };
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json(staff)),
     );
-    const mismatch = hook();
+    const { result, store } = hook();
     await expect(
-      mismatch.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
-    ).resolves.toMatch(/staff/i);
-    expect(mismatch.store.getState().auth.session).toBeNull();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const path = String(input);
-        if (path.includes("sign-out") || path.includes("logout") || path.includes("revoke")) {
-          return json({ detail: "no" }, 400);
-        }
-        return json(staff);
-      }),
-    );
-    const revokeFails = hook();
-    await expect(
-      revokeFails.result.current.actions.verifyCode("9876543210", "123456", "login", "owner"),
-    ).resolves.toMatch(/staff/i);
+      result.current.actions.verifyCode("9876543210", "123456", "login"),
+    ).resolves.toBeNull();
+    expect(store.getState().auth.session?.account.pharmacyRole).toBe("staff");
   });
 
   it("returns the sign-in error when verification fails", async () => {
@@ -129,40 +114,28 @@ describe("useAuth", () => {
     );
     const failed = hook();
     await expect(
-      failed.result.current.actions.verifyCode("9876543210", "000000", "login", "owner"),
+      failed.result.current.actions.verifyCode("9876543210", "000000", "login"),
     ).resolves.toBe("bad code");
   });
 
-  it("signs in with a pin, rejects a mismatch, and reports a failed pin", async () => {
+  it("signs in with a pin and reports a failed pin", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json(session)),
     );
     const owner = hook();
     await expect(
-      owner.result.current.actions.signInWithPin("9876543210", "1234", "owner"),
+      owner.result.current.actions.signInWithPin("9876543210", "1234"),
     ).resolves.toBeNull();
-
-    const staff = { ...session, account: { ...account, pharmacyRole: "staff" } };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) =>
-        String(input).includes("sign-out") ? json({ detail: "no" }, 400) : json(staff),
-      ),
-    );
-    const mismatch = hook();
-    await expect(
-      mismatch.result.current.actions.signInWithPin("9876543210", "1234", "owner"),
-    ).resolves.toMatch(/staff/i);
 
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ detail: "wrong pin" }, 400)),
     );
     const failed = hook();
-    await expect(
-      failed.result.current.actions.signInWithPin("9876543210", "0000", "owner"),
-    ).resolves.toBe("wrong pin");
+    await expect(failed.result.current.actions.signInWithPin("9876543210", "0000")).resolves.toBe(
+      "wrong pin",
+    );
   });
 
   it("saves a pin with the current refresh token and reports a failed save", async () => {
@@ -197,7 +170,7 @@ describe("useAuth", () => {
       vi.fn(async () => json(session)),
     );
     const signed = hook();
-    await signed.result.current.actions.signInWithPin("9876543210", "1234", "owner");
+    await signed.result.current.actions.signInWithPin("9876543210", "1234");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({})),
@@ -210,7 +183,7 @@ describe("useAuth", () => {
       vi.fn(async () => json(session)),
     );
     const revokeFails = hook();
-    await revokeFails.result.current.actions.signInWithPin("9876543210", "1234", "owner");
+    await revokeFails.result.current.actions.signInWithPin("9876543210", "1234");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ detail: "no" }, 400)),

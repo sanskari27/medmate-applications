@@ -122,9 +122,16 @@ class AuthServiceTest {
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
         .thenReturn(Optional.empty());
     assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "pin_reset", null))
-        .hasMessage("PIN reset is not available");
+        .hasMessageStartingWith("PIN reset is not available. Staff: ask");
     when(accounts.existsByPhoneAndAccountType("+919800000001", "admin")).thenReturn(false);
     assertThat(auth.send("9800000001", "admin", "login", null).mode()).isEqualTo("otp");
+  }
+
+  @Test
+  void aLoginWithANewPharmacyNumberSendsASignupCode() {
+    assertThat(auth.send("9800000001", "pharmacy", "login", null).mode()).isEqualTo("signup");
+    verify(commits)
+        .openChallenge(eq("+919800000001"), eq("pharmacy"), eq("signup"), any(), any(), any());
   }
 
   @Test
@@ -352,7 +359,7 @@ class AuthServiceTest {
     when(directory.load(owner.getId()))
         .thenReturn(stopped(owner.getId(), AccountKind.PHARMACY_OWNER));
     assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "pin_reset", null))
-        .hasMessage("PIN reset is not available");
+        .hasMessageStartingWith("PIN reset is not available. Staff: ask");
     when(directory.load(owner.getId()))
         .thenReturn(
             new Principal(
@@ -365,7 +372,7 @@ class AuthServiceTest {
                 List.of(),
                 List.of()));
     assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "pin_reset", null))
-        .hasMessage("PIN reset is not available");
+        .hasMessageStartingWith("PIN reset is not available. Staff: ask");
     when(directory.load(owner.getId()))
         .thenReturn(
             new Principal(
@@ -378,12 +385,9 @@ class AuthServiceTest {
                 List.of(),
                 List.of()));
     assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "pin_reset", null))
-        .hasMessage("PIN reset is not available");
+        .hasMessageStartingWith("PIN reset is not available. Staff: ask");
 
     when(pins.findById(owner.getId())).thenReturn(Optional.empty());
-    when(accounts.existsByPhoneAndAccountType("+919800000001", "pharmacy")).thenReturn(false);
-    assertThatThrownBy(() -> auth.send("9800000001", "pharmacy", "login", null))
-        .hasMessage("No account uses this phone number. Sign up to continue.");
     when(accounts.existsByPhoneAndAccountType("+919800000001", "pharmacy")).thenReturn(true);
     when(accounts.findByPhoneAndAccountType("+919800000001", "pharmacy"))
         .thenReturn(Optional.of(owner));

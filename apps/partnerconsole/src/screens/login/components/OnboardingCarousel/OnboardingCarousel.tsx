@@ -7,7 +7,6 @@ import {
   IconReports,
   IconRx,
 } from "@/components/atoms/Icon";
-import type { PharmacyPortalRole } from "@/libs/types";
 import { cn } from "@/libs/utils/className";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { useEffect, useState, type ReactNode } from "react";
@@ -19,7 +18,7 @@ type OnboardingCarouselProps = {
   notice?: ReactNode;
 };
 
-type Phase = "intro" | "login" | "signup";
+type Phase = "intro" | "login";
 type Glyph = (props: { size?: number }) => ReactNode;
 
 const SLIDES: { icon: Glyph; title: string; body: string }[] = [
@@ -126,12 +125,10 @@ function IntroPhase({
   slide,
   onPick,
   onStart,
-  onLogin,
 }: {
   slide: number;
   onPick: (index: number) => void;
   onStart: () => void;
-  onLogin: () => void;
 }) {
   const current = SLIDES[slide];
   return (
@@ -157,13 +154,6 @@ function IntroPhase({
       <Button size="lg" block className="mt-[22px]" onClick={onStart}>
         Get started <IconArrowRight size={16} />
       </Button>
-      <Button
-        variant="link"
-        className="mt-3.5 block w-full px-1.5 py-1.5 text-13"
-        onClick={onLogin}
-      >
-        I already have an account · Log in
-      </Button>
     </Stack>
   );
 }
@@ -171,7 +161,6 @@ function IntroPhase({
 export function OnboardingCarousel({ className, notice }: OnboardingCarouselProps) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [slide, setSlide] = useState(0);
-  const [role, setRole] = useState<PharmacyPortalRole>("owner");
 
   useEffect(
     function advanceSlides() {
@@ -192,9 +181,6 @@ export function OnboardingCarousel({ className, notice }: OnboardingCarouselProp
     setSlide(index);
   }
   function start() {
-    setPhase("signup");
-  }
-  function login() {
     setPhase("login");
   }
   function backToIntro() {
@@ -216,17 +202,9 @@ export function OnboardingCarousel({ className, notice }: OnboardingCarouselProp
           <BrandLogo onLight className="mb-6 h-14 self-center min-[861px]:hidden" />
           {notice}
           {phase === "intro" ? (
-            <IntroPhase slide={slide} onPick={pickSlide} onStart={start} onLogin={login} />
+            <IntroPhase slide={slide} onPick={pickSlide} onStart={start} />
           ) : null}
-          {phase === "login" || phase === "signup" ? (
-            <LoginPhase
-              mode={phase}
-              role={role}
-              onRole={setRole}
-              onBack={backToIntro}
-              onSignUp={start}
-            />
-          ) : null}
+          {phase === "login" ? <LoginPhase onBack={backToIntro} /> : null}
         </Stack>
       </Stack>
     </Stack>
