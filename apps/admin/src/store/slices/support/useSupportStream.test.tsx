@@ -47,13 +47,13 @@ const session: Session = {
   },
 };
 
-function renderStream(scope: { page?: number; caseId?: string }, signedIn: boolean) {
+function renderStream(onUpdate: () => void, signedIn: boolean) {
   const store = createAppStore();
   if (signedIn) store.dispatch(sessionStarted({ session, pinReset: false }));
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <Provider store={store}>{children}</Provider>
   );
-  return renderHook(() => useSupportStream(scope), { wrapper });
+  return renderHook(() => useSupportStream(onUpdate), { wrapper });
 }
 
 afterEach(() => {
@@ -65,22 +65,19 @@ afterEach(() => {
 describe("useSupportStream", () => {
   it("does nothing without a session or a WebSocket", () => {
     vi.stubGlobal("WebSocket", undefined);
-    renderStream({ page: 1 }, true);
+    renderStream(vi.fn(), true);
     expect(FakeSocket.made).toHaveLength(0);
 
     vi.stubGlobal("WebSocket", FakeSocket);
-    renderStream({ page: 1 }, false);
+    renderStream(vi.fn(), false);
     expect(FakeSocket.made).toHaveLength(0);
   });
 
-  it("authenticates, refetches the open page and case, and reconnects", async () => {
+  it("authenticates, tells the page about updates, and reconnects", async () => {
     vi.useFakeTimers();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("{}", { status: 500 })),
-    );
     vi.stubGlobal("WebSocket", FakeSocket);
-    const view = renderStream({ page: 2, caseId: "case-1" }, true);
+    const update = vi.fn();
+    const view = renderStream(update, true);
     const socket = FakeSocket.made[0];
     expect(socket?.url).toMatch(/\/support\/stream$/);
 
@@ -93,6 +90,9 @@ describe("useSupportStream", () => {
     act(() => socket?.onmessage?.({ data: "case.updated" }));
     act(() => socket?.onmessage?.({ data: new Blob(["message.created"]) }));
     act(() => socket?.onmessage?.({ data: "unrelated" }));
+    expect(update).toHaveBeenCalledTimes(1);
+    act(() => socket?.onmessage?.({ data: "message.created" }));
+    expect(update).toHaveBeenCalledTimes(2);
 
     act(() => socket?.onclose?.());
     await act(async () => {
@@ -104,32 +104,11 @@ describe("useSupportStream", () => {
     expect(FakeSocket.made[1]?.closed).toBe(true);
   });
 
-  it("refetches only the list or only the case when that is the scope", () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("{}", { status: 500 })),
-    );
-    vi.stubGlobal("WebSocket", FakeSocket);
-    const pageOnly = renderStream({ page: 1 }, true);
-    act(() => FakeSocket.made[0]?.onopen?.());
-    act(() => FakeSocket.made[0]?.onmessage?.({ data: "message.created" }));
-    pageOnly.unmount();
-
-    const caseOnly = renderStream({ caseId: "case-2" }, true);
-    act(() => FakeSocket.made.at(-1)?.onopen?.());
-    act(() => FakeSocket.made.at(-1)?.onmessage?.({ data: "case.updated" }));
-    caseOnly.unmount();
-  });
-
   it("ignores a reconnect scheduled after the stream stops", async () => {
     vi.useFakeTimers();
     const clear = vi.spyOn(window, "clearTimeout").mockImplementation(() => undefined);
     vi.stubGlobal("WebSocket", FakeSocket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("{}", { status: 500 })),
-    );
-    const view = renderStream({ page: 1 }, true);
+    const view = renderStream(vi.fn(), true);
     act(() => FakeSocket.made[0]?.onclose?.());
     view.unmount();
     await act(async () => {

@@ -47,6 +47,16 @@ public class PrepList {
     this.updatedAt = now;
   }
 
+  /** For an owner who has a sheet with this name already. The end of the id makes it unique. */
+  public String freeName() {
+    String mark = " (" + id.toString().substring(0, 8) + ")";
+    return name.substring(0, Math.min(name.length(), PrepRules.NAME_MAX - mark.length())) + mark;
+  }
+
+  public void moveTo(UUID ownerId) {
+    this.ownerAccountId = ownerId;
+  }
+
   public void touch(Instant now) {
     this.updatedAt = now;
   }

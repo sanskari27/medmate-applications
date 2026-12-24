@@ -1,16 +1,24 @@
 import { idle, type AsyncState } from "@/libs/types/asyncState";
-import type { CashDeposit, CashHolding, Cashout, CashoutResult } from "@/libs/types/riderCash";
+import type {
+  CashAccount,
+  CashoutDetail,
+  CashoutPage,
+  CashPage,
+  RiderStatement,
+} from "@/libs/types/riderCash";
 
 export type RiderCashState = {
-  held: AsyncState<{ riders: CashHolding[] }>;
-  cashouts: AsyncState<{ cashouts: Cashout[] }>;
-  deposit: AsyncState<CashDeposit>;
-  decision: AsyncState<CashoutResult>;
+  held: AsyncState<CashPage>;
+  account: AsyncState<CashAccount>;
+  statement: AsyncState<RiderStatement>;
+  cashouts: AsyncState<CashoutPage>;
+  cashout: AsyncState<CashoutDetail>;
 };
 
 export const riderCashInitialState: RiderCashState = {
   held: idle(),
+  account: idle(),
+  statement: idle(),
   cashouts: idle(),
-  deposit: idle(),
-  decision: idle(),
+  cashout: idle(),
 };

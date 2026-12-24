@@ -13,7 +13,7 @@ public final class PageRules {
   public static Page parse(String pageRaw, String sizeRaw) {
     int page = part(pageRaw, DEFAULT_PAGE);
     int size = part(sizeRaw, DEFAULT_SIZE);
-    if (page < 1 || size < 1 || size > MAX_SIZE) {
+    if (page < 1 || size < 1 || size > MAX_SIZE || (long) (page - 1) * size > Integer.MAX_VALUE) {
       return null;
     }
     return new Page(page, size);

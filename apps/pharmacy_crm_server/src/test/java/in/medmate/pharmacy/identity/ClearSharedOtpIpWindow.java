@@ -24,6 +24,6 @@ public class ClearSharedOtpIpWindow extends AbstractTestExecutionListener {
     testContext
         .getApplicationContext()
         .getBean(JdbcTemplate.class)
-        .update("delete from otp_dispatch where scope_key like 'ip:%'");
+        .update("delete from otp_dispatch where scope_key like '%ip:%'");
   }
 }

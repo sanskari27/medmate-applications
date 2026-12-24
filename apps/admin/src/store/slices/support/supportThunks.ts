@@ -1,8 +1,10 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import type { CaseQuery } from "@/libs/utils/support/model";
 import { supportService } from "@/services/support";
 import { loadThunk } from "@/store/loadThunk";
-import type { SupportState } from "./supportTypes";
+import { reloadRecord } from "@/store/reloadRecord";
+import { selectCase } from "./supportSelectors";
 
 export const fetchFaqs = loadThunk(
   "support/faqs",
@@ -11,7 +13,7 @@ export const fetchFaqs = loadThunk(
 );
 export const fetchCases = loadThunk(
   "support/cases",
-  (query: { page: number; size: number }) => supportService.cases(query),
+  (query: CaseQuery) => supportService.cases(query),
   "Could not load support",
 );
 export const fetchCase = loadThunk(
@@ -19,14 +21,6 @@ export const fetchCase = loadThunk(
   (id: string) => supportService.caseDetail(id),
   "Could not load this case",
 );
-
-async function refreshCases(api: {
-  getState: () => unknown;
-  dispatch: (action: unknown) => Promise<unknown>;
-}) {
-  const args = (api.getState() as { support: SupportState }).support.caseArgs;
-  if (args) await api.dispatch(fetchCases(args));
-}
 
 export const createFaq = createAsyncThunk(
   "support/createFaq",
@@ -66,8 +60,7 @@ export const sendCaseMessage = createAsyncThunk(
   async (arg: { id: string; text: string }, api) => {
     try {
       const message = await supportService.sendMessage(arg.id, arg.text);
-      await api.dispatch(fetchCase(arg.id));
-      await refreshCases(api);
+      await api.dispatch(reloadRecord(fetchCase, selectCase, arg.id));
       return message;
     } catch (error) {
       return api.rejectWithValue(problemMessage(error, "Could not update this case"));
@@ -76,18 +69,14 @@ export const sendCaseMessage = createAsyncThunk(
 );
 export const claimCase = createAsyncThunk("support/claim", async (id: string, api) => {
   try {
-    const item = await supportService.claim(id);
-    await refreshCases(api);
-    return item;
+    return await supportService.claim(id);
   } catch (error) {
     return api.rejectWithValue(problemMessage(error, "Could not update this case"));
   }
 });
 export const resolveCase = createAsyncThunk("support/resolve", async (id: string, api) => {
   try {
-    const item = await supportService.resolve(id);
-    await refreshCases(api);
-    return item;
+    return await supportService.resolve(id);
   } catch (error) {
     return api.rejectWithValue(problemMessage(error, "Could not update this case"));
   }

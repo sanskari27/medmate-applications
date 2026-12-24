@@ -6,10 +6,17 @@ meta {
 
 post {
   url: {{baseUrl}}/pharmacy-owners/{{pharmacyId}}/block
-  body: none
+  body: json
   auth: bearer
 }
 
 auth:bearer {
   token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reasonCode": "licence_expired",
+    "note": "Ended on 1 December"
+  }
 }

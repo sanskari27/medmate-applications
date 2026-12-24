@@ -1,0 +1,25 @@
+meta {
+  name: Refuse new bank details
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/bank/{{bankId}}/refuse
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}

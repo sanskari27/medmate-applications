@@ -16,8 +16,12 @@ public class PharmacyBlockRequest {
   @Column(name = "pharmacy_id", nullable = false)
   private UUID pharmacyId;
 
-  @Column(nullable = false, length = 2000)
+  @Column(length = 2000)
   private String reason;
+
+  /** Null in a request from before the reason codes. */
+  @Column(name = "reason_code", length = 40)
+  private String reasonCode;
 
   @Column(nullable = false, length = 16)
   private String status;
@@ -37,9 +41,15 @@ public class PharmacyBlockRequest {
   protected PharmacyBlockRequest() {}
 
   public PharmacyBlockRequest(
-      UUID id, UUID pharmacyId, String reason, UUID requestedBy, Instant requestedAt) {
+      UUID id,
+      UUID pharmacyId,
+      String reasonCode,
+      String reason,
+      UUID requestedBy,
+      Instant requestedAt) {
     this.id = id;
     this.pharmacyId = pharmacyId;
+    this.reasonCode = reasonCode;
     this.reason = reason;
     this.status = "open";
     this.requestedBy = requestedBy;
@@ -52,6 +62,10 @@ public class PharmacyBlockRequest {
 
   public UUID getPharmacyId() {
     return pharmacyId;
+  }
+
+  public String getReasonCode() {
+    return reasonCode;
   }
 
   public String getReason() {

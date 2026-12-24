@@ -3,6 +3,8 @@ import { problemMessage } from "@/libs/utils/problemMessage";
 import { couponsService } from "@/services/coupons";
 import { pharmaciesService } from "@/services/pharmacies";
 import { loadThunk } from "@/store/loadThunk";
+import { reloadRecord } from "@/store/reloadRecord";
+import { selectCoupon } from "./couponsSelectors";
 import type { CouponsState } from "./couponsTypes";
 
 export const fetchCoupons = loadThunk(
@@ -27,7 +29,7 @@ export const saveCoupon = createAsyncThunk(
       const saved = await couponsService.save(arg.body, arg.id);
       const args = (api.getState() as { coupons: CouponsState }).coupons.listArgs;
       if (args) await api.dispatch(fetchCoupons(args));
-      if (arg.id) await api.dispatch(fetchCoupon(arg.id));
+      if (arg.id) await api.dispatch(reloadRecord(fetchCoupon, selectCoupon, arg.id));
       return saved;
     } catch (error) {
       return api.rejectWithValue(problemMessage(error, "Could not save this coupon"));

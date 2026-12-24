@@ -1,6 +1,5 @@
 export { pharmaciesReducer } from "./pharmaciesSlice";
 export {
-  selectPharmacyBlock,
   selectPharmacyDetail,
   selectFleetStats,
   selectPharmacyFleet,

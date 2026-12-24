@@ -1,3 +1,6 @@
+import type { Account } from "@/libs/types";
+import { can } from "@/libs/utils/portalAccount/portalAccount";
+
 export type FleetSections = {
   status: boolean;
   money: boolean;
@@ -25,7 +28,9 @@ const ALL: FleetSections = {
   clinical: true,
 };
 
-export function fleetSections(account: { accountType: string; subtypes: string[] }): FleetSections {
+export function fleetSections(
+  account: Pick<Account, "accountType" | "subtypes" | "rights">,
+): FleetSections {
   if (account.accountType === "admin") return ALL;
   const subtypes = account.subtypes;
   if (subtypes.length === 0) return { ...NONE, status: true };
@@ -34,7 +39,7 @@ export function fleetSections(account: { accountType: string; subtypes: string[]
       subtypes.includes("finance") ||
       subtypes.includes("support") ||
       subtypes.includes("compliance"),
-    money: subtypes.includes("finance"),
+    money: can(account, "pharmacy-trading:read"),
     support: subtypes.includes("support"),
     growth: subtypes.includes("sales") || subtypes.includes("pharmacist"),
     compliance: subtypes.includes("compliance"),

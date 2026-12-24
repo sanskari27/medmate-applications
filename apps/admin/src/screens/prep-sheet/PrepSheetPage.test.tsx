@@ -6,7 +6,9 @@ import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Session } from "@/libs/types";
 import * as prepModel from "@/libs/utils/prep/model";
+import { fetchPrep } from "@/store/slices/prep";
 import { PrepSheetPage } from "./PrepSheetPage";
+import { held } from "../../../test-page";
 
 const session: Session = {
   accessToken: "access",
@@ -64,10 +66,10 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function renderPage() {
+function renderPage(store = createAppStore()) {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
-    <Provider store={createAppStore()}>
+    <Provider store={store}>
       <MemoryRouter initialEntries={["/inventory-prep/list-1"]}>
         <Routes>
           <Route path="/inventory-prep/:listId" element={<PrepSheetPage />} />
@@ -239,9 +241,53 @@ describe("PrepSheetPage", () => {
     expect(screen.getByRole("alert").textContent).toContain("Row 1: Product was not found");
   });
 
+  // fix round 2, T-1
+  it("shows no hits of the search before, and says why a search failed", async () => {
+    const slow = held();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url.includes("q=crocin")) return slow.ask();
+        if (url.includes("/api/search")) return json({ drug: [crocin], fmcg: [] });
+        return json(emptyList);
+      }),
+    );
+    renderPage();
+    const search = await screen.findByRole("combobox", { name: "Add a product" });
+    // Also text that stands there only for a moment.
+    const seen: (string | null)[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of [...change.addedNodes, ...change.removedNodes])
+          seen.push(node.textContent);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    fireEvent.change(search, { target: { value: "cr" } });
+    expect(await screen.findByRole("option", { name: /Crocin/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "crocin" } });
+    await slow.started();
+    // With the old hits still there, Enter would add a product of the search before.
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.getByText("Searching…")).toBeTruthy();
+    const form = search.closest("form")!;
+    fireEvent.submit(form);
+    expect(screen.queryByRole("rowheader")).toBeNull();
+    slow.send(json({ detail: "The catalog is down" }, 503));
+    expect(await screen.findByText("The catalog is down")).toBeTruthy();
+    watch.disconnect();
+    expect(seen.join()).toContain("Searching…");
+    expect(seen.join()).not.toContain("No products match.");
+    // The keyboard of a phone sends the form and not the key.
+    fireEvent.change(search, { target: { value: "cr" } });
+    await screen.findByRole("option", { name: /Crocin/ });
+    fireEvent.submit(form);
+    expect(await screen.findByRole("rowheader", { name: /Crocin/ })).toBeTruthy();
+  });
+
   it("moves through catalog hits with the keyboard", async () => {
-    let release: ((value: Response) => void) | null = null;
-    let held = false;
+    const none = held();
+    const first = held();
     const hits = {
       drug: [crocin, { productId: "DR200", productName: "Calpol", marketerName: null, mrp: null }],
       fmcg: [{ productId: "FM1", productName: "Soap", marketerName: "HUL", mrp: 40 }],
@@ -251,14 +297,8 @@ describe("PrepSheetPage", () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
         if (url.includes("/api/search")) {
-          if (url.includes("q=zz")) return json({ drug: [], fmcg: [] });
-          if (!held) {
-            held = true;
-            return new Promise<Response>((resolve) => {
-              release = resolve;
-            });
-          }
-          return json(hits);
+          if (url.includes("q=zz")) return none.ask();
+          return first.ask.mock.calls.length === 0 ? first.ask() : json(hits);
         }
         if (url.includes("/api/v1/inventory-prep/list-1")) return json(emptyList);
         return json({ detail: "Not found" }, 404);
@@ -273,6 +313,11 @@ describe("PrepSheetPage", () => {
     fireEvent.keyDown(search, { key: "ArrowDown" });
 
     fireEvent.change(search, { target: { value: "zz" } });
+    expect(await screen.findByText("Searching…")).toBeTruthy();
+    await none.started();
+    // fix round 2, T-1: nobody knows yet that nothing matches.
+    expect(screen.queryByText("No products match.")).toBeNull();
+    none.send(json({ drug: [], fmcg: [] }));
     expect(await screen.findByText("No products match.")).toBeTruthy();
     fireEvent.keyDown(search, { key: "Enter" });
     fireEvent.keyDown(search, { key: "ArrowUp" });
@@ -281,9 +326,7 @@ describe("PrepSheetPage", () => {
 
     fireEvent.change(search, { target: { value: "cr" } });
     expect(await screen.findByText("Searching…")).toBeTruthy();
-    await act(async () => {
-      release?.(json(hits));
-    });
+    first.send(json(hits));
     expect(await screen.findByRole("option", { name: /Soap/ })).toBeTruthy();
     expect(screen.getByText("FMCG")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
@@ -717,5 +760,194 @@ describe("PrepSheetPage", () => {
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toContain("sellLoose");
     expect(bodies[0]).not.toContain("unitsPerPack");
+  });
+
+  // The store still holds list A when list B cannot be loaded.
+  it("never shows or saves the rows of another list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        requestUrl(input).includes("/list-1")
+          ? json(emptyList)
+          : json({ detail: "This list cannot be read" }, 500),
+      ),
+    );
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
+    const store = createAppStore();
+    const open = (id: string) =>
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={[`/inventory-prep/${id}`]}>
+            <Routes>
+              <Route path="/inventory-prep/:listId" element={<PrepSheetPage />} />
+            </Routes>
+          </MemoryRouter>
+        </Provider>,
+      );
+    open("list-1");
+    expect(await screen.findByRole("heading", { name: "City opening" })).toBeTruthy();
+    cleanup();
+    open("list-2");
+    expect(await screen.findByText("This list cannot be read")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "City opening" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  const version = (name: string) => ({ list: { ...emptyList.list, name } });
+  function reconnect() {
+    const online = vi.spyOn(navigator, "onLine", "get");
+    for (const next of [false, true]) {
+      online.mockReturnValue(next);
+      fireEvent(window, new Event(next ? "online" : "offline"));
+    }
+    online.mockRestore();
+  }
+
+  it("waits for the rows of the server when a list is opened again", async () => {
+    const later = held();
+    const store = createAppStore();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(version("Old name"))),
+    );
+    await store.dispatch(fetchPrep("list-1"));
+    vi.stubGlobal("fetch", later.ask);
+    renderPage(store);
+    // Old rows on the screen would be written over the rows of a colleague.
+    expect(screen.queryByLabelText("List name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    later.send(json(version("New name")));
+    expect(await screen.findByLabelText("List name")).toHaveProperty("value", "New name");
+  });
+
+  it("takes the rows of a refresh, but never over unsaved edits", async () => {
+    let name = "First";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(version(name))),
+    );
+    renderPage();
+    const field = (await screen.findByLabelText("List name")) as HTMLInputElement;
+    expect(field.value).toBe("First");
+    name = "Second";
+    reconnect();
+    await waitFor(() => expect(field.value).toBe("Second"));
+    fireEvent.change(field, { target: { value: "Mine" } });
+    name = "Third";
+    reconnect();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field.value).toBe("Mine");
+  });
+
+  it("takes a refresh that waited as soon as nothing is unsaved", async () => {
+    let name = "First";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(version(name))),
+    );
+    renderPage();
+    const field = (await screen.findByLabelText("List name")) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "Mine" } });
+    name = "Theirs";
+    reconnect();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field.value).toBe("Mine");
+    fireEvent.change(field, { target: { value: "First" } });
+    await waitFor(() => expect(field.value).toBe("Theirs"));
+    expect(screen.queryByText("Unsaved")).toBeNull();
+  });
+
+  // The rename loads the list with the old rows. If the last load fails, those must not return.
+  it("keeps the saved rows when the load after a rename and save fails", async () => {
+    const row = {
+      position: 1,
+      productId: "DR100",
+      productName: "Crocin",
+      batchNo: "OLD",
+      expiry: "2027-01",
+      qty: 1,
+      free: 0,
+      rate: "10",
+      mrp: "25",
+      gst: 12,
+    };
+    const list = { ...emptyList.list, lines: [row] };
+    let name = list.name;
+    let written = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = requestMethod(input, init);
+        if (method === "PUT") {
+          written = true;
+          return json({ list: { ...list, name: "Renamed", lines: [{ ...row, batchNo: "NEW" }] } });
+        }
+        if (method === "PATCH") name = "Renamed";
+        if (!requestUrl(input).includes("/list-1")) return json({ lists: [] });
+        return written ? json({ detail: "Down" }, 500) : json({ list: { ...list, name } });
+      }),
+    );
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("List name"), { target: { value: "Renamed" } });
+    setField("Batch", "NEW");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByLabelText("List name")).toHaveProperty("value", "Renamed");
+    expect(screen.getByDisplayValue("NEW")).toBeTruthy();
+    expect(screen.queryByDisplayValue("OLD")).toBeNull();
+  });
+
+  it("keeps what was typed while a save ran as unsaved", async () => {
+    let answer: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (requestMethod(input, init) === "PUT") {
+          await new Promise<void>((resolve) => (answer = resolve));
+        }
+        return json(emptyList);
+      }),
+    );
+    renderPage();
+    const field = await screen.findByLabelText("List name");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(answer).not.toBeNull());
+    fireEvent.change(field, { target: { value: "Typed during the save" } });
+    answer!();
+    expect(await screen.findByRole("button", { name: "Save" })).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field).toHaveProperty("value", "Typed during the save");
+    expect(screen.getByText("Unsaved")).toBeTruthy();
+    expect(screen.queryByText("Saved.")).toBeNull();
+  });
+
+  it("takes no half saved list while a rename and save run", async () => {
+    let name = "First";
+    let answer: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = requestMethod(input, init);
+        if (method === "PATCH") name = "Second";
+        if (method === "PUT") await new Promise<void>((resolve) => (answer = resolve));
+        return json(requestUrl(input).includes("/list-1") ? version(name) : { lists: [] });
+      }),
+    );
+    renderPage();
+    const field = await screen.findByLabelText("List name");
+    fireEvent.change(field, { target: { value: "Second" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(answer).not.toBeNull());
+    // The first name again: the form looks unchanged, but the server has the second name by now.
+    fireEvent.change(field, { target: { value: "First" } });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field).toHaveProperty("value", "First");
+    answer!();
+    expect(await screen.findByText("Unsaved")).toBeTruthy();
+    expect(field).toHaveProperty("value", "First");
   });
 });

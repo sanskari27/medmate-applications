@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,7 +86,7 @@ class SupportFlowIT {
                 .content(
                     "{\"phone\":\""
                         + supportPhone
-                        + "\",\"displayName\":\"Nia\",\"subtypes\":[\"support\"]}"))
+                        + "\",\"displayName\":\"Nia\",\"email\":\"nia@medmate.example\",\"subtypes\":[\"support\"]}"))
         .andExpect(status().isCreated());
     String support = token(supportPhone, "staff", "login");
 
@@ -138,7 +139,7 @@ class SupportFlowIT {
 
     mvc.perform(
             post("/api/v1/support/cases/" + caseId + "/claim")
-                .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .header(HttpHeaders.AUTHORIZATION, bearer(owner)))
         .andExpect(status().isForbidden());
     mvc.perform(
             post("/api/v1/support/cases/" + caseId + "/claim")
@@ -332,12 +333,7 @@ class SupportFlowIT {
 
   private String admin() throws Exception {
     String national = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + national + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, national);
     return token(national, "admin", "login");
   }
 

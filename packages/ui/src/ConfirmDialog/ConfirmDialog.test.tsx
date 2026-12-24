@@ -58,4 +58,64 @@ describe("ConfirmDialog", () => {
     );
     expect(screen.getByRole("dialog", { name: "Edit the note?" })).toBeTruthy();
   });
+
+  it("takes the focus, keeps it, and gives it back", () => {
+    render(<button type="button">Open</button>);
+    const opener = screen.getByRole("button", { name: "Open" });
+    opener.focus();
+    const view = render(
+      <ConfirmDialog title="Cancel this order?" body="It cannot be undone." onClose={vi.fn()}>
+        <button type="button">Go back</button>
+        <button type="button">Cancel order</button>
+      </ConfirmDialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    const first = screen.getByRole("button", { name: "Go back" });
+    const last = screen.getByRole("button", { name: "Cancel order" });
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(last, { key: "a" });
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+    // Between the edges the browser moves the focus.
+    expect(fireEvent.keyDown(first, { key: "Tab" })).toBe(true);
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+
+    view.unmount();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("keeps the focus when it has no button, and leaves a field with autoFocus alone", () => {
+    const empty = render(<ConfirmDialog title="Wait" body="Working." onClose={vi.fn()} />);
+    const dialog = screen.getByRole("dialog");
+    expect(fireEvent.keyDown(dialog, { key: "Tab" })).toBe(false);
+    expect(document.activeElement).toBe(dialog);
+    empty.unmount();
+
+    render(
+      <ConfirmDialog title="Reason" body="Say why." onClose={vi.fn()}>
+        <input aria-label="Reason" autoFocus />
+      </ConfirmDialog>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+
+  it("keeps the focus when its pressed button is disabled while it works", () => {
+    const dialog = (busy: boolean) => (
+      <ConfirmDialog title="Save this list?" body="It has changes." busy={busy} onClose={vi.fn()}>
+        <button type="button" disabled={busy}>
+          Save
+        </button>
+      </ConfirmDialog>
+    );
+    const view = render(dialog(false));
+    screen.getByRole("button", { name: "Save" }).focus();
+    view.rerender(dialog(true));
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    view.rerender(dialog(false));
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+  });
 });

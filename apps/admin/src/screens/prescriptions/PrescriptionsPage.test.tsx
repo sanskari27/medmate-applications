@@ -1,30 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { SESSION_STORAGE_KEY } from "@/libs/constants";
-import type { Session } from "@/libs/types";
+import { json, openPage, serve } from "../../../test-page";
 import { PrescriptionsPage } from "./PrescriptionsPage";
-
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "staff",
-    phone: "+919876543210",
-    displayName: "Pia",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: ["pharmacist"],
-    permissions: [],
-    pinSetupRequired: false,
-  },
-};
 
 const pending = {
   id: "rx-1",
@@ -36,36 +13,12 @@ const pending = {
   reviewedAt: null,
 };
 
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-function Opened() {
-  const { prescriptionId } = useParams();
-  return <div>Opened {prescriptionId}</div>;
-}
-
-function renderPage() {
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/prescriptions"]}>
-        <Routes>
-          <Route path="/prescriptions" element={<PrescriptionsPage />} />
-          <Route path="/prescriptions/:prescriptionId" element={<Opened />} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
-  );
+function show(uploads: unknown[], total = uploads.length) {
+  const calls = serve(() => json({ uploads, page: 1, size: 25, total }));
+  return {
+    calls,
+    ...openPage("/prescriptions", { "/prescriptions": <PrescriptionsPage /> }, "pharmacist"),
+  };
 }
 
 afterEach(() => {
@@ -75,47 +28,26 @@ afterEach(() => {
 });
 
 describe("PrescriptionsPage", () => {
-  it("lists a pending upload and opens it", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("status=pending")) return json({ uploads: [pending] });
-        return json({ uploads: [] });
-      }),
-    );
-
-    renderPage();
-    expect(await screen.findByText("+919811111111")).toBeTruthy();
-    expect(screen.getByText("rx.pdf")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "+919811111111" }).closest("tr")!);
-    expect(await screen.findByText("Opened rx-1")).toBeTruthy();
+  it("lists the waiting uploads with their age and opens one", async () => {
+    const page = show([pending, { ...pending, id: "rx-2", status: "approved" }], 26);
+    expect(await screen.findAllByText("rx.pdf")).toHaveLength(2);
+    expect(screen.getByText("26 prescriptions")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Waiting for" })).toBeTruthy();
+    expect(page.calls).toEqual([
+      ["GET /api/v1/prescription-uploads?page=1&size=25&status=pending"],
+    ]);
+    fireEvent.click(screen.getAllByText("rx.pdf")[0]!);
+    expect(page.address()).toBe("/prescriptions/rx-1");
   });
 
-  it("shows an empty queue", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ uploads: [] })),
-    );
-    renderPage();
-    expect(await screen.findByText("No prescriptions are waiting.")).toBeTruthy();
+  it("shows an empty queue, and keeps the status in the address", async () => {
+    const page = show([]);
+    expect(await screen.findByText("No prescription is waiting")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Approved" }));
-    expect(await screen.findByText("No prescriptions match this filter.")).toBeTruthy();
-  });
-
-  it("counts more than one upload and shows a load failure", async () => {
-    const second = { ...pending, id: "rx-2", customerPhone: "+919822222222", fileName: "b.pdf" };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (!url.includes("status=")) return json({ detail: "Prescriptions are down" }, 500);
-        return json({ uploads: [pending, second] });
-      }),
-    );
-    renderPage();
-    expect(await screen.findByText("2 prescriptions in this view")).toBeTruthy();
+    expect(await screen.findByText("No prescriptions here")).toBeTruthy();
+    expect(page.address()).toBe("/prescriptions?status=approved");
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(await screen.findByText("Prescriptions are down")).toBeTruthy();
+    expect(await screen.findByText("0 prescriptions")).toBeTruthy();
+    expect(page.calls.at(-1)).toEqual(["GET /api/v1/prescription-uploads?page=1&size=25"]);
   });
 });

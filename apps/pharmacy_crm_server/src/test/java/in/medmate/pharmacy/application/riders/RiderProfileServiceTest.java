@@ -144,6 +144,7 @@ class RiderProfileServiceTest {
     RiderProfile profile = RiderProfile.open(id, NOW);
     profile.review("approved", null, id, NOW, false);
     when(profiles.findById(id)).thenReturn(Optional.of(profile));
+    when(profiles.lock(id)).thenReturn(Optional.of(profile));
     when(busy.busy(id)).thenReturn(false);
     assertThat(service.presence(JSON.readTree("{\"online\":true}")).online()).isTrue();
     when(busy.busy(id)).thenReturn(true);

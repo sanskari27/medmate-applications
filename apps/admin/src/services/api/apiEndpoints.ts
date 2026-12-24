@@ -4,5 +4,6 @@ export const authEndpoints = {
   pin: "/auth/pin",
   setPin: "/auth/pin/set",
   refresh: "/auth/refresh",
+  recovery: "/auth/recovery",
   signOut: "/auth/sign-out",
 } as const;

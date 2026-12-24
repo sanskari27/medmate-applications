@@ -1,5 +1,5 @@
 meta {
-  name: Decide cash-out
+  name: Mark cash-out as paid
   type: http
   seq: 17
 }
@@ -21,15 +21,18 @@ headers {
 
 body:json {
   {
-    "decision": "paid"
+    "decision": "paid",
+    "reference": "UTR 100200",
+    "paidOn": "2026-12-24"
   }
 }
 
 assert {
   res.status: eq 200
-  res.body.data.status: eq paid
+  res.body.success: eq true
 }
 
 docs {
-  paid keeps the debit. rejected returns the rupees to the wallet. A request cannot stay without one of these.
+  Only after sent. The reference and the day of the transfer are needed.
+  A reference that was used before answers 409.
 }

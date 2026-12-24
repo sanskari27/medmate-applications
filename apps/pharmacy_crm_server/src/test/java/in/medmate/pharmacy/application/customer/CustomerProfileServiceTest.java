@@ -61,6 +61,7 @@ class CustomerProfileServiceTest {
     new CustomerBodies();
     account = new Account(accountId, "+919800011122", "customer", null, NOW);
     when(accounts.findById(accountId)).thenReturn(Optional.of(account));
+    when(accounts.lockById(accountId)).thenReturn(Optional.of(account));
     when(accounts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(profiles.findById(accountId)).thenAnswer(invocation -> Optional.ofNullable(stored));
     when(profiles.save(any()))
@@ -178,6 +179,10 @@ class CustomerProfileServiceTest {
     assertThatThrownBy(() -> service.save(JSON.readTree("[]"))).hasMessage(ProfileRules.DETAILS);
     assertThatThrownBy(() -> service.save(JSON.readTree("{\"displayName\":\" \"}")))
         .hasMessage(ProfileRules.NAME_REQUIRED);
+    account.erase();
+    assertThatThrownBy(() -> service.save(JSON.readTree("{\"displayName\":\"Asha\"}")))
+        .hasMessage(ProfileRules.ACCOUNT);
+    assertThat(account.getDisplayName()).isNull();
     assertThat(LocalDate.of(1992, 4, 3).toString()).isEqualTo("1992-04-03");
   }
 

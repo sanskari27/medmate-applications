@@ -1,3 +1,5 @@
+import type { Tone } from "@/libs/types/tone";
+
 export type Faq = {
   id: string;
   question: string;
@@ -32,6 +34,10 @@ export type SupportCase = {
   messages?: SupportMessage[];
 };
 
+export type CaseStatus = SupportCase["status"];
+
+export type CaseQuery = { page: number; size: number; status: CaseStatus | "all" };
+
 export type CasePage = {
   cases: SupportCase[];
   page: number;
@@ -57,4 +63,10 @@ export function statusLabel(status: SupportCase["status"]): string {
   if (status === "waiting") return "Waiting";
   if (status === "open") return "Open";
   return "Resolved";
+}
+
+export function statusTone(status: CaseStatus): Tone {
+  if (status === "waiting") return "warn";
+  if (status === "open") return "info";
+  return "good";
 }

@@ -1,19 +1,30 @@
 import { idle, type AsyncState } from "@/libs/types/asyncState";
-import type { PaidPayouts, PayoutPage, PayoutQuery } from "@/libs/types/payouts";
-import type { OwnerSummary } from "@/libs/types/pharmacy";
+import type {
+  DuePage,
+  OrderPage,
+  OrderPayout,
+  PaymentDetail,
+  PaymentPage,
+  ShopDetail,
+  Statement,
+} from "@/libs/types/payouts";
 
 export type PayoutsState = {
-  list: AsyncState<PayoutPage>;
-  listArgs: PayoutQuery | null;
-  shops: AsyncState<OwnerSummary[]>;
-  pay: AsyncState<PaidPayouts>;
-  csv: AsyncState<string>;
+  due: AsyncState<DuePage>;
+  payments: AsyncState<PaymentPage>;
+  payment: AsyncState<PaymentDetail>;
+  shop: AsyncState<ShopDetail>;
+  orders: AsyncState<OrderPage>;
+  order: AsyncState<OrderPayout>;
+  statement: AsyncState<Statement>;
 };
 
 export const payoutsInitialState: PayoutsState = {
-  list: idle(),
-  listArgs: null,
-  shops: idle(),
-  pay: idle(),
-  csv: idle(),
+  due: idle(),
+  payments: idle(),
+  payment: idle(),
+  shop: idle(),
+  orders: idle(),
+  order: idle(),
+  statement: idle(),
 };

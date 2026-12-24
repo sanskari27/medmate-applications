@@ -1,13 +1,20 @@
 package in.medmate.pharmacy.application.identity;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.identity.OutletService.ApplicationDetail;
 import in.medmate.pharmacy.application.identity.OutletService.Verification;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.identity.Account;
+import in.medmate.pharmacy.domain.identity.EmailAddresses;
 import in.medmate.pharmacy.domain.identity.PageRules;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.identity.PharmacyMails;
+import in.medmate.pharmacy.domain.identity.PharmacyMails.Text;
 import in.medmate.pharmacy.domain.identity.ReviewDecision;
 import in.medmate.pharmacy.domain.identity.ReviewRules;
+import in.medmate.pharmacy.domain.identity.StaffRight;
+import in.medmate.pharmacy.domain.messages.MessageRules;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.ReviewDecisionRepository;
@@ -34,26 +41,35 @@ public class ReviewService {
 
   public record Page(List<Summary> applications, int page, int size, long total) {}
 
+  /** Without a receiver when the pharmacy has no address that works. */
+  public record Email(String to, String subject, String body) {}
+
+  /** The email is null when the owner hears nothing at this stage. */
+  public record Preview(Email email) {}
+
   private final PharmacyRepository pharmacies;
   private final AccountRepository accounts;
   private final ReviewDecisionRepository reviews;
   private final OutletService outlets;
-  private final OutboundNotes notes;
+  private final PharmacyMail mail;
   private final AppClock clock;
+  private final StaffAudit audit;
 
   public ReviewService(
       PharmacyRepository pharmacies,
       AccountRepository accounts,
       ReviewDecisionRepository reviews,
       OutletService outlets,
-      OutboundNotes notes,
-      AppClock clock) {
+      PharmacyMail mail,
+      AppClock clock,
+      StaffAudit audit) {
     this.pharmacies = pharmacies;
     this.accounts = accounts;
     this.reviews = reviews;
     this.outlets = outlets;
-    this.notes = notes;
+    this.mail = mail;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -76,7 +92,7 @@ public class ReviewService {
   public ApplicationDetail detail(Principal principal, UUID pharmacyId) {
     reader(principal);
     Pharmacy pharmacy = load(pharmacyId);
-    return outlets.application(ownerPrincipal(pharmacy)).withStatus(pharmacy.reviewStatus());
+    return outlets.application(ownerPrincipal(pharmacy)).forStaff(pharmacy.reviewStatus());
   }
 
   @Transactional
@@ -89,10 +105,46 @@ public class ReviewService {
   @Transactional
   public Verification admin(
       Principal principal, UUID pharmacyId, String decisionRaw, String comment) {
-    if (!AccessPolicy.enabledAdmin(principal)) {
+    if (!StaffRight.APPLICATIONS_FINAL_ACT.allows(principal)) {
       throw ApiException.forbidden("Admin review is not allowed");
     }
     return decide(principal, pharmacyId, decisionRaw, comment, false);
+  }
+
+  /** The email that this decision would send now. Nothing is changed or sent. */
+  @Transactional(readOnly = true)
+  public Preview preview(Principal principal, UUID pharmacyId, String decisionRaw, String comment) {
+    reader(principal);
+    String decision = checked(decisionRaw, comment);
+    Pharmacy pharmacy = load(pharmacyId);
+    String stage =
+        switch (pharmacy.reviewStatus()) {
+          case "pending_compliance" -> "compliance";
+          case "pending_admin" -> "admin";
+          default -> throw ApiException.conflict("The application is not waiting for a decision");
+        };
+    Text text =
+        PharmacyMails.decision(pharmacy.getName(), trades(pharmacy), stage, decision, comment);
+    if (text == null) {
+      return new Preview(null);
+    }
+    String address = EmailAddresses.clean(pharmacy.getEmail());
+    return new Preview(
+        new Email(
+            address == null ? null : MessageRules.masked(address), text.subject(), text.body()));
+  }
+
+  private static String checked(String decisionRaw, String comment) {
+    String decision = ReviewRules.decision(decisionRaw);
+    String problem = ReviewRules.commentProblem(decision, comment);
+    if (problem != null) {
+      throw ApiException.badRequest(problem);
+    }
+    return decision;
+  }
+
+  private static boolean trades(Pharmacy pharmacy) {
+    return "approved".equals(pharmacy.getVerificationStatus());
   }
 
   private Verification decide(
@@ -101,20 +153,18 @@ public class ReviewService {
       String decisionRaw,
       String comment,
       boolean compliance) {
-    String decision = ReviewRules.decision(decisionRaw);
-    String problem = ReviewRules.commentProblem(decision, comment);
-    if (problem != null) {
-      throw ApiException.badRequest(problem);
-    }
-    Pharmacy pharmacy = load(pharmacyId);
+    String decision = checked(decisionRaw, comment);
+    Pharmacy pharmacy =
+        pharmacies
+            .lockById(pharmacyId)
+            .orElseThrow(() -> ApiException.notFound("Pharmacy was not found"));
+    String before = pharmacy.reviewStatus();
     String next =
-        compliance
-            ? ReviewRules.compliance(pharmacy.reviewStatus(), decision)
-            : ReviewRules.admin(pharmacy.reviewStatus(), decision);
+        compliance ? ReviewRules.compliance(before, decision) : ReviewRules.admin(before, decision);
     if (next == null) {
       throw ApiException.conflict("The application is not waiting for this decision");
     }
-    boolean change = "approved".equals(pharmacy.getVerificationStatus());
+    boolean change = trades(pharmacy);
     String stage = compliance ? "compliance" : "admin";
     if ("reject".equals(decision)) {
       pharmacy.decide(next, stage, comment.trim());
@@ -131,37 +181,19 @@ public class ReviewService {
             comment == null ? null : comment.trim(),
             principal.accountId(),
             clock.instant()));
-    mail(pharmacy, decision, comment, change);
+    audit.write(
+        AuditEntry.of(ReviewRules.action(change, compliance, decision), "pharmacy", pharmacyId)
+            .change("reviewStatus", before, next)
+            .reason(comment));
+    Text text = PharmacyMails.decision(pharmacy.getName(), change, stage, decision, comment);
+    if (text != null) {
+      mail.send(pharmacy, text);
+    }
     return new Verification(
         pharmacy.getId(),
         pharmacy.reviewStatus(),
         AccountViews.rejection(pharmacy.getVerificationStatus(), pharmacy),
-        !change && "approved".equals(pharmacy.getVerificationStatus()));
-  }
-
-  private void mail(Pharmacy pharmacy, String decision, String comment, boolean change) {
-    if (change && "approve".equals(decision)) {
-      if ("approved".equals(pharmacy.reviewStatus())) {
-        notes.mail(pharmacy.getEmail(), "Changes approved", "Your pharmacy changes are approved.");
-      }
-      return;
-    }
-    if ("approve".equals(decision) && "approved".equals(pharmacy.getVerificationStatus())) {
-      notes.mail(
-          pharmacy.getEmail(),
-          "Application approved",
-          "Your pharmacy is approved. Sign in with a code, then set a PIN.");
-      return;
-    }
-    if ("approve".equals(decision)) {
-      notes.mail(
-          pharmacy.getEmail(), "Application moved on", "Compliance approved your application.");
-      return;
-    }
-    notes.mail(
-        pharmacy.getEmail(),
-        "Application rejected",
-        "Your pharmacy application was rejected. " + comment.trim());
+        !change && trades(pharmacy));
   }
 
   private Summary summary(Pharmacy pharmacy) {
@@ -190,7 +222,7 @@ public class ReviewService {
   }
 
   private static void reader(Principal principal) {
-    if (!AccessPolicy.complianceReader(principal)) {
+    if (!StaffRight.APPLICATIONS_ACT.allows(principal)) {
       throw ApiException.forbidden("Compliance review is not allowed");
     }
   }

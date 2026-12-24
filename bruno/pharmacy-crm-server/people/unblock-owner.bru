@@ -1,0 +1,21 @@
+meta {
+  name: Unblock owner
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/pharmacy-owners/{{pharmacyId}}/unblock
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Court order"
+  }
+}

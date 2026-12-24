@@ -1,2 +1,2 @@
 export { medicineRequestsService } from "./medicineRequestsService";
-export type { RequestPage } from "./medicineRequestsTypes";
+export type { RequestPage, RequestQuery } from "./medicineRequestsTypes";

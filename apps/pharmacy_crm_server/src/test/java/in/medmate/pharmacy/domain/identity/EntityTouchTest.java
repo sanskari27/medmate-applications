@@ -15,6 +15,7 @@ class EntityTouchTest {
     for (Class<?> type :
         List.of(
             Account.class,
+            EmailConfirmation.class,
             Pharmacy.class,
             PharmacyDocument.class,
             PharmacyMembership.class,
@@ -71,6 +72,9 @@ class EntityTouchTest {
     }
     if (type == Instant.class) {
       return Instant.parse("2026-12-13T08:00:00Z");
+    }
+    if (type == RefreshSession.Device.class) {
+      return new RefreshSession.Device(UUID.randomUUID(), null, "Phone");
     }
     if (type == Double.class) {
       return 1.0;

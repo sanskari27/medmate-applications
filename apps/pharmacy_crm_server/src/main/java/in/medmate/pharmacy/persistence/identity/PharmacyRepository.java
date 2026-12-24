@@ -25,12 +25,45 @@ public interface PharmacyRepository extends JpaRepository<Pharmacy, UUID> {
   @Query("select pharmacy from Pharmacy pharmacy where pharmacy.id = :id")
   Optional<Pharmacy> lockById(@Param("id") UUID id);
 
-  @Query(
+  /** The owner list filters. An empty string turns a filter off. */
+  String OWNERS =
       """
-      select p from Pharmacy p
-      order by case when p.name is null or p.name = '' then 1 else 0 end, lower(p.name), p.id
-      """)
-  Page<Pharmacy> findOwnerPage(Pageable pageable);
+      select p from Pharmacy p, Account o
+      where o.id = p.ownerAccountId
+        and (:text = ''
+          or lower(p.name) like :text escape '\\'
+          or lower(p.city) like :text escape '\\'
+          or lower(cast(p.id as string)) like :text escape '\\'
+          or o.phone like :phone escape '\\')
+        and (:status = '' or p.verificationStatus = :status)
+        and (:block = ''
+          or (:block = 'blocked' and o.disabled = true)
+          or (:block = 'requested' and o.disabled = false and exists (
+            select r.id from PharmacyBlockRequest r
+            where r.pharmacyId = p.id and r.status = 'open'))
+          or (:block = 'clear' and o.disabled = false and not exists (
+            select r.id from PharmacyBlockRequest r
+            where r.pharmacyId = p.id and r.status = 'open')))
+      """;
+
+  @Query(
+      OWNERS
+          + " order by case when p.name is null or p.name = '' then 1 else 0 end,"
+          + " lower(p.name), p.id")
+  Page<Pharmacy> ownersByName(
+      @Param("text") String text,
+      @Param("phone") String phone,
+      @Param("status") String status,
+      @Param("block") String block,
+      Pageable pageable);
+
+  @Query(OWNERS + " order by p.createdAt desc, p.id")
+  Page<Pharmacy> ownersByNewest(
+      @Param("text") String text,
+      @Param("phone") String phone,
+      @Param("status") String status,
+      @Param("block") String block,
+      Pageable pageable);
 
   @Query(
       """

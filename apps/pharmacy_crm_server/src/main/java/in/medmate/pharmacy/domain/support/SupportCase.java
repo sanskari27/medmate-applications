@@ -11,6 +11,8 @@ import java.util.UUID;
 @Table(name = "support_case")
 public class SupportCase {
 
+  public static final String OPEN = "open";
+
   @Id private UUID id;
 
   @Column(name = "ticket_number", nullable = false, unique = true)
@@ -75,8 +77,14 @@ public class SupportCase {
   }
 
   public void claim(UUID assigneeId) {
-    this.status = "open";
+    this.status = OPEN;
     this.assigneeId = assigneeId;
+  }
+
+  /** Back to the waiting queue, because nobody works on it any more. */
+  public void release() {
+    this.status = "waiting";
+    this.assigneeId = null;
   }
 
   public void resolve(UUID resolvedBy, Instant resolvedAt) {

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
@@ -55,11 +55,16 @@ function Opened() {
   return <div>Opened {leadId}</div>;
 }
 
-function renderPage() {
+function Where() {
+  return <div data-testid="where">{useLocation().search}</div>;
+}
+
+function renderPage(at = "/leads") {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
     <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/leads"]}>
+      <MemoryRouter initialEntries={[at]}>
+        <Where />
         <Routes>
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/leads/:leadId" element={<Opened />} />
@@ -87,8 +92,13 @@ describe("LeadsPage", () => {
         if (url.includes("page=2")) {
           return json({ leads: [ada], page: 2, size: 25, total: 30 });
         }
-        if (url.includes("status=new")) {
-          return json({ leads: [ada], page: 1, size: 25, total: 1 });
+        if (url.includes("status=contacted")) {
+          return json({
+            leads: [{ ...ada, id: "lead-2", name: "Nia", status: "contacted" }],
+            page: 1,
+            size: 25,
+            total: 1,
+          });
         }
         return json({
           leads: [ada, { ...ada, id: "lead-2", name: "Nia", status: "contacted" }],
@@ -102,16 +112,18 @@ describe("LeadsPage", () => {
     renderPage();
     expect(await screen.findByRole("link", { name: "Ada" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Nia" })).toBeTruthy();
-    expect(screen.getByText("page 1 of 2")).toBeTruthy();
-    expect(urls.some((url) => url.includes("/api/v1/leads") && url.includes("size=25"))).toBe(true);
+    expect(screen.getByText("30 leads")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Waiting for" })).toBeTruthy();
+    expect(urls[0]).toContain("status=new");
+    expect(urls[0]).toContain("size=25");
 
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "new" } });
+    fireEvent.click(screen.getByRole("button", { name: "Contacted" }));
     await waitFor(() => {
-      expect(screen.queryByRole("link", { name: "Nia" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Ada" })).toBeNull();
     });
-    expect(screen.getByRole("link", { name: "Ada" })).toBeTruthy();
-    expect(urls.some((url) => url.includes("status=new"))).toBe(true);
+    expect(screen.getByRole("link", { name: "Nia" })).toBeTruthy();
 
+    // 04 AC-5
     fireEvent.change(screen.getByLabelText("Site"), { target: { value: "nammamedmate" } });
     fireEvent.change(screen.getByLabelText("Form"), { target: { value: "contact" } });
     await waitFor(() => {
@@ -119,43 +131,53 @@ describe("LeadsPage", () => {
         urls.some((url) => url.includes("site=nammamedmate") && url.includes("type=contact")),
       ).toBe(true);
     });
+    expect(screen.getByTestId("where").textContent).toBe(
+      "?status=contacted&site=nammamedmate&type=contact",
+    );
 
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Site"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Form"), { target: { value: "" } });
-    expect(await screen.findByText("page 1 of 2")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    // The status is the main tab, not a filter.
+    expect(screen.getByTestId("where").textContent).toBe("?status=all");
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
     await waitFor(() => {
       expect(urls.some((url) => url.includes("page=2"))).toBe(true);
     });
+    expect(screen.getByTestId("where").textContent).toBe("?status=all&page=2");
 
-    fireEvent.click(screen.getByRole("link", { name: "Ada" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Ada" }));
     expect(await screen.findByText("Opened lead-1")).toBeTruthy();
   });
 
-  it("says when no leads are stored", async () => {
+  it("asks for every status on the All tab", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        urls.push(requestUrl(input));
+        return json({ leads: [], page: 1, size: 25, total: 0 });
+      }),
+    );
+    renderPage("/leads?status=all");
+    expect(await screen.findByText("No leads here")).toBeTruthy();
+    expect(urls[0]).not.toContain("status=");
+  });
+
+  it("says that no lead is new, not that there are none", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ leads: [], page: 1, size: 25, total: 0 })),
     );
     renderPage();
-    expect(await screen.findByText("No leads yet.")).toBeTruthy();
+    expect(await screen.findByText("No new leads")).toBeTruthy();
   });
 
-  it("shows a load failure and uses the local page when the payload omits it", async () => {
+  it("shows a load failure", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => json({ detail: "Leads are down" }, 500)),
     );
-    const failed = renderPage();
-    expect(await screen.findByText("Leads are down")).toBeTruthy();
-    failed.unmount();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ leads: [ada], total: 1 })),
-    );
     renderPage();
-    expect(await screen.findByRole("link", { name: "Ada" })).toBeTruthy();
+    expect(await screen.findByText("Leads are down")).toBeTruthy();
   });
 });

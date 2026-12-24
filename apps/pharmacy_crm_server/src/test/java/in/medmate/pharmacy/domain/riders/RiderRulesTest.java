@@ -43,27 +43,20 @@ class RiderRulesTest {
   }
 
   @Test
-  void cashoutMovesFromRequestedToPaidOrRejected() {
-    assertThat(RiderRules.cashout("requested", " PAID ")).isEqualTo("paid");
-    assertThat(RiderRules.cashout("requested", "Rejected")).isEqualTo("rejected");
-    assertThatThrownBy(() -> RiderRules.cashout("paid", "rejected"))
-        .isInstanceOf(Conflict.class)
-        .hasMessage(RiderRules.CASHOUT_WAITING);
-    assertThatThrownBy(() -> RiderRules.cashout("rejected", "paid"))
-        .isInstanceOf(Conflict.class)
-        .hasMessage(RiderRules.CASHOUT_WAITING);
-    assertThatThrownBy(() -> RiderRules.cashout(null, "paid"))
-        .isInstanceOf(Conflict.class)
-        .hasMessage(RiderRules.CASHOUT_WAITING);
-    assertThatThrownBy(() -> RiderRules.cashout("requested", " "))
-        .isInstanceOf(Invalid.class)
-        .hasMessage(RiderRules.DECISION);
-    assertThatThrownBy(() -> RiderRules.cashout("requested", null))
-        .isInstanceOf(Invalid.class)
-        .hasMessage(RiderRules.DECISION);
-    assertThatThrownBy(() -> RiderRules.cashout("requested", "hold"))
-        .isInstanceOf(Invalid.class)
-        .hasMessage(RiderRules.DECISION);
+  void anAmountIsAboveZeroWithPaiseAndHasAnUpperEnd() {
+    BigDecimal most = BigDecimal.TEN;
+    assertThat(RiderRules.handIn(" 9.5 ", most, "high")).isEqualTo(new BigDecimal("9.50"));
+    assertThat(RiderRules.handIn("10", most, "high")).isEqualByComparingTo("10");
+    for (String amount : new String[] {null, "", "0", "0.00", "-1", "1.234", "x", "1e1"}) {
+      assertThatThrownBy(() -> RiderRules.handIn(amount, most, "high"))
+          .isInstanceOf(Invalid.class)
+          .hasMessage(RiderRules.AMOUNT);
+    }
+    assertThatThrownBy(() -> RiderRules.handIn("10.01", most, "high")).hasMessage("high");
+    assertThat(RiderRules.method("upi")).isEqualTo("upi");
+    for (String method : new String[] {null, "", "cheque"}) {
+      assertThatThrownBy(() -> RiderRules.method(method)).hasMessage(RiderRules.METHOD);
+    }
   }
 
   @Test
@@ -85,26 +78,6 @@ class RiderRulesTest {
                     new Principal(id, AccountKind.CUSTOMER, null), RiderRules.RIDER_ACCOUNT))
         .isInstanceOf(Denied.class)
         .hasMessage(RiderRules.RIDER_ACCOUNT);
-    RiderRules.compliance(new Principal(id, AccountKind.ADMIN, null));
-    RiderRules.compliance(
-        new Principal(
-            id,
-            AccountKind.PLATFORM_STAFF,
-            null,
-            false,
-            false,
-            null,
-            List.of(),
-            List.of("compliance")));
-    assertThatThrownBy(() -> RiderRules.compliance(new Principal(id, AccountKind.RIDER, null)))
-        .isInstanceOf(Denied.class)
-        .hasMessage(RiderRules.COMPLIANCE);
-    assertThatThrownBy(
-            () ->
-                RiderRules.compliance(
-                    new Principal(
-                        id, AccountKind.ADMIN, null, true, false, null, List.of(), List.of())))
-        .isInstanceOf(Denied.class);
     assertThat(RiderRules.presence(JSON.readTree("{\"online\":true}"))).isTrue();
     assertThat(RiderRules.presence(JSON.readTree("{\"online\":false}"))).isFalse();
     assertThatThrownBy(() -> RiderRules.presence(null)).isInstanceOf(Invalid.class);
@@ -338,26 +311,13 @@ class RiderRulesTest {
         .hasMessage(RiderRules.RATE_RANGE);
     assertThat(RiderRules.cashoutAmount(null, 35, BigDecimal.ZERO)).isEqualTo(35);
     assertThat(RiderRules.cashoutAmount(null, 35, new BigDecimal("10.50"))).isEqualTo(24);
+    // An old deposit was recorded twice. That is no pay.
+    assertThat(RiderRules.cashoutAmount(null, 35, new BigDecimal("-300"))).isEqualTo(35);
     assertThatThrownBy(() -> RiderRules.cashoutAmount(null, 35, new BigDecimal("35")))
         .hasMessage(RiderRules.CASH_HELD);
     assertThatThrownBy(
             () -> RiderRules.cashoutAmount(JSON.readTree("{\"amount\":30}"), 35, BigDecimal.TEN))
         .hasMessage(RiderRules.CASH_HELD);
-    assertThat(
-            RiderRules.deposit(
-                JSON.readTree("{\"amount\":\"10.50\"}"), BigDecimal.TEN.add(BigDecimal.ONE)))
-        .isEqualByComparingTo("10.50");
-    for (String amount : new String[] {"\"\"", "0", "-1", "1.234", "\"x\""}) {
-      assertThatThrownBy(
-              () ->
-                  RiderRules.deposit(JSON.readTree("{\"amount\":" + amount + "}"), BigDecimal.TEN))
-          .hasMessage(RiderRules.AMOUNT);
-    }
-    assertThatThrownBy(() -> RiderRules.deposit(null, BigDecimal.TEN))
-        .hasMessage(RiderRules.AMOUNT);
-    assertThatThrownBy(
-            () -> RiderRules.deposit(JSON.readTree("{\"amount\":\"10.01\"}"), BigDecimal.TEN))
-        .hasMessage(RiderRules.DEPOSIT_HIGH);
     assertThat(RiderRules.cashoutAmount(JSON.readTree("null"), 35, BigDecimal.ZERO)).isEqualTo(35);
     assertThat(RiderRules.cashoutAmount(JSON.readTree("{}"), 35, BigDecimal.ZERO)).isEqualTo(35);
     assertThat(RiderRules.cashoutAmount(JSON.readTree("{\"amount\":null}"), 35, BigDecimal.ZERO))

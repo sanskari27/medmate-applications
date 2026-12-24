@@ -3,11 +3,13 @@ package in.medmate.pharmacy.application.orders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.billing.BillingService;
 import in.medmate.pharmacy.application.customer.ports.CustomerWallet;
 import in.medmate.pharmacy.application.notifications.PharmacyNotice;
@@ -36,10 +38,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 class OrderKeepingTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T04:30:00Z");
 
@@ -57,6 +61,7 @@ class OrderKeepingTest {
             cancellation,
             new TransactionTemplate(mock(PlatformTransactionManager.class)),
             clock,
+            audit,
             Duration.ofMinutes(30),
             Duration.ofHours(24),
             Duration.ofHours(2));
@@ -71,7 +76,10 @@ class OrderKeepingTest {
 
     expiry.sweep();
 
-    verify(cancellation).byOthers(stale, "Payment was not completed in time", null);
+    // A refund cannot be taken back, so the row comes first.
+    InOrder steps = inOrder(audit, cancellation);
+    steps.verify(audit).system(any());
+    steps.verify(cancellation).byOthers(stale, "Payment was not completed in time", null);
     verify(cancellation, never()).byOthers(eq(paid), any(), any());
     verify(cancellation, never()).byOthers(eq(touched), any(), any());
   }

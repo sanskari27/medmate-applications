@@ -1,0 +1,23 @@
+meta {
+  name: Payouts as the pharmacy sees them
+  type: http
+  seq: 24
+}
+
+get {
+  url: {{baseUrl}}/api/v1/pharmacy/payouts
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  The token of a pharmacy.
+}

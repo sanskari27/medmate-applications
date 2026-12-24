@@ -1,14 +1,19 @@
 package in.medmate.pharmacy.domain.identity;
 
 import in.medmate.pharmacy.shared.text.Csv;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class StaffRules {
 
   public static final Set<String> SUBTYPES =
-      Set.of("finance", "support", "sales", "compliance", "pharmacist");
+      Arrays.stream(StaffRole.values())
+          .filter(role -> role != StaffRole.ADMIN)
+          .map(StaffRole::key)
+          .collect(Collectors.toUnmodifiableSet());
 
   StaffRules() {}
 

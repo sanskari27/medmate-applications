@@ -1,0 +1,27 @@
+meta {
+  name: List audit rows
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/audit?from=2026-12-01&to=2026-12-31
+  body: none
+  auth: bearer
+}
+
+params:query {
+  from: 2026-12-01
+  to: 2026-12-31
+  ~person: Asha
+  ~action: payout.paid
+  ~recordType: payment
+  ~recordId: 
+  ~mark: bulk
+  ~page: 1
+  ~size: 25
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

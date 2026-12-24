@@ -3,13 +3,16 @@ package in.medmate.pharmacy.application.support;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.notifications.PharmacyNotice;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.application.support.SupportService.CaseDetail;
 import in.medmate.pharmacy.application.support.SupportService.CasePage;
 import in.medmate.pharmacy.application.support.SupportService.FaqView;
@@ -24,6 +27,7 @@ import in.medmate.pharmacy.domain.support.SupportMessage;
 import in.medmate.pharmacy.domain.support.SupportRules;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
+import in.medmate.pharmacy.persistence.privacy.HealthAccessRepository;
 import in.medmate.pharmacy.persistence.support.SupportCaseRepository;
 import in.medmate.pharmacy.persistence.support.SupportFaqRepository;
 import in.medmate.pharmacy.persistence.support.SupportMessageRepository;
@@ -51,10 +55,15 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
 
 class SupportServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
+  private final HealthAccessRepository views = mock(HealthAccessRepository.class);
+  private final HealthAccessLog access =
+      new HealthAccessLog(views, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
 
   private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
 
@@ -73,6 +82,8 @@ class SupportServiceTest {
           accounts,
           pharmacies,
           new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)),
+          access,
+          audit,
           events,
           pharmacy);
 
@@ -120,11 +131,11 @@ class SupportServiceTest {
     signIn(AccountKind.PHARMACY_OWNER, UUID.randomUUID(), "approved", List.of(), List.of());
     assertStatus(
         () -> service.createFaq(Map.of("question", "Q", "answer", "A")), HttpStatus.FORBIDDEN);
-    verify(faqs, never()).findById(any());
+    verify(faqs, never()).lockById(any());
 
     signIn(AccountKind.PLATFORM_STAFF, null, null, List.of("support"), List.of());
     SupportFaq existing = SupportFaq.create("Old", "Answer", 3, NOW);
-    when(faqs.findById(existing.getId())).thenReturn(Optional.of(existing));
+    when(faqs.lockById(existing.getId())).thenReturn(Optional.of(existing));
     FaqView hidden =
         service.updateFaq(
             existing.getId(), Map.of("question", "Old", "answer", "Answer", "published", false));
@@ -133,7 +144,7 @@ class SupportServiceTest {
     assertStatus(
         () -> service.updateFaq(existing.getId(), Map.of("question", "Old", "answer", "Answer")),
         HttpStatus.BAD_REQUEST);
-    when(faqs.findById(existing.getId())).thenReturn(Optional.empty());
+    when(faqs.lockById(existing.getId())).thenReturn(Optional.empty());
     assertStatus(
         () ->
             service.updateFaq(
@@ -141,14 +152,15 @@ class SupportServiceTest {
         HttpStatus.NOT_FOUND);
 
     SupportFaq second = SupportFaq.create("Two", "B", 8, NOW);
-    when(faqs.findAllByOrderByPositionAscIdAsc())
-        .thenReturn(List.of(existing, second), List.of(second, existing));
+    when(faqs.lockAll()).thenReturn(List.of(existing, second));
+    when(faqs.findAllByOrderByPositionAscIdAsc()).thenReturn(List.of(second, existing));
     List<FaqView> ordered =
         service.reorder(
             Map.of("ids", List.of(second.getId().toString(), existing.getId().toString())));
     assertThat(ordered).extracting(FaqView::id).containsExactly(second.getId(), existing.getId());
     assertThat(second.getPosition()).isEqualTo(1);
     assertThat(existing.getPosition()).isEqualTo(2);
+    when(faqs.lockAll()).thenReturn(List.of());
     when(faqs.findAllByOrderByPositionAscIdAsc()).thenReturn(List.of());
     assertThat(service.reorder(Map.of("ids", List.of()))).isEmpty();
     assertStatus(() -> service.reorder(Map.of("ids", List.of("nope"))), HttpStatus.BAD_REQUEST);
@@ -228,6 +240,32 @@ class SupportServiceTest {
   }
 
   @Test
+  void aStatusFilterKeepsTheScopeOfTheCallerAndWaitingIsOldestFirst() {
+    PageImpl<SupportCase> none = new PageImpl<>(List.of(), PageRequest.of(0, 25), 0);
+    Sort oldest = Sort.by("createdAt", "id");
+    ArgumentCaptor<Pageable> asked = ArgumentCaptor.forClass(Pageable.class);
+
+    signIn(AccountKind.ADMIN, null, null, List.of(), List.of());
+    when(cases.findByStatus(any(), any())).thenReturn(none);
+    service.list(null, null, "waiting");
+    verify(cases).findByStatus(eq("waiting"), asked.capture());
+    assertThat(asked.getValue().getSort()).isEqualTo(oldest);
+    assertStatus(() -> service.list(null, null, "closed"), HttpStatus.BAD_REQUEST);
+
+    UUID shop = UUID.randomUUID();
+    signIn(AccountKind.PHARMACY_OWNER, shop, "approved", List.of(), List.of());
+    when(cases.findByPharmacyIdAndStatus(any(), any(), any())).thenReturn(none);
+    service.list(null, null, "open");
+    verify(cases).findByPharmacyIdAndStatus(eq(shop), eq("open"), asked.capture());
+    assertThat(asked.getValue().getSort()).isEqualTo(oldest.descending());
+
+    signIn(AccountKind.CUSTOMER, null, null, List.of(), List.of());
+    when(cases.findByOpenedByAndPharmacyIdIsNullAndStatus(any(), any(), any())).thenReturn(none);
+    service.list(null, null, "resolved");
+    verify(cases).findByOpenedByAndPharmacyIdIsNullAndStatus(eq(accountId), eq("resolved"), any());
+  }
+
+  @Test
   void listAndGetHideMissingIdsFromPeopleWhoCannotList() {
     signIn(
         AccountKind.PHARMACY_STAFF,
@@ -235,17 +273,17 @@ class SupportServiceTest {
         "approved",
         List.of(),
         List.of("support:write"));
-    assertStatus(() -> service.list("1", "25"), HttpStatus.FORBIDDEN);
+    assertStatus(() -> service.list("1", "25", null), HttpStatus.FORBIDDEN);
     assertStatus(() -> service.get(UUID.randomUUID()), HttpStatus.FORBIDDEN);
     verify(cases, never()).findById(any());
 
     signIn(AccountKind.ADMIN, null, null, List.of(), List.of());
     when(cases.findAllByOrderByCreatedAtDescIdDesc(any()))
         .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
-    CasePage empty = service.list(null, null);
+    CasePage empty = service.list(null, null, null);
     assertThat(empty.cases()).isEmpty();
     assertThat(empty.total()).isZero();
-    assertStatus(() -> service.list("0", "10"), HttpStatus.BAD_REQUEST);
+    assertStatus(() -> service.list("0", "10", null), HttpStatus.BAD_REQUEST);
     UUID missing = UUID.randomUUID();
     when(cases.findById(missing)).thenReturn(Optional.empty());
     assertStatus(() -> service.get(missing), HttpStatus.NOT_FOUND);
@@ -278,7 +316,7 @@ class SupportServiceTest {
                 List.of(pharmacyCase, unnamedShop, missingShop, personal),
                 PageRequest.of(1, 10),
                 40));
-    CasePage page = service.list("2", "10");
+    CasePage page = service.list("2", "10", null);
     assertThat(page.page()).isEqualTo(2);
     assertThat(page.size()).isEqualTo(10);
     assertThat(page.total()).isEqualTo(40);
@@ -297,7 +335,7 @@ class SupportServiceTest {
     signIn(AccountKind.PHARMACY_OWNER, shopA, "approved", List.of(), List.of());
     when(cases.findByPharmacyIdOrderByCreatedAtDescIdDesc(any(), any()))
         .thenReturn(new PageImpl<>(List.of(pharmacyCase), PageRequest.of(0, 25), 1));
-    assertThat(service.list("1", "25").cases()).hasSize(1);
+    assertThat(service.list("1", "25", null).cases()).hasSize(1);
     when(cases.findById(personal.getId())).thenReturn(Optional.of(personal));
     assertStatus(() -> service.get(personal.getId()), HttpStatus.FORBIDDEN);
     when(cases.findById(pharmacyCase.getId())).thenReturn(Optional.of(pharmacyCase));
@@ -312,7 +350,7 @@ class SupportServiceTest {
     signIn(AccountKind.CUSTOMER, null, null, List.of(), List.of());
     when(cases.findByOpenedByAndPharmacyIdIsNullOrderByCreatedAtDescIdDesc(any(), any()))
         .thenReturn(new PageImpl<>(List.of(personal), PageRequest.of(0, 25), 1));
-    assertThat(service.list("1", "25").cases().getFirst().pharmacyName()).isEmpty();
+    assertThat(service.list("1", "25", null).cases().getFirst().pharmacyName()).isEmpty();
     when(cases.findById(personal.getId())).thenReturn(Optional.of(personal));
     when(messages.findTexts(personal.getId())).thenReturn(List.of());
     assertThat(service.get(personal.getId()).pharmacyId()).isNull();
@@ -323,17 +361,24 @@ class SupportServiceTest {
     UUID pharmacyId = UUID.randomUUID();
     SupportCase waiting =
         SupportCase.open(pharmacyId, UUID.randomUUID(), "GST", "Billing", 3, null, null, NOW);
-    signIn(AccountKind.ADMIN, null, null, List.of(), List.of());
+    signIn(AccountKind.PLATFORM_STAFF, null, null, List.of("compliance"), List.of());
     when(cases.lockById(waiting.getId())).thenReturn(Optional.of(waiting));
     assertStatus(() -> service.claim(waiting.getId()), HttpStatus.FORBIDDEN);
     assertStatus(() -> service.resolve(waiting.getId()), HttpStatus.FORBIDDEN);
     assertStatus(() -> service.reply(waiting.getId(), Map.of("text", "Hi")), HttpStatus.FORBIDDEN);
     verify(cases, never()).save(any());
     verify(messages, never()).save(any());
+
+    // 00 D3: an admin can work on a case.
+    signIn(AccountKind.ADMIN, null, null, List.of(), List.of());
+    Account admin = new Account(accountId, "+919800000005", "admin", "Nia", NOW);
+    when(accounts.lockById(any())).thenReturn(Optional.of(admin));
+    // 01 AC-7: the access ended while this request was on its way.
+    admin.setDisabled(true);
+    assertStatus(() -> service.claim(waiting.getId()), HttpStatus.FORBIDDEN);
+    admin.enable();
     when(cases.lockById(any())).thenReturn(Optional.empty());
     assertStatus(() -> service.claim(UUID.randomUUID()), HttpStatus.NOT_FOUND);
-
-    signIn(AccountKind.PLATFORM_STAFF, null, null, List.of("support"), List.of());
     when(cases.lockById(waiting.getId())).thenReturn(Optional.of(waiting));
     when(accounts.findAllById(any()))
         .thenReturn(List.of(new Account(accountId, "+919800000005", "staff", "Nia", NOW)));

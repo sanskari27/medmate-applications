@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,9 @@ import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Session } from "@/libs/types";
 import * as catalogModel from "@/libs/utils/catalog/model";
+import { fetchProduct } from "@/store/slices/catalog";
 import { CatalogEditorPage } from "./CatalogEditorPage";
+import { held } from "../../../test-page";
 
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
@@ -71,10 +73,10 @@ function submitDialog() {
   fireEvent.submit(form);
 }
 
-function renderAt(path: string) {
+function renderAt(path: string, store = createAppStore()) {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
-    <Provider store={createAppStore()}>
+    <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/catalog/drugs/new" element={<CatalogEditorPage kind="drug" />} />
@@ -393,13 +395,13 @@ describe("CatalogEditorPage", () => {
     cleanup();
     renderAt("/catalog/drugs/EMPTY");
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Product was not found");
-    expect(screen.getByRole("link", { name: "Manage Catalog" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Product was not found");
+    expect(screen.getByRole("link", { name: "Catalogue" })).toBeTruthy();
 
     cleanup();
     renderAt("/catalog/drugs/GONE");
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Gone");
+    expect(screen.getByRole("alert").textContent).toContain("Gone");
   });
 
   it("reads missing draft fields and a null product id", async () => {
@@ -517,5 +519,112 @@ describe("CatalogEditorPage", () => {
       fromSpy.mockRestore();
       bodySpy.mockRestore();
     }
+  });
+
+  // The store still holds product A when product B cannot be loaded.
+  it("never offers to save another product", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        requestUrl(input).includes("DR100")
+          ? json({ drug: [stored], fmcg: [] })
+          : json({ detail: "The catalogue is down" }, 500),
+      ),
+    );
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
+    const store = createAppStore();
+    const open = (id: string) =>
+      render(
+        <Provider store={store}>
+          <MemoryRouter initialEntries={[`/catalog/drugs/${id}`]}>
+            <Routes>
+              <Route path="/catalog/drugs/:productId" element={<CatalogEditorPage kind="drug" />} />
+            </Routes>
+          </MemoryRouter>
+        </Provider>,
+      );
+    open("DR100");
+    expect(await screen.findByRole("heading", { level: 1, name: "Crocin" })).toBeTruthy();
+    cleanup();
+    open("DR200");
+    expect(await screen.findByText("The catalogue is down")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save product" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "DR200" })).toBeTruthy();
+  });
+
+  function reconnect() {
+    const online = vi.spyOn(navigator, "onLine", "get");
+    for (const next of [false, true]) {
+      online.mockReturnValue(next);
+      fireEvent(window, new Event(next ? "online" : "offline"));
+    }
+    online.mockRestore();
+  }
+
+  it("waits for the server when a product is opened again", async () => {
+    const later = held();
+    const store = createAppStore();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ drug: [stored], fmcg: [] })),
+    );
+    await store.dispatch(fetchProduct("DR100"));
+    vi.stubGlobal("fetch", later.ask);
+    renderAt("/catalog/drugs/DR100", store);
+    expect(screen.queryByRole("button", { name: "Save product" })).toBeNull();
+    later.send(json({ drug: [{ ...stored, productName: "Crocin 650" }], fmcg: [] }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Crocin 650" })).toBeTruthy();
+  });
+
+  it("keeps unsaved edits in a refresh, and takes the server after a save", async () => {
+    let productName = "Crocin";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ drug: [{ ...stored, productName }], fmcg: [] })),
+    );
+    renderAt("/catalog/drugs/DR100");
+    const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
+    await heading("Crocin");
+    const field = screen.getByLabelText(/^Product name/);
+    fireEvent.change(field, { target: { value: "Mine" } });
+    productName = "Theirs";
+    reconnect();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field).toHaveProperty("value", "Mine");
+    productName = "Mine";
+    submitPage();
+    expect(await screen.findByText("Saved.")).toBeTruthy();
+    productName = "Later";
+    reconnect();
+    expect(await heading("Later")).toBeTruthy();
+  });
+
+  it("keeps what was typed while a save ran, and does not call it saved", async () => {
+    let answer: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if ((input instanceof Request ? input.method : (init?.method ?? "GET")) !== "GET") {
+          await new Promise<void>((resolve) => (answer = resolve));
+        }
+        return json({ drug: [{ ...stored, productName: "Sent" }], fmcg: [] });
+      }),
+    );
+    renderAt("/catalog/drugs/DR100");
+    await screen.findByRole("heading", { level: 1, name: "Sent" });
+    const field = screen.getByLabelText(/^Product name/);
+    const button = screen.getByRole("button", { name: "Save product" }) as HTMLButtonElement;
+    submitPage();
+    await waitFor(() => expect(answer).not.toBeNull());
+    fireEvent.change(field, { target: { value: "Typed during the save" } });
+    answer!();
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(screen.queryByText("Saved.")).toBeNull();
+    const before = vi.mocked(fetch).mock.calls.length;
+    reconnect();
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(before + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(field).toHaveProperty("value", "Typed during the save");
   });
 });

@@ -1,100 +1,136 @@
-import { useState, useEffect } from "react";
+import type { DataTableColumn } from "@medmate/ui";
+import { FilterSelect, SearchField } from "@/components/molecules/Filters";
+import { RecordLink } from "@/components/molecules/RecordLink";
+import { StatusPill } from "@/components/molecules/StatusPill";
+import { ListTable, Page } from "@/components/organisms";
+import { useListView } from "@/libs/hooks/useListView";
+import { useLoad } from "@/libs/hooks/useLoad";
+import type { BlockState, OwnerSort, OwnerStatus, OwnerSummary } from "@/libs/types/pharmacy";
+import {
+  blockLabel,
+  blockTone,
+  formatWhen,
+  rowName,
+  statusLabel,
+  statusTone,
+} from "@/libs/utils/pharmacy/ownerModel";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
 import { fetchOwners, selectPharmacyList } from "@/store/slices/pharmacies";
-import { Link } from "react-router-dom";
-import { EmptyState } from "@/components/molecules/EmptyState";
-import { PageBar } from "@/components/molecules/PageBar";
-import { Stack, Text } from "@medmate/ui";
-import { blockLabel, rowName, statusLabel } from "@/libs/utils/pharmacy/ownerModel";
-import { problemMessage } from "@/libs/utils/problemMessage";
-import type { OwnerSummary } from "@/libs/types/pharmacy";
 
-function OwnerRow({ row }: { row: OwnerSummary }) {
-  const name = rowName(row.name, row.phone);
-  return (
-    <Link
-      to={`/pharmacies/${row.pharmacyId}`}
-      aria-label={name}
-      className="grid gap-2 rounded-lg border border-line bg-paper px-4 py-3.5 transition-colors hover:border-mid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-    >
-      <span className="min-w-0">
-        <Text className="truncate text-[15px] font-bold text-dark">
-          {row.name?.trim() ? row.name : "—"}
-        </Text>
-        <Text variant="muted" className="mt-0.5">
-          {row.phone}
-        </Text>
-      </span>
-      <span className="flex flex-wrap items-center gap-2 sm:justify-end">
-        <Text
-          as="span"
-          className="rounded-full bg-wash px-2.5 py-1 text-[11px] font-bold tracking-wide text-dark uppercase"
-        >
-          {statusLabel(row.status)}
-        </Text>
-        <Text
-          as="span"
-          className="rounded-full bg-wash px-2.5 py-1 text-[11px] font-bold tracking-wide text-dark uppercase"
-        >
-          {blockLabel(row.blockState)}
-        </Text>
-      </span>
-    </Link>
-  );
-}
+const PAGE_SIZE = 25;
 
-type OwnerPage = { owners: OwnerSummary[]; page: number; size: number; total: number };
+const DEFAULTS = {
+  q: "",
+  status: "" as OwnerStatus | "",
+  block: "" as BlockState | "",
+  sort: "name" as OwnerSort,
+};
 
-function ownerRows(data: OwnerPage | OwnerSummary[]): OwnerSummary[] {
-  return Array.isArray(data) ? data : data.owners;
-}
+const STATUSES: OwnerStatus[] = [
+  "incomplete",
+  "pending_compliance",
+  "pending_admin",
+  "approved",
+  "rejected",
+];
 
-function ownerTotal(data: OwnerPage | OwnerSummary[]): number {
-  return Array.isArray(data) ? data.length : data.total;
-}
+const BLOCKS: BlockState[] = ["clear", "requested", "blocked"];
+
+const columns: DataTableColumn<OwnerSummary>[] = [
+  {
+    key: "name",
+    header: "Name",
+    cellClassName: "min-w-[200px]",
+    render: (row) => (
+      <RecordLink to={`/pharmacies/${row.pharmacyId}`}>{rowName(row.name, row.phone)}</RecordLink>
+    ),
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusPill tone={statusTone(row.status)} label={statusLabel(row.status)} />,
+  },
+  {
+    key: "block",
+    header: "Block",
+    render: (row) => (
+      <StatusPill tone={blockTone(row.blockState)} label={blockLabel(row.blockState)} />
+    ),
+  },
+  { key: "city", header: "City", render: (row) => row.city?.trim() || "—" },
+  { key: "phone", header: "Phone", cellClassName: "whitespace-nowrap", render: (row) => row.phone },
+  {
+    key: "added",
+    header: "Added",
+    cellClassName: "whitespace-nowrap",
+    render: (row) => <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>,
+  },
+];
 
 export function PharmaciesPage() {
-  const [page, setPage] = useState(1);
   const dispatch = useAppDispatch();
-  const owners = useAppSelector(selectPharmacyList);
-  useEffect(() => {
-    void dispatch(fetchOwners({ page, size: 25 }));
-  }, [dispatch, page]);
-  const packet = owners.data as OwnerPage | OwnerSummary[] | null;
-
-  if (owners.status === "failed") {
-    return (
-      <Text className="text-[13.5px] font-bold text-rose">
-        {problemMessage(owners.error, "Could not load pharmacy owners")}
-      </Text>
-    );
-  }
-  if (awaitingData(owners)) {
-    return <Text className="text-[13.5px] text-muted">Loading pharmacies</Text>;
-  }
-
-  const rows = ownerRows(packet as OwnerPage | OwnerSummary[]);
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        title="No pharmacy owners yet."
-        body="Pharmacy owner accounts show up here. Staff accounts do not."
-      />
-    );
-  }
+  const list = useAppSelector(selectPharmacyList);
+  const view = useListView(DEFAULTS, ["sort"]);
+  const query = { page: view.page, size: PAGE_SIZE, ...view.filters };
+  const reload = useLoad(() => dispatch(fetchOwners(query)), query);
 
   return (
-    <Stack className="gap-3">
-      {rows.map((row) => (
-        <OwnerRow key={row.pharmacyId} row={row} />
-      ))}
-      <PageBar
-        page={Array.isArray(packet) ? 1 : (packet?.page ?? page)}
-        size={Array.isArray(packet) ? 25 : (packet?.size ?? 25)}
-        total={ownerTotal(packet as OwnerPage | OwnerSummary[])}
-        onPage={setPage}
+    <Page title="Pharmacies" sub="Every pharmacy owner account.">
+      <ListTable
+        noun={["pharmacy", "pharmacies"]}
+        state={list}
+        arg={query}
+        rows={(data) => data.owners}
+        total={(data) => data.total}
+        size={PAGE_SIZE}
+        view={view}
+        columns={columns}
+        rowKey={(row) => row.pharmacyId}
+        rowTo={(row) => `/pharmacies/${row.pharmacyId}`}
+        failed="Could not load pharmacy owners"
+        empty={{
+          title: "No pharmacy owners yet.",
+          body: "Pharmacy owner accounts show up here. Staff accounts do not.",
+        }}
+        onRefresh={reload}
+        filters={
+          <>
+            <SearchField
+              label="Search pharmacies"
+              hint="Name, city, pharmacy id or phone"
+              value={view.filters.q}
+              onSearch={(q) => view.set({ q })}
+            />
+            <FilterSelect
+              label="Status"
+              value={view.filters.status}
+              options={[
+                ["", "Any status"],
+                ...STATUSES.map((value) => [value, statusLabel(value)] as const),
+              ]}
+              onChange={(status) => view.set({ status })}
+            />
+            <FilterSelect
+              label="Block state"
+              value={view.filters.block}
+              options={[
+                ["", "Any block state"],
+                ...BLOCKS.map((value) => [value, blockLabel(value)] as const),
+              ]}
+              onChange={(block) => view.set({ block })}
+            />
+            <FilterSelect
+              label="Sort pharmacies"
+              value={view.filters.sort}
+              options={[
+                ["name", "Name"],
+                ["newest", "Newest first"],
+              ]}
+              onChange={(sort) => view.set({ sort })}
+            />
+          </>
+        }
       />
-    </Stack>
+    </Page>
   );
 }

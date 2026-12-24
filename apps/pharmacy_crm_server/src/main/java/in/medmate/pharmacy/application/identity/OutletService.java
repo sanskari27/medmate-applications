@@ -7,6 +7,7 @@ import in.medmate.pharmacy.application.identity.AccountViews.Rejection;
 import in.medmate.pharmacy.application.identity.UploadSwap.Plan;
 import in.medmate.pharmacy.application.identity.UploadSwap.Staged;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
@@ -21,6 +22,7 @@ import in.medmate.pharmacy.domain.identity.PharmacyChecks.Licences;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks.Preserved;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks.ProfileInput;
 import in.medmate.pharmacy.domain.identity.PharmacyDocument;
+import in.medmate.pharmacy.domain.privacy.HealthAccess;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyDocumentRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyHourRepository;
@@ -30,6 +32,7 @@ import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
+import in.medmate.pharmacy.shared.text.Masked;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -173,7 +176,8 @@ public class OutletService {
       List<HourView> openingHours,
       List<DocumentLink> documents) {
 
-    ApplicationDetail withStatus(String status) {
+    /** The numbers are masked, and a file opens only through the route that logs the view. */
+    ApplicationDetail forStaff(String status) {
       return new ApplicationDetail(
           pharmacyId,
           status,
@@ -192,11 +196,11 @@ public class OutletService {
           industry,
           registrationType,
           pharmacyType,
-          gstin,
-          pan,
-          drugLicenceNo,
-          fssaiNo,
-          tradeLicenceNo,
+          Masked.tail(gstin),
+          Masked.tail(pan),
+          Masked.tail(drugLicenceNo),
+          Masked.tail(fssaiNo),
+          Masked.tail(tradeLicenceNo),
           enableTds,
           enableTcs,
           pharmacistName,
@@ -210,7 +214,14 @@ public class OutletService {
           submittedAt,
           extraDetails,
           openingHours,
-          documents);
+          documents.stream()
+              .map(
+                  file ->
+                      new DocumentLink(
+                          file.slot(),
+                          file.contentType(),
+                          "/pharmacies/" + pharmacyId + "/documents/" + file.slot()))
+              .toList());
     }
   }
 
@@ -266,8 +277,8 @@ public class OutletService {
   private final UploadSwap swap;
   private final DocumentStore store;
   private final AccountViews views;
-  private final OutboundNotes notes;
   private final AppClock clock;
+  private final HealthAccessLog access;
 
   public OutletService(
       AccountRepository accounts,
@@ -279,8 +290,8 @@ public class OutletService {
       UploadSwap swap,
       DocumentStore store,
       AccountViews views,
-      OutboundNotes notes,
-      AppClock clock) {
+      AppClock clock,
+      HealthAccessLog access) {
     this.accounts = accounts;
     this.pharmacies = pharmacies;
     this.documents = documents;
@@ -290,8 +301,8 @@ public class OutletService {
     this.swap = swap;
     this.store = store;
     this.views = views;
-    this.notes = notes;
     this.clock = clock;
+    this.access = access;
   }
 
   public Verification submit(Principal principal, ApplicationForm form) {
@@ -308,7 +319,6 @@ public class OutletService {
         swap.stage(pharmacy.getId(), plans(pharmacy.getId(), applicationPlans(form)));
     commits.saveSubmission(pharmacy.getId(), draft(input, "[]"), opening, staged, clock.instant());
     swap.deletePrevious(previousKeys(staged));
-    notes.mail(input.email(), "Application received", "We received your pharmacy application.");
     return verification(pharmacies.findById(pharmacy.getId()).orElseThrow(), account.getId());
   }
 
@@ -391,12 +401,6 @@ public class OutletService {
     List<String> stale = new ArrayList<>(previousKeys(staged));
     stale.addAll(removedKeys);
     swap.deletePrevious(stale);
-    if (reopen) {
-      notes.mail(
-          input.email(),
-          "Changes received",
-          "We are checking your changes. Your pharmacy keeps working.");
-    }
     return verification(pharmacies.findById(pharmacy.getId()).orElseThrow(), account.getId());
   }
 
@@ -450,12 +454,6 @@ public class OutletService {
         reopen,
         clock.instant());
     swap.deletePrevious(previousKeys(staged));
-    if (reopen) {
-      notes.mail(
-          pharmacy.getEmail(),
-          "Changes received",
-          "We are checking your changes. Your pharmacy keeps working.");
-    }
     Pharmacy fresh = pharmacies.findById(pharmacy.getId()).orElseThrow();
     return invoiceSaved(fresh);
   }
@@ -464,9 +462,17 @@ public class OutletService {
     if (!PharmacyChecks.SLOTS.contains(slot)) {
       throw ApiException.badRequest("Document is not recognised");
     }
-    if (!AccessPolicy.documentReader(principal, pharmacyId)) {
-      throw ApiException.forbidden("Document is not available");
-    }
+    access.guard(
+        HealthAccess.PHARMACY_DOCUMENT,
+        null,
+        pharmacyId.toString(),
+        slot,
+        () -> {
+          if (!AccessPolicy.documentReader(principal, pharmacyId)) {
+            throw ApiException.forbidden("Document is not available");
+          }
+          return principal;
+        });
     PharmacyDocument document =
         documents
             .findByPharmacyIdAndSlot(pharmacyId, slot)
@@ -475,6 +481,12 @@ public class OutletService {
         store
             .get(document.getObjectKey())
             .orElseThrow(() -> ApiException.notFound("Document was not found"));
+    access.viewed(
+        HealthAccess.PHARMACY_DOCUMENT,
+        pharmacies.findById(pharmacyId).map(Pharmacy::getOwnerAccountId).orElse(null),
+        pharmacyId.toString(),
+        slot,
+        null);
     return new Download(body, document.getContentType());
   }
 

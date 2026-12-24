@@ -37,6 +37,13 @@ public class SecretText implements AttributeConverter<String, String> {
     return key != null;
   }
 
+  /** The value is damaged, or was written with another key. Trying again does not help. */
+  public static final class Unreadable extends IllegalStateException {
+    Unreadable(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
   @Override
   public String convertToDatabaseColumn(String plain) {
     if (plain == null || key == null) {
@@ -55,15 +62,19 @@ public class SecretText implements AttributeConverter<String, String> {
       return stored;
     }
     if (key == null) {
-      throw new IllegalStateException("MEDMATE_DATA_KEY is needed to read stored numbers");
+      throw new Unreadable("MEDMATE_DATA_KEY is needed to read stored numbers", null);
     }
-    ByteBuffer bytes =
-        ByteBuffer.wrap(Base64.getDecoder().decode(stored.substring(PREFIX.length())));
-    byte[] nonce = new byte[NONCE];
-    bytes.get(nonce);
-    byte[] sealed = new byte[bytes.remaining()];
-    bytes.get(sealed);
-    return new String(run(Cipher.DECRYPT_MODE, nonce, sealed), StandardCharsets.UTF_8);
+    try {
+      ByteBuffer bytes =
+          ByteBuffer.wrap(Base64.getDecoder().decode(stored.substring(PREFIX.length())));
+      byte[] nonce = new byte[NONCE];
+      bytes.get(nonce);
+      byte[] sealed = new byte[bytes.remaining()];
+      bytes.get(sealed);
+      return new String(run(Cipher.DECRYPT_MODE, nonce, sealed), StandardCharsets.UTF_8);
+    } catch (RuntimeException exception) {
+      throw new Unreadable("A stored number could not be read", exception);
+    }
   }
 
   private byte[] run(int mode, byte[] nonce, byte[] input) {
@@ -72,7 +83,7 @@ public class SecretText implements AttributeConverter<String, String> {
       cipher.init(mode, key, new GCMParameterSpec(128, nonce));
       return cipher.doFinal(input);
     } catch (GeneralSecurityException exception) {
-      throw new IllegalStateException("A stored number could not be read or written", exception);
+      throw new IllegalStateException("The cipher refused a stored number", exception);
     }
   }
 

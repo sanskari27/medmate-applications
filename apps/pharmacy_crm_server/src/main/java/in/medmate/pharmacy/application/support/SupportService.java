@@ -1,8 +1,13 @@
 package in.medmate.pharmacy.application.support;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.notifications.PharmacyNotice;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.identity.StaffRight;
+import in.medmate.pharmacy.domain.privacy.HealthAccess;
 import in.medmate.pharmacy.domain.support.MessageRow;
 import in.medmate.pharmacy.domain.support.SupportCase;
 import in.medmate.pharmacy.domain.support.SupportFaq;
@@ -31,6 +36,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -46,6 +52,8 @@ public class SupportService {
   private final AccountRepository accounts;
   private final PharmacyRepository pharmacies;
   private final AppClock clock;
+  private final HealthAccessLog access;
+  private final StaffAudit audit;
   private final SupportEvents events;
   private final PharmacyNotice pharmacy;
 
@@ -56,6 +64,8 @@ public class SupportService {
       AccountRepository accounts,
       PharmacyRepository pharmacies,
       AppClock clock,
+      HealthAccessLog access,
+      StaffAudit audit,
       SupportEvents events,
       PharmacyNotice pharmacy) {
     this.faqs = faqs;
@@ -64,6 +74,8 @@ public class SupportService {
     this.accounts = accounts;
     this.pharmacies = pharmacies;
     this.clock = clock;
+    this.access = access;
+    this.audit = audit;
     this.events = events;
     this.pharmacy = pharmacy;
   }
@@ -74,7 +86,7 @@ public class SupportService {
       throw ApiException.forbidden(SupportRules.FORBIDDEN);
     }
     List<SupportFaq> rows =
-        SupportRules.faqEditor(principal)
+        StaffRight.SUPPORT_READ.allows(principal)
             ? faqs.findAllByOrderByPositionAscIdAsc()
             : faqs.findByPublishedTrueOrderByPositionAscIdAsc();
     return views(rows);
@@ -82,29 +94,45 @@ public class SupportService {
 
   @Transactional
   public FaqView createFaq(Map<String, Object> body) {
-    editor();
+    desk();
     SupportRules.FaqText text = check(() -> SupportRules.faq(body, false));
     Integer max = faqs.maxPosition();
     // shortcut: two creates can share a position, upgrade when FAQ order must be unique
     int position = (max == null ? 0 : max) + 1;
-    return view(
-        faqs.save(SupportFaq.create(text.question(), text.answer(), position, clock.instant())));
+    SupportFaq saved =
+        faqs.save(SupportFaq.create(text.question(), text.answer(), position, clock.instant()));
+    audit.write(AuditEntry.of("faq.change", "faq", saved.getId()).change(Map.of(), fields(saved)));
+    return view(saved);
   }
 
   @Transactional
   public FaqView updateFaq(UUID id, Map<String, Object> body) {
-    editor();
+    desk();
     SupportRules.FaqText text = check(() -> SupportRules.faq(body, true));
     SupportFaq faq =
-        faqs.findById(id).orElseThrow(() -> ApiException.notFound(SupportRules.FAQ_MISSING));
+        faqs.lockById(id).orElseThrow(() -> ApiException.notFound(SupportRules.FAQ_MISSING));
+    Map<String, Object> before = fields(faq);
     faq.revise(text.question(), text.answer(), text.published(), clock.instant());
+    audit.write(AuditEntry.of("faq.change", "faq", id).change(before, fields(faq)));
     return view(faqs.save(faq));
+  }
+
+  private static Map<String, Object> fields(SupportFaq faq) {
+    return Map.of(
+        "question",
+        faq.getQuestion(),
+        "answer",
+        faq.getAnswer(),
+        "position",
+        faq.getPosition(),
+        "published",
+        faq.isPublished());
   }
 
   @Transactional
   public List<FaqView> reorder(Map<String, Object> body) {
-    editor();
-    List<SupportFaq> rows = faqs.findAllByOrderByPositionAscIdAsc();
+    desk();
+    List<SupportFaq> rows = faqs.lockAll();
     List<UUID> ids =
         check(() -> SupportRules.order(body, rows.stream().map(SupportFaq::getId).toList()));
     Map<UUID, SupportFaq> byId = new HashMap<>();
@@ -112,7 +140,12 @@ public class SupportService {
       byId.put(row.getId(), row);
     }
     int position = 1;
+    UUID bulk = UUID.randomUUID();
     for (UUID id : ids) {
+      audit.write(
+          AuditEntry.of("faq.change", "faq", id)
+              .change("position", byId.get(id).getPosition(), position)
+              .bulk(bulk));
       byId.get(id).place(position);
       position = position + 1;
     }
@@ -151,22 +184,39 @@ public class SupportService {
     return detail(saved);
   }
 
-  public CasePage list(String pageRaw, String sizeRaw) {
+  public CasePage list(String pageRaw, String sizeRaw, String statusRaw) {
     Principal principal = listed();
     SupportRules.Page page = check(() -> SupportRules.page(pageRaw, sizeRaw));
+    String status = check(() -> SupportRules.filterStatus(statusRaw));
     PageRequest request = PageRequest.of(page.page() - 1, page.size());
-    Page<SupportCase> found;
-    if (SupportRules.desk(principal)) {
-      found = cases.findAllByOrderByCreatedAtDescIdDesc(request);
-    } else if (SupportRules.approvedOwner(principal)) {
-      found = cases.findByPharmacyIdOrderByCreatedAtDescIdDesc(principal.pharmacyId(), request);
-    } else {
-      found =
-          cases.findByOpenedByAndPharmacyIdIsNullOrderByCreatedAtDescIdDesc(
-              principal.accountId(), request);
-    }
+    Page<SupportCase> found =
+        status == null ? all(principal, request) : byStatus(principal, status, request);
     return new CasePage(
         summaries(found.getContent()), page.page(), page.size(), found.getTotalElements());
+  }
+
+  private Page<SupportCase> all(Principal principal, PageRequest request) {
+    if (StaffRight.SUPPORT_READ.allows(principal)) {
+      return cases.findAllByOrderByCreatedAtDescIdDesc(request);
+    }
+    if (SupportRules.approvedOwner(principal)) {
+      return cases.findByPharmacyIdOrderByCreatedAtDescIdDesc(principal.pharmacyId(), request);
+    }
+    return cases.findByOpenedByAndPharmacyIdIsNullOrderByCreatedAtDescIdDesc(
+        principal.accountId(), request);
+  }
+
+  /** The same three scopes as without a status. A waiting chat is served oldest first. */
+  private Page<SupportCase> byStatus(Principal principal, String status, PageRequest request) {
+    Sort sort = Sort.by("createdAt", "id");
+    PageRequest sorted = request.withSort("waiting".equals(status) ? sort : sort.descending());
+    if (StaffRight.SUPPORT_READ.allows(principal)) {
+      return cases.findByStatus(status, sorted);
+    }
+    if (SupportRules.approvedOwner(principal)) {
+      return cases.findByPharmacyIdAndStatus(principal.pharmacyId(), status, sorted);
+    }
+    return cases.findByOpenedByAndPharmacyIdIsNullAndStatus(principal.accountId(), status, sorted);
   }
 
   public CaseDetail get(UUID id) {
@@ -198,17 +248,23 @@ public class SupportService {
 
   @Transactional
   public CaseDetail claim(UUID id) {
-    Principal principal = listed();
-    SupportCase found = locked(id);
-    if (!SupportRules.claim(principal)) {
+    Principal principal = desk();
+    // Before the case, as when an access ends. Otherwise a case could stay with somebody who left.
+    if (!accounts.lockById(principal.accountId()).orElseThrow().mayAct(clock.instant())) {
       throw ApiException.forbidden(SupportRules.FORBIDDEN);
     }
+    SupportCase found = locked(id);
     check(
         () -> {
           SupportRules.claimStatus(found.getStatus());
           return Boolean.TRUE;
         });
+    AuditEntry entry =
+        AuditEntry.of("case.take", "case", id)
+            .change("assigneeId", found.getAssigneeId(), principal.accountId());
+    String before = found.getStatus();
     found.claim(principal.accountId());
+    audit.write(entry.change("status", before, found.getStatus()));
     SupportCase saved = cases.save(found);
     events.caseUpdated(saved.getId(), saved.getPharmacyId(), saved.getOpenedBy());
     return detail(saved);
@@ -226,17 +282,20 @@ public class SupportService {
           SupportRules.writable(found.getStatus());
           return Boolean.TRUE;
         });
+    String before = found.getStatus();
     found.resolve(principal.accountId(), clock.instant());
+    audit.write(
+        AuditEntry.of("case.resolve", "case", id).change("status", before, found.getStatus()));
     SupportCase saved = cases.save(found);
     events.caseUpdated(saved.getId(), saved.getPharmacyId(), saved.getOpenedBy());
-    if (SupportRules.desk(principal)) {
+    if (StaffRight.SUPPORT_READ.allows(principal)) {
       pharmacy.supportResolved(saved.getPharmacyId(), saved.getId(), saved.getSubject());
     }
     return detail(saved);
   }
 
   public ImageFile image(UUID messageId) {
-    listed();
+    access.guard(HealthAccess.SUPPORT_PHOTO, null, messageId.toString(), null, () -> listed());
     SupportMessage message =
         messages
             .findById(messageId)
@@ -252,6 +311,12 @@ public class SupportService {
     if (message.getImageBytes() == null || message.getImageType() == null) {
       throw ApiException.notFound(SupportRules.PHOTO_MISSING);
     }
+    access.viewed(
+        HealthAccess.SUPPORT_PHOTO,
+        found.getOpenedBy(),
+        messageId.toString(),
+        "case " + found.getId(),
+        null);
     return new ImageFile(message.getImageBytes(), message.getImageType());
   }
 
@@ -270,8 +335,10 @@ public class SupportService {
         messages.save(
             SupportMessage.create(
                 found.getId(), principal.accountId(), text, clock.instant(), type, bytes));
+    // The text can hold health details, so only the case is named.
+    audit.write(AuditEntry.of("case.reply", "case", id));
     events.messageCreated(found.getId(), found.getPharmacyId(), found.getOpenedBy());
-    if (SupportRules.desk(principal)) {
+    if (StaffRight.SUPPORT_READ.allows(principal)) {
       pharmacy.supportReply(
           found.getPharmacyId(), found.getId(), saved.getId(), found.getSubject());
     }
@@ -286,9 +353,9 @@ public class SupportService {
     return toDetail(found, messages.findTexts(found.getId()));
   }
 
-  private Principal editor() {
+  private Principal desk() {
     Principal principal = CurrentPrincipal.require();
-    if (!SupportRules.faqEditor(principal)) {
+    if (!StaffRight.SUPPORT_ACT.allows(principal)) {
       throw ApiException.forbidden(SupportRules.FORBIDDEN);
     }
     return principal;

@@ -1,2 +1,2 @@
 export { ridersService } from "./ridersService";
-export type { ReviewBody, RiderReview } from "./ridersTypes";
+export type { ReviewBody, RiderNumber, RiderReview } from "./ridersTypes";

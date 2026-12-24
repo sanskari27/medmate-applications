@@ -9,13 +9,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
-/** What the platform owes one pharmacy for one delivered order. */
+/**
+ * What the platform owes one pharmacy for one delivered order. The amounts never change. A return
+ * or a correction is a {@link PayoutCorrection}.
+ */
 @Entity
 @Table(name = "pharmacy_payout")
 public class PharmacyPayout {
-
-  public static final String DUE = "due";
-  public static final String PAID = "paid";
 
   @Id private UUID id;
 
@@ -28,6 +28,7 @@ public class PharmacyPayout {
   @Column(nullable = false, precision = 12, scale = 2)
   private BigDecimal gross;
 
+  /** Returns from before V57. A later one is an entry of its own. */
   @Column(nullable = false, precision = 12, scale = 2)
   private BigDecimal returned;
 
@@ -40,24 +41,20 @@ public class PharmacyPayout {
   @Column(nullable = false, precision = 12, scale = 2)
   private BigDecimal net;
 
-  @Column(nullable = false, columnDefinition = "text")
-  private String status;
-
   @Column(name = "delivered_at", nullable = false)
   private Instant deliveredAt;
 
-  @Column(name = "paid_at")
-  private Instant paidAt;
-
-  @Column(name = "paid_by")
-  private UUID paidBy;
-
-  @Column(columnDefinition = "text")
-  private String reference;
+  /** The payment that contains the order now, null while it is due. The queries set it. */
+  @Column(name = "payment_id", insertable = false, updatable = false)
+  private UUID paymentId;
 
   protected PharmacyPayout() {}
 
-  /** The rate is stored, so a later change does not rewrite old payouts. */
+  /**
+   * The rate is stored, so a later change does not rewrite old payouts.
+   *
+   * @param gross the goods without the discount that the shop bears
+   */
   public static PharmacyPayout due(
       UUID orderId,
       UUID pharmacyId,
@@ -71,29 +68,21 @@ public class PharmacyPayout {
     row.gross = gross.setScale(2, RoundingMode.HALF_UP);
     row.returned = BigDecimal.ZERO.setScale(2);
     row.commissionPercent = commissionPercent;
-    row.status = DUE;
+    row.commission = row.commissionOn(row.gross);
+    row.net = row.gross.subtract(row.commission);
     row.deliveredAt = deliveredAt;
-    row.total();
     return row;
   }
 
-  public void giveBack(BigDecimal amount) {
-    returned = returned.add(amount).min(gross);
-    total();
+  /** What the shop earns with these goods, after the commission. The only place that rounds. */
+  public BigDecimal earned(BigDecimal goods) {
+    return goods.subtract(commissionOn(goods));
   }
 
-  public void pay(UUID actorId, String reference, Instant now) {
-    this.status = PAID;
-    this.paidBy = actorId;
-    this.reference = reference;
-    this.paidAt = now;
-  }
-
-  private void total() {
-    BigDecimal kept = gross.subtract(returned);
-    commission =
-        kept.multiply(commissionPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-    net = kept.subtract(commission);
+  private BigDecimal commissionOn(BigDecimal goods) {
+    return goods
+        .multiply(commissionPercent)
+        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
   }
 
   public UUID getId() {
@@ -124,19 +113,11 @@ public class PharmacyPayout {
     return net;
   }
 
-  public String getStatus() {
-    return status;
-  }
-
   public Instant getDeliveredAt() {
     return deliveredAt;
   }
 
-  public Instant getPaidAt() {
-    return paidAt;
-  }
-
-  public String getReference() {
-    return reference;
+  public UUID getPaymentId() {
+    return paymentId;
   }
 }

@@ -8,6 +8,7 @@ import in.medmate.pharmacy.application.reports.ReportHome;
 import in.medmate.pharmacy.application.reports.ReportService;
 import in.medmate.pharmacy.domain.dashboard.DashboardRules;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.persistence.billing.BillRepository;
 import in.medmate.pharmacy.persistence.billing.LatestSale;
@@ -18,6 +19,7 @@ import in.medmate.pharmacy.persistence.support.SupportCaseRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
+import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,9 +55,11 @@ public class InsightService {
 
   @Transactional(readOnly = true)
   public Fleet list() {
-    requireReader();
+    Principal reader = require(StaffRight.PHARMACIES_READ);
     Map<UUID, Instant> activity = activity();
-    Map<UUID, BigDecimal> payable = payable();
+    // The order and the rank come from this total, so without the right it is not even loaded.
+    Map<UUID, BigDecimal> payable =
+        StaffRight.PHARMACY_TRADING_READ.allows(reader) ? payable() : Map.of();
     Map<UUID, Long> open = openCases();
     List<Row> rows = new ArrayList<>();
     for (Pharmacy pharmacy : pharmacies.findAll()) {
@@ -85,17 +89,19 @@ public class InsightService {
 
   @Transactional(readOnly = true)
   public Snapshot one(UUID pharmacyId) {
-    requireReader();
+    require(StaffRight.PHARMACY_TRADING_READ);
     ReportHome home = reports.load(pharmacyId);
     LocalDate today = clock.today();
     return DashboardHome.build(
         home.books(), home.distributorRupees(), DashboardRules.window("30d", today), today);
   }
 
-  private void requireReader() {
-    if (!InsightHome.reader(CurrentPrincipal.require())) {
+  private static Principal require(StaffRight right) {
+    Principal principal = CurrentPrincipal.require();
+    if (!right.allows(principal)) {
       throw ApiException.forbidden(InsightHome.CANNOT_READ);
     }
+    return principal;
   }
 
   private Map<UUID, Instant> activity() {

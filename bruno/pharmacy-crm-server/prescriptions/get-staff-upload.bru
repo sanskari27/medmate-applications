@@ -1,0 +1,24 @@
+meta {
+  name: Review one upload
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/prescription-uploads/{{uploadId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{pharmacistToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

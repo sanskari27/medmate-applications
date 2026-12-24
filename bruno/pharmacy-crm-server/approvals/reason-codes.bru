@@ -1,0 +1,23 @@
+meta {
+  name: Reason codes
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/reason-codes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  The one list of reasons for each action. The code other needs a note of at least 10 characters.
+}

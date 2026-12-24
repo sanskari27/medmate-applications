@@ -7,8 +7,10 @@ import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDow
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.IncomingFile;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestDetail;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestList;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestPage;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadDetail;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadList;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadPage;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.web.ApiResponse;
@@ -73,9 +75,16 @@ public class PrescriptionController {
   }
 
   @GetMapping("/api/v1/prescription-uploads")
-  public ResponseEntity<ApiResponse<UploadList>> uploads(
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(ApiResponse.ok(prescriptions.listUploads(status)));
+  public ResponseEntity<ApiResponse<UploadPage>> uploads(
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String page,
+      @RequestParam(required = false) String size) {
+    return ResponseEntity.ok(ApiResponse.ok(prescriptions.listUploads(status, page, size)));
+  }
+
+  @GetMapping("/api/v1/prescription-uploads/{id}")
+  public ResponseEntity<ApiResponse<UploadDetail>> staffUpload(@PathVariable UUID id) {
+    return ResponseEntity.ok(ApiResponse.ok(prescriptions.staffUpload(id)));
   }
 
   @GetMapping("/api/v1/prescription-uploads/{id}/file")
@@ -117,9 +126,16 @@ public class PrescriptionController {
   }
 
   @GetMapping("/api/v1/medicine-requests")
-  public ResponseEntity<ApiResponse<RequestList>> requests(
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(ApiResponse.ok(prescriptions.listRequests(status)));
+  public ResponseEntity<ApiResponse<RequestPage>> requests(
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String page,
+      @RequestParam(required = false) String size) {
+    return ResponseEntity.ok(ApiResponse.ok(prescriptions.listRequests(status, page, size)));
+  }
+
+  @GetMapping("/api/v1/medicine-requests/{id}")
+  public ResponseEntity<ApiResponse<RequestDetail>> staffRequest(@PathVariable UUID id) {
+    return ResponseEntity.ok(ApiResponse.ok(prescriptions.staffRequest(id)));
   }
 
   @PostMapping("/api/v1/medicine-requests/{id}/decision")

@@ -1,9 +1,34 @@
-import { useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Box, Button, Stack } from "@medmate/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { Notice } from "@/components/molecules/Notice";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { fetchRecoveryStatus, selectRecovery } from "@/store/slices/account";
+import { useAuthState } from "@/store/slices/auth";
+import { useQueueCounts } from "@/store/slices/queues";
 import { Header } from "../Header/Header";
-import { activeNavItem } from "../navMatch";
+import { activeNavPath } from "../navMatch";
 import { Sidebar, type NavEntry } from "../Sidebar";
+
+/** From this width the menu stands beside the page. The classes below use the same number. */
+const WIDE = 1100;
+
+function AccountLine({ link, children }: { link: string; children: ReactNode }) {
+  return (
+    <div className="mb-4">
+      <Notice
+        tone="warn"
+        action={
+          <Link to="/account" className="shrink-0 font-bold underline">
+            {link}
+          </Link>
+        }
+      >
+        {children}
+      </Notice>
+    </div>
+  );
+}
 
 export function DashboardLayout({
   items,
@@ -17,47 +42,120 @@ export function DashboardLayout({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const current = activeNavItem(items, location.pathname) ?? items[0];
-  if (!current) return null;
+  const { pathname, search, key } = useLocation();
+  const account = useAuthState().session?.account;
+  const admin = account?.accountType === "admin";
+  const recovery = useAppSelector(selectRecovery);
+  const dispatch = useAppDispatch();
+  const counts = useQueueCounts(items.flatMap((item) => item.queue ?? []));
+  const main = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const shown = useRef(pathname);
 
-  function navigateTo(path: string) {
-    navigate(path);
+  useEffect(() => {
+    if (admin) void dispatch(fetchRecoveryStatus());
+  }, [admin, dispatch]);
+
+  useEffect(() => {
+    // Also for the menu item of the page that is open: that changes only the key.
+    const fromMenu = document.activeElement!.closest("[data-slot=app-sidebar]") !== null;
     setOpen(false);
+    if (shown.current === pathname && !fromMenu) return;
+    shown.current = pathname;
+    // The link that was pressed is gone, so the keyboard goes on at the top of the new page.
+    main.current!.scrollTop = 0;
+    main.current!.focus({ preventScroll: true });
+  }, [pathname, key]);
+
+  useEffect(() => {
+    if (!open) return;
+    frame.current!.querySelector<HTMLElement>("nav a")?.focus();
+    // On a wide window the menu always stands beside the page, which must work then.
+    function onResize() {
+      if (window.innerWidth >= WIDE) setOpen(false);
+    }
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [open]);
+
+  function closeMenu() {
+    // The page behind the menu is inert until React has drawn it again.
+    flushSync(() => setOpen(false));
+    menuButton.current!.focus();
   }
 
   return (
-    <Stack className="relative h-dvh overflow-hidden bg-canvas">
+    // relative: sr-only is position:absolute, so this frame must be the containing block or those nodes stretch the document.
+    <div
+      ref={frame}
+      className="relative flex h-dvh overflow-hidden bg-canvas"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") closeMenu();
+      }}
+    >
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-sm bg-paper px-4 py-2 text-sm font-bold text-mid focus:not-sr-only focus:absolute focus:top-3 focus:left-3"
+        onClick={(event) => {
+          event.preventDefault();
+          main.current!.focus();
+        }}
+      >
+        Skip to the page
+      </a>
+      <Sidebar
+        items={items}
+        current={activeNavPath(
+          items.map((item) => item.path),
+          pathname,
+          search,
+        )}
+        counts={counts}
+        open={open}
+        displayName={displayName}
+        roleLabel={roleLabel}
+        onSignOut={onSignOut}
+      />
       {open ? (
-        <Button
-          variant="ghost"
+        <button
+          type="button"
           aria-label="Close menu"
-          className="fixed inset-0 z-30 h-full w-full rounded-none border-0 bg-black/45 p-0 shadow-none hover:border-0 hover:bg-black/45 hover:text-transparent focus-visible:shadow-none active:translate-y-0 min-[1100px]:hidden"
-          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-30 cursor-pointer bg-black/45 min-[1100px]:hidden"
+          onClick={closeMenu}
         />
       ) : null}
-      <div className="grid h-dvh grid-cols-1 gap-0 overflow-hidden min-[1100px]:grid-cols-[248px_minmax(0,1fr)]">
-        <Sidebar
-          items={items}
-          currentPath={location.pathname}
-          open={open}
-          displayName={displayName}
-          roleLabel={roleLabel}
-          onNavigate={navigateTo}
-          onSignOut={onSignOut}
-        />
-        <Stack className="h-dvh min-w-0">
-          <Header
-            title={current.title}
-            sub={current.sub}
-            onMenu={() => setOpen((value) => !value)}
-          />
-          <Box className="min-h-0 flex-1 overflow-y-auto bg-canvas px-3 pt-3.5 pb-[max(28px,env(safe-area-inset-bottom))] min-[768px]:px-4 min-[768px]:pt-[18px] min-[768px]:pb-9 min-[1100px]:px-6 min-[1100px]:pt-[22px] min-[1100px]:pb-10">
-            <Outlet />
-          </Box>
-        </Stack>
+      <div inert={open} className="flex min-w-0 flex-1 flex-col">
+        <Header open={open} menuRef={menuButton} onMenu={() => setOpen(true)} />
+        <main
+          ref={main}
+          id="content"
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-none min-[1100px]:px-7 min-[1100px]:py-6"
+        >
+          {account ? (
+            // Always there, because a screen reader can miss a region that arrives with its text.
+            <div role="status" className="mx-auto max-w-[1440px] empty:absolute">
+              {pathname === "/account" ? null : (
+                <>
+                  {account.emailConfirmed === false ? (
+                    <AccountLine link="Add your address">
+                      Alerts cannot reach you, because you have no confirmed email address.
+                    </AccountLine>
+                  ) : null}
+                  {admin && recovery.data?.left === 0 ? (
+                    <AccountLine link="Create recovery codes">
+                      You have no recovery codes. Without them you cannot sign in when SMS is down.
+                    </AccountLine>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
+          {/* A new page for each path, so that text typed for one record never stays for the next. */}
+          <Outlet key={pathname} />
+        </main>
       </div>
-    </Stack>
+    </div>
   );
 }

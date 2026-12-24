@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CategoryPicker } from "./CategoryPicker";
+import { held } from "../../../../../test-page";
 
 afterEach(() => {
   cleanup();
@@ -58,41 +59,27 @@ describe("CategoryPicker", () => {
   });
 
   it("ignores a search that finishes after unmount", async () => {
-    let release: ((value: Response) => void) | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      ),
-    );
+    const late = held();
+    vi.stubGlobal("fetch", late.ask);
     const view = render(<CategoryPicker value="" taken={[]} onChange={() => {}} />);
     fireEvent.focus(screen.getByRole("combobox", { name: "Category" }));
     expect(await screen.findByRole("status")).toBeTruthy();
+    await late.started();
     view.unmount();
-    release?.(Response.json({ detail: "Categories are down" }, { status: 500 }));
+    late.send(Response.json({ detail: "Categories are down" }, { status: 500 }));
     await Promise.resolve();
     await Promise.resolve();
   });
 
   it("ignores a successful search that finishes after unmount", async () => {
-    let release: ((value: Response) => void) | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      ),
-    );
+    const late = held();
+    vi.stubGlobal("fetch", late.ask);
     const view = render(<CategoryPicker value="" taken={[]} onChange={() => {}} />);
     fireEvent.focus(screen.getByRole("combobox", { name: "Category" }));
     expect(await screen.findByRole("status")).toBeTruthy();
+    await late.started();
     view.unmount();
-    release?.(Response.json({ categories: ["Pain"] }));
+    late.send(Response.json({ categories: ["Pain"] }));
     await Promise.resolve();
     await Promise.resolve();
   });

@@ -1,0 +1,22 @@
+meta {
+  name: Admin rider number
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/number
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "field": "panNumber",
+    "reason": "Bank asked for it"
+  }
+}

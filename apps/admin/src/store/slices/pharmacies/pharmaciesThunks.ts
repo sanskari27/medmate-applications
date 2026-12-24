@@ -1,18 +1,15 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import { pharmaciesService } from "@/services/pharmacies";
+import type { CodedReason } from "@/libs/types/approvals";
+import type { OwnerQuery } from "@/libs/types/pharmacy";
+import { pharmaciesService, type OwnerPage } from "@/services/pharmacies";
+import { loadThunk } from "@/store/loadThunk";
 
-const listFallback = "Could not load pharmacy owners";
-
-export const fetchOwners = createAsyncThunk(
+export const fetchOwners = loadThunk(
   "pharmacies/fetchOwners",
-  async (query: { page: number; size: number }, { rejectWithValue }) => {
-    try {
-      return await pharmaciesService.listOwners(query);
-    } catch (error) {
-      return rejectWithValue(problemMessage(error, listFallback));
-    }
-  },
+  // The server always sends a page. The bare list in OwnerList is an older shape.
+  (query: OwnerQuery) => pharmaciesService.listOwners(query) as Promise<OwnerPage>,
+  "Could not load pharmacy owners",
 );
 
 export const fetchOwner = createAsyncThunk(
@@ -50,7 +47,7 @@ export const fetchInsights = createAsyncThunk(
 
 export const requestBlock = createAsyncThunk(
   "pharmacies/requestBlock",
-  async (body: { id: string; reason: string }, { rejectWithValue }) => {
+  async (body: { id: string; reason: CodedReason }, { rejectWithValue }) => {
     try {
       return await pharmaciesService.requestBlock(body.id, body.reason);
     } catch (error) {
@@ -75,9 +72,9 @@ export const decideBlock = createAsyncThunk(
 
 export const blockOwner = createAsyncThunk(
   "pharmacies/blockOwner",
-  async (id: string, { rejectWithValue }) => {
+  async (body: { id: string; reason: CodedReason }, { rejectWithValue }) => {
     try {
-      return await pharmaciesService.blockOwner(id);
+      return await pharmaciesService.blockOwner(body.id, body.reason);
     } catch (error) {
       return rejectWithValue(problemMessage(error, "Could not update this block"));
     }
@@ -86,9 +83,9 @@ export const blockOwner = createAsyncThunk(
 
 export const unblockOwner = createAsyncThunk(
   "pharmacies/unblockOwner",
-  async (id: string, { rejectWithValue }) => {
+  async (body: { id: string; reason: string }, { rejectWithValue }) => {
     try {
-      return await pharmaciesService.unblockOwner(id);
+      return await pharmaciesService.unblockOwner(body.id, body.reason);
     } catch (error) {
       return rejectWithValue(problemMessage(error, "Could not update this block"));
     }

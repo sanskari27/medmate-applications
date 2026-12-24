@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.time.LocalDate;
@@ -85,7 +86,7 @@ class PrescriptionFlowIT {
                 .content(
                     "{\"phone\":\""
                         + pharmacistPhone
-                        + "\",\"displayName\":\"Nia\",\"subtypes\":[\"pharmacist\"]}"))
+                        + "\",\"displayName\":\"Nia\",\"email\":\"nia@medmate.example\",\"subtypes\":[\"pharmacist\"]}"))
         .andExpect(status().isCreated());
     String pharmacist = token(pharmacistPhone, "staff", "login");
 
@@ -265,12 +266,7 @@ class PrescriptionFlowIT {
 
   private String admin() throws Exception {
     String national = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + national + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, national);
     return token(national, "admin", "login");
   }
 

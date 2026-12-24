@@ -209,3 +209,72 @@ export function IconLogout({ size = 20 }: IconProps) {
     </svg>
   );
 }
+
+export function IconRefresh(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M20 11a8 8 0 0 0-14.5-3.5L4 9" />
+      <path d="M4 4v5h5" />
+      <path d="M4 13a8 8 0 0 0 14.5 3.5L20 15" />
+      <path d="M20 20v-5h-5" />
+    </Svg>
+  );
+}
+
+export function IconAlert(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 9v4M12 17h.01" />
+      <path d="M10.3 4.8 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0Z" />
+    </Svg>
+  );
+}
+
+export function IconInfo(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </Svg>
+  );
+}
+
+export function IconChevronLeft(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m15 6-6 6 6 6" />
+    </Svg>
+  );
+}
+
+export function IconBike(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="6" cy="16.5" r="3.5" />
+      <circle cx="18" cy="16.5" r="3.5" />
+      <path d="M6 16.5 9.5 9h6l2.5 7.5" />
+      <path d="M8.2 11.8 12 16.5l3.8-6.6M14.5 6H17" />
+    </Svg>
+  );
+}
+
+export function IconWallet(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+      <path d="M4 7.5V17a3 3 0 0 0 3 3h13V8H6.5" />
+      <path d="M16 14h.01" />
+    </Svg>
+  );
+}
+
+export function IconSliders(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="13" cy="17" r="2" />
+    </Svg>
+  );
+}

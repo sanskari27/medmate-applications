@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { depositProblem, sumRupees } from "./rupees";
+import { depositProblem, isMore, rupees, sumRupees } from "./rupees";
 
 describe("sumRupees", () => {
   it("adds without a rounding error", () => {
@@ -7,6 +7,11 @@ describe("sumRupees", () => {
     expect(sumRupees(["10.05", "-4.00"])).toBe("6.05");
     expect(sumRupees([])).toBe("0.00");
   });
+});
+
+it("compares two amounts without floating numbers", () => {
+  expect(isMore("5000.01", "5000.00")).toBe(true);
+  expect(isMore("5000.00", "5000")).toBe(false);
 });
 
 describe("depositProblem", () => {
@@ -17,5 +22,17 @@ describe("depositProblem", () => {
       expect(depositProblem(bad, "500.00")).toBe("Enter an amount in rupees");
     }
     expect(depositProblem("500.51", "500.50")).toBe("Amount is more than the cash the rider holds");
+  });
+
+  describe("rupees", () => {
+    it.each([
+      ["58.00", "₹58.00"],
+      ["1190.00", "₹1,190.00"],
+      ["105000.00", "₹1,05,000.00"],
+      ["12345678.5", "₹1,23,45,678.5"],
+      ["-4200", "-₹4,200"],
+    ])("writes %s as %s", (value, text) => {
+      expect(rupees(value)).toBe(text);
+    });
   });
 });

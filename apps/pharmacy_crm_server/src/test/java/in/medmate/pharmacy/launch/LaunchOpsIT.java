@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Day to day work of a pharmacy, and rows that two requests create at the same moment. */
 @TestPropertySource(properties = "app.support.sign-in-seconds=1")
@@ -30,7 +29,6 @@ class LaunchOpsIT extends LaunchIT {
   private static final String TODAY = LocalDate.now(ZoneId.of("Asia/Kolkata")).toString();
 
   @Autowired PharmacyInboxService inbox;
-  @Autowired TransactionTemplate transactions;
 
   @Test
   void theFirstRequestsOfANewAccountCanArriveTogether() throws Exception {
@@ -342,14 +340,16 @@ class LaunchOpsIT extends LaunchIT {
         rider.id(),
         order(login("customer").id(), rider.id(), "DELIVERED", "500"),
         rider.id());
-    String path = "/api/v1/admin/riders/" + rider.id() + "/cash-deposits";
-    Map<String, Object> body = Map.of("amount", "200");
-    assertThat(call("POST", path, body, admin.token()).status()).isEqualTo(400);
-    String key = UUID.randomUUID().toString();
     assertThat(
-            count(
-                together(3, () -> call("POST", path, body, admin.token(), "Idempotency-Key", key)),
-                200))
+            form(
+                    "/api/v1/admin/riders/" + rider.id() + "/cash-deposits",
+                    Map.of("amount", "200", "method", "cash"),
+                    null,
+                    admin.token())
+                .status())
+        .isEqualTo(400);
+    String key = UUID.randomUUID().toString();
+    assertThat(count(together(3, () -> deposit(rider, "200", key, admin.token())), 200))
         .isEqualTo(3);
     assertThat(text("select sum(amount) from rider_cash_entry where account_id = ?", rider.id()))
         .isEqualTo("300.00");
@@ -374,7 +374,8 @@ class LaunchOpsIT extends LaunchIT {
         "update rider_profile set aadhaar_number = '123412342341', pan_number = 'ABCDE1234F' where"
             + " account_id = ?",
         rider.id());
-    JsonNode queue = call("GET", "/api/v1/admin/rider-cashouts", null, admin.token()).body();
+    JsonNode queue =
+        call("GET", "/api/v1/admin/rider-cashouts?size=100", null, admin.token()).body();
     JsonNode mine = null;
     for (JsonNode row : queue.at("/data/cashouts")) {
       mine = rider.id().toString().equals(row.path("accountId").asText()) ? row : mine;
@@ -383,10 +384,10 @@ class LaunchOpsIT extends LaunchIT {
     assertThat(mine.path("name").asText()).isEqualTo("Launch Rider");
     JsonNode detail =
         call("GET", "/api/v1/admin/riders/" + rider.id(), null, admin.token()).body().path("data");
-    assertThat(detail.path("upiId").asText()).isEqualTo("launch@upi");
+    assertThat(detail.path("upiId").asText()).isEqualTo("la•••@upi");
     assertThat(detail.path("accountHolder").asText()).isEqualTo("Rider");
     assertThat(detail.path("aadhaarNumber").asText()).isEqualTo("XXXXXXXX2341");
-    assertThat(detail.path("panNumber").asText()).isEqualTo("ABCDE1234F");
+    assertThat(detail.path("panNumber").asText()).isEqualTo("•••• 234F");
 
     UUID live = pharmacy(login("pharmacy").id());
     jdbc.update(

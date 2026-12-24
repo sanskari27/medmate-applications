@@ -1,3 +1,5 @@
+import type { PageQuery, Paged } from "../paged";
+
 export type OrderPrescriptionFilter = "pending" | "forwarded" | "rejected" | "all";
 
 export type OrderLine = {
@@ -59,9 +61,9 @@ export type StaffOrder = {
   events: OrderEvent[];
 };
 
-export type StaffOrderList = {
-  orders: StaffOrder[];
-};
+export type StaffOrderList = Paged & { orders: StaffOrder[] };
+
+export type OrderPrescriptionQuery = PageQuery & { status: OrderPrescriptionFilter };
 
 export type DecisionBody =
   { decision: "approve"; prescribedBy: string } | { decision: "reject"; reason: string };

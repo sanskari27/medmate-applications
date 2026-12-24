@@ -1,14 +1,14 @@
 import { request } from "@/services/api";
 import type {
   DecisionBody,
-  OrderPrescriptionFilter,
+  OrderPrescriptionQuery,
   StaffOrder,
   StaffOrderList,
 } from "@/libs/types/orderPrescriptions";
 
 export const orderPrescriptionsService = {
-  list(status: OrderPrescriptionFilter) {
-    return request<StaffOrderList>("/api/v1/admin/order-prescriptions", { params: { status } });
+  list(query: OrderPrescriptionQuery) {
+    return request<StaffOrderList>("/api/v1/admin/order-prescriptions", { params: query });
   },
   detail(id: string) {
     return request<StaffOrder>(`/api/v1/admin/order-prescriptions/${id}`);

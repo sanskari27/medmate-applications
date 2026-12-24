@@ -1,0 +1,29 @@
+meta {
+  name: Show the full account number
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/bank/{{bankId}}/number
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}
+
+docs {
+  Each view is written down.
+}

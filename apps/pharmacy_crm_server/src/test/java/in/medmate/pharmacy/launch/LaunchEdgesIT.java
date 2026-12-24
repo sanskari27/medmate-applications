@@ -25,7 +25,7 @@ class LaunchEdgesIT extends LaunchIT {
     Login rider = rider();
     collected(rider, "120");
     JsonNode mine = null;
-    Reply listed = call("GET", "/api/v1/admin/rider-cash", null, admin.token());
+    Reply listed = call("GET", "/api/v1/admin/rider-cash?size=100", null, admin.token());
     for (JsonNode row : listed.body().at("/data/riders")) {
       mine = rider.id().toString().equals(row.path("accountId").asText()) ? row : mine;
     }
@@ -121,19 +121,14 @@ class LaunchEdgesIT extends LaunchIT {
         .isEqualTo(403);
     assertThat(call("GET", mine, null, staff(shop, "reports:read").token()).status())
         .isEqualTo(200);
-    Map<String, Object> unknown =
-        Map.of("ids", List.of(UUID.randomUUID().toString()), "reference", "NEFT 2");
-    assertThat(call("POST", "/api/v1/admin/payouts/paid", unknown, admin.token()).status())
-        .isEqualTo(404);
-    UUID order = order(login("customer").id(), null, "DELIVERED", "50");
-    jdbc.update(
-        "insert into pharmacy_payout (id, order_id, pharmacy_id, delivered_at, gross,"
-            + " commission_percent, commission, net, status, paid_at, reference, paid_by)"
-            + " values (?, ?, ?, now(), 50, 0, 0, 50, 'paid', now(), 'NEFT 3', ?)",
-        UUID.randomUUID(),
-        order,
-        shop,
-        admin.id());
+    // The old way to pay is gone (12, D26). Nothing answers there any more.
+    for (String old : List.of("paid", "approval")) {
+      assertThat(call("POST", "/api/v1/admin/payouts/" + old, Map.of(), admin.token()).status())
+          .isEqualTo(404);
+    }
+    bank(shop);
+    earned(shop, "50");
+    paid(shop, "50", admin);
     assertThat(raw("/api/v1/admin/payouts/export?status=paid", admin.token())).isEqualTo(200);
     assertThat(call("GET", "/api/v1/admin/payouts", null, admin.token()).status()).isEqualTo(200);
   }
@@ -176,7 +171,8 @@ class LaunchEdgesIT extends LaunchIT {
     jdbc.update("update account set disabled = true where id = ?", owner.id());
     assertThat(call("GET", shelf, null, customer.token()).status()).isEqualTo(404);
     jdbc.update("update account set disabled = false where id = ?", owner.id());
-    assertThat(raw("/v3/api-docs", login("staff").token())).isEqualTo(200);
+    assertThat(raw("/v3/api-docs", login("admin").token())).isEqualTo(200);
+    assertThat(raw("/v3/api-docs", login("staff").token())).isEqualTo(403);
     assertThat(raw("/v3/api-docs", owner.token())).isEqualTo(403);
   }
 
@@ -318,19 +314,15 @@ class LaunchEdgesIT extends LaunchIT {
         .isPositive();
   }
 
-  private void collected(Login rider, String amount) throws Exception {
-    jdbc.update(
-        "insert into rider_cash_entry (id, account_id, kind, amount, order_id, recorded_by,"
-            + " recorded_at) values (?, ?, 'collected', ?::numeric, ?, ?, now())",
-        UUID.randomUUID(),
-        rider.id(),
-        amount,
-        order(login("customer").id(), rider.id(), "DELIVERED", amount),
-        rider.id());
-  }
-
   private int deposit(String path, Login who, String key) {
-    return call("POST", path, Map.of("amount", "10"), who.token(), "Idempotency-Key", key).status();
+    return form(
+            path,
+            Map.of("amount", "10", "method", "cash"),
+            null,
+            who.token(),
+            "Idempotency-Key",
+            key)
+        .status();
   }
 
   private int adjust(Login who, String reason, Map<String, Object> line) {

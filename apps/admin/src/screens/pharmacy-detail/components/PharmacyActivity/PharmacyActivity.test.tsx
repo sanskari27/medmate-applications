@@ -147,13 +147,13 @@ function renderActivity() {
 }
 
 describe("PharmacyActivity", () => {
-  it("renders the activity heading", async () => {
+  it("shows the period choice and the load error", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
     renderActivity();
-    expect(screen.getByRole("heading", { name: "Activity" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Activity period" })).toBeTruthy();
     expect(await screen.findByText("Could not load pharmacy activity")).toBeTruthy();
   });
 

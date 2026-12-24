@@ -6,7 +6,9 @@ import type {
   PaymentStatus,
   PrescriptionFilter,
 } from "@/libs/types/orders";
+import type { Tone } from "@/libs/types/tone";
 import { displayDateTime, isoToKolkataInput, kolkataInputToIso } from "@/libs/utils/dateUtils";
+import { rupees } from "@/libs/utils/rupees";
 
 export const ORDER_STATUSES: OrderStatus[] = [
   "PAYMENT_PENDING",
@@ -43,37 +45,30 @@ export function canReassignOrder(status: string): boolean {
   return ["ASSIGNING_RIDER", "RIDER_ASSIGNED", "RIDER_ARRIVED_PHARMACY"].includes(status);
 }
 
-/** Page numbers to read. An older order gives no count and has one page. */
-export function prescriptionPages(count: number | undefined): number[] {
-  return Array.from({ length: Math.max(count ?? 1, 1) }, (_, page) => page);
-}
-
+/** "RIDER_ON_THE_WAY" reads "Rider on the way". */
 export function statusLabel(status: string): string {
-  return status
-    .toLowerCase()
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  const words = status.toLowerCase().replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export function statusTone(status: string): string {
+export function statusTone(status: string): Tone {
   switch (status) {
     case "CONFIRMATION_PENDING":
     case "PRESCRIPTION_PENDING":
     case "PAYMENT_PENDING":
-      return "bg-amber-bg text-gold-d";
+      return "warn";
     case "CANCELLED":
-      return "bg-rose-bg text-rose";
+      return "bad";
     case "DELIVERED":
-      return "bg-wash text-mid";
+      return "good";
     case "ASSIGNING_RIDER":
     case "RIDER_ASSIGNED":
     case "RIDER_ARRIVED_PHARMACY":
     case "RIDER_ON_THE_WAY":
     case "RIDER_ARRIVED_CUSTOMER":
-      return "bg-wash text-mid";
+      return "info";
     default:
-      return "bg-gray-pill text-muted";
+      return "quiet";
   }
 }
 
@@ -82,6 +77,8 @@ export function deliveryLabel(value: string): string {
 }
 
 export function paymentLabel(value: string): string {
+  if (value === "COD") return "Cash on delivery";
+  if (value === "UPI") return "UPI";
   return statusLabel(value);
 }
 
@@ -114,7 +111,7 @@ export function formatWhen(value: string): string {
 
 export function money(value: string | null | undefined): string {
   if (!value) return "—";
-  return `₹${value}`;
+  return rupees(value);
 }
 
 export function shortId(id: string): string {

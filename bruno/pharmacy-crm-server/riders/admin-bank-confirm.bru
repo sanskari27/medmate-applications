@@ -1,0 +1,30 @@
+meta {
+  name: Confirm new bank details
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{accountId}}/bank-change/{{changeId}}/confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "reason": "Called at 14:30. The rider named the new bank."
+  }
+}
+
+docs {
+  After a call to the number from before the change. refuse in place of confirm goes back to the old details.
+}

@@ -90,7 +90,8 @@ class OrderControllerTest {
     assertThat(controller.adminOrder(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     when(admin.photo(orderId)).thenReturn(new FileBody(new byte[] {1, 2}, "image/jpeg"));
     assertThat(controller.adminParcel(orderId).getBody()).containsExactly(1, 2);
-    assertThat(controller.prescriptionQueue("pending").getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(controller.prescriptionQueue("pending", null, null).getStatusCode())
+        .isEqualTo(HttpStatus.OK);
     assertThat(controller.prescription(orderId).getStatusCode()).isEqualTo(HttpStatus.OK);
     when(admin.prescriptionFile(orderId, 0))
         .thenReturn(new FileBody(new byte[] {3}, "application/pdf"));

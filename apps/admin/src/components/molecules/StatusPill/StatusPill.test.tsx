@@ -1,10 +1,15 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { StatusPill } from "./StatusPill";
 
+afterEach(cleanup);
+
 describe("StatusPill", () => {
-  it("labels an order status", () => {
-    render(<StatusPill status="placed" />);
-    expect(screen.getByText("Placed")).toBeTruthy();
-  });
+  it.each(["warn", "bad", "good", "info", "quiet"] as const)(
+    "says the state in words, not only with the colour %s",
+    (tone) => {
+      render(<StatusPill tone={tone} label="Waiting" />);
+      expect(screen.getByText("Waiting").dataset.tone).toBe(tone);
+    },
+  );
 });

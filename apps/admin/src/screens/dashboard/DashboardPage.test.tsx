@@ -6,6 +6,7 @@ import type { Session } from "@/libs/types";
 import { createAppStore } from "@/store";
 import { sessionStarted } from "@/store/slices/auth";
 import { DashboardPage } from "./DashboardPage";
+import { rightsOf } from "../../../test-rights";
 
 const session = (accountType: "admin" | "staff", subtypes: string[]): Session => ({
   accessToken: "access",
@@ -22,6 +23,7 @@ const session = (accountType: "admin" | "staff", subtypes: string[]): Session =>
     rejection: null,
     subtypes,
     permissions: [],
+    rights: rightsOf(...(accountType === "admin" ? ["admin"] : subtypes)),
     pinSetupRequired: false,
   },
 });
@@ -105,29 +107,31 @@ describe("DashboardPage", () => {
 
     renderPage("admin", [], fleet(true));
     expect((await screen.findAllByRole("link", { name: "Care" })).length).toBeGreaterThan(0);
-    expect(screen.getByText("Highest payable")).toBeTruthy();
-    expect(screen.getByText("Feature adoption")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Highest payable" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Feature adoption" })).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
   it("hides money for support staff and shows nothing for an unknown subtype", async () => {
     const support = renderPage("staff", ["support"], fleet(true));
-    expect(await screen.findByText("Most open tickets")).toBeTruthy();
-    expect(screen.queryByText("Highest payable")).toBeNull();
-    expect(screen.queryByText("Feature adoption")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Most open tickets" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Highest payable" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Feature adoption" })).toBeNull();
     support.unmount();
     vi.unstubAllGlobals();
 
     const compliance = renderPage("staff", ["compliance"], fleet(true));
-    expect(await screen.findByText("Registration")).toBeTruthy();
-    expect(screen.queryByText("Feature adoption")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Registration" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Feature adoption" })).toBeNull();
     compliance.unmount();
     vi.unstubAllGlobals();
 
     const sales = renderPage("staff", ["sales"], fleet(true));
-    expect(await screen.findByText("City")).toBeTruthy();
-    expect(screen.queryByText("Highest payable")).toBeNull();
-    expect(screen.queryByText("Approved with no sale since approval")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "City" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Highest payable" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Approved with no sale since approval" }),
+    ).toBeNull();
     sales.unmount();
     vi.unstubAllGlobals();
 

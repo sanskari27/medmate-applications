@@ -3,8 +3,8 @@ package in.medmate.pharmacy.feature.riders;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.riders.RiderAdminService;
 import in.medmate.pharmacy.application.riders.RiderAdminService.Rates;
-import in.medmate.pharmacy.application.riders.RiderCashService;
-import in.medmate.pharmacy.application.riders.RiderCashService.Cash;
+import in.medmate.pharmacy.application.riders.RiderCashReader;
+import in.medmate.pharmacy.application.riders.RiderCashReader.Cash;
 import in.medmate.pharmacy.application.riders.RiderFile;
 import in.medmate.pharmacy.application.riders.RiderForm;
 import in.medmate.pharmacy.application.riders.RiderForm.Named;
@@ -41,13 +41,13 @@ public class RiderController {
 
   private final RiderProfileService profiles;
   private final RiderWalletService wallets;
-  private final RiderCashService cash;
+  private final RiderCashReader cash;
   private final RiderAdminService admin;
 
   public RiderController(
       RiderProfileService profiles,
       RiderWalletService wallets,
-      RiderCashService cash,
+      RiderCashReader cash,
       RiderAdminService admin) {
     this.profiles = profiles;
     this.wallets = wallets;

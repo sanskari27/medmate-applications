@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -91,8 +92,8 @@ class RiderFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.verificationStatus").value("pending"))
         .andExpect(jsonPath("$.data.aadhaarNumber").value("XXXXXXXX1234"))
-        .andExpect(jsonPath("$.data.panNumber").value("ABCDE1234F"))
-        .andExpect(jsonPath("$.data.upiId").value("asha@okaxis"))
+        .andExpect(jsonPath("$.data.panNumber").value("•••• 234F"))
+        .andExpect(jsonPath("$.data.upiId").value("as•••@okaxis"))
         .andExpect(jsonPath("$.data.documents.pan").exists());
     mvc.perform(
             get("/api/v1/admin/riders/" + accountId + "/documents/pan")
@@ -124,7 +125,8 @@ class RiderFlowIT {
             post("/api/v1/admin/riders/" + accountId + "/review")
                 .header(HttpHeaders.AUTHORIZATION, bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"decision\":\"reject\",\"comment\":\"Upload a clearer licence\"}"))
+                .content(
+                    "{\"decision\":\"reject\",\"reasonCode\":\"documents_expired\",\"comment\":\"Upload a clearer licence\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.verificationStatus").value("rejected"))
         .andExpect(jsonPath("$.data.online").value(false));
@@ -190,12 +192,7 @@ class RiderFlowIT {
 
   private String admin() throws Exception {
     String national = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + national + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, national);
     return session(national, "admin");
   }
 

@@ -59,4 +59,13 @@ public class BcryptSecrets implements SecretHasher {
     random.nextBytes(bytes);
     return HexFormat.of().formatHex(bytes);
   }
+
+  @Override
+  public String random(String alphabet, int length) {
+    StringBuilder text = new StringBuilder();
+    for (int at = 0; at < length; at++) {
+      text.append(alphabet.charAt(random.nextInt(alphabet.length())));
+    }
+    return text.toString();
+  }
 }

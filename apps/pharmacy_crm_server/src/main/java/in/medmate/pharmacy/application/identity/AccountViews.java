@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.identity;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,7 +35,10 @@ public class AccountViews {
       List<String> permissions,
       boolean pinSetupRequired,
       boolean disabled,
-      String pharmacyType) {}
+      String pharmacyType,
+      @JsonInclude(JsonInclude.Include.NON_NULL) List<String> rights,
+      // Only for MedMate staff and admins: alerts reach this person.
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean emailConfirmed) {}
 
   public record StaffView(
       UUID id,
@@ -59,7 +63,8 @@ public class AccountViews {
       AccountKind kind,
       List<String> subtypes,
       List<String> permissions,
-      boolean pinSet) {
+      boolean pinSet,
+      List<String> rights) {
     String status = pharmacy == null ? null : pharmacy.getVerificationStatus();
     return new AccountView(
         account.getId(),
@@ -74,7 +79,9 @@ public class AccountViews {
         permissions,
         pinSetupRequired(kind, status, pinSet),
         account.isDisabled(),
-        pharmacy == null ? null : pharmacy.getPharmacyType());
+        pharmacy == null ? null : pharmacy.getPharmacyType(),
+        rights,
+        rights == null ? null : account.getEmail() != null);
   }
 
   public StaffView staff(

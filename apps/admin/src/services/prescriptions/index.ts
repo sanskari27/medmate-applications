@@ -1,2 +1,2 @@
 export { prescriptionsService } from "./prescriptionsService";
-export type { PrescriptionPage } from "./prescriptionsTypes";
+export type { PrescriptionPage, PrescriptionQuery } from "./prescriptionsTypes";

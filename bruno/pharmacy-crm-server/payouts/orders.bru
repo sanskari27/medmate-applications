@@ -1,0 +1,24 @@
+meta {
+  name: Orders of a pharmacy with their state
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/orders?pharmacyId={{pharmacyId}}&status=due&page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  status: "due" (can be paid now or after the 7 days), "unpaid" (everything without "paid", so also
+  what is on hold or in a payment on its way), "paid", or nothing for all.
+}

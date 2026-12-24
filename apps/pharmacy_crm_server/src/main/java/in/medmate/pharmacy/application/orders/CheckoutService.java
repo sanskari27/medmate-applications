@@ -301,7 +301,7 @@ public class CheckoutService {
     order.setPaymentSessionId(session.sessionId());
     orders.save(order);
     for (Slice slice : slices) {
-      saveShop(order.getId(), slice);
+      saveShop(order.getId(), slice, order.getCouponCode());
       saveLines(order.getId(), grouped.get(slice.pharmacyId()));
     }
     book.move(order, OrderRules.PAYMENT_PENDING, null);
@@ -355,17 +355,20 @@ public class CheckoutService {
     order.setDeliveryInstructions(instructions);
     order.setShipTo(ShipTo.of(address));
     orders.save(order);
-    saveShop(order.getId(), slice);
+    saveShop(order.getId(), slice, order.getCouponCode());
     saveLines(order.getId(), rows);
     book.move(order, order.getStatus(), null);
     return order;
   }
 
-  private void saveShop(UUID orderId, Slice slice) {
+  /**
+   * @param coupon null when the order has none
+   */
+  private void saveShop(UUID orderId, Slice slice, String coupon) {
     Pharmacy pharmacy = pharmacies.findById(slice.pharmacyId()).orElse(null);
     String shopName =
         pharmacy == null || pharmacy.getName() == null ? "Pharmacy" : pharmacy.getName();
-    shops.save(
+    CustomerOrderPharmacy shop =
         CustomerOrderPharmacy.open(
             orderId,
             slice.pharmacyId(),
@@ -377,7 +380,9 @@ public class CheckoutService {
             slice.platform(),
             slice.extra(),
             slice.wallet(),
-            slice.payable()));
+            slice.payable());
+    // Who made the coupon pays for it (12, rule 8).
+    shops.save(coupon != null && coupons.ofMedmate(coupon) ? shop.medmatePays() : shop);
   }
 
   private void saveLines(UUID orderId, List<Line> rows) {

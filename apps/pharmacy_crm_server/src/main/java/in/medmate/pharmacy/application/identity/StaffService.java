@@ -2,24 +2,24 @@ package in.medmate.pharmacy.application.identity;
 
 import in.medmate.pharmacy.application.identity.AccountViews.StaffView;
 import in.medmate.pharmacy.application.identity.ports.SecretHasher;
-import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.AuthRules;
 import in.medmate.pharmacy.domain.identity.PharmacyMembership;
 import in.medmate.pharmacy.domain.identity.PharmacyPermission;
 import in.medmate.pharmacy.domain.identity.PhoneNumbers;
+import in.medmate.pharmacy.domain.identity.StaffRight;
+import in.medmate.pharmacy.domain.identity.StaffRole;
 import in.medmate.pharmacy.domain.identity.StaffRules;
-import in.medmate.pharmacy.domain.identity.StaffSubtypeRow;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyMembershipRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
-import in.medmate.pharmacy.persistence.identity.StaffSubtypeRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +33,6 @@ public class StaffService {
   private final AccountRepository accounts;
   private final PharmacyMembershipRepository memberships;
   private final PharmacyPermissionRepository permissions;
-  private final StaffSubtypeRepository subtypes;
   private final PinCredentialRepository pins;
   private final IdentityCommits commits;
   private final SecretHasher secrets;
@@ -44,7 +43,6 @@ public class StaffService {
       AccountRepository accounts,
       PharmacyMembershipRepository memberships,
       PharmacyPermissionRepository permissions,
-      StaffSubtypeRepository subtypes,
       PinCredentialRepository pins,
       IdentityCommits commits,
       SecretHasher secrets,
@@ -53,7 +51,6 @@ public class StaffService {
     this.accounts = accounts;
     this.memberships = memberships;
     this.permissions = permissions;
-    this.subtypes = subtypes;
     this.pins = pins;
     this.commits = commits;
     this.secrets = secrets;
@@ -61,65 +58,29 @@ public class StaffService {
     this.clock = clock;
   }
 
-  @Transactional(readOnly = true)
-  public List<StaffView> platformStaff(Principal principal) {
-    admin(principal);
-    return accounts.findByAccountTypeOrderByDisplayNameAscPhoneAsc("staff").stream()
-        .map(this::platformView)
-        .toList();
-  }
+  public record RoleView(String key, String label) {}
 
-  @Transactional
-  public StaffView createPlatformStaff(
-      Principal principal, String phoneRaw, String displayName, List<String> subtypeValues) {
-    admin(principal);
-    String phone = phone(phoneRaw);
-    String name = requiredName(displayName);
-    String subtypeProblem = StaffRules.subtypesProblem(subtypeValues);
-    if (subtypeProblem != null) {
-      throw ApiException.badRequest(subtypeProblem);
-    }
-    if (accounts.existsByPhoneAndAccountType(phone, "admin")) {
-      throw ApiException.conflict("A platform admin already exists for this phone");
-    }
-    if (accounts.existsByPhoneAndAccountType(phone, "staff")) {
-      throw ApiException.conflict("A staff account already exists for this phone");
-    }
-    try {
-      Account account =
-          accounts.saveAndFlush(
-              new Account(UUID.randomUUID(), phone, "staff", name, clock.instant()));
-      replaceSubtypes(account.getId(), StaffRules.distinct(subtypeValues));
-      return platformView(account);
-    } catch (DataIntegrityViolationException exception) {
-      throw ApiException.conflict("A staff account already exists for this phone");
-    }
-  }
+  public record RightView(String key, String area, List<String> roles) {}
 
-  @Transactional
-  public StaffView updatePlatformStaff(
-      Principal principal,
-      UUID id,
-      String displayName,
-      List<String> subtypeValues,
-      Boolean disabled) {
-    admin(principal);
-    Account account = staffAccount(id);
-    if (displayName != null) {
-      account.setDisplayName(requiredName(displayName));
+  public record RoleGuide(List<RoleView> roles, List<RightView> rights) {}
+
+  /** Every member of staff reads it, because a page without a right names the role that has it. */
+  public RoleGuide roleGuide(Principal principal) {
+    if (StaffRight.keys(principal).isEmpty()) {
+      throw ApiException.forbidden("The role guide is for MedMate staff");
     }
-    if (subtypeValues != null) {
-      String subtypeProblem = StaffRules.subtypesProblem(subtypeValues);
-      if (subtypeProblem != null) {
-        throw ApiException.badRequest(subtypeProblem);
-      }
-      replaceSubtypes(account.getId(), StaffRules.distinct(subtypeValues));
-    }
-    if (disabled != null) {
-      account.setDisabled(disabled);
-    }
-    accounts.save(account);
-    return platformView(account);
+    return new RoleGuide(
+        Arrays.stream(StaffRole.values())
+            .map(role -> new RoleView(role.key(), role.label()))
+            .toList(),
+        Arrays.stream(StaffRight.values())
+            .map(
+                right ->
+                    new RightView(
+                        right.key(),
+                        right.area(),
+                        right.roles().stream().map(StaffRole::key).toList()))
+            .toList());
   }
 
   @Transactional(readOnly = true)
@@ -197,7 +158,7 @@ public class StaffService {
       List<String> permissionKeys,
       Boolean disabled) {
     owner(principal);
-    Account account = accounts.findById(id).orElse(null);
+    Account account = accounts.lockById(id).orElse(null);
     if (account == null || !"pharmacy".equals(account.getAccountType())) {
       throw ApiException.notFound("Account was not found");
     }
@@ -248,31 +209,12 @@ public class StaffService {
             });
   }
 
-  private void replaceSubtypes(UUID accountId, List<String> values) {
-    subtypes.deleteByAccountId(accountId);
-    subtypes.flush();
-    for (String subtype : values) {
-      subtypes.save(new StaffSubtypeRow(UUID.randomUUID(), accountId, subtype));
-    }
-  }
-
   private void replacePermissions(UUID accountId, List<String> values) {
     permissions.deleteByAccountId(accountId);
     permissions.flush();
     for (String key : values) {
       permissions.save(new PharmacyPermission(UUID.randomUUID(), accountId, key));
     }
-  }
-
-  private StaffView platformView(Account account) {
-    return views.staff(
-        account,
-        null,
-        subtypes.findByAccountId(account.getId()).stream()
-            .map(StaffSubtypeRow::getSubtype)
-            .toList(),
-        List.of(),
-        pins.findById(account.getId()).isPresent());
   }
 
   private StaffView pharmacyView(Account account, UUID pharmacyId) {
@@ -284,20 +226,6 @@ public class StaffService {
             .map(PharmacyPermission::getPermissionKey)
             .toList(),
         pins.findById(account.getId()).isPresent());
-  }
-
-  private Account staffAccount(UUID id) {
-    Account account = accounts.findById(id).orElse(null);
-    if (account == null || !"staff".equals(account.getAccountType())) {
-      throw ApiException.notFound("Account was not found");
-    }
-    return account;
-  }
-
-  private static void admin(Principal principal) {
-    if (!AccessPolicy.enabledAdmin(principal)) {
-      throw ApiException.forbidden("Only an admin can manage platform staff");
-    }
   }
 
   private static void owner(Principal principal) {

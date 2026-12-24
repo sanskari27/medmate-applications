@@ -1,26 +1,26 @@
-import { useState, useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
-import { fetchLead, markLead, selectLead, selectLeadMark } from "@/store/slices/leads";
-import { Link, useParams } from "react-router-dom";
-import { Button, Heading, Stack, Text } from "@medmate/ui";
+import { useParams } from "react-router-dom";
+import { Button } from "@medmate/ui";
+import { FactList, Section, type Fact } from "@/components/molecules/Section";
+import { StatusPill } from "@/components/molecules/StatusPill";
+import { LoadedRecord, RecordPage } from "@/components/organisms";
+import { useAction } from "@/libs/hooks/useAction";
+import { useLoad } from "@/libs/hooks/useLoad";
+import { useQueueNext } from "@/libs/hooks/useQueueNext";
 import {
   fieldValue,
-  formLabel,
   formatWhen,
+  formLabel,
   siteLabel,
   statusLabel,
+  statusTone,
   type Lead,
-  type LeadStatus,
 } from "@/libs/utils/leads/model";
-import { problemMessage } from "@/libs/utils/problemMessage";
+import { leadsService } from "@/services/leads";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { fetchLead, markLead, selectLead } from "@/store/slices/leads";
 
-function fields(lead: Lead): [string, string][] {
+function contact(lead: Lead): Fact[] {
   return [
-    ["Site", siteLabel(lead.site)],
-    ["Form", formLabel(lead.type)],
-    ["Status", statusLabel(lead.status)],
-    ["Received", formatWhen(lead.createdAt)],
     ["Name", fieldValue(lead.name)],
     ["Phone", fieldValue(lead.phone)],
     ["Email", fieldValue(lead.email)],
@@ -30,92 +30,97 @@ function fields(lead: Lead): [string, string][] {
     ["City", fieldValue(lead.city)],
     ["Preferred time", fieldValue(lead.preferredTime)],
     ["Monthly sales", fieldValue(lead.monthlySales)],
+    ["Consent", fieldValue(lead.consent)],
+  ];
+}
+
+function request(lead: Lead): Fact[] {
+  return [
     ["Subject", fieldValue(lead.subject)],
     ["Message", fieldValue(lead.message)],
     ["Source", fieldValue(lead.source)],
     ["Notes", fieldValue(lead.notes)],
     ["Plan", fieldValue(lead.plan)],
-    ["Consent", fieldValue(lead.consent)],
   ];
 }
+
+const BACK = { to: "/leads", label: "Leads" };
 
 export function LeadDetailPage() {
   const { leadId = "" } = useParams();
   const dispatch = useAppDispatch();
   const detail = useAppSelector(selectLead);
-  useEffect(() => {
-    if (leadId.length === 0) return;
-    void dispatch(fetchLead(leadId));
-  }, [dispatch, leadId]);
-  const pending = useAppSelector(selectLeadMark);
-  const mark = (arg: Parameters<typeof markLead>[0]) => dispatch(markLead(arg));
-  const [failure, setFailure] = useState<string | null>(null);
-  const lead = detail.data?.lead;
+  const reload = useLoad(() => leadId && dispatch(fetchLead(leadId)), leadId);
+  return (
+    <LoadedRecord
+      title="Lead"
+      back={BACK}
+      state={detail}
+      arg={leadId}
+      loading="Loading lead"
+      failed="Could not open this lead"
+      onRetry={reload}
+    >
+      {({ lead }) => <LeadRecord lead={lead} />}
+    </LoadedRecord>
+  );
+}
 
-  async function setStatus(status: LeadStatus) {
-    setFailure(null);
-    try {
-      await mark({ id: lead!.id, status }).unwrap();
-    } catch (error) {
-      setFailure(problemMessage(error, "Could not update this lead"));
-    }
-  }
+function LeadRecord({ lead }: { lead: Lead }) {
+  const dispatch = useAppDispatch();
+  const openNext = useQueueNext("/leads", async () =>
+    (await leadsService.list({ page: 1, size: 2, status: "new" })).leads.map((row) => row.id),
+  );
+  const { busy, error, notice, run } = useAction("Could not update this lead");
+  const next = lead.status === "new" ? "contacted" : "new";
 
-  if (awaitingData(detail)) {
-    return <Text className="text-[13.5px] text-muted">Loading lead</Text>;
-  }
-  if (detail.status === "failed" || !lead) {
-    return (
-      <Text className="text-[13.5px] font-bold text-rose">
-        {problemMessage(detail.error, "Could not open this lead")}
-      </Text>
+  function mark() {
+    void run(
+      async () => {
+        await dispatch(markLead({ id: lead.id, status: next })).unwrap();
+        // Inside `run`, so a second click cannot turn the change back while the next lead opens.
+        if (next === "contacted") await openNext(lead.id, `${lead.name} is marked as contacted.`);
+      },
+      // The next lead says that this one is marked.
+      next === "new" ? "The lead is marked as new." : undefined,
     );
   }
 
   return (
-    <Stack className="gap-4">
-      <Stack className="gap-2">
-        <Button variant="link" asChild className="w-fit text-[13px]">
-          <Link to="/leads">All leads</Link>
-        </Button>
-        <Heading level={2} className="text-[24px]">
-          {lead.name}
-        </Heading>
-      </Stack>
-      <div className="grid gap-3 rounded-lg border border-line bg-paper px-4 py-4 sm:grid-cols-2">
-        {fields(lead).map(([label, value]) => (
-          <div
-            key={label}
-            className={label === "Message" || label === "Notes" ? "sm:col-span-2" : ""}
-          >
-            <Text as="span" variant="muted" className="block">
-              {label}
-            </Text>
-            <Text className="mt-0.5 whitespace-pre-wrap text-[14px] text-dark">{value}</Text>
-          </div>
-        ))}
-      </div>
-      <Stack direction="row" className="flex-wrap gap-2">
+    <RecordPage
+      title={lead.name}
+      back={BACK}
+      status={<StatusPill tone={statusTone(lead.status)} label={statusLabel(lead.status)} />}
+      sub={`${formLabel(lead.type)} form on ${siteLabel(lead.site)}, received ${formatWhen(lead.createdAt)}`}
+      notice={notice}
+      error={error}
+      actions={
         <Button
           type="button"
-          variant={lead.status === "new" ? "primary" : "line"}
-          aria-pressed={lead.status === "new"}
-          disabled={pending.status === "loading"}
-          onClick={() => void setStatus("new")}
+          variant={next === "contacted" ? "primary" : "line"}
+          disabled={busy}
+          onClick={mark}
         >
-          New
+          Mark as {next}
         </Button>
-        <Button
-          type="button"
-          variant={lead.status === "contacted" ? "primary" : "line"}
-          aria-pressed={lead.status === "contacted"}
-          disabled={pending.status === "loading"}
-          onClick={() => void setStatus("contacted")}
-        >
-          Contacted
-        </Button>
-      </Stack>
-      {failure ? <Text className="text-[13.5px] font-bold text-rose">{failure}</Text> : null}
-    </Stack>
+      }
+      history={{ type: "lead", id: lead.id }}
+      tabs={[
+        {
+          id: "details",
+          label: "Details",
+          content: (
+            <>
+              <Section title="Contact">
+                <FactList columns={2} items={contact(lead)} />
+              </Section>
+              <Section title="Request">
+                <FactList items={request(lead)} />
+              </Section>
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

@@ -281,9 +281,11 @@ public class OrderController {
   }
 
   @GetMapping("/api/v1/admin/order-prescriptions")
-  public ResponseEntity<ApiResponse<OrderList>> prescriptionQueue(
-      @RequestParam(required = false) String status) {
-    return ResponseEntity.ok(ApiResponse.ok(admin.prescriptions(status)));
+  public ResponseEntity<ApiResponse<AdminOrderService.PrescriptionQueue>> prescriptionQueue(
+      @RequestParam(required = false) String status,
+      @RequestParam(required = false) String page,
+      @RequestParam(required = false) String size) {
+    return ResponseEntity.ok(ApiResponse.ok(admin.prescriptions(status, page, size)));
   }
 
   @GetMapping("/api/v1/admin/order-prescriptions/{orderId}")

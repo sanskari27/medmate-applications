@@ -46,20 +46,6 @@ class PrescriptionRulesTest {
     assertThat(PrescriptionRules.mayRead(person(AccountKind.PHARMACY_STAFF, OTHER, false), OWNER))
         .isFalse();
     assertThat(PrescriptionRules.mayRead(person(AccountKind.RIDER, OTHER, false), OWNER)).isFalse();
-
-    assertThat(PrescriptionRules.reviewer(null)).isFalse();
-    assertThat(PrescriptionRules.reviewer(person(AccountKind.ADMIN, OWNER, true))).isFalse();
-    assertThat(PrescriptionRules.reviewer(person(AccountKind.ADMIN, OWNER, false))).isTrue();
-    assertThat(
-            PrescriptionRules.reviewer(
-                person(AccountKind.PLATFORM_STAFF, OWNER, false, "pharmacist")))
-        .isTrue();
-    assertThat(
-            PrescriptionRules.reviewer(person(AccountKind.PLATFORM_STAFF, OWNER, false, "sales")))
-        .isFalse();
-    assertThat(PrescriptionRules.reviewer(person(AccountKind.CUSTOMER, OWNER, false))).isFalse();
-    assertThat(PrescriptionRules.reviewer(person(AccountKind.PHARMACY_OWNER, OWNER, false)))
-        .isFalse();
   }
 
   @Test

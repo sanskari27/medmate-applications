@@ -1,11 +1,11 @@
 meta {
-  name: Save work rates
+  name: Send work rates for approval
   type: http
   seq: 15
 }
 
-put {
-  url: {{baseUrl}}/api/v1/admin/rider-work-rates
+post {
+  url: {{baseUrl}}/api/v1/admin/rider-work-rates/approval
   body: json
   auth: bearer
 }
@@ -28,11 +28,11 @@ body:json {
         "orderCount": 5,
         "bonusRupees": "50.00"
       }
-    ]
+    ],
+    "reason": "Fuel costs more"
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.perOrderRupees: eq 20.00
+docs {
+  The rates change only when an admin approves the request.
 }

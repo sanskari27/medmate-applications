@@ -30,6 +30,10 @@ public interface OtpDispatchRepository extends JpaRepository<OtpDispatch, String
       @Param("stale") Instant stale,
       @Param("cap") int cap);
 
+  @Modifying(flushAutomatically = true)
+  @Query("delete from OtpDispatch d where d.scopeKey = :key")
+  int forget(@Param("key") String key);
+
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query("delete from OtpDispatch d where d.windowStarted < :before")
   int deleteStarted(@Param("before") Instant before);

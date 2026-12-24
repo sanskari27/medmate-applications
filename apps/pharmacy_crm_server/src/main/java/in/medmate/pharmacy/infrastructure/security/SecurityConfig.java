@@ -1,9 +1,8 @@
 package in.medmate.pharmacy.infrastructure.security;
 
 import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
-import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
-import in.medmate.pharmacy.shared.security.Principal;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,6 +49,7 @@ public class SecurityConfig {
                         "/auth/otp/send",
                         "/auth/otp/verify",
                         "/auth/pin",
+                        "/auth/recovery",
                         "/auth/refresh",
                         "/auth/sign-out",
                         "/auth/admin-bootstrap")
@@ -69,7 +69,10 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(
                         "/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
-                    .access((authentication, request) -> new AuthorizationDecision(platform()))
+                    .access(
+                        (authentication, request) ->
+                            new AuthorizationDecision(
+                                StaffRight.SYSTEM_READ.allows(CurrentPrincipal.current())))
                     .anyRequest()
                     .authenticated())
         .addFilterBefore(
@@ -77,13 +80,6 @@ public class SecurityConfig {
             UsernamePasswordAuthenticationFilter.class)
         .addFilterAfter(new PharmacyGateFilter(), JwtAuthenticationFilter.class);
     return http.build();
-  }
-
-  private static boolean platform() {
-    Principal principal = CurrentPrincipal.current();
-    return principal != null
-        && (principal.kind() == AccountKind.ADMIN
-            || principal.kind() == AccountKind.PLATFORM_STAFF);
   }
 
   @Bean

@@ -1,230 +1,154 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { SESSION_STORAGE_KEY } from "@/libs/constants";
-import type { Session } from "@/libs/types";
+import { LOOK_EVERY } from "@/libs/hooks/useReloadAt/useReloadAt";
+import { json, openPage, serve } from "../../../test-page";
 import { UsersPage } from "./UsersPage";
-
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "admin",
-    phone: "+919876543210",
-    displayName: "Ada",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: [],
-    permissions: [],
-    pinSetupRequired: false,
-  },
-};
-
-type StaffRow = {
-  id: string;
-  phone: string;
-  displayName: string;
-  subtypes: string[];
-  disabled: boolean;
-};
-
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-async function callOf(input: RequestInfo | URL, init?: RequestInit) {
-  const url = requestUrl(input);
-  const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-  let raw = "";
-  if (typeof init?.body === "string") raw = init.body;
-  else if (input instanceof Request) raw = await input.clone().text();
-  return { url, method, raw };
-}
-
-function renderPage() {
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter>
-        <UsersPage />
-      </MemoryRouter>
-    </Provider>,
-  );
-}
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
 
+const nia = {
+  id: "staff-1",
+  displayName: "Nia",
+  phone: "••••••0001",
+  accountType: "staff",
+  roles: ["support", "finance"],
+  state: "active",
+  lastSignInAt: "2026-12-24T04:00:00Z",
+  createdBy: "Ada",
+  registration: null,
+};
+const om = {
+  ...nia,
+  id: "admin-1",
+  displayName: "Om",
+  accountType: "admin",
+  roles: ["pharmacist"],
+  state: "invited",
+  lastSignInAt: null,
+  createdBy: null,
+  registration: { state: "ends_soon", validUntil: "2027-01-10" },
+};
+const listed = (rows: unknown[]) => json({ rows, page: 1, size: 25, total: rows.length });
+
+function show(post: (path: string) => Response | undefined = () => undefined, role = "admin") {
+  const calls = serve((url, request) =>
+    request.method === "GET" ? listed([nia, om]) : post(url.pathname),
+  );
+  const page = openPage("/users", { "/users": <UsersPage /> }, role);
+  return { ...page, calls };
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+async function open(name: string) {
+  press(name);
+  await screen.findByRole("dialog");
+}
+
+function fill() {
+  type("Name", "Ada");
+  type("Mobile", "9811111112");
+  type("Email address", "ada@shop.in");
+}
+
 describe("UsersPage", () => {
-  it("lists staff, creates one, and disables a row", async () => {
-    const rows: StaffRow[] = [
-      {
-        id: "staff-1",
-        phone: "+919811111111",
-        displayName: "Nia",
-        subtypes: ["support", "finance"],
-        disabled: false,
-      },
-    ];
-    const calls: { method: string; raw: string }[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const call = await callOf(input, init);
-        calls.push(call);
-        const path = new URL(call.url, "http://127.0.0.1:8080").pathname;
-        if (call.method === "POST" && path === "/staff") {
-          const body = JSON.parse(call.raw) as {
-            phone: string;
-            displayName: string;
-            subtypes: string[];
-          };
-          rows.push({
-            id: "staff-2",
-            phone: "+919811111112",
-            displayName: body.displayName,
-            subtypes: body.subtypes,
-            disabled: false,
-          });
-          return json(rows[1], 201);
-        }
-        if (call.method === "PATCH" && path === "/staff/staff-1") {
-          const body = JSON.parse(call.raw) as { disabled?: boolean };
-          rows[0] = { ...rows[0], disabled: body.disabled ?? rows[0].disabled };
-          return json(rows[0]);
-        }
-        if (call.method === "GET" && path === "/staff") return json(rows);
-        return json({ detail: "Not found" }, 404);
-      }),
+  // 01 AC-4
+  it("lets compliance read the list and change nothing", async () => {
+    show(undefined, "compliance");
+    expect((await screen.findByRole("link", { name: "Nia" })).getAttribute("href")).toBe(
+      "/users/staff-1",
     );
-
-    renderPage();
-    expect(await screen.findByText("Nia")).toBeTruthy();
-    expect(screen.getByText("+919811111111")).toBeTruthy();
     expect(screen.getByText("Finance, Support")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Add user" }));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ada" } });
-    fireEvent.change(screen.getByLabelText("Mobile"), { target: { value: "9811111112" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Compliance" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(calls.some((call) => call.method === "POST" && call.raw.includes("9811111112"))).toBe(
-        true,
-      );
-    });
-    const created = calls.find((call) => call.method === "POST");
-    expect(JSON.parse(created?.raw ?? "{}")).toEqual({
-      displayName: "Ada",
-      phone: "9811111112",
-      subtypes: ["compliance"],
-    });
-    expect(await screen.findByText("Ada")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("switch", { name: "Disable Nia" }));
-    await waitFor(() => {
-      expect(screen.getByRole("switch", { name: "Enable Nia" })).toBeTruthy();
-    });
-    const patched = calls.find((call) => call.method === "PATCH");
-    expect(JSON.parse(patched?.raw ?? "{}")).toEqual({ disabled: true });
+    expect(screen.getByText("Admin, Pharmacist")).toBeTruthy();
+    expect(screen.getByText("Registration ends on 10 Jan 2027")).toBeTruthy();
+    expect(screen.getByText("Never")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
   });
 
-  it("shows the server detail when a phone is already staff", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const call = await callOf(input, init);
-        const path = new URL(call.url, "http://127.0.0.1:8080").pathname;
-        if (call.method === "POST" && path === "/staff") {
-          return json({ detail: "A staff account already exists for this phone" }, 409);
-        }
-        if (call.method === "GET" && path === "/staff") return json([]);
-        return json({ detail: "Not found" }, 404);
-      }),
+  it("filters by state and role", async () => {
+    const { calls } = show();
+    await screen.findByRole("link", { name: "Nia" });
+    type("State", "disabled");
+    type("Role", "admin");
+    await waitFor(() =>
+      expect(calls.at(-1)![0]).toBe("GET /staff?state=disabled&role=admin&page=1&size=25"),
     );
+  });
 
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Add user" }));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ada" } });
-    fireEvent.change(screen.getByLabelText("Mobile"), { target: { value: "9811111112" } });
+  // fix round 1, web minor 3
+  it("shows by itself when the first suspension is over", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-24T04:00:00Z"), shouldAdvanceTime: true });
+    const suspended = (id: string, suspendedUntil: string) => ({
+      ...om,
+      id,
+      displayName: id,
+      state: "suspended",
+      suspendedUntil,
+    });
+    let rows: unknown[] = [
+      suspended("late", "2026-12-24T09:00:00Z"),
+      suspended("early", "2026-12-24T05:00:00Z"),
+    ];
+    serve(() => listed(rows));
+    openPage("/users", { "/users": <UsersPage /> });
+    await screen.findByRole("link", { name: "early" });
+    expect(screen.getAllByText("Suspended", { selector: "td *" })).toHaveLength(2);
+    rows = [rows[0], nia];
+    await act(() => vi.advanceTimersByTimeAsync(3_600_000 + LOOK_EVERY));
+    expect(await screen.findByRole("link", { name: "Nia" })).toBeTruthy();
+  });
+
+  // 01 ACC-2
+  it("adds a person and opens the page of that person", async () => {
+    const { calls, address } = show(() => json({ person: { id: "staff-9" } }, 201));
+    await screen.findByRole("link", { name: "Nia" });
+    await open("Add a person");
+    press("Cancel");
+    await open("Add a person");
+    fill();
     fireEvent.click(screen.getByRole("checkbox", { name: "Sales" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("A staff account already exists for this phone")).toBeTruthy();
+    press("Add person");
+    await waitFor(() => expect(address()).toBe("/users/staff-9"));
+    expect(calls.find(([line]) => line === "POST /staff")![1]).toEqual({
+      phone: "9811111112",
+      displayName: "Ada",
+      email: "ada@shop.in",
+      subtypes: ["sales"],
+    });
   });
 
-  it("asks for a role before saving", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const call = await callOf(input, init);
-        if (call.method === "GET") return json([]);
-        return json({ detail: "Not found" }, 404);
-      }),
+  // 01 ACC-6
+  it("sends a new admin for approval, and shows a refusal as it is", async () => {
+    let refuse = true;
+    const receipt = { id: "r", title: "Add an admin", expiresAt: "2026-12-27T04:00:00Z" };
+    const { calls } = show(() =>
+      refuse ? json({ detail: "This number has a MedMate account." }, 409) : json(receipt, 202),
     );
-
-    renderPage();
-    expect(await screen.findByText("No staff yet.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Add user" }));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ada" } });
-    fireEvent.change(screen.getByLabelText("Mobile"), { target: { value: "9811111112" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Choose a staff subtype")).toBeTruthy();
-  });
-
-  it("says when staff cannot be loaded", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ detail: "Only an admin can manage platform staff" }, 403)),
-    );
-    renderPage();
-    expect(await screen.findByText("Only an admin can manage platform staff")).toBeTruthy();
-  });
-
-  it("edits a staff member and reports a failed disable", async () => {
-    const row: StaffRow = {
-      id: "staff-1",
-      phone: "+919811111111",
-      displayName: "Nia",
-      subtypes: ["support"],
-      disabled: false,
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const call = await callOf(input, init);
-        if (call.method === "PATCH") {
-          const body = JSON.parse(call.raw) as { disabled?: boolean };
-          if (typeof body.disabled === "boolean") return json({ detail: "nope" }, 500);
-          return json({ ...row, displayName: "Nia B" });
-        }
-        if (call.method === "GET") return json([row]);
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Nia" }));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Nia B" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Nia B")).toBeTruthy();
-    fireEvent.click(screen.getByRole("switch", { name: "Disable Nia B" }));
-    expect(await screen.findByText("nope")).toBeTruthy();
+    await screen.findByRole("link", { name: "Nia" });
+    await open("Add an admin");
+    fill();
+    type("Reason", "Second founder");
+    press("Ask to add admin");
+    expect(await screen.findByText("This number has a MedMate account.")).toBeTruthy();
+    refuse = false;
+    press("Ask to add admin");
+    expect(await screen.findByText(/"Add an admin" was sent for approval/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.at(-1)).toEqual([
+      "POST /staff/admins",
+      {
+        phone: "9811111112",
+        displayName: "Ada",
+        email: "ada@shop.in",
+        reason: "Second founder",
+      },
+    ]);
   });
 });

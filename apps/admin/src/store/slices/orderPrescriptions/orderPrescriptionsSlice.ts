@@ -1,4 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { showRecord } from "@/libs/types/asyncState";
 import { bindAsync } from "@/store/bindAsync";
 import { orderPrescriptionsInitialState } from "./orderPrescriptionsTypes";
 import {
@@ -17,11 +18,6 @@ const orderPrescriptionsSlice = createSlice({
       fetchOrderPrescriptions,
       (state) => state.list,
       "Could not load order prescriptions",
-      {
-        pending: (state, arg) => {
-          state.listArgs = arg;
-        },
-      },
     );
     bindAsync(
       builder,
@@ -35,16 +31,7 @@ const orderPrescriptionsSlice = createSlice({
       (state) => state.decide,
       "Could not verify this prescription",
       {
-        fulfilled: (state, order) => {
-          state.detail.data = order;
-          state.detail.status = "succeeded";
-          state.detail.error = null;
-          if (state.list.data) {
-            state.list.data.orders = state.list.data.orders.map((row) =>
-              row.id === order.id ? order : row,
-            );
-          }
-        },
+        fulfilled: (state, order) => showRecord(state.detail, order.id, order),
       },
     );
   },

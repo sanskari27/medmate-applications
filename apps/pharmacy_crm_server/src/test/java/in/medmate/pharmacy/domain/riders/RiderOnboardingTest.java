@@ -765,6 +765,16 @@ class RiderOnboardingTest {
     assertThat(RiderOnboarding.prepare(noKind, text(), TODAY).status()).isEqualTo("incomplete");
   }
 
+  @Test
+  void bankDetailsOfAPharmacyFollowTheSameRules() {
+    assertThatThrownBy(() -> RiderOnboarding.bank(null, "Asha", "123456789012", "HDFC0001234"))
+        .isInstanceOf(RiderRules.Invalid.class);
+    assertThat(RiderOnboarding.bank("bank", "Asha", "123456789012", "HDFC0001234").number())
+        .isEqualTo("123456789012");
+    assertThat(RiderOnboarding.bank("upi", null, "asha@okaxis", null).number())
+        .isEqualTo("asha@okaxis");
+  }
+
   private static Draft prepare(State state) {
     return prepare(state, text());
   }

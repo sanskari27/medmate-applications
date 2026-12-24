@@ -92,11 +92,11 @@ describe("ordersService", () => {
         return json({});
       }),
     );
-    await ordersService.cancelOrder("order-1", "Shop closed");
+    await ordersService.cancelOrder("order-1", { reasonCode: "other", note: "Shop closed" });
     await ordersService.reassignOrder("order-1", "Bike broke down");
     await ordersService.newDeliveryCode("order-1");
     expect(calls).toEqual([
-      ["POST", "/api/v1/admin/orders/order-1/cancel", { reason: "Shop closed" }],
+      ["POST", "/api/v1/admin/orders/order-1/cancel", { reasonCode: "other", note: "Shop closed" }],
       ["POST", "/api/v1/admin/orders/order-1/reassign", { reason: "Bike broke down" }],
       ["POST", "/api/v1/admin/orders/order-1/delivery-code", null],
     ]);

@@ -10,9 +10,12 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "rider_profile")
+// A rider who goes online must not write back bank details that were refused at the same moment.
+@DynamicUpdate
 public class RiderProfile {
 
   @Id
@@ -135,6 +138,22 @@ public class RiderProfile {
       this.reviewedAt = null;
       this.reviewerId = null;
     }
+  }
+
+  /** Null while the rider has not chosen a way to be paid. */
+  public RiderBank bank() {
+    return RiderBank.of(payoutKind, accountHolder, accountNumber, ifsc, upiId);
+  }
+
+  /** Staff refused the new details, so the old ones stand here again. Null when there were none. */
+  public void restore(RiderBank old, Instant now) {
+    this.payoutKind = old == null ? null : old.kind();
+    this.accountHolder = old == null ? null : old.holder();
+    this.accountNumber = old == null ? null : old.accountNumber();
+    this.ifsc = old == null ? null : old.ifsc();
+    this.upiId = old == null ? null : old.upiId();
+    this.payoutAccepted = old != null;
+    this.updatedAt = now;
   }
 
   public void setOnline(boolean online) {

@@ -1,0 +1,19 @@
+meta {
+  name: Mark a payment as sent, before the transfer
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/{{paymentId}}/sent
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

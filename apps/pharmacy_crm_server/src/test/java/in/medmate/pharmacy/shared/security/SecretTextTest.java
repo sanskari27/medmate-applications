@@ -32,7 +32,9 @@ class SecretTextTest {
     bytes[bytes.length - 1] ^= 1;
     String changed = SecretText.PREFIX + Base64.getEncoder().encodeToString(bytes);
     assertThatThrownBy(() -> secrets.convertToEntityAttribute(changed))
-        .isInstanceOf(IllegalStateException.class);
+        .isInstanceOf(SecretText.Unreadable.class);
+    assertThatThrownBy(() -> secrets.convertToEntityAttribute(SecretText.PREFIX + "x"))
+        .isInstanceOf(SecretText.Unreadable.class);
     SecretText none = new SecretText(" ");
     assertThat(none.enabled()).isFalse();
     assertThat(none.convertToDatabaseColumn("1")).isEqualTo("1");

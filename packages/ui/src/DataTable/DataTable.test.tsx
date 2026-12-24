@@ -113,4 +113,47 @@ describe("DataTable", () => {
     expect(onRowActivate).toHaveBeenCalledWith(rows[0]);
     expect(screen.getByText("Total")).toBeTruthy();
   });
+
+  // The browser opens a link on Enter only when no handler stops the key.
+  it("leaves the keys of a link in a row to the browser", () => {
+    const onRowActivate = vi.fn();
+    render(
+      <DataTable
+        columns={[
+          { key: "name", header: "Product", render: (row) => <a href="#open">{row.name}</a> },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        empty="None"
+        onRowActivate={onRowActivate}
+      />,
+    );
+    expect(
+      fireEvent.keyDown(screen.getByRole("link", { name: "Paracetamol" }), { key: "Enter" }),
+    ).toBe(true);
+    expect(onRowActivate).not.toHaveBeenCalled();
+  });
+
+  it("names the table, its columns, and its rows for a screen reader", () => {
+    render(
+      <DataTable
+        caption="Medicines"
+        rowClassName="even:bg-paper"
+        rowTabStop={false}
+        onRowActivate={vi.fn()}
+        columns={[
+          { key: "name", header: "Product", rowHeader: true, render: (row) => row.name },
+          { key: "id", header: "Id", render: (row) => row.id },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+      />,
+    );
+    expect(screen.getByRole("table", { name: "Medicines" })).toBeTruthy();
+    expect(screen.getAllByRole("columnheader")[0].getAttribute("scope")).toBe("col");
+    const header = screen.getByRole("rowheader", { name: "Paracetamol" });
+    const row = header.closest("tr")!;
+    expect(row.className).toContain("even:bg-paper");
+    expect(row.hasAttribute("tabindex")).toBe(false);
+  });
 });

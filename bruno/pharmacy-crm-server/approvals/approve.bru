@@ -1,0 +1,23 @@
+meta {
+  name: Approve request
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/approvals/{{approvalId}}/approve
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Admin only, and never the person who asked. 409 when the target changed. The request is then failed.
+}

@@ -1,0 +1,23 @@
+meta {
+  name: My requests
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/approvals/mine?page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  The requests of the signed-in person.
+}

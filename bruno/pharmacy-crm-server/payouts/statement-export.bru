@@ -1,0 +1,19 @@
+meta {
+  name: Statement as a CSV file
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/statement/export?from=2026-12-01&to=2026-12-24
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}

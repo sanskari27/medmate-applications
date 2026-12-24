@@ -12,6 +12,8 @@ export type AuthState = {
   pinLogin: AsyncState<Session>;
   setPin: AsyncState<Account>;
   signOut: AsyncState<null>;
+  /** The browser is signed out, but the server was not told. The sign-in page says so. */
+  signOutUnheard: boolean;
 };
 
 export const initialAuthState: AuthState = {
@@ -22,6 +24,7 @@ export const initialAuthState: AuthState = {
   pinLogin: idle(),
   setPin: idle(),
   signOut: idle(),
+  signOutUnheard: false,
 };
 
 const authSlice = createSlice({
@@ -36,9 +39,12 @@ const authSlice = createSlice({
       state.pinReset = false;
       if (state.session) state.session.account = action.payload;
     },
-    sessionCleared(state) {
+    /** The payload is true when the server could not be told. */
+    sessionCleared(state, action: PayloadAction<boolean | undefined>) {
       state.session = null;
       state.pinReset = false;
+      state.signOut = idle();
+      state.signOutUnheard = action.payload ?? false;
     },
     applicationSubmitted(
       state,

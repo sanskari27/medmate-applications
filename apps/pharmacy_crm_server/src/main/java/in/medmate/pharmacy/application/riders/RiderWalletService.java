@@ -3,25 +3,30 @@ package in.medmate.pharmacy.application.riders;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.medmate.pharmacy.application.riders.ports.RiderCash;
 import in.medmate.pharmacy.application.riders.ports.RiderEarnings;
+import in.medmate.pharmacy.domain.approvals.ReasonCodes;
+import in.medmate.pharmacy.domain.riders.RiderBankChange;
 import in.medmate.pharmacy.domain.riders.RiderBonusStage;
 import in.medmate.pharmacy.domain.riders.RiderCashout;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
 import in.medmate.pharmacy.domain.riders.RiderRules;
+import in.medmate.pharmacy.domain.riders.RiderTexts;
+import in.medmate.pharmacy.domain.riders.RiderTexts.Text;
 import in.medmate.pharmacy.domain.riders.RiderWallet;
 import in.medmate.pharmacy.domain.riders.RiderWalletEntry;
+import in.medmate.pharmacy.persistence.riders.RiderBankChangeRepository;
 import in.medmate.pharmacy.persistence.riders.RiderBonusStageRepository;
 import in.medmate.pharmacy.persistence.riders.RiderCashoutRepository;
 import in.medmate.pharmacy.persistence.riders.RiderProfileRepository;
 import in.medmate.pharmacy.persistence.riders.RiderWalletEntryRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
-import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,8 +36,27 @@ public class RiderWalletService implements RiderEarnings {
 
   public record Wallet(String balance) {}
 
+  /**
+   * The fields from {@code status} on describe the cash-out of the entry as it is now, and are null
+   * for pay and bonus.
+   *
+   * @param kind {@code earn}, {@code bonus}, {@code cashout} or {@code cashout_failed}
+   * @param reason why a cash-out was not paid
+   * @param title and {@code text} are the same words as in the message on the phone
+   */
   public record Entry(
-      UUID id, String amount, String kind, UUID orderId, UUID cashoutId, Instant createdAt) {}
+      UUID id,
+      String amount,
+      String kind,
+      UUID orderId,
+      UUID cashoutId,
+      Instant createdAt,
+      String status,
+      String reference,
+      LocalDate paidOn,
+      String reason,
+      String title,
+      String text) {}
 
   public record Ledger(List<Entry> entries) {}
 
@@ -47,29 +71,14 @@ public class RiderWalletService implements RiderEarnings {
       String ifsc,
       String upiId) {}
 
-  public record CashoutRow(
-      UUID id,
-      UUID accountId,
-      String name,
-      String amount,
-      String status,
-      String payoutKind,
-      String accountHolder,
-      String accountNumber,
-      String ifsc,
-      String upiId,
-      Instant createdAt) {}
-
-  public record CashoutList(List<CashoutRow> cashouts) {}
-
-  public record CashoutDecision(UUID id, String amount, String status) {}
-
   private final RiderWallets wallets;
   private final RiderCash cash;
   private final RiderWalletEntryRepository entries;
   private final RiderCashoutRepository cashouts;
   private final RiderProfileRepository profiles;
   private final RiderBonusStageRepository stages;
+  private final RiderBankChangeRepository changes;
+  private final RiderBankHold hold;
   private final AppClock clock;
 
   public RiderWalletService(
@@ -79,6 +88,8 @@ public class RiderWalletService implements RiderEarnings {
       RiderCashoutRepository cashouts,
       RiderProfileRepository profiles,
       RiderBonusStageRepository stages,
+      RiderBankChangeRepository changes,
+      RiderBankHold hold,
       AppClock clock) {
     this.wallets = wallets;
     this.cash = cash;
@@ -86,6 +97,8 @@ public class RiderWalletService implements RiderEarnings {
     this.cashouts = cashouts;
     this.profiles = profiles;
     this.stages = stages;
+    this.changes = changes;
+    this.hold = hold;
     this.clock = clock;
   }
 
@@ -97,24 +110,45 @@ public class RiderWalletService implements RiderEarnings {
   @Transactional
   public Ledger ledger() {
     UUID accountId = rider();
-    List<Entry> rows = new ArrayList<>();
-    for (RiderWalletEntry entry : entries.findByAccountIdOrderByCreatedAtDescIdDesc(accountId)) {
-      rows.add(
-          new Entry(
-              entry.getId(),
-              RiderRules.rupees(entry.getAmount()),
-              entry.getKind(),
-              entry.getOrderId(),
-              entry.getCashoutId(),
-              entry.getCreatedAt()));
-    }
+    List<RiderWalletEntry> found = entries.findByAccountIdOrderByCreatedAtDescIdDesc(accountId);
+    Map<UUID, RiderCashout> asked = new HashMap<>();
+    cashouts
+        .findAllById(
+            found.stream()
+                .map(RiderWalletEntry::getCashoutId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList())
+        .forEach(row -> asked.put(row.getId(), row));
+    List<Entry> rows = found.stream().map(entry -> entry(entry, asked)).toList();
     return new Ledger(rows);
+  }
+
+  private Entry entry(RiderWalletEntry entry, Map<UUID, RiderCashout> asked) {
+    RiderCashout row = asked.get(entry.getCashoutId());
+    Text text = row == null ? null : RiderTexts.cashout(row, clock.zone());
+    return new Entry(
+        entry.getId(),
+        RiderRules.rupees(entry.getAmount()),
+        entry.getKind(),
+        entry.getOrderId(),
+        entry.getCashoutId(),
+        entry.getCreatedAt(),
+        row == null ? null : row.getStatus(),
+        row == null ? null : row.getReference(),
+        row == null ? null : row.getPaidOn(),
+        row == null || row.getReasonCode() == null || !RiderCashout.REJECTED.equals(row.getStatus())
+            ? null
+            : ReasonCodes.told(ReasonCodes.CASHOUT_REJECT, row.getReasonCode()),
+        text == null ? null : text.title(),
+        text == null ? null : text.body());
   }
 
   @Transactional
   public Cashout cashout(JsonNode body) {
     UUID accountId = rider();
-    RiderProfile profile = profiles.findById(accountId).orElse(null);
+    // The lock keeps the details and their hold together while the rider saves new ones.
+    RiderProfile profile = profiles.lock(accountId).orElse(null);
     RiderHttp.get(
         () -> {
           RiderRules.payoutReady(
@@ -129,17 +163,15 @@ public class RiderWalletService implements RiderEarnings {
     RiderWallet wallet = wallets.lock(accountId);
     int amount =
         RiderHttp.get(
-            () -> RiderRules.cashoutAmount(body, wallet.getBalance(), cash.held(accountId)));
+            () ->
+                RiderRules.cashoutAmount(body, wallet.getBalance(), cash.sums(accountId).total()));
     Instant now = clock.instant();
     RiderCashout row =
         RiderCashout.request(
             accountId,
             amount,
-            profile.getPayoutKind(),
-            "bank".equals(profile.getPayoutKind()) ? profile.getAccountHolder() : null,
-            "bank".equals(profile.getPayoutKind()) ? profile.getAccountNumber() : null,
-            "bank".equals(profile.getPayoutKind()) ? profile.getIfsc() : null,
-            "upi".equals(profile.getPayoutKind()) ? profile.getUpiId() : null,
+            profile.bank(),
+            hold.waiting(accountId).map(RiderBankChange::getId).orElse(null),
             now);
     wallet.add(-amount, now);
     cashouts.save(row);
@@ -182,53 +214,6 @@ public class RiderWalletService implements RiderEarnings {
     wallet.add(rupees, clock.instant());
   }
 
-  @Transactional(readOnly = true)
-  public CashoutList queue() {
-    compliance();
-    List<CashoutRow> rows = new ArrayList<>();
-    List<RiderCashout> waiting = cashouts.findByStatusOrderByCreatedAtAscIdAsc("requested");
-    Map<UUID, String> names = new HashMap<>();
-    profiles
-        .findAllById(waiting.stream().map(RiderCashout::getAccountId).distinct().toList())
-        .forEach(profile -> names.put(profile.getAccountId(), profile.getName()));
-    for (RiderCashout row : waiting) {
-      rows.add(row(row, names.get(row.getAccountId())));
-    }
-    return new CashoutList(rows);
-  }
-
-  @Transactional
-  public CashoutDecision decide(UUID id, JsonNode body) {
-    Principal actor = compliance();
-    RiderCashout row =
-        cashouts.lock(id).orElseThrow(() -> ApiException.notFound("Cash-out was not found"));
-    String next =
-        RiderHttp.get(() -> RiderRules.cashout(row.getStatus(), RiderRules.text(body, "decision")));
-    Instant now = clock.instant();
-    row.decide(next, actor.accountId(), now);
-    if ("rejected".equals(next)) {
-      RiderWallet wallet = wallets.lock(row.getAccountId());
-      wallet.add(row.getAmount(), now);
-      entries.save(RiderWalletEntry.cashout(row.getAccountId(), row.getId(), row.getAmount(), now));
-    }
-    return new CashoutDecision(row.getId(), RiderRules.rupees(row.getAmount()), row.getStatus());
-  }
-
-  private CashoutRow row(RiderCashout row, String name) {
-    return new CashoutRow(
-        row.getId(),
-        row.getAccountId(),
-        name,
-        RiderRules.rupees(row.getAmount()),
-        row.getStatus(),
-        row.getPayoutKind(),
-        row.getAccountHolder(),
-        row.getAccountNumber(),
-        row.getIfsc(),
-        row.getUpiId(),
-        row.getCreatedAt());
-  }
-
   private static UUID rider() {
     Principal actor = CurrentPrincipal.require();
     RiderHttp.get(
@@ -237,15 +222,5 @@ public class RiderWalletService implements RiderEarnings {
           return Boolean.TRUE;
         });
     return actor.accountId();
-  }
-
-  private static Principal compliance() {
-    Principal actor = CurrentPrincipal.require();
-    RiderHttp.get(
-        () -> {
-          RiderRules.compliance(actor);
-          return Boolean.TRUE;
-        });
-    return actor;
   }
 }

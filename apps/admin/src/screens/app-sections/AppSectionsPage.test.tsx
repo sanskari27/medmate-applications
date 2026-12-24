@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Session } from "@/libs/types";
 import { AppSectionsPage } from "./AppSectionsPage";
+import { rightsOf, signInAs } from "../../../test-rights";
 
 const session: Session = {
   accessToken: "access",
@@ -21,6 +23,7 @@ const session: Session = {
     rejection: null,
     subtypes: ["sales"],
     permissions: [],
+    rights: rightsOf("sales"),
     pinSetupRequired: false,
   },
 };
@@ -48,7 +51,9 @@ function renderPage() {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
     <Provider store={createAppStore()}>
-      <AppSectionsPage />
+      <MemoryRouter>
+        <AppSectionsPage />
+      </MemoryRouter>
     </Provider>,
   );
 }
@@ -60,6 +65,45 @@ afterEach(() => {
 });
 
 describe("AppSectionsPage", () => {
+  // 01 AC-1
+  it("shows no change buttons to a role that only reads", async () => {
+    signInAs("support");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ sections: [everyday] })),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <AppSectionsPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText("Everyday care")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add section" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit/ })).toBeNull();
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        requestUrl(input).includes("/staff/role-guide")
+          ? Response.json({
+              roles: [{ key: "sales", label: "Sales" }],
+              rights: [{ key: "catalog:act", area: "Catalogue", roles: ["sales"] }],
+            })
+          : Response.json({ sections: [] }),
+      ),
+    );
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter>
+          <AppSectionsPage />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByText(/Adding a section is for Sales/)).toBeTruthy();
+  });
+
   it("lists a category tile and opens the editor", async () => {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
     vi.stubGlobal(
@@ -78,19 +122,21 @@ describe("AppSectionsPage", () => {
 
     render(
       <Provider store={createAppStore()}>
-        <AppSectionsPage />
+        <MemoryRouter>
+          <AppSectionsPage />
+        </MemoryRouter>
       </Provider>,
     );
 
     expect(await screen.findByText("Everyday care")).toBeTruthy();
     expect(screen.getByText("Pain")).toBeTruthy();
     expect(screen.getByText(/Position 1/)).toBeTruthy();
-    expect(screen.getByText(/Not published/)).toBeTruthy();
-    expect(document.querySelectorAll("article img")).toHaveLength(1);
-    expect(document.querySelector("article img")?.getAttribute("src")).toBe(
+    expect(screen.getByText("Not published")).toBeTruthy();
+    expect(document.querySelectorAll("section img")).toHaveLength(1);
+    expect(document.querySelector("section img")?.getAttribute("src")).toBe(
       "http://127.0.0.1/pain.png",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Everyday care" }));
     expect(await screen.findByRole("heading", { name: "Edit section" })).toBeTruthy();
     expect(screen.getByLabelText("Name")).toBeTruthy();
     expect(screen.queryByLabelText("Banner")).toBeNull();
@@ -142,20 +188,21 @@ describe("AppSectionsPage", () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText(/Position 1 · Not published · 0 categories/)).toBeTruthy();
-    expect(screen.getByText(/Position 4 · Published · 2 categories/)).toBeTruthy();
+    expect(await screen.findByText(/Position 1 · 0 categories/)).toBeTruthy();
+    expect(screen.getByText(/Position 4 · 2 categories/)).toBeTruthy();
+    expect(screen.getByText("Published")).toBeTruthy();
     expect(screen.getByText("+1")).toBeTruthy();
     expect(screen.getByText("Bath")).toBeTruthy();
     expect(screen.getAllByText("No image, hidden in the app")).toHaveLength(1);
     expect(
-      [...document.querySelectorAll("article img")].map((img) => img.getAttribute("src")),
+      [...document.querySelectorAll("section img")].map((img) => img.getAttribute("src")),
     ).toEqual(["http://127.0.0.1/skin.png"]);
     fireEvent.click(screen.getAllByRole("button", { name: "Add section" })[0]);
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
     expect((screen.getByLabelText("Position") as HTMLInputElement).value).toBe("5");
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Categories are down");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Add section" })).toBeNull();
     });
@@ -173,7 +220,7 @@ describe("AppSectionsPage", () => {
     );
     renderPage();
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Sections are down");
+    expect(screen.getByRole("alert").textContent).toContain("Sections are down");
   });
 
   it("saves a new section and reports a save problem", async () => {
@@ -201,9 +248,16 @@ describe("AppSectionsPage", () => {
     );
     renderPage();
     expect(await screen.findByText("Everyday care")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Everyday care" }));
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Evening care" } });
     failSave = true;
+    // The form saves only when the categories are there.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save section" })).toHaveProperty(
+        "disabled",
+        false,
+      ),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save section" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Too big");
@@ -267,44 +321,27 @@ describe("AppSectionsPage", () => {
     expect(await screen.findByText("No sections yet")).toBeTruthy();
   });
 
-  it("reports a save failure when the payload is not text", async () => {
+  it("reports a save failure that has no detail", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = requestUrl(input);
         if (url.includes("/api/v1/catalog/categories"))
           return Response.json({ categories: ["Pain"] });
+        if (requestMethod(input, init) === "PUT") return Response.json({}, { status: 500 });
         if (url.includes("/api/v1/app-sections")) return Response.json({ sections: [everyday] });
         return Response.json({ detail: "Not found" }, { status: 404 });
       }),
     );
-    const store = createAppStore();
-    const dispatch = store.dispatch.bind(store);
-    store.dispatch = ((action: unknown) => {
-      const result = dispatch(action as never) as Promise<{ type?: string; error?: unknown }>;
-      if (result && typeof result.then === "function") {
-        return result.then((done) => {
-          if (done?.type?.includes("appSections/save")) {
-            return {
-              ...done,
-              payload: { nope: true },
-              error: done.error ?? { message: "Rejected" },
-            };
-          }
-          return done;
-        });
-      }
-      return result;
-    }) as typeof store.dispatch;
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-    render(
-      <Provider store={store}>
-        <AppSectionsPage />
-      </Provider>,
-    );
+    renderPage();
     expect(await screen.findByText("Everyday care")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save section" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Everyday care" }));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save section" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Could not save this section");
   });
 });

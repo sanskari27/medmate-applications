@@ -4,9 +4,16 @@ import { roleMismatch } from "@/libs/utils/authUtils/accountRole";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import type { OtpPurpose, PharmacyPortalRole } from "@/libs/types";
 import type { AppDispatch } from "@/store/store";
-import { pinSaved, sessionCleared, sessionStarted, type AuthState } from "../authSlice";
+import { pinSaved, sessionStarted, type AuthState } from "../authSlice";
 import { selectAuth } from "../authSelectors";
-import { pinLogin, sendOtp, setPin, signOutRequest, verifyOtp } from "../authThunks";
+import {
+  pinLogin,
+  sendOtp,
+  setPin,
+  signOutAccount,
+  signOutRequest,
+  verifyOtp,
+} from "../authThunks";
 
 export function useAuthState(): AuthState {
   return useSelector(selectAuth);
@@ -82,15 +89,7 @@ export function useAuthActions() {
       }
     },
     async signOut() {
-      const refreshToken = session?.refreshToken;
-      if (refreshToken) {
-        try {
-          await dispatch(signOutRequest({ refreshToken })).unwrap();
-        } catch {
-          // A failed revoke still ends the local session.
-        }
-      }
-      dispatch(sessionCleared());
+      await dispatch(signOutAccount());
     },
   };
 }

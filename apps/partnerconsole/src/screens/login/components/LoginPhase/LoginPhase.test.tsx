@@ -125,6 +125,7 @@ describe("LoginPhase", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(await screen.findByText("We sent a 6-digit code to +91 98860 12345.")).toBeTruthy();
+    expect(screen.getByText(/No SMS after a minute\? Check the number/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("6-digit OTP"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify & log in/ }));
     await waitFor(() => expect(store.getState().auth.session?.accessToken).toBe("access"));

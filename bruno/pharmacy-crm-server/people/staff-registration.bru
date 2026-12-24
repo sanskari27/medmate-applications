@@ -1,0 +1,22 @@
+meta {
+  name: Record a registration
+  type: http
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/registration
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:multipart-form {
+  number: KA-123456
+  council: Karnataka
+  validUntil: 2027-12-31
+  proof: @file(registration.pdf)
+}

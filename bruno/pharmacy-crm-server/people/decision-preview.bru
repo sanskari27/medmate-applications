@@ -1,0 +1,27 @@
+meta {
+  name: Decision preview
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/pharmacy-applications/{{pharmacyId}}/decision-preview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "reject",
+    "comment": "The licence has ended."
+  }
+}

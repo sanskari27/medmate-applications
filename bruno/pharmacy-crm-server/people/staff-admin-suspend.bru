@@ -1,0 +1,26 @@
+meta {
+  name: Suspend an admin
+  type: http
+  seq: 29
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/suspend
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reasonCode": "misuse",
+    "note": "Exports at night"
+  }
+}
+
+docs {
+  Works at once and ends after 24 hours.
+}

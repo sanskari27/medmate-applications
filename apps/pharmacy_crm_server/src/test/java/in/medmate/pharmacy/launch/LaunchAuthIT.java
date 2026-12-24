@@ -173,6 +173,23 @@ class LaunchAuthIT extends LaunchIT {
         .isEqualTo(200);
   }
 
+  /** 01 AC-11: without a token in the settings there is no route, whatever somebody sends. */
+  @Test
+  void withoutATokenThereIsNoBootstrapRoute() {
+    for (String sent : List.of("Bearer ", "Bearer x")) {
+      Reply reply =
+          call(
+              "POST",
+              "/auth/admin-bootstrap",
+              Map.of("phone", phone()),
+              null,
+              "Authorization",
+              sent);
+      assertThat(reply.status()).isEqualTo(404);
+      assertThat(reply.body().path("message").asText()).isEqualTo("That address does not exist.");
+    }
+  }
+
   private int failures(UUID accountId) {
     return jdbc.queryForObject(
         "select failed_attempts from pin_credential where account_id = ?",

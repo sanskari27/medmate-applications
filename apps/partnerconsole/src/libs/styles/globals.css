@@ -282,6 +282,25 @@ body {
     zoom: 1 !important;
     width: auto !important;
   }
+  /* A statement runs over several pages: nothing above or inside it may clip it. */
+  body:has(.print-flow) :not(:has(.print-flow), .print-flow, .print-flow *) {
+    display: none !important;
+  }
+  body:has(.print-flow) :has(.print-flow) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body:has(.print-flow) :has(.print-flow),
+  .print-flow * {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .print-area.print-flow {
+    position: static;
+    padding: 0;
+    zoom: 0.75;
+  }
   .print-area[data-template="classic"],
   .print-area[data-template="modern"],
   .print-area[data-template="minimal"] {

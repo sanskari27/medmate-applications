@@ -1,4 +1,5 @@
 import { displayDateTime, isoToKolkataInput, kolkataInputToIso } from "@/libs/utils/dateUtils";
+import { rupees } from "@/libs/utils/rupees";
 
 export type DiscountType = "pct" | "flat";
 export type PharmacyScope = "all" | "selected";
@@ -165,10 +166,10 @@ export function discountLabel(
   if (coupon.discountType === "pct") {
     const percent = trimMoney(coupon.discountValue);
     return coupon.maxDiscount
-      ? `${percent}% up to ₹${trimMoney(coupon.maxDiscount)}`
+      ? `${percent}% up to ${rupees(trimMoney(coupon.maxDiscount))}`
       : `${percent}%`;
   }
-  return `₹${trimMoney(coupon.discountValue)}`;
+  return rupees(trimMoney(coupon.discountValue));
 }
 
 export function windowLabel(startsAt: string | null, endsAt: string | null) {

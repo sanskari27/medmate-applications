@@ -182,7 +182,7 @@ class OrderEdgesTest {
     OrderBook book = mock(OrderBook.class);
     OrderViews views = mock(OrderViews.class);
     RiderCash cash = mock(RiderCash.class);
-    when(cash.held(any())).thenReturn(BigDecimal.ZERO);
+    when(cash.sums(any())).thenReturn(new RiderCash.Sums(BigDecimal.ZERO, BigDecimal.ZERO));
     RiderTripService trips =
         new RiderTripService(
             orders,
@@ -221,11 +221,13 @@ class OrderEdgesTest {
     order.setDeliveryOtpMatched(true);
     order.setPaymentStatus(OrderRules.PENDING);
     assertThatThrownBy(() -> trips.deliver(orderId)).hasMessage(OrderRules.UNPAID);
-    when(cash.held(riderId)).thenReturn(BigDecimal.valueOf(4990));
+    // 13 rule 3: cash in hand and missing cash count together.
+    when(cash.sums(riderId))
+        .thenReturn(new RiderCash.Sums(BigDecimal.valueOf(990), BigDecimal.valueOf(4000)));
     order.setStatus(OrderRules.ASSIGNING_RIDER);
     order.setRiderAccountId(null);
     assertThatThrownBy(() -> trips.assign(order, riderId, 1)).hasMessage(OrderRules.CASH);
-    when(cash.held(riderId)).thenReturn(BigDecimal.ZERO);
+    when(cash.sums(riderId)).thenReturn(new RiderCash.Sums(BigDecimal.ZERO, BigDecimal.ZERO));
     order.setRiderAccountId(riderId);
     order.setStatus(OrderRules.RIDER_ASSIGNED);
     assertThatThrownBy(() -> trips.payment(orderId, JSON.readTree("{\"amount\":\"11.00\"}")))

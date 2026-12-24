@@ -20,10 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class StaffController {
 
-  public record PlatformCreate(String phone, String displayName, List<String> subtypes) {}
-
-  public record PlatformPatch(String displayName, List<String> subtypes, Boolean disabled) {}
-
   public record PharmacyCreate(
       String phone, String displayName, String pin, List<String> permissions) {}
 
@@ -36,30 +32,9 @@ public class StaffController {
     this.staff = staff;
   }
 
-  @GetMapping("/staff")
-  public ResponseEntity<ApiResponse<List<StaffView>>> platform() {
-    return ResponseEntity.ok(ApiResponse.ok(staff.platformStaff(CurrentPrincipal.require())));
-  }
-
-  @PostMapping("/staff")
-  public ResponseEntity<ApiResponse<StaffView>> createPlatform(@RequestBody PlatformCreate body) {
-    StaffView created =
-        staff.createPlatformStaff(
-            CurrentPrincipal.require(), body.phone(), body.displayName(), body.subtypes());
-    return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(created));
-  }
-
-  @PatchMapping("/staff/{id}")
-  public ResponseEntity<ApiResponse<StaffView>> updatePlatform(
-      @PathVariable String id, @RequestBody PlatformPatch body) {
-    StaffView updated =
-        staff.updatePlatformStaff(
-            CurrentPrincipal.require(),
-            uuid(id),
-            body.displayName(),
-            body.subtypes(),
-            body.disabled());
-    return ResponseEntity.ok(ApiResponse.ok(updated));
+  @GetMapping("/staff/role-guide")
+  public ResponseEntity<ApiResponse<StaffService.RoleGuide>> roleGuide() {
+    return ResponseEntity.ok(ApiResponse.ok(staff.roleGuide(CurrentPrincipal.require())));
   }
 
   @GetMapping("/pharmacy/staff")

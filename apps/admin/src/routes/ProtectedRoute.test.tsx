@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Account, Session } from "@/libs/types";
 import { createAppStore } from "@/store";
 import { sessionStarted } from "@/store/slices/auth";
+import { rightsOf } from "../../test-rights";
 import { GuestRoute, PinRoute, ProtectedRoute } from "./ProtectedRoute";
 
 const account: Account = {
@@ -18,6 +19,7 @@ const account: Account = {
   rejection: null,
   subtypes: [],
   permissions: [],
+  rights: rightsOf("admin"),
   pinSetupRequired: false,
 };
 
@@ -56,6 +58,12 @@ function renderRoute(
   );
 }
 
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
 describe("route gates", () => {
   it("sends an unsigned visitor away from protected and pin routes", () => {
     renderRoute("protected", null);
@@ -91,5 +99,32 @@ describe("route gates", () => {
     expect(screen.getByText("Dashboard")).toBeTruthy();
     renderRoute("pin", session);
     expect(screen.getAllByText("Dashboard").length).toBeGreaterThan(0);
+  });
+
+  // 01 rule 1: a session that was stored before this release has no rights.
+  it("loads the account again when the stored session has no rights", async () => {
+    const answers = [
+      new Response("{}", { status: 500 }),
+      Response.json(sessionFor({}), { status: 200 }),
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answers.shift()!),
+    );
+    renderRoute("protected", sessionFor({ rights: undefined }));
+    expect(screen.getByText("Loading your account")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(screen.getByText("Loading your account")).toBeTruthy();
+    expect(await screen.findByText("Inside")).toBeTruthy();
+  });
+
+  it("lets a person log out when the account cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 500 })),
+    );
+    renderRoute("protected", sessionFor({ rights: undefined }));
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(screen.getByText("Login")).toBeTruthy());
   });
 });

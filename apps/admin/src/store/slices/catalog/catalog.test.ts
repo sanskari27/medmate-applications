@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { emptyFilters } from "@/libs/utils/catalog/model";
 import { catalogService } from "@/services/catalog";
 import { catalogReducer } from "./catalogSlice";
-import { fetchCatalog, saveProduct } from "./catalogThunks";
+import { fetchCatalog, fetchProduct, saveProduct } from "./catalogThunks";
 vi.mock("@/services/catalog", () => ({
   catalogService: { list: vi.fn(), readProduct: vi.fn(), saveProduct: vi.fn() },
 }));
@@ -32,8 +32,9 @@ describe("catalog slice", () => {
     const query = { ...emptyFilters, page: 1, size: 25 };
     const store = configureStore({ reducer: { catalog: catalogReducer } });
     await store.dispatch(fetchCatalog(query));
+    await store.dispatch(fetchProduct("d1"));
     await store.dispatch(saveProduct({ kind: "drug", productId: "d1", body: {} }));
-    expect(catalogService.readProduct).toHaveBeenCalledWith("d1");
+    expect(catalogService.readProduct).toHaveBeenCalledTimes(2);
     const fresh = configureStore({ reducer: { catalog: catalogReducer } });
     await fresh.dispatch(saveProduct({ kind: "fmcg", body: {} }));
     expect(fresh.getState().catalog.save.status).toBe("succeeded");

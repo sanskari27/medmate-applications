@@ -1,0 +1,28 @@
+meta {
+  name: Ask for a new admin
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/staff/admins
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "phone": "9800000005",
+    "displayName": "Ravi",
+    "email": "ravi@medmate.example",
+    "reason": "Second admin"
+  }
+}
+
+docs {
+  Answers 202. The account exists after the approval.
+}

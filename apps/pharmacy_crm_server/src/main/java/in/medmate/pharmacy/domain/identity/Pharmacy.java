@@ -6,9 +6,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "pharmacy")
+// A saved invoice setting must not write back an earlier decision of the review.
+@DynamicUpdate
 public class Pharmacy {
 
   @Id private UUID id;

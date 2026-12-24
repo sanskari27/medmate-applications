@@ -1,0 +1,25 @@
+meta {
+  name: Send a payment for approval again
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/{{paymentId}}/approval
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}

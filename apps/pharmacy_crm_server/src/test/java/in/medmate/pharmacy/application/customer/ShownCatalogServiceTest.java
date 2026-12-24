@@ -155,7 +155,7 @@ class ShownCatalogServiceTest {
             false,
             null,
             List.of(),
-            List.of()));
+            List.of("support")));
     assertThat(shown.many("DR2")).isSameAs(found);
 
     PublicProduct one = new PublicProduct(List.of(drug("DR2")), List.of());

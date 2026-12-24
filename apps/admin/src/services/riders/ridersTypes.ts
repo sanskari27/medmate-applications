@@ -1,8 +1,10 @@
 export type {
   RiderDetail,
+  RiderFilter,
   RiderPage,
   RiderStatus,
   RiderWorkRates,
+  StaffWorkRates,
 } from "@/libs/utils/riders/model";
 
 export type ReviewBody = {
@@ -16,3 +18,13 @@ export type RiderReview = {
   reviewComment: string | null;
   online: boolean;
 };
+
+export type RiderNumber =
+  | "accountNumber"
+  | "upiId"
+  | "newAccountNumber"
+  | "newUpiId"
+  | "aadhaarNumber"
+  | "panNumber"
+  | "drivingLicenceNumber"
+  | "registrationCertificateNumber";

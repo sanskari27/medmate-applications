@@ -1,0 +1,38 @@
+meta {
+  name: Return a cash-out to the wallet
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/rider-cashouts/{{cashoutId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "failed",
+    "reasonCode": "transfer_failed",
+    "note": "The bank sent it back"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  A cash-out in the state sent goes back at once.
+  A paid one always needs a second person. Then data.approval is the request.
+}

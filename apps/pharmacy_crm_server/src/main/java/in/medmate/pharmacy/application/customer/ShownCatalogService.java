@@ -10,6 +10,7 @@ import in.medmate.pharmacy.application.catalog.CatalogIo;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
 import in.medmate.pharmacy.application.catalog.CatalogSearchService;
 import in.medmate.pharmacy.domain.catalog.CatalogRules;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.stock.InventoryProductRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
@@ -130,8 +131,7 @@ public class ShownCatalogService {
     if (principal == null || principal.disabled()) {
       return false;
     }
-    return principal.kind() == AccountKind.ADMIN
-        || principal.kind() == AccountKind.PLATFORM_STAFF
+    return StaffRight.CATALOG_READ.allows(principal)
         || principal.kind() == AccountKind.PHARMACY_OWNER
         || principal.kind() == AccountKind.PHARMACY_STAFF;
   }

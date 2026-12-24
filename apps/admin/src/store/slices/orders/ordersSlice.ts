@@ -8,11 +8,7 @@ const ordersSlice = createSlice({
   initialState: ordersInitialState,
   reducers: {},
   extraReducers: (builder) => {
-    bindAsync(builder, fetchOrders, (state) => state.list, "Could not load orders", {
-      pending: (state, arg) => {
-        state.listArgs = arg;
-      },
-    });
+    bindAsync(builder, fetchOrders, (state) => state.list, "Could not load orders");
     bindAsync(builder, fetchOrder, (state) => state.detail, "Could not load this order");
     bindAsync(builder, runOrderAction, (state) => state.action, "Could not update this order");
   },

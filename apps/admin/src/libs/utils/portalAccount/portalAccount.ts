@@ -1,4 +1,4 @@
-import type { Account } from "@/libs/types";
+import type { Account, Right } from "@/libs/types";
 
 const STAFF_ROLES = ["compliance", "finance", "pharmacist", "sales", "support"] as const;
 
@@ -14,52 +14,8 @@ function isStaffRole(value: string): value is (typeof STAFF_ROLES)[number] {
   return (STAFF_ROLES as readonly string[]).includes(value);
 }
 
-export function canReview(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || account.subtypes.includes("compliance");
-}
-
-export function canHandleSupportCases(account: Account | null | undefined): boolean {
-  if (!account || account.accountType !== "staff") return false;
-  return account.subtypes.includes("support");
-}
-
-export function canSupport(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || canHandleSupportCases(account);
-}
-
-export function canManageCatalog(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || account.subtypes.includes("sales");
-}
-
-export function canManageCoupons(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || account.subtypes.includes("sales");
-}
-
-export function canPrepareInventory(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || account.subtypes.includes("sales");
-}
-
-export function canManageUsers(account: Account | null | undefined): boolean {
-  return account?.accountType === "admin";
-}
-
-export function canReviewPrescriptions(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return account.accountType === "admin" || account.subtypes.includes("pharmacist");
-}
-
-export function canViewOrders(account: Account | null | undefined): boolean {
-  if (!account) return false;
-  return (
-    account.accountType === "admin" ||
-    account.subtypes.includes("pharmacist") ||
-    canHandleSupportCases(account)
-  );
+export function can(account: Pick<Account, "rights"> | null | undefined, right: Right): boolean {
+  return account?.rights?.includes(right) ?? false;
 }
 
 export function canUseAdminPortal(account: Account): boolean {

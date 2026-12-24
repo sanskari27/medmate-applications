@@ -1,0 +1,27 @@
+meta {
+  name: Photo of a deposit
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/cash/{{cashEntryId}}/photo
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Private. Each view is written down.
+}

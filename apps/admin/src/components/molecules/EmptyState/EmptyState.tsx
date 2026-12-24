@@ -1,13 +1,25 @@
 import type { ReactNode } from "react";
-import { Heading, Stack, Text } from "@medmate/ui";
+import { Heading, Text } from "@medmate/ui";
 
-export function EmptyState({ title, body }: { title: string; body: ReactNode }) {
+/** Says why nothing is here, and what fills it or what to do. */
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: ReactNode;
+  action?: ReactNode;
+}) {
   return (
-    <Stack className="rounded-lg border border-dashed border-line-2 bg-paper px-6 py-10">
-      <Heading level={2} className="text-[20px]">
+    <div className="grid justify-items-center gap-1.5 px-6 py-14 text-center">
+      <Heading level={2} className="text-base">
         {title}
       </Heading>
-      <Text className="mt-1.5 text-[13.5px] text-muted">{body}</Text>
-    </Stack>
+      <Text className="max-w-[60ch] text-[13.5px] text-muted" asChild>
+        <div>{body}</div>
+      </Text>
+      {action ? <div className="mt-3">{action}</div> : null}
+    </div>
   );
 }

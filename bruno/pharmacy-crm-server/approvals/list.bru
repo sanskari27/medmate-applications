@@ -1,0 +1,23 @@
+meta {
+  name: Approval requests
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/approvals?state=waiting&page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Every request, for an admin. Leave out state for all states.
+}

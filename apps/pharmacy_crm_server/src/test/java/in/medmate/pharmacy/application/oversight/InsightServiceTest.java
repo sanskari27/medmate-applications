@@ -2,7 +2,10 @@ package in.medmate.pharmacy.application.oversight;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.dashboard.DashboardHome.Snapshot;
@@ -106,7 +109,7 @@ class InsightServiceTest {
     actor(AccountKind.ADMIN, true, null);
     assertThatThrownBy(service::list).hasMessage(InsightHome.CANNOT_READ);
 
-    actor(AccountKind.PLATFORM_STAFF, false, null);
+    actor(AccountKind.PLATFORM_STAFF, false, null, "compliance");
     Fleet empty = service.list();
     assertThat(empty.outlets()).isEmpty();
     assertThat(empty.flagsEnabled().eInvoicing()).isZero();
@@ -142,6 +145,16 @@ class InsightServiceTest {
     assertThat(fleet.board().payable())
         .extracting(InsightHome.Rank::value)
         .containsExactly("40.00");
+
+    // 01 AC-3: support gets the outlets, but nothing that shows what they sell.
+    clearInvocations(bills);
+    actor(AccountKind.PLATFORM_STAFF, false, null, "support");
+    Fleet basic = service.list();
+    assertThat(basic.outlets()).hasSize(2);
+    assertThat(basic.board().payable()).isEmpty();
+    verify(bills, never()).payableTotals();
+    assertThatThrownBy(() -> service.one(ALPHA)).hasMessage(InsightHome.CANNOT_READ);
+
     assertThat(fleet.board().tickets()).extracting(InsightHome.Rank::value).containsExactly("2");
     assertThat(fleet.board().daysToSubmit()).isNull();
   }
@@ -331,9 +344,9 @@ class InsightServiceTest {
         List.of());
   }
 
-  private void actor(AccountKind kind, boolean disabled, UUID pharmacyId) {
+  private void actor(AccountKind kind, boolean disabled, UUID pharmacyId, String... roles) {
     CurrentPrincipal.set(
         new Principal(
-            UUID.randomUUID(), kind, pharmacyId, disabled, false, null, List.of(), List.of()));
+            UUID.randomUUID(), kind, pharmacyId, disabled, false, null, List.of(), List.of(roles)));
   }
 }

@@ -1,0 +1,22 @@
+meta {
+  name: Show one pharmacy number
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/pharmacy-owners/{{pharmacyId}}/number
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "field": "gstin",
+    "reason": "Checked the invoice"
+  }
+}

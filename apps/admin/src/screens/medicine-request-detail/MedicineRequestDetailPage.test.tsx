@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Session } from "@/libs/types";
-import type { MedicineRequestDetail, MedicineRequestSummary } from "@/libs/types/medicineRequests";
+import type { MedicineRequestDetail } from "@/libs/types/medicineRequests";
 import { MedicineRequestDetailPage } from "./MedicineRequestDetailPage";
 
 const session: Session = {
@@ -27,7 +27,7 @@ const session: Session = {
   },
 };
 
-const summary: MedicineRequestSummary = {
+const request: MedicineRequestDetail = {
   id: "rq-1",
   customerPhone: "+919811111111",
   name: "Thyronorm 50",
@@ -38,6 +38,16 @@ const summary: MedicineRequestSummary = {
   status: "pending",
   createdAt: "2026-11-20T10:00:00Z",
   reviewedAt: null,
+  accountId: "customer-1",
+  details: null,
+  prescriptionUploadId: null,
+  addressId: null,
+  addressLine: "",
+  phone: "+919811111111",
+  note: null,
+  rejectionReason: null,
+  productId: null,
+  productName: null,
 };
 
 function json(body: unknown, status = 200) {
@@ -47,6 +57,11 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function Arrived() {
+  const state = useLocation().state as { notice?: string } | null;
+  return <div>List page. {state?.notice}</div>;
+}
+
 function renderAt(path = "/medicine-requests/rq-1") {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
@@ -54,11 +69,33 @@ function renderAt(path = "/medicine-requests/rq-1") {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/medicine-requests/:requestId" element={<MedicineRequestDetailPage />} />
+          <Route path="/medicine-requests" element={<Arrived />} />
           <Route path="/bare" element={<MedicineRequestDetailPage />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
   );
+}
+
+function stub(
+  body: MedicineRequestDetail,
+  decide: () => Response = () => json(body),
+  waiting: string[] = [],
+) {
+  const posts: unknown[] = [];
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const sent = input as Request;
+    if (sent.url.includes("/decision")) {
+      posts.push(await sent.clone().json());
+      return decide();
+    }
+    if (sent.url.includes("status=pending")) {
+      return json({ requests: waiting.map((id) => ({ id })) });
+    }
+    return json({ ...body, id: sent.url.split("/").pop() });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock, posts };
 }
 
 afterEach(() => {
@@ -67,94 +104,114 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function fillForm() {
+  type("Product id", " DR1 ");
+  type("Expiry", "2026-12-31");
+}
+
 describe("MedicineRequestDetailPage", () => {
-  it("waits without an id, then says when the request is missing", async () => {
-    const fetchMock = vi.fn(async () => json({ requests: [] }));
-    vi.stubGlobal("fetch", fetchMock);
+  it("waits without an id", () => {
+    const { fetchMock } = stub(request);
     renderAt("/bare");
     expect(screen.getByText("Loading request")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
-    cleanup();
-    renderAt();
-    expect(await screen.findByText("This request is not in the list.")).toBeTruthy();
   });
 
   it("shows the load failure", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json({ detail: "Could not load this request" }, 500)),
+      vi.fn(async () => json({ detail: "Request not found" }, 404)),
     );
     renderAt();
-    expect(await screen.findByText("Could not load this request")).toBeTruthy();
+    expect(await screen.findByText("Request not found")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
-  it("completes and rejects a listed request", async () => {
-    const scheduled: MedicineRequestSummary = {
-      ...summary,
+  it("shows the attached medicine and no actions once completed", async () => {
+    stub({
+      ...request,
+      status: "completed",
       timing: "scheduled",
       neededAt: "2026-12-01T10:00:00Z",
-    };
-    const completed: MedicineRequestDetail = {
-      ...scheduled,
-      accountId: "customer-1",
-      details: null,
-      prescriptionUploadId: null,
-      addressId: null,
-      addressLine: "",
-      phone: scheduled.customerPhone,
-      note: null,
-      rejectionReason: null,
-      productId: "DR1",
       productName: "Thyronorm",
-      status: "completed",
-    };
-    const rejected: MedicineRequestDetail = {
-      ...completed,
-      status: "rejected",
-      productId: null,
-      productName: null,
-      rejectionReason: "Not stocked",
-    };
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const method = input instanceof Request ? input.method : "GET";
-      if (method === "POST") return json(completed);
-      return json({ requests: [scheduled] });
     });
-    vi.stubGlobal("fetch", fetchMock);
     renderAt();
-    expect(await screen.findByText(/Thyronorm 50/)).toBeTruthy();
-    expect(screen.getByText(/Rx unsure/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Product id"), { target: { value: "DR1" } });
-    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "2026-12-31" } });
-    fireEvent.click(screen.getByRole("button", { name: "Complete" }));
-    expect(await screen.findByText(/Thyronorm · 2/)).toBeTruthy();
-    cleanup();
+    expect(await screen.findByText("Thyronorm · 2")).toBeTruthy();
+    expect(screen.getByText("Rx unsure")).toBeTruthy();
+    expect(screen.getByText("Scheduled")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Complete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
 
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const method = input instanceof Request ? input.method : "GET";
-      if (method === "POST") return json({ detail: "Could not complete this request" }, 500);
-      return json({ requests: [summary] });
-    });
+  it("shows why a request was rejected", async () => {
+    stub({ ...request, status: "rejected", rejectionReason: "Not stocked" });
     renderAt();
-    fireEvent.change(await screen.findByLabelText("Product id"), { target: { value: "DR1" } });
-    fireEvent.change(screen.getByLabelText("Expiry"), { target: { value: "2026-12-31" } });
+    expect(await screen.findByText("Rejection reason: Not stocked")).toBeTruthy();
+  });
+
+  // 04 rule 3
+  it("completes, keeps a failure on the page, then opens the next request", async () => {
+    let fail = true;
+    const { posts } = stub(
+      request,
+      () => (fail ? json({ detail: "Could not complete this request" }, 500) : json(request)),
+      ["rq-1", "rq-2"],
+    );
+    renderAt();
+    await screen.findByRole("button", { name: "Complete" });
+    fillForm();
     fireEvent.click(screen.getByRole("button", { name: "Complete" }));
     expect(await screen.findByText("Could not complete this request")).toBeTruthy();
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const method = input instanceof Request ? input.method : "GET";
-      if (method === "POST") return json({ detail: "Could not reject this request" }, 500);
-      return json({ requests: [summary] });
-    });
-    fireEvent.change(screen.getByLabelText("Rejection reason"), {
-      target: { value: "Not stocked" },
-    });
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Complete" }));
+    expect(
+      await screen.findByText("The request for Thyronorm 50 is completed. This is the next one."),
+    ).toBeTruthy();
+    expect(posts[1]).toEqual({ decision: "complete", productId: "DR1", expiresOn: "2026-12-31" });
+  });
+
+  // 04 rule 7
+  it("rejects in a dialog with a reason and returns to the list", async () => {
+    let fail = true;
+    const { posts } = stub(request, () =>
+      fail ? json({ detail: "Could not reject this request" }, 500) : json(request),
+    );
+    renderAt();
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { hidden: true })).getByRole("button", {
+        name: "Go back",
+        hidden: true,
+      }),
+    );
+    expect(document.querySelector("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Could not reject this request")).toBeTruthy();
-    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      if (input instanceof Request && input.method === "POST") return json(rejected);
-      return json({ requests: [summary] });
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Not stocked")).toBeTruthy();
+    const dialog = within(screen.getByRole("dialog", { hidden: true }));
+    fireEvent.click(dialog.getByRole("button", { name: "Reject request", hidden: true }));
+    expect(posts).toEqual([]);
+    type("Rejection reason", " Not stocked ");
+    fireEvent.click(dialog.getByRole("button", { name: "Reject request", hidden: true }));
+    expect(await dialog.findByText("Could not reject this request")).toBeTruthy();
+    fail = false;
+    fireEvent.click(dialog.getByRole("button", { name: "Reject request", hidden: true }));
+    expect(
+      await screen.findByText("List page. The request for Thyronorm 50 is rejected."),
+    ).toBeTruthy();
+    expect(posts[1]).toEqual({ decision: "reject", reason: "Not stocked" });
+  });
+
+  it("completes only with the button, not with Enter from a barcode scanner", async () => {
+    const { posts } = stub(request);
+    renderAt();
+    await screen.findByLabelText("Product id");
+    fillForm();
+    const field = screen.getByLabelText("Product id") as HTMLInputElement;
+    expect(field.form).toBeNull();
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(posts).toEqual([]);
   });
 });

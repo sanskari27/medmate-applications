@@ -6,8 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
-import in.medmate.pharmacy.application.identity.ports.MailSender;
-import in.medmate.pharmacy.application.identity.ports.SmsSender;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.PinCredential;
@@ -34,21 +32,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 class IdentityEdgesTest {
 
+  private static final in.medmate.pharmacy.shared.clock.AppClock CLOCK =
+      new in.medmate.pharmacy.shared.clock.AppClock("Asia/Kolkata");
+
   @Test
-  void notesUploadsSecretsAndStore() throws Exception {
-    SmsSender sms = mock(SmsSender.class);
-    MailSender mail = mock(MailSender.class);
-    org.mockito.Mockito.doThrow(new IllegalStateException("down"))
-        .when(sms)
-        .send("1", "login", "000000");
-    OutboundNotes notes = new OutboundNotes(sms, mail);
-    assertThatThrownBy(() -> notes.otp("1", "login", "000000")).isInstanceOf(ApiException.class);
-    notes.mail(null, "s", "b");
-    notes.mail(" ", "s", "b");
-    org.mockito.Mockito.doThrow(new IllegalStateException("down"))
-        .when(mail)
-        .send("a@b.co", "s", "b");
-    notes.mail("a@b.co", "s", "b");
+  void uploadsSecretsAndStore() throws Exception {
     new Uploads();
     assertThat(Uploads.read(null)).isNull();
     assertThat(Uploads.read(new MockMultipartFile("f", new byte[0]))).isNull();
@@ -113,7 +101,10 @@ class IdentityEdgesTest {
             pins,
             mock(in.medmate.pharmacy.persistence.identity.RefreshSessionRepository.class),
             mock(in.medmate.pharmacy.application.identity.ports.SecretHasher.class),
-            mock(in.medmate.pharmacy.application.identity.ports.AccessTokens.class));
+            mock(in.medmate.pharmacy.application.identity.ports.AccessTokens.class),
+            mock(in.medmate.pharmacy.persistence.identity.RecoveryCodeRepository.class),
+            mock(in.medmate.pharmacy.application.messages.Outbox.class),
+            mock(in.medmate.pharmacy.application.audit.StaffAudit.class));
     UUID id = UUID.randomUUID();
     when(challenges.findById(id)).thenReturn(Optional.empty());
     when(pins.findById(id)).thenReturn(Optional.empty());
@@ -125,7 +116,8 @@ class IdentityEdgesTest {
     when(accounts.saveAndFlush(org.mockito.ArgumentMatchers.any()))
         .thenThrow(new DataIntegrityViolationException("race"));
     assertThatThrownBy(
-            () -> commits.openOwner("+919800000001", id, Instant.parse("2026-12-13T08:00:00Z")))
+            () ->
+                commits.openOwner("+919800000001", id, Instant.parse("2026-12-13T08:00:00Z"), null))
         .isInstanceOf(ApiException.class);
     when(accounts.findById(id)).thenReturn(Optional.empty());
     JpaAccountDirectory directory =
@@ -134,7 +126,8 @@ class IdentityEdgesTest {
             pharmacies,
             mock(PharmacyMembershipRepository.class),
             mock(PharmacyPermissionRepository.class),
-            mock(StaffSubtypeRepository.class));
+            mock(StaffSubtypeRepository.class),
+            CLOCK);
     assertThatThrownBy(() -> directory.load(id)).isInstanceOf(ApiException.class);
     Account odd =
         new Account(id, "+919800000001", "other", null, Instant.parse("2026-12-13T08:00:00Z"));
@@ -165,7 +158,10 @@ class IdentityEdgesTest {
             pins,
             sessions,
             secrets,
-            tokens);
+            tokens,
+            mock(in.medmate.pharmacy.persistence.identity.RecoveryCodeRepository.class),
+            mock(in.medmate.pharmacy.application.messages.Outbox.class),
+            mock(in.medmate.pharmacy.application.audit.StaffAudit.class));
     UUID id = UUID.randomUUID();
     Instant now = Instant.parse("2026-12-13T08:00:00Z");
     when(challenges.findById(id))
@@ -182,17 +178,19 @@ class IdentityEdgesTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
     when(secrets.refreshToken()).thenReturn("refresh");
     when(secrets.sha256("refresh")).thenReturn("hash");
-    when(tokens.issue(org.mockito.ArgumentMatchers.any())).thenReturn("access");
+    when(tokens.issue(
+            org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.anyInt(),
+            org.mockito.ArgumentMatchers.any()))
+        .thenReturn("access");
     when(tokens.expiresInSeconds()).thenReturn(900L);
     when(tokens.refreshSeconds()).thenReturn(100L);
     Account created = commits.createCustomer("+919800000001", "customer", now);
     assertThat(created.getPhone()).isEqualTo("+919800000001");
-    IdentityCommits.Issued opened = commits.openOwner("+919800000009", id, now);
+    IdentityCommits.Issued opened = commits.openOwner("+919800000009", id, now, null);
     assertThat(opened.accessToken()).isEqualTo("access");
-    assertThat(commits.issue(created, null, now).refreshToken()).isEqualTo("refresh");
-    assertThat(commits.issue(created, id, now).expiresIn()).isEqualTo(900L);
-    when(sessions.revokeIfActive("hash", now)).thenReturn(1);
-    assertThat(commits.revoke("hash", now)).isEqualTo(1);
+    assertThat(commits.issue(created, null, now, null).refreshToken()).isEqualTo("refresh");
+    assertThat(commits.issue(created, id, now, null).expiresIn()).isEqualTo(900L);
   }
 
   @Test
@@ -203,7 +201,7 @@ class IdentityEdgesTest {
     PharmacyPermissionRepository permissions = mock(PharmacyPermissionRepository.class);
     StaffSubtypeRepository subtypes = mock(StaffSubtypeRepository.class);
     JpaAccountDirectory directory =
-        new JpaAccountDirectory(accounts, pharmacies, memberships, permissions, subtypes);
+        new JpaAccountDirectory(accounts, pharmacies, memberships, permissions, subtypes, CLOCK);
     Instant now = Instant.parse("2026-12-13T08:00:00Z");
     UUID id = UUID.randomUUID();
     for (String type : List.of("admin", "customer", "rider")) {
@@ -261,10 +259,11 @@ class IdentityEdgesTest {
     PharmacyRepository pharmacies = mock(PharmacyRepository.class);
     var documents = mock(in.medmate.pharmacy.persistence.identity.PharmacyDocumentRepository.class);
     var hours = mock(in.medmate.pharmacy.persistence.identity.PharmacyHourRepository.class);
-    OutletCommits commits = new OutletCommits(pharmacies, documents, hours);
+    PharmacyMail mail = mock(PharmacyMail.class);
+    OutletCommits commits = new OutletCommits(pharmacies, documents, hours, mail);
     UUID pharmacyId = UUID.randomUUID();
     Instant now = Instant.parse("2026-12-13T08:00:00Z");
-    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
+    when(pharmacies.lockById(pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(
             () ->
                 commits.saveInvoice(
@@ -277,7 +276,7 @@ class IdentityEdgesTest {
         .isInstanceOf(ApiException.class);
     in.medmate.pharmacy.domain.identity.Pharmacy pharmacy =
         new in.medmate.pharmacy.domain.identity.Pharmacy(pharmacyId, UUID.randomUUID(), now);
-    when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
+    when(pharmacies.lockById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     var existing =
         new in.medmate.pharmacy.domain.identity.PharmacyDocument(
             UUID.randomUUID(), pharmacyId, "logo", "old-logo", "image/png");
@@ -306,8 +305,22 @@ class IdentityEdgesTest {
         List.of(),
         true,
         now);
+    for (boolean reopen : new boolean[] {false, true}) {
+      commits.saveInvoice(
+          pharmacyId,
+          new in.medmate.pharmacy.domain.identity.Pharmacy.InvoiceDraft(
+              "classic", "#112233", "Bill", "MM", "Sign", "", false, "", true, false),
+          List.of(),
+          reopen,
+          now);
+    }
+    // One email for each change that needs a new check, and none for the others.
+    org.mockito.Mockito.verify(mail, org.mockito.Mockito.times(2))
+        .send(pharmacy, in.medmate.pharmacy.domain.identity.PharmacyMails.changesReceived());
     pharmacy.decide("rejected", "admin", "no");
     assertThat(commits.saveSubmission(pharmacyId, draft(), null, List.of(), now)).isEmpty();
+    org.mockito.Mockito.verify(mail)
+        .send(pharmacy, in.medmate.pharmacy.domain.identity.PharmacyMails.received());
     pharmacy.applySubmission(draft(), now);
     assertThatThrownBy(() -> commits.saveSubmission(pharmacyId, draft(), null, List.of(), now))
         .isInstanceOf(ApiException.class);

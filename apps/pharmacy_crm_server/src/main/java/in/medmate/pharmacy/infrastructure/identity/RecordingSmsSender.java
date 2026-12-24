@@ -10,6 +10,11 @@ public class RecordingSmsSender implements SmsSender {
   private final ConcurrentHashMap<String, String> codes = new ConcurrentHashMap<>();
 
   @Override
+  public boolean configured() {
+    return false;
+  }
+
+  @Override
   public void send(String phone, String purpose, String code) {
     codes.put(key(phone, purpose), code);
   }

@@ -3,11 +3,12 @@ package in.medmate.pharmacy.application.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.Pharmacy.OutletDraft;
@@ -31,6 +32,7 @@ import org.springframework.data.domain.PageImpl;
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReviewServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
 
@@ -40,7 +42,7 @@ class ReviewServiceTest {
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
   private final ReviewDecisionRepository reviews = mock(ReviewDecisionRepository.class);
   private final OutletService outlets = mock(OutletService.class);
-  private final OutboundNotes notes = mock(OutboundNotes.class);
+  private final PharmacyMail mail = mock(PharmacyMail.class);
   private Pharmacy pharmacy;
   private ReviewService service;
 
@@ -54,8 +56,11 @@ class ReviewServiceTest {
             accounts,
             reviews,
             outlets,
-            notes,
-            new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
+            mail,
+            new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)),
+            audit);
+    when(pharmacies.lockById(any()))
+        .thenAnswer(call -> pharmacies.findById(call.getArgument(0, UUID.class)));
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     when(accounts.findById(ownerId))
         .thenReturn(Optional.of(new Account(ownerId, "+919800000001", "pharmacy", "Ada", NOW)));
@@ -94,13 +99,13 @@ class ReviewServiceTest {
         .hasMessage("A comment is required");
     assertThat(service.compliance(compliance(), pharmacyId, "approve", null).status())
         .isEqualTo("pending_admin");
-    verify(notes).mail(eq("a@b.co"), eq("Application moved on"), any());
+    verify(mail).send(any(), argThat(text -> "application_moved_on".equals(text.type())));
 
     pharmacy.decide("pending_compliance", null, null);
     assertThat(service.compliance(compliance(), pharmacyId, "reject", " missing licence ").status())
         .isEqualTo("rejected");
     assertThat(pharmacy.getRejectionComment()).isEqualTo("missing licence");
-    verify(notes).mail(eq("a@b.co"), eq("Application rejected"), any());
+    verify(mail).send(any(), argThat(text -> "application_rejected".equals(text.type())));
 
     pharmacy.decide("approved", null, null);
     assertThatThrownBy(() -> service.compliance(compliance(), pharmacyId, "approve", "ok"))
@@ -110,7 +115,7 @@ class ReviewServiceTest {
         .hasMessage("Admin review is not allowed");
     pharmacy.decide("pending_admin", null, null);
     assertThat(service.admin(admin(), pharmacyId, "approve", " ok ").pinSetupRequired()).isTrue();
-    verify(notes).mail(eq("a@b.co"), eq("Application approved"), any());
+    verify(mail).send(any(), argThat(text -> "application_approved".equals(text.type())));
     pharmacy.decide("pending_admin", null, null);
     assertThat(service.admin(admin(), pharmacyId, "reject", "no").status()).isEqualTo("rejected");
   }
@@ -125,7 +130,7 @@ class ReviewServiceTest {
         .isEqualTo("pending_admin");
     assertThat(pharmacy.getVerificationStatus()).isEqualTo("approved");
     assertThat(service.admin(admin(), pharmacyId, "approve", null).status()).isEqualTo("approved");
-    verify(notes).mail(eq("a@b.co"), eq("Changes approved"), any());
+    verify(mail).send(any(), argThat(text -> "changes_approved".equals(text.type())));
     reopen();
     assertThat(service.compliance(compliance(), pharmacyId, "reject", "wrong licence").status())
         .isEqualTo("rejected");

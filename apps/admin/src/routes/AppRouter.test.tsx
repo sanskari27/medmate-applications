@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Account, Session } from "@/libs/types";
+import { rightsOf } from "../../test-rights";
 import { AppRouter } from "./AppRouter";
 
 const session: Session = {
@@ -22,6 +23,7 @@ const session: Session = {
     rejection: null,
     subtypes: [],
     permissions: [],
+    rights: rightsOf("admin"),
     pinSetupRequired: false,
   },
 };
@@ -43,7 +45,8 @@ function requestUrl(input: RequestInfo | URL) {
 }
 
 function account(overrides: Partial<Account> = {}): Account {
-  return { ...session.account, ...overrides };
+  const roles = overrides.accountType === "staff" ? (overrides.subtypes ?? []) : ["admin"];
+  return { ...session.account, rights: rightsOf(...roles), ...overrides };
 }
 
 function json(body: unknown, status = 200) {
@@ -51,6 +54,38 @@ function json(body: unknown, status = 200) {
     status,
     headers: { "content-type": "application/json" },
   });
+}
+
+async function logIn() {
+  fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+  fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
+    target: { value: "9876543210" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.change(await screen.findByPlaceholderText("••••••"), {
+    target: { value: "654321" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
+}
+
+const link = (name: string) => screen.queryByRole("link", { name: new RegExp(`^${name}`) });
+
+/** The menu as the person sees it: the groups with the names of their links. */
+function menu() {
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  return within(nav)
+    .getAllByRole("group")
+    .map((group) => [
+      group.firstElementChild!.textContent,
+      ...within(group)
+        .getAllByRole("link")
+        .map((item) => item.firstChild!.textContent),
+    ]);
+}
+
+function signIn(role: string) {
+  const staff = { ...session, account: account({ accountType: "staff", subtypes: [role] }) };
+  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session: staff, pinReset: false }));
 }
 
 afterEach(() => {
@@ -130,6 +165,17 @@ describe("AppRouter", () => {
     expect(await screen.findByText("4-digit PIN")).toBeTruthy();
   });
 
+  // 01 ACC-14
+  it("opens the own account to a role without any other platform right", async () => {
+    signIn("finance");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ email: null, waiting: null })),
+    );
+    renderAt("/account");
+    expect(await screen.findByRole("heading", { name: "Your account" })).toBeTruthy();
+  });
+
   it("redirects a signed-out visit to the login screen", () => {
     renderAt("/dashboard");
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
@@ -152,53 +198,29 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    const nav = document.querySelector("[data-slot=nav]");
-    expect(nav).toBeTruthy();
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
-    expect(names).toEqual([
-      "Home",
-      "Pharmacies",
-      "Reviews",
-      "Riders",
-      "Rider cash",
-      "Prescriptions",
-      "Order Prescriptions",
-      "Medicine requests",
-      "Orders",
-      "Payouts",
-      "Support",
-      "Leads",
-      "Manage Catalog",
-      "Prepare Inventory",
-      "App sections",
-      "Coupons",
-      "Manage Staffs",
-    ]);
-    const sections = [
-      ...(nav as HTMLElement).querySelectorAll("[data-slot=nav-section-label]"),
-    ].map((label) => label.textContent);
-    expect(sections).toEqual([
-      "Pharmacies",
-      "Riders",
-      "Prescriptions",
-      "Operations",
-      "Support",
-      "Leads",
-      "Catalog",
-      "Coupons",
-      "Staff management",
+    await logIn();
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeTruthy();
+    // 04, "The menu"
+    expect(menu()).toEqual([
+      ["Today", "Home", "Approvals", "My requests"],
+      ["Orders", "All orders", "Stuck orders"],
+      ["Pharmacies", "Directory", "Applications"],
+      ["Riders", "Directory", "Applications", "Bank changes"],
+      ["Clinical", "Uploads", "Order prescriptions", "Medicine requests"],
+      ["Money", "Payouts", "Pharmacy payments", "Rider cash", "Cash-outs"],
+      ["Growth and support", "Cases", "FAQs", "Leads", "Coupons"],
+      [
+        "Platform",
+        "Catalogue",
+        "App sections",
+        "Opening stock",
+        "Staff",
+        "Audit log",
+        "Sensitive views",
+        "Send log",
+        "Channel health",
+        "Role guide",
+      ],
     ]);
     expect(screen.getByText("Ada")).toBeTruthy();
     expect(screen.getByText("Platform admin")).toBeTruthy();
@@ -207,7 +229,7 @@ describe("AppRouter", () => {
     expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
   });
 
-  it("signs compliance staff in and shows Reviews", async () => {
+  it("signs compliance staff in and shows the applications", async () => {
     const compliance: Session = {
       ...session,
       account: account({ accountType: "staff", subtypes: ["compliance"], displayName: "Nia" }),
@@ -231,19 +253,11 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
-    expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Riders" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Orders" })).toBeNull();
+    await logIn();
+    await screen.findByRole("navigation", { name: "Main" });
+    expect(menu()).toContainEqual(["Pharmacies", "Directory", "Applications"]);
+    expect(menu()).toContainEqual(["Riders", "Directory", "Applications"]);
+    expect(link("Leads")).toBeNull();
     expect(screen.getByText("Compliance")).toBeTruthy();
   });
 
@@ -263,21 +277,13 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
+    await logIn();
     expect(await screen.findByText("Platform admin")).toBeTruthy();
     expect(screen.queryByText("Pharmacist")).toBeNull();
     expect(screen.getByText("Namma")).toBeTruthy();
   });
 
-  it("signs finance in and hides Reviews", async () => {
+  it("signs finance in and hides the applications", async () => {
     const finance: Session = {
       ...session,
       account: account({ accountType: "staff", subtypes: ["finance"], displayName: "Faye" }),
@@ -293,31 +299,22 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
-    expect(await screen.findByRole("button", { name: "Pharmacies" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reviews" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
-    const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
-    expect(names).toEqual(["Home", "Pharmacies"]);
-    const sections = [
-      ...(nav as HTMLElement).querySelectorAll("[data-slot=nav-section-label]"),
-    ].map((label) => label.textContent);
-    expect(sections).toEqual(["Pharmacies"]);
+    await logIn();
+    await screen.findByRole("navigation", { name: "Main" });
+    // 01 AC-1, and 04: a group without a page for the role is hidden.
+    expect(menu()).toEqual([
+      ["Today", "Home", "My requests"],
+      ["Orders", "All orders", "Stuck orders"],
+      ["Pharmacies", "Directory"],
+      ["Riders", "Directory", "Bank changes"],
+      ["Money", "Payouts", "Pharmacy payments", "Rider cash", "Cash-outs"],
+      ["Growth and support", "Coupons"],
+      ["Platform", "Role guide"],
+    ]);
     expect(screen.getByText("Finance")).toBeTruthy();
   });
 
-  it("keeps Reviews when finance staff also hold compliance", async () => {
+  it("keeps the applications when finance staff also hold compliance", async () => {
     const both: Session = {
       ...session,
       account: account({ accountType: "staff", subtypes: ["finance", "compliance"] }),
@@ -333,279 +330,90 @@ describe("AppRouter", () => {
     );
 
     renderAt("/");
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
-    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
-      target: { value: "9876543210" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByPlaceholderText("••••••"), {
-      target: { value: "654321" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verify & log in" }));
-    expect(await screen.findByRole("button", { name: "Reviews" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();
+    await logIn();
+    await screen.findByRole("navigation", { name: "Main" });
+    expect(menu()).toContainEqual(["Pharmacies", "Directory", "Applications"]);
     expect(screen.getByText("Compliance, Finance")).toBeTruthy();
   });
 
-  it("sends a finance session from Reviews back to Home", async () => {
-    const finance: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["finance"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: finance, pinReset: false, portalChoice: "finance" }),
-    );
-    renderAt("/reviews");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reviews" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Pharmacies" })).toBeTruthy();
-  });
-
-  it("sends finance staff away from Support", async () => {
-    const finance: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["finance"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: finance, pinReset: false, portalChoice: "finance" }),
-    );
-    renderAt("/support");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Support" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Leads" })).toBeNull();
-  });
-
-  it("sends staff away from Users", async () => {
-    const finance: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["finance"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: finance, pinReset: false, portalChoice: "finance" }),
-    );
-    renderAt("/users");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Manage Staffs" })).toBeNull();
-  });
-
-  it("opens Rider cash and Payouts for compliance and sends finance and support away", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("/rider-cashouts")) return json({ cashouts: [] });
-        if (url.includes("/rider-cash")) return json({ riders: [] });
-        if (url.includes("/payouts")) {
-          return json({ payouts: [], due: "0.00", page: 1, size: 25, total: 0 });
-        }
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    const open = (path: string, subtype: string) => {
-      const staff = { ...session, account: account({ accountType: "staff", subtypes: [subtype] }) };
-      sessionStorage.setItem(
-        SESSION_STORAGE_KEY,
-        JSON.stringify({ session: staff, pinReset: false }),
-      );
-      renderAt(path);
-    };
-    open("/rider-cash", "compliance");
-    expect(await screen.findByText("No rider holds cash.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Payouts" })).toBeTruthy();
-    cleanup();
-    open("/payouts", "compliance");
-    expect(await screen.findByText("No payouts match.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rider cash" })).toBeTruthy();
-    cleanup();
-    for (const [path, subtype] of [
-      ["/rider-cash", "support"],
-      ["/payouts", "finance"],
-    ] as const) {
-      open(path, subtype);
-      expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Rider cash" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Payouts" })).toBeNull();
-      cleanup();
-    }
-  });
-
-  it("opens Users for an admin", async () => {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json([])),
-    );
-    renderAt("/users");
-    expect(await screen.findByRole("button", { name: "Add user" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Manage Staffs" })).toBeTruthy();
-    expect(screen.getByText("Staff management")).toBeTruthy();
-    expect(await screen.findByText("No staff yet.")).toBeTruthy();
-  });
-
-  it("sends finance staff away from Leads", async () => {
-    const finance: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["finance"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: finance, pinReset: false, portalChoice: "finance" }),
-    );
-    renderAt("/leads");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Leads" })).toBeNull();
-  });
-
-  it("shows Manage Catalog to sales and sends support away", async () => {
-    const sales: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["sales"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: sales, pinReset: false }),
-    );
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("/api/v1/catalog")) {
-          return json({
-            drug: { items: [], page: 1, size: 25, total: 0 },
-            fmcg: { items: [], page: 1, size: 25, total: 0 },
-          });
-        }
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderAt("/catalog");
-    expect(await screen.findByRole("button", { name: "Manage Catalog" })).toBeTruthy();
-    expect(await screen.findByText("No drugs match.")).toBeTruthy();
-    cleanup();
-    sessionStorage.clear();
-
-    const support: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["support"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: support, pinReset: false }),
-    );
-    renderAt("/catalog");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Manage Catalog" })).toBeNull();
-  });
-
-  it("shows Coupons to sales and sends finance away", async () => {
-    const sales: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["sales"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: sales, pinReset: false }),
-    );
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("/api/v1/coupons") || url.includes("/pharmacy-owners")) {
-          return json({ coupons: [], owners: [], page: 1, size: 25, total: 0 });
-        }
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderAt("/coupons");
-    expect(await screen.findByRole("button", { name: "Coupons" })).toBeTruthy();
-    expect(await screen.findByText("No coupons yet.")).toBeTruthy();
-    cleanup();
-    sessionStorage.clear();
-
-    const finance: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["finance"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: finance, pinReset: false }),
-    );
-    renderAt("/coupons");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Coupons" })).toBeNull();
-  });
-
-  it("shows Prepare Inventory to sales and sends support away", async () => {
-    const sales: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["sales"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: sales, pinReset: false }),
-    );
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("/api/v1/inventory-prep")) return json({ lists: [] });
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderAt("/inventory-prep");
-    expect(await screen.findByRole("button", { name: "Prepare Inventory" })).toBeTruthy();
-    expect(await screen.findByText("No lists yet.")).toBeTruthy();
-    cleanup();
-    sessionStorage.clear();
-
-    const support: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["support"] }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: support, pinReset: false }),
-    );
-    renderAt("/inventory-prep");
-    expect(await screen.findByText("Pharmacy fleet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prepare Inventory" })).toBeNull();
-  });
-
-  it("shows Support to support staff", async () => {
-    const support: Session = {
-      ...session,
-      account: account({ accountType: "staff", subtypes: ["support"], displayName: "Nia" }),
-    };
-    sessionStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({ session: support, pinReset: false, portalChoice: "support" }),
-    );
+  // 01 AC-1 and AC-2, and 04: every menu item opens its page.
+  it.each([
+    ["finance", "/rider-cash", "Rider cash"],
+    ["finance", "/cash-outs", "Cash-outs"],
+    ["finance", "/payouts", "Payouts"],
+    ["finance", "/coupons", "Coupons"],
+    ["sales", "/leads", "Leads"],
+    ["sales", "/catalog", "Catalogue"],
+    ["sales", "/inventory-prep", "Opening stock"],
+    ["sales", "/app-sections", "App sections"],
+    ["support", "/support", "Cases"],
+    ["support", "/support/faqs", "FAQs"],
+    ["support", "/orders?status=STUCK&sort=oldest", "Stuck orders"],
+    ["compliance", "/riders?status=pending", "Applications"],
+    ["compliance", "/users", "Staff"],
+    ["compliance", "/audit", "Audit log"],
+    ["pharmacist", "/prescriptions", "Uploads"],
+    ["pharmacist", "/order-prescriptions", "Order prescriptions"],
+    ["pharmacist", "/medicine-requests", "Medicine requests"],
+  ])("opens for %s the page %s from the menu", async (role, path, label) => {
     vi.stubGlobal(
       "WebSocket",
       class {
-        onclose: (() => void) | null = null;
-        constructor() {}
-        send() {}
-        close() {
-          this.onclose?.();
-        }
+        close() {}
       },
     );
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json([])),
+      vi.fn(async () => json({ detail: "The server is down" }, 500)),
     );
-    renderAt("/support");
-    expect(await screen.findByRole("heading", { name: "FAQs" })).toBeTruthy();
-    const nav = document.querySelector("[data-slot=nav]");
-    const names = within(nav as HTMLElement)
-      .getAllByRole("button")
-      .map((button) => button.textContent?.trim());
-    expect(names).toEqual(["Home", "Pharmacies", "Orders", "Support", "Leads"]);
-    expect(screen.queryByRole("button", { name: "Reviews" })).toBeNull();
+    signIn(role);
+    renderAt("/role-guide");
+    const item = screen
+      .getAllByRole("link", { name: new RegExp(`^${label}`) })
+      .find((element) => element.getAttribute("href") === path)!;
+    fireEvent.click(item);
+    expect(item.getAttribute("aria-current")).toBe("page");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.queryByText("Your role cannot open this page")).toBeNull();
+  });
+
+  // 01 AC-8. The prescription row is 04 AC-9.
+  it.each([
+    ["/reviews", "finance", "Applications", "Compliance or Admin", "applications:act"],
+    ["/reviews/shop-1", "finance", "Applications", "Compliance or Admin", "applications:act"],
+    ["/support", "finance", "Cases", "Support, Compliance or Admin", "support:read"],
+    ["/users", "finance", "Staff", "Compliance or Admin", "staff:read"],
+    ["/audit", "support", "Audit log", "Compliance or Admin", "audit:read"],
+    ["/leads", "finance", "Leads", "Support, Sales or Admin", "leads:act"],
+    ["/payouts", "support", "Payouts", "Finance, Compliance or Admin", "payouts:read"],
+    ["/inventory-prep", "support", "Opening stock", "Sales or Admin", "catalog:act"],
+    ["/prescriptions/rx-1", "finance", "Uploads", "Pharmacist or Admin", "prescriptions:act"],
+    ["/orders", "sales", "All orders", "Finance or Support", "orders:read"],
+  ])("at %s tells %s who can open it", async (path, role, label, holders, right) => {
+    const roles = ["Finance", "Support", "Sales", "Compliance", "Pharmacist", "Admin"].map(
+      (name) => ({ key: name.toLowerCase(), label: name }),
+    );
+    const guide = {
+      roles,
+      rights: [
+        {
+          key: right,
+          area: label,
+          roles: roles.filter((item) => holders.includes(item.label)).map((item) => item.key),
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(guide)),
+    );
+    signIn(role);
+    renderAt(path);
+    expect(await screen.findByText(new RegExp(`This page is for ${holders}\\.`))).toBeTruthy();
+    expect(link(label)).toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Your role cannot open this page" }),
+    ).toBeTruthy();
   });
 
   it("clears a stored pharmacy session", async () => {

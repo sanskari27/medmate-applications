@@ -1,0 +1,19 @@
+meta {
+  name: Confirm a suspension
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/suspend/confirm
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Not by the admin who suspended.
+}

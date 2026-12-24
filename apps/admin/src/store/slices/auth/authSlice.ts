@@ -18,13 +18,18 @@ const authSlice = createSlice({
       state.pinReset = false;
       if (state.session) state.session.account.pinSetupRequired = false;
     },
-    sessionCleared(state) {
+    emailConfirmed(state) {
+      if (state.session) state.session.account.emailConfirmed = true;
+    },
+    /** The payload is true when the server could not be told. */
+    sessionCleared(state, action: PayloadAction<boolean | undefined>) {
       state.session = null;
       state.pinReset = false;
       state.otp = idle();
       state.pin = idle();
       state.setPin = idle();
       state.signOut = idle();
+      state.signOutUnheard = action.payload ?? false;
     },
   },
   extraReducers: (builder) => {
@@ -58,6 +63,6 @@ function expectAuthAction<Name extends AuthActionName>(_name: Name, type: `auth/
 void expectAuthAction("sessionStarted", AUTH_SESSION_STARTED);
 void expectAuthAction("sessionCleared", AUTH_SESSION_CLEARED);
 
-export const { sessionStarted, pinSaved, sessionCleared } = authSlice.actions;
+export const { sessionStarted, pinSaved, emailConfirmed, sessionCleared } = authSlice.actions;
 export const authReducer = authSlice.reducer;
 export type { AuthState };

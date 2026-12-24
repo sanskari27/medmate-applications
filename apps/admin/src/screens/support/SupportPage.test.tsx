@@ -1,92 +1,50 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { writeSession } from "@/services/storage";
-import type { Account, Session } from "@/libs/types";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { json, openPage, serve } from "../../../test-page";
 import { SupportPage } from "./SupportPage";
 
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "admin",
-    phone: "+919876543210",
-    displayName: "Ada",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: [],
-    permissions: [],
-    pinSetupRequired: false,
-  },
+const waiting = {
+  id: "case-1",
+  ticketNumber: "TKT-4",
+  pharmacyId: "pharmacy-1",
+  pharmacyName: "Sri Sai Medicals",
+  subject: "GST rate",
+  category: "Billing",
+  status: "waiting",
+  assigneeId: null,
+  assigneeName: null,
+  createdAt: "2026-11-12T10:00:00Z",
+  resolvedAt: null,
+};
+const customer = {
+  ...waiting,
+  id: "case-2",
+  ticketNumber: "TKT-5",
+  pharmacyId: null,
+  pharmacyName: null,
+  openedByName: "Ria",
+  subject: "Refund",
+  assigneeName: "Nia",
 };
 
-const faqs = [
-  {
-    id: "faq-1",
-    question: "How do I add a new medicine to inventory?",
-    answer: "Go to Inventory.",
-    position: 1,
-    published: true,
-  },
-];
-
-const cases = [
-  {
-    id: "case-1",
-    ticketNumber: "TKT-4",
-    pharmacyId: "pharmacy-1",
-    pharmacyName: "Sri Sai Medicals",
-    subject: "GST rate",
-    category: "Billing",
-    status: "waiting",
-    assigneeId: null,
-    assigneeName: null,
-    createdAt: "2026-11-12T10:00:00Z",
-    resolvedAt: null,
-  },
-];
-
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
+const sockets: Socket[] = [];
 class Socket {
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
-  constructor(public url: string) {}
-  send() {}
-  close() {
-    this.onclose?.();
+  constructor() {
+    sockets.push(this);
   }
+  send() {}
+  close() {}
 }
 
-function renderPage(account: Partial<Account> = {}) {
-  writeSession({ ...session, account: { ...session.account, ...account } });
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter>
-        <SupportPage />
-      </MemoryRouter>
-    </Provider>,
-  );
+function show(cases: unknown[], total = cases.length, role = "support") {
+  const calls = serve(() => json({ cases, page: 1, size: 25, total }));
+  return { calls, ...openPage("/support", { "/support": <SupportPage /> }, role) };
 }
 
+beforeEach(() => void vi.stubGlobal("WebSocket", Socket));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -94,128 +52,44 @@ afterEach(() => {
 });
 
 describe("SupportPage", () => {
-  it("lets an admin add and hide an FAQ and lists an unassigned case", async () => {
-    const listed = [...faqs];
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
-        const url = requestUrl(input);
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        const raw = init?.body ?? (input instanceof Request ? await input.clone().text() : "");
-        if (method === "POST" && url.endsWith("/support/faqs")) {
-          const body = JSON.parse(String(raw)) as { question: string; answer: string };
-          listed.push({
-            id: "faq-2",
-            question: body.question,
-            answer: body.answer,
-            position: 2,
-            published: true,
-          });
-          return json(listed[listed.length - 1]);
-        }
-        if (method === "PATCH") {
-          listed[0] = { ...listed[0], published: !listed[0].published };
-          return json(listed[0]);
-        }
-        if (url.includes("/support/faqs")) return json(listed);
-        if (url.includes("/support/cases")) return json(cases);
-        return json({ detail: "Not found" }, 404);
-      }),
+  it("lists the waiting cases with their age and opens one", async () => {
+    const page = show([waiting, customer], 30);
+    expect(await screen.findByText("30 cases")).toBeTruthy();
+    expect(page.calls).toEqual([["GET /api/v1/support/cases?page=1&size=25&status=waiting"]]);
+    expect(screen.getByRole("columnheader", { name: "Waiting for" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sri Sai Medicals" }).getAttribute("href")).toBe(
+      "/pharmacies/pharmacy-1",
     );
-
-    renderPage();
-    expect(await screen.findByText("How do I add a new medicine to inventory?")).toBeTruthy();
-    expect(screen.getByText(/Sri Sai Medicals/)).toBeTruthy();
     expect(screen.getByText("Unassigned")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pick up" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add FAQ" }));
-    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Question"), {
-      target: { value: "Can I export sales?" },
-    });
-    fireEvent.change(screen.getByLabelText("Answer"), { target: { value: "Yes, from Reports." } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Can I export sales?")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("switch", { name: "Hide How do I add a new medicine to inventory?" }),
-    );
-    expect(
-      await screen.findByRole("switch", {
-        name: "Publish How do I add a new medicine to inventory?",
-      }),
-    ).toBeTruthy();
+    expect(screen.getByText("Nia")).toBeTruthy();
+    expect(screen.getByText("Ria")).toBeTruthy();
+    fireEvent.click(screen.getByText("TKT-4"));
+    expect(page.address()).toBe("/support/cases/case-1");
   });
 
-  it("lets support staff edit the same FAQ list", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/support/faqs")) return json(faqs);
-        if (url.includes("/support/cases")) return json([]);
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByRole("button", { name: "Add FAQ" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
-    expect(screen.getByText("No cases yet.")).toBeTruthy();
+  it("keeps the status in the address", async () => {
+    const page = show([]);
+    expect(await screen.findByText("No case is waiting")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(await screen.findByText("No cases here")).toBeTruthy();
+    expect(page.address()).toBe("/support?status=all");
+    expect(page.calls.at(-1)).toEqual(["GET /api/v1/support/cases?page=1&size=25"]);
+    cleanup();
+    show([{ ...waiting, status: "open" }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("columnheader", { name: "Opened" })).toBeTruthy();
   });
 
-  it("moves an FAQ and closes both editors", async () => {
-    const listed = [
-      faqs[0],
-      { ...faqs[0], id: "faq-2", question: "Second question?", position: 2 },
-    ];
-    const ordered: string[][] = [];
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
-        const url = requestUrl(input);
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        const raw = init?.body ?? (input instanceof Request ? await input.clone().text() : "");
-        if (url.includes("/support/faqs/order")) {
-          ordered.push((JSON.parse(String(raw)) as { ids: string[] }).ids);
-          return json(listed);
-        }
-        if (method === "PATCH") return json({ ...listed[0], question: "Updated question?" });
-        if (url.includes("/support/faqs")) return json(listed);
-        if (url.includes("/support/cases")) return json({ cases: [cases[0]], total: 1 });
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderPage();
-    expect(await screen.findByText("Second question?")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]!);
-    fireEvent.click(screen.getAllByRole("button", { name: "Move up" })[1]!);
-    await waitFor(() => {
-      expect(ordered).toEqual([
-        ["faq-2", "faq-1"],
-        ["faq-2", "faq-1"],
-      ]);
-    });
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
-    fireEvent.change(screen.getByLabelText("Question"), { target: { value: "Updated question?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Edit FAQ" })).toBeNull();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add FAQ" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  it("loads again when the server says that a case changed", async () => {
+    const page = show([waiting]);
+    await screen.findByText("GST rate");
+    act(() => sockets.at(-1)!.onmessage!({ data: JSON.stringify({ type: "case.updated" }) }));
+    await waitFor(() => expect(page.calls).toHaveLength(2));
   });
 
-  it("shows the load error", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ detail: "Could not load support" }, 500)),
-    );
-    renderPage();
+  it("shows why it did not load", async () => {
+    serve(() => json({ detail: "Could not load support" }, 500));
+    openPage("/support", { "/support": <SupportPage /> });
     expect(await screen.findByText("Could not load support")).toBeTruthy();
   });
 });

@@ -66,6 +66,10 @@ public final class OrderRules {
   public static final String OTP_WRONG = "Delivery code does not match";
   public static final String OTP_LOCKED = "Delivery code is locked";
   public static final String UNPAID = "Collect payment before delivery";
+
+  /** What the customer reads while staff look for another rider. Staff keep the reason. */
+  public static final String NEXT_RIDER = "We are looking for another rider.";
+
   public static final String STEP = "Order cannot move to that status";
   public static final String FAR = "Rider is too far from the stop";
   public static final String STALE = "Rider location is too old";
@@ -706,16 +710,15 @@ public final class OrderRules {
       String from,
       String to,
       String sort) {
-    int pageNo = whole(page, 1, 1, Integer.MAX_VALUE, PAGE);
-    int pageSize = whole(size, 25, 1, 100, PAGE);
+    Window window = window(page, size);
     Instant start = instant(from);
     Instant end = instant(to);
     if (start != null && end != null && start.isAfter(end)) {
       throw new Invalid(FROM_AFTER);
     }
     return new DeskQuery(
-        pageNo,
-        pageSize,
+        window.page(),
+        window.size(),
         blank(query) ? null : query.trim(),
         token(
             status,
@@ -746,6 +749,15 @@ public final class OrderRules {
         start,
         end,
         ordering(sort));
+  }
+
+  public static Window window(String page, String size) {
+    int pageNo = whole(page, 1, 1, Integer.MAX_VALUE, PAGE);
+    int pageSize = whole(size, 25, 1, 100, PAGE);
+    if ((long) (pageNo - 1) * pageSize > Integer.MAX_VALUE) {
+      throw new Invalid(PAGE);
+    }
+    return new Window(pageNo, pageSize);
   }
 
   public static String like(String raw) {
@@ -832,6 +844,8 @@ public final class OrderRules {
   }
 
   public record Minutes(int low, int high) {}
+
+  public record Window(int page, int size) {}
 
   public record DeskQuery(
       int page,

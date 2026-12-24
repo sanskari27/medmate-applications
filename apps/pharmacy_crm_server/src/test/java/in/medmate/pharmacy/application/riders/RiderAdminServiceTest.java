@@ -2,24 +2,28 @@ package in.medmate.pharmacy.application.riders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.approvals.Approvals;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.application.riders.ports.DeliveredOrders;
+import in.medmate.pharmacy.domain.approvals.ReasonCodes;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.notifications.Audience;
-import in.medmate.pharmacy.domain.riders.RiderBonusStage;
 import in.medmate.pharmacy.domain.riders.RiderDocument;
 import in.medmate.pharmacy.domain.riders.RiderPhoto;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
 import in.medmate.pharmacy.domain.riders.RiderRules;
 import in.medmate.pharmacy.domain.riders.RiderWorkRates;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
+import in.medmate.pharmacy.persistence.privacy.HealthAccessRepository;
+import in.medmate.pharmacy.persistence.riders.RiderBankChangeRepository;
 import in.medmate.pharmacy.persistence.riders.RiderBonusStageRepository;
 import in.medmate.pharmacy.persistence.riders.RiderDocumentRepository;
 import in.medmate.pharmacy.persistence.riders.RiderLocationRepository;
@@ -43,6 +47,10 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 class RiderAdminServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
+  private final HealthAccessRepository views = mock(HealthAccessRepository.class);
+  private final HealthAccessLog access =
+      new HealthAccessLog(views, new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))));
 
   private static final Instant NOW = Instant.parse("2026-12-13T10:00:00Z");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -64,12 +72,16 @@ class RiderAdminServiceTest {
           documents,
           photos,
           locations,
-          rates,
-          stages,
+          new RiderRates(rates, stages),
+          mock(RiderBankChangeRepository.class),
+          mock(RiderBankHold.class),
+          mock(Approvals.class),
           store,
           delivered,
           notices,
-          new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))));
+          new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))),
+          access,
+          audit);
 
   @AfterEach
   void clear() {
@@ -116,9 +128,10 @@ class RiderAdminServiceTest {
     assertThat(page.riders().get(0).completedOrders()).isEqualTo(2);
     assertThat(page.page()).isEqualTo(1);
     assertThat(page.size()).isEqualTo(1);
+    // Waiting applications are oldest first, so the earlier one leads.
     assertThat(service.list("pending", null, null).riders())
         .extracting(RiderAdminService.Summary::accountId)
-        .containsExactly(second, first);
+        .containsExactly(first, second);
     assertThat(service.list(null, "9", "25").riders()).isEmpty();
     RiderAdminService.Summary blank = service.list("incomplete", null, null).riders().get(0);
     assertThat(blank.name()).isNull();
@@ -164,8 +177,8 @@ class RiderAdminServiceTest {
     assertThat(detail.email()).isEqualTo("asha@example.com");
     assertThat(detail.whatsappNumber()).isEqualTo("+919800000009");
     assertThat(detail.partnerType()).isEqualTo("DELIVERY_PARTNER");
-    assertThat(detail.drivingLicenceNumber()).isEqualTo("DL12345");
-    assertThat(detail.registrationCertificateNumber()).isEqualTo("RC12345");
+    assertThat(detail.drivingLicenceNumber()).isEqualTo("••••");
+    assertThat(detail.registrationCertificateNumber()).isEqualTo("••••");
     assertThat(detail.dateOfBirth()).isNotNull();
     assertThat(detail.emergencyPhone()).isEqualTo("+919800000001");
     assertThat(detail.referralCode()).isEqualTo("ASHA");
@@ -175,16 +188,38 @@ class RiderAdminServiceTest {
     assertThat(detail.submittedAt()).isEqualTo(NOW);
     assertThat(detail.policeConsent()).isTrue();
     assertThat(detail.payoutAccepted()).isTrue();
+    // Finance pays the rider, so it gets the bank details and not the private ones.
+    staff("finance");
+    RiderAdminService.Approval bank = service.detail(id);
+    assertThat(bank.name()).isEqualTo("Asha");
+    assertThat(bank.payoutKind()).isEqualTo("upi");
+    assertThat(bank.upiId()).isEqualTo("as•••@okaxis");
+    assertThat(bank.payoutAccepted()).isTrue();
+    assertThat(bank.email()).isNull();
+    assertThat(bank.dateOfBirth()).isNull();
+    assertThat(bank.drivingLicenceNumber()).isNull();
+    assertThat(bank.emergencyPhone()).isNull();
+    assertThat(bank.documents()).isEmpty();
+    assertThat(bank.photos()).isEmpty();
+    assertThatThrownBy(() -> service.review(id, JSON.readTree("{\"decision\":\"approve\"}")))
+        .hasMessage(RiderRules.STAFF_ACCESS);
+    assertThatThrownBy(() -> service.document(id, "pan")).hasMessage(RiderRules.STAFF_ACCESS);
+    staff("support");
+    assertThatThrownBy(() -> service.detail(id)).hasMessage(RiderRules.STAFF_ACCESS);
+    CurrentPrincipal.set(new Principal(admin, AccountKind.ADMIN, null));
     RiderAdminService.ReviewResult approved =
         service.review(id, JSON.readTree("{\"decision\":\"approve\"}"));
     assertThat(approved.verificationStatus()).isEqualTo("approved");
     assertThat(approved.online()).isTrue();
     assertThat(profile.getReviewerId()).isEqualTo(admin);
     RiderAdminService.ReviewResult rejected =
-        service.review(id, JSON.readTree("{\"decision\":\"reject\",\"comment\":\"blurry\"}"));
+        service.review(
+            id,
+            JSON.readTree(
+                "{\"decision\":\"reject\",\"reasonCode\":\"complaints\",\"comment\":\"blurry\"}"));
     assertThat(rejected.verificationStatus()).isEqualTo("rejected");
     assertThat(rejected.online()).isFalse();
-    assertThat(rejected.reviewComment()).isEqualTo("blurry");
+    assertThat(rejected.reviewComment()).isEqualTo(ReasonCodes.RIDER_STOPPED);
     verify(locations).deleteById(id);
     ArgumentCaptor<in.medmate.pharmacy.application.notifications.Notice> notice =
         ArgumentCaptor.forClass(in.medmate.pharmacy.application.notifications.Notice.class);
@@ -227,33 +262,11 @@ class RiderAdminServiceTest {
         .thenReturn(Optional.of(RiderPhoto.create(id, id, "pic", "image/png", 1, 2, NOW)));
     when(store.get("pic")).thenReturn(Optional.of(new byte[] {2}));
     assertThat(service.photo(id, id).contentType()).isEqualTo("image/png");
-    java.util.concurrent.atomic.AtomicReference<RiderWorkRates> held =
-        new java.util.concurrent.atomic.AtomicReference<>();
-    when(rates.findById((short) 1)).thenAnswer(invocation -> Optional.ofNullable(held.get()));
-    when(rates.save(any()))
-        .thenAnswer(
-            invocation -> {
-              RiderWorkRates row = invocation.getArgument(0);
-              held.set(row);
-              return row;
-            });
+    when(rates.findById((short) 1)).thenReturn(Optional.empty());
     when(stages.findAllByOrderByOrderCountAsc()).thenReturn(List.of());
     assertThat(service.adminRates().perOrderRupees()).isNull();
     assertThat(service.adminRates().dailyBonuses()).isEmpty();
-    when(stages.findAllByOrderByOrderCountAsc()).thenReturn(List.of(RiderBonusStage.create(5, 50)));
-    RiderAdminService.Rates saved =
-        service.saveRates(
-            JSON.readTree(
-                "{\"perOrderRupees\":null,\"perKmRupees\":\"4.00\",\"dailyBonuses\":[{\"orderCount\":5,\"bonusRupees\":50}]}"));
-    assertThat(saved.perKmRupees()).isEqualTo("4.00");
-    assertThat(saved.perOrderRupees()).isNull();
-    assertThat(saved.dailyBonuses().get(0).orderCount()).isEqualTo(5);
-    assertThat(saved.dailyBonuses().get(0).bonusRupees()).isEqualTo("50.00");
     RiderWorkRates existing = RiderWorkRates.open(NOW);
-    existing.replace(1, 2, NOW);
-    when(rates.findById((short) 1)).thenReturn(Optional.of(existing));
-    when(stages.findAllByOrderByOrderCountAsc()).thenReturn(List.of());
-    assertThat(service.saveRates(JSON.readTree("{\"dailyBonuses\":[]}")).perOrderRupees()).isNull();
     CurrentPrincipal.set(new Principal(id, AccountKind.RIDER, null));
     when(rates.findById((short) 1)).thenReturn(Optional.of(existing));
     existing.replace(9, null, NOW);
@@ -264,6 +277,19 @@ class RiderAdminServiceTest {
         .satisfies(
             thrown ->
                 assertThat(((ApiException) thrown).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+  }
+
+  private static void staff(String role) {
+    CurrentPrincipal.set(
+        new Principal(
+            UUID.randomUUID(),
+            AccountKind.PLATFORM_STAFF,
+            null,
+            false,
+            false,
+            null,
+            List.of(),
+            List.of(role)));
   }
 
   private static RiderProfile profile(UUID id, String status, Instant submitted) {

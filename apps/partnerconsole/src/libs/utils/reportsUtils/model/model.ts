@@ -46,19 +46,65 @@ export type PayoutPage = {
     id: string;
     orderId: string;
     deliveredAt: string;
-    gross: string;
+    /** The sale before the discount of the shop, as in the statement. */
+    goods: string;
+    discount: string;
     returned: string;
     commission: string;
     net: string;
     status: "due" | "paid";
     paidAt: string | null;
     reference: string | null;
+    correction: string;
+    later: string;
+    medmateDiscount: string;
+    state: "waiting" | "held" | "due" | "in_payment" | "paid";
+    payableFrom: string;
   }[];
   due: string;
   page: number;
   size: number;
   total: number;
+  waitDays: number;
+  bank: {
+    state: "missing" | "waiting" | "ready";
+    account: { number: string } | null;
+    changing: boolean;
+  };
+  onHold: boolean;
 };
+
+export type PayoutStatement = {
+  pharmacy: string;
+  from: string;
+  to: string;
+  opening: string;
+  closing: string;
+  movements: {
+    id: string;
+    at: string;
+    kind: "order" | "return" | "manual" | "payment" | "payment_failed";
+    orderId: string | null;
+    parts: {
+      goods: string;
+      discount: string;
+      returned: string;
+      commission: string;
+      correction: string;
+      amount: string;
+    };
+    balance: string;
+    reference: string | null;
+    paidOn: string | null;
+  }[];
+  taxes: { name: string; amount: string | null }[];
+};
+
+/** An amount that MedMate takes off, with the sign that it has in the sum. */
+export function takenOff(value: string): string {
+  if (Number(value) === 0) return value;
+  return value.startsWith("-") ? value.slice(1) : `-${value}`;
+}
 
 export type ReportCell = string | number;
 

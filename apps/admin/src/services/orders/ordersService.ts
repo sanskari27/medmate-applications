@@ -1,4 +1,5 @@
 import { request } from "@/services/api";
+import type { CodedReason } from "@/libs/types/approvals";
 import type {
   AdminOrderDetail,
   OrderDetail,
@@ -27,10 +28,10 @@ export const ordersService = {
   orderDetail(id: string) {
     return request<AdminOrderDetail>(`/api/v1/admin/orders/${id}`);
   },
-  cancelOrder(id: string, reason: string) {
+  cancelOrder(id: string, reason: CodedReason) {
     return request<OrderDetail>(`/api/v1/admin/orders/${id}/cancel`, {
       method: "POST",
-      body: { reason },
+      body: reason,
     });
   },
   reassignOrder(id: string, reason: string) {

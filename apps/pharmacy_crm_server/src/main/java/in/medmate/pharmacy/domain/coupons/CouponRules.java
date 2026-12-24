@@ -124,16 +124,6 @@ public final class CouponRules {
 
   CouponRules() {}
 
-  public static boolean manage(Principal principal) {
-    if (principal == null || principal.disabled()) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF && principal.subtypes().contains("sales");
-  }
-
   public static boolean customer(Principal principal) {
     return principal != null && !principal.disabled() && principal.kind() == AccountKind.CUSTOMER;
   }

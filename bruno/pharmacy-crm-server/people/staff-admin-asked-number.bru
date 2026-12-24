@@ -1,0 +1,21 @@
+meta {
+  name: Show the number of an asked admin
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/staff/requests/{{approvalId}}/phone
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Checked by phone"
+  }
+}

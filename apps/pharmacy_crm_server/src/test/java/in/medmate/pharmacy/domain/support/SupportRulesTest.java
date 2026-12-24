@@ -19,6 +19,14 @@ class SupportRulesTest {
   private static final UUID PHARMACY = UUID.randomUUID();
 
   @Test
+  void theStatusFilterTakesTheCaseStatusesOnly() {
+    assertThat(SupportRules.filterStatus(null)).isNull();
+    assertThat(SupportRules.filterStatus(" ")).isNull();
+    assertThat(SupportRules.filterStatus(" open ")).isEqualTo("open");
+    assertThatThrownBy(() -> SupportRules.filterStatus("closed")).hasMessage(SupportRules.STATUS);
+  }
+
+  @Test
   void keysDoNotLetPharmacyStaffOpenOrRead() {
     Principal staff =
         person(
@@ -29,13 +37,10 @@ class SupportRulesTest {
             List.of("support:read", "support:write"),
             List.of());
     assertThat(SupportRules.readFaqs(staff)).isFalse();
-    assertThat(SupportRules.faqEditor(staff)).isFalse();
-    assertThat(SupportRules.desk(staff)).isFalse();
     assertThat(SupportRules.openCase(staff)).isFalse();
     assertThat(SupportRules.listCases(staff)).isFalse();
     assertThat(SupportRules.readCase(staff, PHARMACY, staff.accountId())).isFalse();
     assertThat(SupportRules.reply(staff, PHARMACY, staff.accountId())).isFalse();
-    assertThat(SupportRules.claim(staff)).isFalse();
     assertThat(SupportRules.approvedOwner(staff)).isFalse();
   }
 
@@ -55,35 +60,31 @@ class SupportRulesTest {
             List.of("finance", "support"));
     Principal sales =
         person(AccountKind.PLATFORM_STAFF, false, null, null, List.of(), List.of("sales"));
+    Principal compliance =
+        person(AccountKind.PLATFORM_STAFF, false, null, null, List.of(), List.of("compliance"));
     Principal bare = person(AccountKind.PLATFORM_STAFF, false, null, null, List.of(), List.of());
     assertThat(SupportRules.readFaqs(null)).isFalse();
     assertThat(SupportRules.listCases(null)).isFalse();
     assertThat(SupportRules.openCase(null)).isFalse();
     assertThat(SupportRules.reply(null, null, null)).isFalse();
-    assertThat(SupportRules.claim(null)).isFalse();
     assertThat(SupportRules.readCase(null, null, null)).isFalse();
-    assertThat(SupportRules.faqEditor(disabled)).isFalse();
-    assertThat(SupportRules.desk(disabled)).isFalse();
     assertThat(SupportRules.listCases(disabled)).isFalse();
-    assertThat(SupportRules.faqEditor(admin)).isTrue();
-    assertThat(SupportRules.desk(admin)).isTrue();
     assertThat(SupportRules.readFaqs(admin)).isTrue();
     assertThat(SupportRules.listCases(admin)).isTrue();
     assertThat(SupportRules.openCase(admin)).isFalse();
     assertThat(SupportRules.readCase(admin, null, UUID.randomUUID())).isTrue();
-    assertThat(SupportRules.reply(admin, null, UUID.randomUUID())).isFalse();
-    assertThat(SupportRules.claim(admin)).isFalse();
-    assertThat(SupportRules.faqEditor(support)).isTrue();
-    assertThat(SupportRules.desk(both)).isTrue();
-    assertThat(SupportRules.claim(support)).isTrue();
+    // 00 D3: an admin acts on a case like the desk does.
+    assertThat(SupportRules.reply(admin, null, UUID.randomUUID())).isTrue();
+    assertThat(SupportRules.readFaqs(compliance)).isTrue();
+    assertThat(SupportRules.readCase(compliance, null, UUID.randomUUID())).isTrue();
+    assertThat(SupportRules.reply(compliance, null, UUID.randomUUID())).isFalse();
+    assertThat(SupportRules.reply(both, null, UUID.randomUUID())).isTrue();
     assertThat(SupportRules.reply(support, PHARMACY, UUID.randomUUID())).isTrue();
     assertThat(SupportRules.readFaqs(sales)).isFalse();
     assertThat(SupportRules.listCases(sales)).isFalse();
-    assertThat(SupportRules.claim(sales)).isFalse();
     assertThat(SupportRules.reply(sales, null, sales.accountId())).isFalse();
     assertThat(SupportRules.readCase(sales, null, sales.accountId())).isFalse();
-    assertThat(SupportRules.desk(bare)).isFalse();
-    assertThat(SupportRules.claim(bare)).isFalse();
+    assertThat(SupportRules.listCases(bare)).isFalse();
   }
 
   @Test
@@ -110,7 +111,6 @@ class SupportRulesTest {
     assertThat(SupportRules.approvedOwner(pending)).isFalse();
     assertThat(SupportRules.approvedOwner(noShop)).isFalse();
     assertThat(SupportRules.readFaqs(owner)).isTrue();
-    assertThat(SupportRules.faqEditor(owner)).isFalse();
     assertThat(SupportRules.openCase(owner)).isTrue();
     assertThat(SupportRules.listCases(owner)).isTrue();
     assertThat(SupportRules.readCase(owner, PHARMACY, other)).isTrue();
@@ -118,7 +118,6 @@ class SupportRulesTest {
     assertThat(SupportRules.readCase(owner, null, owner.accountId())).isFalse();
     assertThat(SupportRules.reply(owner, PHARMACY, other)).isTrue();
     assertThat(SupportRules.reply(owner, other, owner.accountId())).isFalse();
-    assertThat(SupportRules.claim(owner)).isFalse();
     assertThat(SupportRules.openCase(pending)).isFalse();
     assertThat(SupportRules.listCases(pending)).isFalse();
     assertThat(SupportRules.readFaqs(pending)).isFalse();
@@ -131,7 +130,6 @@ class SupportRulesTest {
     assertThat(SupportRules.readCase(customer, null, other)).isFalse();
     assertThat(SupportRules.readCase(customer, PHARMACY, customer.accountId())).isFalse();
     assertThat(SupportRules.reply(customer, null, customer.accountId())).isTrue();
-    assertThat(SupportRules.claim(customer)).isFalse();
     assertThat(SupportRules.openCase(rider)).isTrue();
     assertThat(SupportRules.listCases(rider)).isTrue();
     assertThat(SupportRules.readCase(rider, null, rider.accountId())).isTrue();

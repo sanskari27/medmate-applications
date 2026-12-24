@@ -1,16 +1,15 @@
 import { request } from "@/services/api";
-import type {
-  DecisionBody,
-  PrescriptionDetail,
-  PrescriptionStatus,
-} from "@/libs/types/prescriptions";
-import type { PrescriptionPage } from "./prescriptionsTypes";
+import type { DecisionBody, PrescriptionDetail } from "@/libs/types/prescriptions";
+import type { PrescriptionPage, PrescriptionQuery } from "./prescriptionsTypes";
 
 export const prescriptionsService = {
-  list(status: PrescriptionStatus | "all") {
+  list({ status, ...page }: PrescriptionQuery) {
     return request<PrescriptionPage>("/api/v1/prescription-uploads", {
-      params: status === "all" ? undefined : { status },
+      params: status === "all" ? page : { ...page, status },
     });
+  },
+  detail(id: string) {
+    return request<PrescriptionDetail>(`/api/v1/prescription-uploads/${id}`);
   },
   decide(id: string, body: DecisionBody) {
     return request<PrescriptionDetail>(`/api/v1/prescription-uploads/${id}/decision`, {

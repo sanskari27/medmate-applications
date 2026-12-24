@@ -1,0 +1,31 @@
+meta {
+  name: Put a pharmacy or one order on hold
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/holds
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "payoutId": null,
+    "reasonCode": "complaint",
+    "note": "A complaint is open"
+  }
+}
+
+docs {
+  Without a payoutId the whole pharmacy is on hold.
+}

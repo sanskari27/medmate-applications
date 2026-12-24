@@ -6,6 +6,7 @@ import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPage;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPage;
 import in.medmate.pharmacy.domain.catalog.CatalogRules;
 import in.medmate.pharmacy.domain.catalog.CatalogRules.Listing;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.catalog.DrugRepository;
 import in.medmate.pharmacy.persistence.catalog.FmcgRepository;
 import in.medmate.pharmacy.shared.security.Principal;
@@ -44,7 +45,7 @@ public class CatalogListService {
       String marketer,
       String page,
       String size) {
-    CatalogIo.requireEditor(principal);
+    CatalogIo.require(StaffRight.CATALOG_READ, principal);
     Listing listing =
         CatalogIo.parse(
             () ->
@@ -68,7 +69,7 @@ public class CatalogListService {
 
   @Transactional(transactionManager = "catalogTransactionManager", readOnly = true)
   public Categories categories(Principal principal, String q, String limit) {
-    CatalogIo.requireEditor(principal);
+    CatalogIo.require(StaffRight.CATALOG_READ, principal);
     CatalogRules.CategoryQuery query = CatalogIo.parse(() -> CatalogRules.categoryQuery(q, limit));
     try {
       return new Categories(drugs.categoryLabels(query.from(), query.limit()));

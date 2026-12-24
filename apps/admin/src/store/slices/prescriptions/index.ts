@@ -1,11 +1,8 @@
 export { prescriptionsReducer } from "./prescriptionsSlice";
-export {
-  selectPrescription,
-  selectPrescriptionDecision,
-  selectPrescriptions,
-} from "./prescriptionsSelectors";
+export { selectPrescription, selectPrescriptions } from "./prescriptionsSelectors";
 export {
   decidePrescription,
+  fetchPrescription,
   fetchPrescriptions,
   readPrescriptionFile,
 } from "./prescriptionsThunks";

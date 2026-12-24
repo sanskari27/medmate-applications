@@ -12,6 +12,7 @@ describe("notification utils", () => {
     expect(ctaLabel("stock_out")).toBe("Open inventory");
     expect(ctaLabel("stock_expiring")).toBe("Open inventory");
     expect(ctaLabel("stock_expired")).toBe("Open inventory");
+    expect(ctaLabel("payout_bank")).toBe("Open payouts");
     expect(ctaLabel("other")).toBeNull();
 
     const now = Date.parse("2026-06-01T12:00:00Z");

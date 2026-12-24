@@ -13,7 +13,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
-import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -70,8 +69,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
     Principal principal;
     try {
-      UUID accountId = tokens.parse(raw);
-      principal = accounts.load(accountId);
+      AccessTokenCodec.AccessToken token = tokens.parse(raw);
+      principal = accounts.signedIn(token.accountId(), token.epoch()).on(token.session());
     } catch (ApiException exception) {
       if (credential(request) || banner(request)) {
         return true;
@@ -124,6 +123,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         || post(request, "/auth/otp/send")
         || post(request, "/auth/otp/verify")
         || post(request, "/auth/pin")
+        || post(request, "/auth/recovery")
         || post(request, "/api/v1/leads");
   }
 

@@ -1,12 +1,20 @@
 import { useSelector } from "react-redux";
-import type { OtpPurpose } from "@/libs/types";
+import type { OtpPurpose, Right } from "@/libs/types";
+import { can } from "@/libs/utils/portalAccount/portalAccount";
 import { problemMessage } from "@/libs/utils/problemMessage";
+import { refreshOnce } from "@/services/api";
 import { useAppDispatch } from "@/store/hooks";
 import { selectAuth } from "./authSelectors";
 import { pinLogin, savePin, sendOtp, signOutAccount, verifyOtp } from "./authThunks";
 
 export function useAuthState() {
   return useSelector(selectAuth);
+}
+
+/** Asks whether the signed-in person holds a right. The server checks the same map again. */
+export function useCan(): (right: Right) => boolean {
+  const account = useAuthState().session?.account;
+  return (right) => can(account, right);
 }
 
 export function useAuthActions() {
@@ -45,6 +53,10 @@ export function useAuthActions() {
       } catch (error) {
         return problemMessage(error, "Could not save PIN");
       }
+    },
+    /** Gets a new session, and with it the rights that the account holds now. */
+    async reloadAccount() {
+      await refreshOnce();
     },
     async signOut() {
       await dispatch(signOutAccount());

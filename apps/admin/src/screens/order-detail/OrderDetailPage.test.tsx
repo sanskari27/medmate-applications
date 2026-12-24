@@ -1,33 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import * as ordersApi from "@/store/slices/orders";
-import { SESSION_STORAGE_KEY } from "@/libs/constants";
-import type { Session } from "@/libs/types";
+import { file, json, openPage, reasonCodes, serve } from "../../../test-page";
 import { OrderDetailPage } from "./OrderDetailPage";
 
 const orderId = "00000000-0000-4000-8000-0000000000aa";
-
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "admin",
-    phone: "+919876543210",
-    displayName: "Ada",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: [],
-    permissions: [],
-    pinSetupRequired: false,
-  },
-};
+const pharmacyId = "00000000-0000-4000-8000-0000000000dd";
 
 const detail = {
   order: {
@@ -43,7 +20,7 @@ const detail = {
     prescriptionContentType: null,
     lines: [
       {
-        pharmacyId: "00000000-0000-4000-8000-0000000000dd",
+        pharmacyId: pharmacyId,
         productId: "med-a",
         name: "Paracetamol",
         image: null,
@@ -55,7 +32,7 @@ const detail = {
     ],
     pharmacies: [
       {
-        pharmacyId: "00000000-0000-4000-8000-0000000000dd",
+        pharmacyId: pharmacyId,
         name: "Care Pharmacy",
         distanceKm: 1.2,
         drugLicenceNo: "DL-1",
@@ -116,7 +93,7 @@ const detail = {
   },
   bills: [
     {
-      pharmacyId: "00000000-0000-4000-8000-0000000000dd",
+      pharmacyId: pharmacyId,
       number: "ONL-1",
       payable: "50.00",
       soldAt: "2026-03-01T11:00:00Z",
@@ -124,141 +101,119 @@ const detail = {
   ],
 };
 
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
+type Files = { rx?: () => Response; parcel?: () => Response };
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-function renderPage() {
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={[`/orders/${orderId}`]}>
-        <Routes>
-          <Route path="/orders/:orderId" element={<OrderDetailPage />} />
-          <Route path="/orders" element={<div>Orders list</div>} />
-          <Route path="/order-prescriptions/:orderId" element={<div>Queue</div>} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
-  );
-}
-
-function blob(type: string) {
-  return new Response(new Blob(["bytes"], { type }), {
-    status: 200,
-    headers: { "content-type": type },
-  });
-}
-
-function stubOrder(
-  body: unknown,
-  file?: Response | Promise<Response>,
-  parcel?: Response | Promise<Response>,
+function show(
+  body: unknown | (() => unknown),
+  {
+    role = "admin",
+    tab = "",
+    act,
+    rx = () => file("image/png"),
+    parcel = () => file("image/png"),
+  }: Files & { role?: string; tab?: string; act?: () => Response } = {},
 ) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = requestUrl(input);
-      if (url.includes("/parcel-photo")) return parcel ?? blob("image/png");
-      if (url.includes("/file")) return file ?? blob("image/png");
-      if (url.includes("/api/v1/admin/orders/")) return json(body);
-      return json({ detail: "Not found" }, 404);
-    }),
-  );
-}
-
-function stubActions(act: (request: Request) => Promise<Response>, status: () => string) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
-      const request = input as Request;
-      if (request.method === "POST") return act(request);
-      return json({ ...detail, order: { ...detail.order, events: [], status: status() } });
-    }),
-  );
-}
-
-function gate() {
-  let release: (response: Response) => void = () => {};
-  const promise = new Promise<Response>((resolve) => {
-    release = resolve;
+  const calls = serve((url, request) => {
+    if (request.method === "POST") return act!();
+    if (url.pathname.includes("/parcel-photo")) return parcel();
+    if (url.pathname.includes("/file")) return rx();
+    if (url.pathname.includes("/staff/role-guide")) return json(guide);
+    if (url.pathname.endsWith("/reason-codes")) return json(reasonCodes);
+    return json(typeof body === "function" ? body() : body);
   });
-  return { promise, release: (response: Response) => release(response) };
+  const page = openPage(
+    `/orders/${orderId}${tab && `?tab=${tab}`}`,
+    { "/orders/:orderId": <OrderDetailPage /> },
+    role,
+  );
+  return { ...page, calls, sent: () => calls.filter(([line]) => line.startsWith("POST")) };
 }
+
+const guide = {
+  roles: [
+    { key: "pharmacist", label: "Pharmacist" },
+    { key: "admin", label: "Admin" },
+  ],
+  rights: [{ key: "prescriptions:act", area: "Prescriptions", roles: ["pharmacist", "admin"] }],
+};
+
+const withOrder = (
+  order: Partial<Record<keyof typeof detail.order, unknown>> & object,
+  more = {},
+) => ({
+  ...detail,
+  ...more,
+  order: { ...detail.order, ...order },
+});
+const picture = { prescriptionFileName: "rx.png", prescriptionContentType: "image/png" };
+const openTab = (name: string) => fireEvent.click(screen.getByRole("link", { name }));
+const button = (name: string) => screen.findByRole("button", { name });
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
 
 describe("OrderDetailPage", () => {
-  it("renders timeline, fees, pharmacies, rider, and bills", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes(`/api/v1/admin/orders/${orderId}`)) return json(detail);
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
+  // 01 AC-1 and 05 rule 9
+  it.each(["pharmacist", "finance", "compliance"])(
+    "shows an order without actions or the delivery code to %s",
+    async (role) => {
+      show(withOrder({ status: "PLACED" }), { role });
+      expect(await screen.findByText("Timeline")).toBeTruthy();
+      expect(screen.queryByText("Delivery code")).toBeNull();
+      expect(screen.queryByText("4821")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
 
-    renderPage();
-    expect(await screen.findByText("Timeline")).toBeTruthy();
-    expect(screen.getAllByText("Delivered").length).toBeGreaterThan(0);
-    expect(screen.getByText("Platform fee")).toBeTruthy();
-    expect(screen.getByText("₹2.00")).toBeTruthy();
-    expect(screen.getAllByText("Care Pharmacy").length).toBeGreaterThan(0);
+  it("shows the order, its people and its money", async () => {
+    show(detail);
+    expect(await screen.findByRole("heading", { level: 1, name: "Order 000000" })).toBeTruthy();
+    expect(screen.getAllByText("Delivered")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Care Pharmacy" })[0]!.getAttribute("href")).toBe(
+      `/pharmacies/${pharmacyId}`,
+    );
     expect(screen.getByText("Dr Kim")).toBeTruthy();
     expect(screen.getByText("Paracetamol")).toBeTruthy();
-    expect(screen.getByText("Rider One")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Rider One" })).toBeTruthy();
     expect(screen.getByText("919800000001")).toBeTruthy();
-    expect(screen.getByText("ONL-1")).toBeTruthy();
-    expect(screen.getByText("cf-1")).toBeTruthy();
     expect(screen.getByText("Call on arrival")).toBeTruthy();
     expect(screen.getByText("Wallet balance")).toBeTruthy();
-    expect(screen.queryByText("Reward earned")).toBeNull();
-    expect(screen.getByText("Delivery OTP")).toBeTruthy();
+    expect(screen.getByText("20–35 min · 1.2 km")).toBeTruthy();
     expect(screen.getByText("4821")).toBeTruthy();
+    // 05: a delivered order cannot change.
+    expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
+    openTab("Money");
+    expect(screen.getByText("Platform fee")).toBeTruthy();
+    expect(screen.getByText("₹2.00")).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "ONL-1" })).toBeTruthy();
+    expect(screen.getByText("cf-1")).toBeTruthy();
+    openTab("Files");
     expect(screen.getByText("No sealed parcel photo on this order.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "← Orders" }));
-    expect(screen.getByText("Orders list")).toBeTruthy();
+    expect(screen.getByText("No prescription file on this order.")).toBeTruthy();
   });
 
-  it("shows the empty order and a load failure", async () => {
-    render(
-      <Provider store={createAppStore()}>
-        <MemoryRouter>
-          <OrderDetailPage />
-        </MemoryRouter>
-      </Provider>,
-    );
+  // 04 rule 2
+  it("shows the rider as text to a role that cannot open riders", async () => {
+    show(withOrder({ eta: null }), { role: "support" });
+    expect(await screen.findByText("Rider One")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Rider One" })).toBeNull();
+  });
+
+  it("waits for the order, and shows why it could not load", async () => {
+    serve(() => json({ detail: "Order was not found" }, 404));
+    openPage("/bare", { "/bare": <OrderDetailPage /> });
     expect(screen.getByText("Loading order")).toBeTruthy();
     cleanup();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ detail: "Could not load this order" }, 500)),
-    );
-    renderPage();
-    expect(await screen.findByText("Could not load this order")).toBeTruthy();
+    openPage(`/orders/${orderId}`, { "/orders/:orderId": <OrderDetailPage /> });
+    expect(await screen.findByText("Order was not found")).toBeTruthy();
   });
 
   it("shows an order with no customer, address, rider, bills, or pharmacies", async () => {
-    stubOrder({
-      ...detail,
-      order: {
-        ...detail.order,
+    const empty = withOrder(
+      {
         couponCode: null,
         lines: [],
         pharmacies: [],
@@ -270,323 +225,228 @@ describe("OrderDetailPage", () => {
         events: [],
         payment: null,
       },
-      rider: null,
-      bills: [],
-      parcelPhoto: null,
-    });
-    renderPage();
-    expect(await screen.findByText("Unknown")).toBeTruthy();
+      { rider: null, bills: [], parcelPhoto: null },
+    );
+    show(empty);
+    expect(await screen.findByText("No status events yet.")).toBeTruthy();
     expect(screen.getByText(/^Placed /)).toBeTruthy();
-    expect(screen.getByText("No status events yet.")).toBeTruthy();
-    expect(screen.getByText("No prescription file on this order.")).toBeTruthy();
-    expect(screen.getByText("No online bills linked yet.")).toBeTruthy();
     expect(screen.getByText("No delivery address on this order.")).toBeTruthy();
     expect(screen.getByText("No rider assigned yet.")).toBeTruthy();
     expect(screen.getByText("No pharmacy split on this order.")).toBeTruthy();
-    expect(screen.getByText("No online payment session on this order (Upi).")).toBeTruthy();
-    cleanup();
-
-    stubOrder({
-      ...detail,
-      order: { ...detail.order, eta: null },
-    });
-    renderPage();
-    expect(await screen.findByText("12 MG Road")).toBeTruthy();
-    expect(screen.queryByText(/ETA/)).toBeNull();
+    openTab("Money");
+    expect(screen.getByText("No online bills linked yet.")).toBeTruthy();
+    expect(screen.getByText("No online payment session on this order (UPI).")).toBeTruthy();
   });
 
-  it("shows a pending order, files, and the missing optional fields", async () => {
-    const pharmacyId = "00000000-0000-4000-8000-0000000000dd";
-    stubOrder({
-      ...detail,
-      order: {
-        ...detail.order,
+  it("shows a pending order with its warnings and missing fields", async () => {
+    const pending = withOrder(
+      {
+        ...picture,
         status: "PRESCRIPTION_PENDING",
         statusNote: "Awaiting a clearer photo",
-        couponCode: null,
-        payment: null,
-        reward: null,
         customer: null,
-        prescriptionFileName: "rx.png",
-        prescriptionContentType: "image/png",
         lines: [
           {
+            ...detail.order.lines[0],
             pharmacyId: "missing-pharmacy",
-            productId: "med-img",
-            name: "Ibuprofen",
             image: "https://cdn.example/med.png",
-            qty: 1,
             unitPrice: "15.00",
-            lineTotal: "15.00",
             requiresPrescription: true,
           },
         ],
         pharmacies: [
           {
-            pharmacyId,
+            ...detail.order.pharmacies[0],
             name: null,
             distanceKm: null,
             drugLicenceNo: null,
             pharmacistName: null,
-            merchandise: "5.00",
-            delivery: "0.00",
-            discount: "0.00",
-            payable: "5.00",
           },
         ],
         address: {
+          ...detail.order.address,
           label: "",
-          line1: "12 MG Road",
           line2: "Floor 2",
           landmark: "Near park",
-          city: "Bengaluru",
-          pincode: "560001",
           receiverName: "Neel",
           receiverPhone: "919811111111",
         },
-        deliveryInstructions: null,
         eta: { distanceKm: null, minutesLow: null, minutesHigh: null },
-        events: [{ status: "PRESCRIPTION_PENDING", occurredAt: "2026-03-01T10:00:00Z" }],
       },
-      rider: { accountId: "rider", phone: null, displayName: null },
-      bills: [{ pharmacyId, number: "ONL-2", payable: "5.00", soldAt: "2026-03-01T11:00:00Z" }],
-      parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
-    });
-    renderPage();
-    expect(await screen.findByRole("img", { name: "rx.png" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "seal.png" })).toBeTruthy();
-    expect(screen.getByText("Open prescription queue")).toBeTruthy();
-    expect(screen.getByText("Awaiting a clearer photo")).toBeTruthy();
-    expect(screen.getByText("Rx required")).toBeTruthy();
-    expect(screen.getByText("missing-pharmacy")).toBeTruthy();
-    expect(screen.getAllByText("Pharmacy").length).toBeGreaterThan(0);
+      {
+        rider: { accountId: "rider", phone: null, displayName: null },
+        bills: [{ ...detail.bills[0], pharmacyId: "gone" }],
+        parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
+      },
+    );
+    show(pending);
+    expect(await screen.findByText("Awaiting a clearer photo")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review the prescription" }).getAttribute("href")).toBe(
+      `/order-prescriptions/${orderId}`,
+    );
+    expect(screen.getByText("₹15.00 each · Rx required")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "missing-pharmacy" })).toBeTruthy();
     expect(screen.getByText("Pharmacist unknown")).toBeTruthy();
     expect(screen.getByText("No licence on file")).toBeTruthy();
-    expect(screen.getByText(/Floor 2/)).toBeTruthy();
-    expect(screen.getByText(/Neel · /)).toBeTruthy();
-    expect(screen.getAllByText("919811111111").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Floor 2, Near park/)).toBeTruthy();
+    expect(screen.getByText(/^Neel · 919811111111 · Placed/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open rider" })).toBeTruthy();
     expect(document.querySelector("img[src='https://cdn.example/med.png']")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Open prescription queue" }));
-    expect(screen.getByText("Queue")).toBeTruthy();
+    openTab("Money");
+    expect(screen.getByText("gone")).toBeTruthy();
+    openTab("Files");
+    expect(await screen.findByRole("img", { name: "rx.png" })).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "seal.png" })).toBeTruthy();
   });
 
-  it("previews a pdf prescription and a non-image parcel photo", async () => {
-    stubOrder(
-      {
-        ...detail,
-        order: {
-          ...detail.order,
-          prescriptionFileName: "rx.pdf",
-          prescriptionContentType: "application/pdf",
-        },
-        parcelPhoto: { fileName: "seal.pdf", contentType: "application/pdf" },
-      },
-      blob("application/pdf"),
-      blob("application/pdf"),
-    );
-    renderPage();
-    expect(await screen.findByTitle("rx.pdf")).toBeTruthy();
-    expect(await screen.findByText("This photo cannot be previewed.")).toBeTruthy();
+  // 01 AC-8: the server refuses the file to a role without the right, so the page never asks for it.
+  it.each([
+    ["finance", false],
+    ["support", false],
+    ["compliance", false],
+    ["pharmacist", true],
+    ["admin", true],
+  ])("opens the prescription file for %s: %s", async (role, opens) => {
+    const { calls } = show(withOrder(picture), { role, tab: "files" });
+    if (opens) {
+      expect(await screen.findByRole("img", { name: "rx.png" })).toBeTruthy();
+    } else {
+      expect(
+        await screen.findByText(
+          /This order has a prescription\. The file is for Pharmacist or Admin\./,
+        ),
+      ).toBeTruthy();
+    }
+    expect(calls.some(([line]) => line.includes("/file/"))).toBe(opens);
+    expect(calls.some(([line]) => line.includes("/staff/role-guide"))).toBe(!opens);
   });
 
   it("shows every page of the prescription", async () => {
-    stubOrder({
-      ...detail,
-      order: {
-        ...detail.order,
-        prescriptionFileName: "rx.png",
-        prescriptionContentType: "image/png",
-        prescriptionPages: 2,
-      },
+    const { calls } = show(withOrder({ ...picture, prescriptionPages: 2 } as object), {
+      tab: "files",
     });
-    vi.mocked(fetch).mockClear();
-    renderPage();
-    expect(await screen.findByRole("img", { name: "rx.png, page 1" })).toBeTruthy();
     expect(await screen.findByRole("img", { name: "rx.png, page 2" })).toBeTruthy();
     expect(screen.getByText("Page 2 of 2")).toBeTruthy();
-    const urls = vi.mocked(fetch).mock.calls.map((call) => requestUrl(call[0] as RequestInfo));
-    expect(urls.some((url) => url.endsWith("/file/1"))).toBe(true);
+    expect(calls.some(([line]) => line.endsWith("/file/1"))).toBe(true);
   });
 
-  it("cancels an order after a confirmation and loads it again", async () => {
-    let status = "RIDER_ASSIGNED";
-    const posts: unknown[] = [];
-    stubActions(
-      async (request) => {
-        posts.push([new URL(request.url).pathname.split("/").at(-1), await request.json()]);
-        status = "CANCELLED";
-        return json({});
-      },
-      () => status,
-    );
-    renderPage();
-    const cancel = (await screen.findByRole("button", {
-      name: "Cancel order",
-    })) as HTMLButtonElement;
-    expect(cancel.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "  Shop closed " } });
-    fireEvent.click(cancel);
-    const dialog = await screen.findByRole("dialog");
-    expect(posts).toEqual([]);
-    const yes = within(dialog).getByRole("button", { name: "Cancel order" });
-    fireEvent.click(yes);
-    fireEvent.click(yes);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(posts).toEqual([["cancel", { reason: "Shop closed" }]]);
-    expect(await screen.findByText("Cancelled")).toBeTruthy();
-    expect(screen.queryByText("Order actions")).toBeNull();
-  });
-
-  it("shows why the server refused another rider and lets staff go back", async () => {
-    stubActions(
-      async () =>
-        json(
-          { success: false, data: null, message: "Order cannot move to that status", code: "X" },
-          409,
-        ),
-      () => "RIDER_ARRIVED_PHARMACY",
-    );
-    renderPage();
-    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Late" } });
-    fireEvent.click(screen.getByRole("button", { name: "Find another rider" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Find another rider" }));
-    expect(await within(dialog).findByText("Order cannot move to that status")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("makes a new delivery code and hides another rider once the parcel has left", async () => {
-    let code = "4821";
-    const posts: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const request = input as Request;
-        if (request.method === "POST") {
-          posts.push(request.url);
-          code = "7001";
-          return json({});
-        }
-        return json({
-          ...detail,
-          order: { ...detail.order, status: "RIDER_ON_THE_WAY", deliveryOtp: code },
-        });
-      }),
-    );
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "New delivery code" }));
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "New delivery code" }));
-    expect(screen.queryByRole("button", { name: "Find another rider" })).toBeNull();
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Make new code" }));
-    expect(await screen.findByText("7001")).toBeTruthy();
-    expect(posts).toHaveLength(1);
-    expect(posts[0]).toContain("/delivery-code");
-  });
-
-  it("says when a prescription file cannot be previewed", async () => {
-    stubOrder({
-      ...detail,
-      order: {
-        ...detail.order,
-        prescriptionFileName: "rx.txt",
-        prescriptionContentType: "text/plain",
-      },
+  it("says when a file cannot be opened or previewed", async () => {
+    const parcelPhoto = { fileName: "seal.png", contentType: "image/png" };
+    show(withOrder(picture, { parcelPhoto }), {
+      tab: "files",
+      rx: () => json({ detail: "Missing rx" }, 500),
+      parcel: () => json({ detail: "Missing photo" }, 500),
     });
-    renderPage();
+    expect(await screen.findByText("Missing rx")).toBeTruthy();
+    expect(await screen.findByText("Missing photo")).toBeTruthy();
+    cleanup();
+    show(withOrder({ prescriptionFileName: "rx.txt", prescriptionContentType: "text/plain" }), {
+      tab: "files",
+    });
     expect(await screen.findByText("This file cannot be previewed.")).toBeTruthy();
   });
 
-  it("shows file and parcel read failures", async () => {
-    stubOrder(
-      {
-        ...detail,
-        order: {
-          ...detail.order,
-          prescriptionFileName: "rx.png",
-          prescriptionContentType: "image/png",
-        },
-        parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
+  // 04 AC-8: with the keyboard only, and the focus comes back to the order.
+  it("cancels an order after a confirmation and loads it again", async () => {
+    let status = "RIDER_ASSIGNED";
+    const page = show(() => withOrder({ status, events: [] }), {
+      act: () => {
+        status = "CANCELLED";
+        return json({});
       },
-      json({ detail: "Missing rx" }, 500),
-      json({ detail: "Missing photo" }, 500),
-    );
-    renderPage();
-    expect(await screen.findByText("Missing rx")).toBeTruthy();
-    expect(screen.getByText("Missing photo")).toBeTruthy();
+    });
+    const opener = await button("Cancel order");
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancel this order?" }));
+    expect(dialog.getByText(/Ria gets back the ₹58\.00 they paid/)).toBeTruthy();
+    const yes = dialog.getByRole("button", { name: "Cancel order" });
+    fireEvent.click(yes);
+    expect(dialog.getByRole("alert").textContent).toBe("Choose a reason first.");
+    // 03 AC-9
+    expect(dialog.getByText(/fixed text of the reason, never your note/)).toBeTruthy();
+    expect(dialog.queryByText(/^The customer reads: /)).toBeNull();
+    await dialog.findByRole("option", { name: "Suspected fraud" });
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "fraud" } });
+    expect(dialog.getByText("The customer reads: We could not accept this order.")).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "  Stolen card " } });
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    expect(await screen.findByText("The order is cancelled.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(page.sent()).toEqual([
+      [`POST /api/v1/admin/orders/${orderId}/cancel`, { reasonCode: "fraud", note: "Stolen card" }],
+    ]);
+    expect(screen.getByText("Cancelled")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
   });
 
-  it("uses the fallback when a file read rejects with a non-string", async () => {
-    vi.spyOn(ordersApi, "readOrderPrescriptionFile").mockImplementation(
-      () => (() => ({ unwrap: () => Promise.reject({ nope: true }) })) as never,
-    );
-    vi.spyOn(ordersApi, "readParcelPhoto").mockImplementation(
-      () => (() => ({ unwrap: () => Promise.reject(12) })) as never,
-    );
-    stubOrder({
-      ...detail,
-      order: {
-        ...detail.order,
-        prescriptionFileName: "rx.png",
-        prescriptionContentType: "image/png",
+  it("shows why the server refused another rider and lets staff go back", async () => {
+    const refused = { success: false, data: null, message: "Order cannot move", code: "X" };
+    let rider: unknown = detail.rider;
+    show(
+      () =>
+        withOrder({ status: "RIDER_ARRIVED_PHARMACY", payment: null, customer: null }, { rider }),
+      {
+        act: () => json(refused, 409),
       },
-      parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
-    });
-    renderPage();
-    expect(await screen.findByText("Could not open this file")).toBeTruthy();
-    expect(screen.getByText("Could not open the sealed parcel photo")).toBeTruthy();
+    );
+    fireEvent.click(await button("Find another rider"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/^Rider One loses this order\./)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Late" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Find another rider" }));
+    expect(await dialog.findByText("Order cannot move")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await button("Cancel order"));
+    expect(await screen.findByText(/^The customer gets back what they paid,/)).toBeTruthy();
+    expect(screen.queryByText("Order cannot move")).toBeNull();
+    cleanup();
+    rider = null;
+    show(() => withOrder({ status: "RIDER_ARRIVED_PHARMACY" }, { rider }));
+    fireEvent.click(await button("Find another rider"));
+    expect(await screen.findByText(/^If a rider has this order, they lose it\./)).toBeTruthy();
   });
 
-  it("ignores a file response that arrives after the page closes", async () => {
-    const file = gate();
-    const parcel = gate();
-    stubOrder(
-      {
-        ...detail,
-        order: {
-          ...detail.order,
-          prescriptionFileName: "rx.png",
-          prescriptionContentType: "image/png",
-        },
-        parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
+  it("makes a new delivery code and hides another rider once the parcel has left", async () => {
+    let deliveryOtp = "4821";
+    const page = show(() => withOrder({ status: "RIDER_ON_THE_WAY", deliveryOtp }), {
+      act: () => {
+        deliveryOtp = "7001";
+        return json({});
       },
-      file.promise,
-      parcel.promise,
-    );
-    const view = renderPage();
-    expect(await screen.findByText("Opening file")).toBeTruthy();
-    view.unmount();
-    await act(async () => {
-      file.release(blob("image/png"));
-      parcel.release(blob("image/png"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
     });
+    fireEvent.click(await button("New delivery code"));
+    expect(screen.queryByRole("button", { name: "Find another rider" })).toBeNull();
+    fireEvent.click(await button("Make new code"));
+    await waitFor(() => expect(screen.getByText("7001")).toBeTruthy());
+    expect(page.sent()).toHaveLength(1);
+    expect(page.sent()[0]![0]).toContain("/delivery-code");
+  });
 
-    const lateFile = gate();
-    const lateParcel = gate();
-    stubOrder(
-      {
-        ...detail,
-        order: {
-          ...detail.order,
-          prescriptionFileName: "rx.png",
-          prescriptionContentType: "image/png",
-        },
-        parcelPhoto: { fileName: "seal.png", contentType: "image/png" },
-      },
-      lateFile.promise,
-      lateParcel.promise,
-    );
-    const again = renderPage();
-    expect(await screen.findByText("Opening photo")).toBeTruthy();
-    again.unmount();
-    await act(async () => {
-      lateFile.release(json({ detail: "too late" }, 500));
-      lateParcel.release(json({ detail: "too late" }, 500));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+  it("shows the full ids of the order and of its rider, also without a link to the rider", async () => {
+    show(detail, { role: "pharmacist" });
+    expect(await screen.findByText(orderId)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Rider One" })).toBeNull();
+    expect(screen.getByText(detail.rider.accountId)).toBeTruthy();
+  });
+
+  it("names the currency only when it is not the rupee", async () => {
+    show(detail, { tab: "money" });
+    expect(await screen.findByText("Amounts")).toBeTruthy();
+    expect(screen.queryByText(/not in rupees/)).toBeNull();
+    cleanup();
+    show(withOrder({ currency: "USD" }), { tab: "money" });
+    expect(await screen.findByText("This order is in USD, not in rupees.")).toBeTruthy();
+  });
+
+  it("keeps its title and its way back when the order cannot be loaded", async () => {
+    serve(() => json({ detail: "Order was not found" }, 404));
+    openPage(`/orders/${orderId}`, { "/orders/:orderId": <OrderDetailPage /> }, "support");
+    expect(await screen.findByText("Order was not found")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Order" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Orders" })).toBeTruthy();
+    expect(document.title).toBe("Order · MedMate admin");
   });
 });

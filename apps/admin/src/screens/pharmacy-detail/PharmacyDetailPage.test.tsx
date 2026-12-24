@@ -6,6 +6,8 @@ import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Account, Session } from "@/libs/types";
 import { PharmacyDetailPage } from "./PharmacyDetailPage";
+import { rightsOf } from "../../../test-rights";
+import { reasonCodes } from "../../../test-page";
 
 const staffAccount: Account = {
   id: "account-id",
@@ -16,8 +18,9 @@ const staffAccount: Account = {
   pharmacyRole: null,
   verificationStatus: null,
   rejection: null,
-  subtypes: ["sales"],
+  subtypes: ["compliance"],
   permissions: [],
+  rights: rightsOf("compliance"),
   pinSetupRequired: false,
 };
 
@@ -25,6 +28,7 @@ const adminAccount: Account = {
   ...staffAccount,
   accountType: "admin",
   subtypes: [],
+  rights: rightsOf("admin"),
   displayName: "Ada",
 };
 
@@ -47,8 +51,8 @@ function owner(overrides: Record<string, unknown> = {}) {
     industry: "Pharmacy & Healthcare",
     registrationType: "Proprietorship",
     pharmacyType: "pharmacy",
-    gstin: "29ABCDE1234F1Z5",
-    pan: "ABCDE1234F",
+    gstin: "•••• F1Z5",
+    pan: "•••• 234F",
     drugLicenceNo: "DL-1",
     fssaiNo: "FSSAI-1",
     tradeLicenceNo: "TL-1",
@@ -83,7 +87,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function renderDetail(account: Account, body: unknown, next: unknown = body) {
+function renderDetail(account: Account, body: unknown, next: unknown = body, entry = "") {
   const session: Session = {
     accessToken: "access",
     refreshToken: "refresh",
@@ -101,13 +105,22 @@ function renderDetail(account: Account, body: unknown, next: unknown = body) {
         posts.push({ url, body: await input.text() });
         return json(next);
       }
+      if (url.includes("/files/gst")) {
+        const headers = input instanceof Request ? input.headers : new Headers();
+        expect(headers.get("authorization")).toBe("Bearer access");
+        return new Response(new Uint8Array([1]), {
+          headers: { "content-type": "application/pdf" },
+        });
+      }
+      if (url.includes("/files/")) return json({ detail: "Document was not found" }, 404);
+      if (url.includes("/reason-codes")) return json(reasonCodes);
       if (url.includes("/pharmacy-owners/pharm-1")) return json(body);
       return json({ detail: "Not found" }, 404);
     }),
   );
   render(
     <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/pharmacies/pharm-1"]}>
+      <MemoryRouter initialEntries={[`/pharmacies/pharm-1${entry}`]}>
         <Routes>
           <Route path="/pharmacies/:pharmacyId" element={<PharmacyDetailPage />} />
         </Routes>
@@ -124,6 +137,25 @@ afterEach(() => {
 });
 
 describe("PharmacyDetailPage", () => {
+  // 01 AC-3
+  it("shows support a pharmacy without tax numbers, documents or sales", async () => {
+    renderDetail(
+      { ...staffAccount, subtypes: ["support"], rights: rightsOf("support") },
+      owner({ gstin: null, pan: null, enableTds: null, enableTcs: null, documents: [] }),
+    );
+    expect(await screen.findByText("pharm-1")).toBeTruthy();
+    expect(screen.queryByText("Licences")).toBeNull();
+    expect(screen.queryByText("GSTIN")).toBeNull();
+    expect(screen.queryByText("Missing documents")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Documents" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open payouts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "PAN card" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /block/i })).toBeNull();
+    const paths = vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input));
+    expect(paths.some((path) => path.includes("pharmacy-insights"))).toBe(false);
+  });
+
   it("shows the stored rejection, extra details, and request time", async () => {
     renderDetail(
       adminAccount,
@@ -167,26 +199,36 @@ describe("PharmacyDetailPage", () => {
         request: { id: "req-1", reason: "Missing licence", requestedAt: "2026-11-12T10:00:00Z" },
       }),
     );
-    const button = await screen.findByRole("button", { name: "Request block" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Block account" })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Reason" }), {
+    fireEvent.click(await screen.findByRole("button", { name: "Ask to block" }));
+    expect(screen.queryByRole("button", { name: "Block pharmacy" })).toBeNull();
+    const dialog = await screen.findByRole("dialog", { name: "Ask to block Care Pharmacy?" });
+    const note = within(dialog).getByRole("textbox", { name: "Note" });
+    expect(note.getAttribute("maxlength")).toBe("500");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ask to block" }));
+    expect(within(dialog).getByRole("alert").textContent).toBe("Choose a reason first.");
+    expect(posts).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ask to block" }));
+    await screen.findByRole("option", { name: "Other" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Reason" }), {
+      target: { value: "other" },
+    });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Note" }), {
       target: { value: "  Missing licence  " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Request block" }));
-    const dialog = await screen.findByRole("dialog", { name: "Request a block?" });
-    expect(posts).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Request block" }));
     fireEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Request block" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Ask to block" }),
     );
     expect(await screen.findByText("Waiting for admin review.")).toBeTruthy();
     expect(posts).toHaveLength(1);
     expect(posts[0]?.url).toContain("/pharmacy-owners/pharm-1/block-requests");
-    expect(JSON.parse(posts[0]?.body ?? "{}")).toEqual({ reason: "Missing licence" });
-    expect(screen.getByText("Block requested")).toBeTruthy();
+    expect(JSON.parse(posts[0]?.body ?? "{}")).toEqual({
+      reasonCode: "other",
+      note: "Missing licence",
+    });
+    expect(screen.getAllByText("Block requested")).toHaveLength(2);
+    expect(screen.getByText("The block request is sent to an admin.")).toBeTruthy();
   });
 
   it("lets platform admin approve a request", async () => {
@@ -199,16 +241,15 @@ describe("PharmacyDetailPage", () => {
       owner({ blockState: "blocked", request: null }),
     );
     expect(await screen.findByText("Missing licence")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Request block" })).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to block" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Block pharmacy" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Approve block" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog", { name: "Approve this block?" })).getByRole(
-        "button",
-        { name: "Approve block" },
-      ),
+      within(
+        await screen.findByRole("dialog", { name: "Approve the block of Care Pharmacy?" }),
+      ).getByRole("button", { name: "Approve block" }),
     );
-    expect(await screen.findByRole("switch", { name: "Unblock account" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Unblock pharmacy" })).toBeTruthy();
     expect(posts[0]?.url).toContain("/block-requests/req-1/decision");
     expect(JSON.parse(posts[0]?.body ?? "{}")).toEqual({ decision: "approve" });
     expect(screen.getByText("Blocked")).toBeTruthy();
@@ -220,19 +261,20 @@ describe("PharmacyDetailPage", () => {
       owner(),
       owner({ blockState: "blocked", request: null }),
     );
-    const toggle = await screen.findByRole("switch", { name: "Block account" });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(await screen.findByRole("button", { name: "Block pharmacy" }));
     expect(posts).toHaveLength(0);
-    fireEvent.click(
-      within(screen.getByRole("dialog", { name: "Block this account?" })).getByRole("button", {
-        name: "Block account",
-      }),
-    );
-    expect(await screen.findByRole("switch", { name: "Unblock account" })).toBeTruthy();
+    const dialog = within(await screen.findByRole("dialog", { name: "Block Care Pharmacy?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Block pharmacy" }));
+    expect(dialog.getByText("Choose a reason first.")).toBeTruthy();
+    await dialog.findByRole("option", { name: "Suspected fraud" });
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "fraud" } });
+    fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Licence ended" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Block pharmacy" }));
+    expect(await screen.findByRole("button", { name: "Unblock pharmacy" })).toBeTruthy();
     expect(posts[0]?.url).toContain("/pharmacy-owners/pharm-1/block");
     expect(posts[0]?.url).not.toContain("block-requests");
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.body).toBe('{"reasonCode":"fraud","note":"Licence ended"}');
     expect(screen.getByText("Blocked")).toBeTruthy();
   });
 
@@ -242,14 +284,15 @@ describe("PharmacyDetailPage", () => {
       owner({ blockState: "blocked", request: null }),
       owner({ blockState: "clear", request: null }),
     );
-    fireEvent.click(await screen.findByRole("switch", { name: "Unblock account" }));
-    fireEvent.click(
-      within(screen.getByRole("dialog", { name: "Unblock this account?" })).getByRole("button", {
-        name: "Unblock account",
-      }),
-    );
-    expect(await screen.findByRole("switch", { name: "Block account" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Unblock pharmacy" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Unblock Care Pharmacy?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Unblock pharmacy" }));
+    expect(dialog.getByText("Write the reason first.")).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "New licence" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Unblock pharmacy" }));
+    expect(await screen.findByRole("button", { name: "Block pharmacy" })).toBeTruthy();
     expect(posts[0]?.url).toContain("/pharmacy-owners/pharm-1/unblock");
+    expect(posts[0]?.body).toBe('{"reason":"New licence"}');
     expect(screen.getByText("Active")).toBeTruthy();
   });
 
@@ -293,7 +336,7 @@ describe("PharmacyDetailPage", () => {
             ].map((slot) => ({
               slot,
               contentType: "image/jpeg",
-              url: `https://files.example/${slot}.jpg`,
+              url: `/files/${slot}`,
             })),
             reviews: [
               {
@@ -343,14 +386,18 @@ describe("PharmacyDetailPage", () => {
       </Provider>,
     );
     expect(await screen.findByText("Blurry scan")).toBeTruthy();
-    expect(screen.getByText("Every document slot is stored.")).toBeTruthy();
     expect(screen.getByText("rejected · Licence")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Documents" }));
+    expect(screen.getByText("Every document slot is stored.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "PAN card" }));
+    expect(screen.getByRole("button", { name: "PAN card" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reject request" }));
     fireEvent.click(
-      within(screen.getByRole("dialog", { name: "Reject this request?" })).getByRole("button", {
-        name: "Reject request",
-      }),
+      within(
+        await screen.findByRole("dialog", { name: "Reject the block request for Care Pharmacy?" }),
+      ).getByRole("button", { name: "Reject request" }),
     );
     expect(await screen.findByText("Could not update this block")).toBeTruthy();
   });
@@ -368,6 +415,49 @@ describe("PharmacyDetailPage", () => {
     expect(await screen.findByText("Blocked.")).toBeTruthy();
     expect(screen.getByText("No review decisions.")).toBeTruthy();
     expect(screen.getByText("No closed block requests.")).toBeTruthy();
+  });
+
+  it("reads a stored file with the session bearer and says why another does not open", async () => {
+    renderDetail(
+      adminAccount,
+      owner({
+        documents: [
+          { slot: "gst", contentType: "application/pdf", url: "/files/gst" },
+          { slot: "signature", contentType: "image/png", url: "/files/gone" },
+        ],
+      }),
+      undefined,
+      "?tab=documents",
+    );
+    expect(await screen.findByTitle("GST certificate")).toBeTruthy();
+    expect(screen.getByText(/^Logo, .*PAN card, .*Pharmacist certificate$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Signature" }));
+    expect(await screen.findByText("Document was not found")).toBeTruthy();
+  });
+
+  it("fetches one licence number with a reason", async () => {
+    const posts = renderDetail(adminAccount, owner({ gstin: "•••• F1Z5" }), {
+      value: "29ABCDE1234F1Z5",
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show GSTIN" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Show GSTIN?" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Invoice check" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Show number" }));
+    expect(await screen.findByText("29ABCDE1234F1Z5")).toBeTruthy();
+    expect(posts[0]?.url).toContain("/pharmacy-owners/pharm-1/number");
+    expect(posts[0]?.body).toBe('{"field":"gstin","reason":"Invoice check"}');
+  });
+
+  it("opens the activity tab for a role with trading figures", async () => {
+    renderDetail(adminAccount, owner({ name: " ", documents: [] }));
+    expect(await screen.findByRole("heading", { level: 1, name: "+919876543210" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open payouts" }).getAttribute("href")).toBe(
+      "/payouts/shops/pharm-1",
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Documents" }));
+    expect(screen.getByText("No documents were stored.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Activity" }));
+    expect(screen.getByRole("group", { name: "Activity period" })).toBeTruthy();
   });
 
   it("waits until a pharmacy id is present", () => {

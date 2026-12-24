@@ -1,0 +1,23 @@
+meta {
+  name: List payments
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments?status=sent&page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  reference finds a payment by the reference of the bank, without spaces and case.
+}

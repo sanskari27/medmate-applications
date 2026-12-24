@@ -15,5 +15,5 @@ export {
   selectSetPin,
   selectSignOut,
 } from "./authSelectors";
-export { pinLogin, sendOtp, setPin, signOutRequest, verifyOtp } from "./authThunks";
+export { pinLogin, sendOtp, setPin, signOutAccount, signOutRequest, verifyOtp } from "./authThunks";
 export { useAuthActions, useAuthState } from "./useAuth";

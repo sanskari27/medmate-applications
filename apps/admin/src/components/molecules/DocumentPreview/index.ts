@@ -1,1 +1,1 @@
-export { DocumentPreview } from "./DocumentPreview";
+export { DocumentPages, DocumentPreview } from "./DocumentPreview";

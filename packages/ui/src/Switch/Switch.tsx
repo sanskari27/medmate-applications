@@ -7,8 +7,8 @@ const switchVariants = cva(
   {
     variants: {
       checked: {
-        true: "bg-rose after:translate-x-4",
-        false: "bg-[#cddcd3] after:translate-x-0",
+        true: "bg-mid after:translate-x-4",
+        false: "bg-[#728a7d] after:translate-x-0",
       },
     },
     defaultVariants: {

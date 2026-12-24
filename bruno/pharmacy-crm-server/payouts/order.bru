@@ -1,0 +1,19 @@
+meta {
+  name: The money of one order
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/orders/{{payoutId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

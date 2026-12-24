@@ -186,38 +186,24 @@ describe("CouponDialog", () => {
     expect(await screen.findByText("Could not load pharmacies")).toBeTruthy();
   });
 
-  it("closes through the dialog element when it stays open and when close clears it", async () => {
-    const proto = window.HTMLDialogElement?.prototype;
-    const original = proto?.close;
-    try {
-      const staysOpen = vi.fn();
-      renderDialog(vi.fn(), staysOpen);
-      await opened();
-      const dialog = document.querySelector("dialog");
-      expect(dialog).toBeTruthy();
-      dialog?.setAttribute("open", "");
-      if (proto) proto.close = function close() {};
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(staysOpen).toHaveBeenCalled();
-      cleanup();
+  it("cancels, and does not save or close while a save runs", async () => {
+    const onClose = vi.fn();
+    renderDialog(vi.fn(), onClose);
+    await opened();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    cleanup();
 
-      const clears = vi.fn();
-      renderDialog(vi.fn(), clears);
-      await opened();
-      const next = document.querySelector("dialog");
-      next?.setAttribute("open", "");
-      if (proto) {
-        proto.close = function close(this: HTMLDialogElement) {
-          this.removeAttribute("open");
-        };
-      }
-      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(next?.hasAttribute("open")).toBe(false);
-    } finally {
-      if (proto) {
-        if (original) proto.close = original;
-        else Reflect.deleteProperty(proto, "close");
-      }
-    }
+    const onSave = vi.fn();
+    const busyClose = vi.fn();
+    render(
+      <Provider store={createAppStore()}>
+        <CouponDialog coupon={null} saving error={null} onClose={busyClose} onSave={onSave} />
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.submit(document.querySelector("form")!);
+    expect(busyClose).not.toHaveBeenCalled();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

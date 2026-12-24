@@ -118,7 +118,6 @@ public class RiderProfileService {
 
   public Profile save(RiderForm form) {
     UUID accountId = rider(RiderRules.RIDER_ACCESS);
-    ensure(accountId);
     Input input = input(form);
     swap.deletePrevious(RiderHttp.get(() -> writes.apply(accountId, input)));
     return present(profiles.findById(accountId).orElseThrow());
@@ -126,8 +125,11 @@ public class RiderProfileService {
 
   @Transactional
   public Presence presence(JsonNode body) {
-    RiderProfile profile = ensure(rider(RiderRules.RIDER_ACCESS));
+    UUID accountId = rider(RiderRules.RIDER_ACCESS);
     boolean requested = RiderHttp.get(() -> RiderRules.presence(body));
+    profiles.openIfMissing(accountId, clock.instant());
+    // Not read before the lock, so a rider who is stopped now cannot stay online.
+    RiderProfile profile = profiles.lock(accountId).orElseThrow();
     boolean online =
         RiderHttp.get(
             () ->

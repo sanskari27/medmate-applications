@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canExportReports, canOpenReports, normalizeReport, reportRange } from "./model";
+import { canExportReports, canOpenReports, normalizeReport, reportRange, takenOff } from "./model";
 
 describe("normalizeReport", () => {
   const columns = [
@@ -65,5 +65,9 @@ describe("report access", () => {
       to: "2026-01-31",
     });
     expect(reportRange("custom", "2026-11-13")).toBeNull();
+  });
+
+  it("writes an amount that is taken off with the sign that it has in the sum", () => {
+    expect(["45.00", "0.00", "-2.00"].map(takenOff)).toEqual(["-45.00", "0.00", "2.00"]);
   });
 });

@@ -3,7 +3,7 @@ import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/libs/types";
 import { createAppStore } from "@/store";
-import { sessionStarted } from "../authSlice";
+import { sessionCleared, sessionStarted } from "../authSlice";
 import { useAuthActions, useAuthState } from "./useAuth";
 
 const account = {
@@ -217,9 +217,52 @@ describe("useAuth", () => {
     );
     await revokeFails.result.current.actions.signOut();
     expect(revokeFails.store.getState().auth.session).toBeNull();
+    // Admin portal, task 6, fix round 1, web minor 11: the sign-in page says it.
+    expect(revokeFails.store.getState().auth.signOutUnheard).toBe(true);
 
     const empty = hook();
     await empty.result.current.actions.signOut();
     expect(empty.store.getState().auth.session).toBeNull();
+  });
+
+  it("gives no warning when the server had ended the session already", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ detail: "no" }, 401)),
+    );
+    const { result, store } = hook();
+    act(
+      () => void store.dispatch(sessionStarted({ session: session as Session, pinReset: false })),
+    );
+    await act(() => result.current.actions.signOut());
+    expect(store.getState().auth).toMatchObject({ session: null, signOutUnheard: false });
+  });
+
+  // Admin portal, task 6, fix round 1, web minor 12
+  it("a late sign-out ends its own session, also after a refresh, and never the next one", async () => {
+    let answer!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (answer = () => resolve(json({}))))),
+    );
+    const { result, store } = hook();
+    const first = session as Session;
+    const next = { ...first, refreshToken: "next" };
+    act(() => void store.dispatch(sessionStarted({ session: first, pinReset: false })));
+    let leaving = result.current.actions.signOut();
+    act(() => void store.dispatch(sessionStarted({ session: next, pinReset: false })));
+    answer();
+    await act(() => leaving);
+    expect(store.getState().auth.session).toBeNull();
+
+    act(() => void store.dispatch(sessionStarted({ session: first, pinReset: false })));
+    leaving = result.current.actions.signOut();
+    act(() => {
+      store.dispatch(sessionCleared());
+      store.dispatch(sessionStarted({ session: next, pinReset: false }));
+    });
+    answer();
+    await act(() => leaving);
+    expect(store.getState().auth.session).toEqual(next);
   });
 });

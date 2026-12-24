@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -346,12 +347,7 @@ class CustomerFlowIT {
 
   private String admin() throws Exception {
     String national = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + national + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, national);
     mvc.perform(json(post("/auth/otp/send"), otp(national, "admin", "login")))
         .andExpect(status().isOk());
     return verify(national, "admin", "login").path("accessToken").asText();

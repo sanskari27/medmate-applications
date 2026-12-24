@@ -3,13 +3,9 @@ package in.medmate.pharmacy.domain.leads;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import in.medmate.pharmacy.shared.security.AccountKind;
-import in.medmate.pharmacy.shared.security.Principal;
 import java.lang.reflect.Constructor;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class LeadRulesTest {
@@ -203,31 +199,6 @@ class LeadRulesTest {
   }
 
   @Test
-  void staffIsAdminOrSupportAndDisabledIsNotASecondDenial() {
-    UUID id = UUID.randomUUID();
-    assertThat(LeadRules.staff(null)).isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.ADMIN, false, List.of()))).isTrue();
-    assertThat(LeadRules.staff(principal(id, AccountKind.ADMIN, true, List.of()))).isTrue();
-    assertThat(
-            LeadRules.staff(principal(id, AccountKind.PLATFORM_STAFF, false, List.of("support"))))
-        .isTrue();
-    assertThat(
-            LeadRules.staff(
-                principal(id, AccountKind.PLATFORM_STAFF, false, List.of("finance", "support"))))
-        .isTrue();
-    assertThat(LeadRules.staff(principal(id, AccountKind.PLATFORM_STAFF, false, List.of("sales"))))
-        .isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.PLATFORM_STAFF, false, List.of())))
-        .isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.PHARMACY_OWNER, false, List.of())))
-        .isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.PHARMACY_STAFF, false, List.of())))
-        .isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.CUSTOMER, false, List.of()))).isFalse();
-    assertThat(LeadRules.staff(principal(id, AccountKind.RIDER, false, List.of()))).isFalse();
-  }
-
-  @Test
   void utilityConstructor() throws Exception {
     Constructor<?> constructor = LeadRules.class.getDeclaredConstructor();
     constructor.setAccessible(true);
@@ -311,10 +282,5 @@ class LeadRulesTest {
     body.put("preferredTime", "Morning");
     body.put("consent", true);
     return body;
-  }
-
-  private static Principal principal(
-      UUID id, AccountKind kind, boolean disabled, List<String> subtypes) {
-    return new Principal(id, kind, null, disabled, false, null, List.of(), subtypes);
   }
 }

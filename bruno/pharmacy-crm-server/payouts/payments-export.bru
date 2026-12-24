@@ -1,0 +1,23 @@
+meta {
+  name: Payments as a CSV file
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/export?status=paid
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+docs {
+  A file with more than 50,000 lines is refused (400). Choose one pharmacy or fewer days.
+}

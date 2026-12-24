@@ -11,7 +11,6 @@ import {
   PAYMENT_STATUSES,
   paymentLabel,
   prescriptionFilterLabel,
-  prescriptionPages,
   shortId,
   sortLabel,
   statusLabel,
@@ -31,33 +30,29 @@ describe("order actions", () => {
     ]);
     expect(PAYMENT_STATUSES).toContain("REFUNDED");
   });
-
-  it("lists every page and falls back to one", () => {
-    expect(prescriptionPages(3)).toEqual([0, 1, 2]);
-    expect(prescriptionPages(undefined)).toEqual([0]);
-    expect(prescriptionPages(0)).toEqual([0]);
-  });
 });
 
 describe("order statusLabel", () => {
   it("turns a status code into words", () => {
-    expect(statusLabel("RIDER_ON_THE_WAY")).toBe("Rider On The Way");
+    expect(statusLabel("RIDER_ON_THE_WAY")).toBe("Rider on the way");
   });
 
   it("names tones, filters, money, and local times", () => {
-    expect(statusTone("CONFIRMATION_PENDING")).toContain("amber");
-    expect(statusTone("PRESCRIPTION_PENDING")).toContain("amber");
-    expect(statusTone("PAYMENT_PENDING")).toContain("amber");
-    expect(statusTone("CANCELLED")).toContain("rose");
-    expect(statusTone("DELIVERED")).toContain("wash");
-    expect(statusTone("ASSIGNING_RIDER")).toContain("wash");
-    expect(statusTone("RIDER_ASSIGNED")).toContain("wash");
-    expect(statusTone("RIDER_ARRIVED_PHARMACY")).toContain("wash");
-    expect(statusTone("RIDER_ON_THE_WAY")).toContain("wash");
-    expect(statusTone("RIDER_ARRIVED_CUSTOMER")).toContain("wash");
-    expect(statusTone("OTHER")).toContain("gray");
+    expect(statusTone("CONFIRMATION_PENDING")).toBe("warn");
+    expect(statusTone("PRESCRIPTION_PENDING")).toBe("warn");
+    expect(statusTone("PAYMENT_PENDING")).toBe("warn");
+    expect(statusTone("CANCELLED")).toBe("bad");
+    expect(statusTone("DELIVERED")).toBe("good");
+    expect(statusTone("ASSIGNING_RIDER")).toBe("info");
+    expect(statusTone("RIDER_ASSIGNED")).toBe("info");
+    expect(statusTone("RIDER_ARRIVED_PHARMACY")).toBe("info");
+    expect(statusTone("RIDER_ON_THE_WAY")).toBe("info");
+    expect(statusTone("RIDER_ARRIVED_CUSTOMER")).toBe("info");
+    expect(statusTone("OTHER")).toBe("quiet");
     expect(deliveryLabel("INSTANT")).toBe("Instant");
-    expect(paymentLabel("UPI")).toBe("Upi");
+    expect(paymentLabel("UPI")).toBe("UPI");
+    expect(paymentLabel("COD")).toBe("Cash on delivery");
+    expect(paymentLabel("CARD")).toBe("Card");
     expect(prescriptionFilterLabel("required")).toBe("Rx required");
     expect(prescriptionFilterLabel("none")).toBe("No Rx");
     expect(prescriptionFilterLabel("any")).toBe("Any Rx");

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.identity.OutletService.FilePart;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.Pharmacy.OutletDraft;
@@ -20,8 +21,10 @@ import in.medmate.pharmacy.persistence.identity.PharmacyDocumentRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyHourRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
+import in.medmate.pharmacy.persistence.privacy.HealthAccessRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.security.AccountKind;
+import in.medmate.pharmacy.shared.security.CurrentPrincipal;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -38,6 +42,9 @@ import org.mockito.quality.Strictness;
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 class OutletServiceTest {
+  private final HealthAccessRepository views = mock(HealthAccessRepository.class);
+  private final HealthAccessLog access =
+      new HealthAccessLog(views, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
 
   private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
   private static final FilePart PDF = new FilePart("application/pdf", new byte[] {1});
@@ -53,7 +60,6 @@ class OutletServiceTest {
   private final PharmacyHourRepository hours = mock(PharmacyHourRepository.class);
   private final PinCredentialRepository pins = mock(PinCredentialRepository.class);
   private final OutletCommits commits = mock(OutletCommits.class);
-  private final OutboundNotes notes = mock(OutboundNotes.class);
   private final MemoryDocumentStore store = new MemoryDocumentStore();
   private Account account;
   private Pharmacy pharmacy;
@@ -76,8 +82,8 @@ class OutletServiceTest {
             new UploadSwap(store),
             store,
             new AccountViews(),
-            notes,
-            new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)));
+            new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)),
+            access);
     when(pharmacies.findByOwnerAccountId(ownerId)).thenReturn(Optional.of(pharmacy));
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.of(pharmacy));
     when(accounts.findById(ownerId)).thenReturn(Optional.of(account));
@@ -89,6 +95,11 @@ class OutletServiceTest {
                     UUID.randomUUID(), pharmacyId, "signature", "old-sig", "image/png")));
     when(hours.findByPharmacyId(pharmacyId)).thenReturn(List.of());
     when(pins.findById(any())).thenReturn(Optional.empty());
+  }
+
+  @AfterEach
+  void signOut() {
+    CurrentPrincipal.clear();
   }
 
   @Test
@@ -112,8 +123,6 @@ class OutletServiceTest {
     assertThat(outlets.submit(owner(), application("Care", NO_BODY)).pharmacyId())
         .isEqualTo(pharmacyId);
     assertThat(outlets.submit(owner(), application("Care", EMPTY)).status()).isEqualTo("approved");
-    verify(notes, org.mockito.Mockito.times(2))
-        .mail("a@b.co", "Application received", "We received your pharmacy application.");
 
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> outlets.submit(owner(), application("Care", PNG)))
@@ -234,11 +243,6 @@ class OutletServiceTest {
                 .updateProfile(owner(), profile(null, EMPTY, PNG, null, null, true, true))
                 .pharmacyId())
         .isEqualTo(pharmacyId);
-    verify(notes, org.mockito.Mockito.atLeastOnce())
-        .mail(
-            "a@b.co",
-            "Changes received",
-            "We are checking your changes. Your pharmacy keeps working.");
 
     when(pharmacies.findById(pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(
@@ -286,6 +290,7 @@ class OutletServiceTest {
     assertThatThrownBy(() -> outlets.download(admin, pharmacyId, "nope"))
         .hasMessage("Document is not recognised");
     Principal stranger = new Principal(UUID.randomUUID(), AccountKind.CUSTOMER, null);
+    CurrentPrincipal.set(stranger);
     assertThatThrownBy(() -> outlets.download(stranger, pharmacyId, "logo"))
         .hasMessage("Document is not available");
     Principal emptyStaff =
@@ -298,8 +303,12 @@ class OutletServiceTest {
             null,
             List.of(),
             List.of());
+    CurrentPrincipal.set(emptyStaff);
     assertThatThrownBy(() -> outlets.download(emptyStaff, pharmacyId, "logo"))
         .hasMessage("Document is not available");
+    // A refused try is remembered.
+    verify(views).save(any());
+    CurrentPrincipal.set(admin);
     when(documents.findByPharmacyIdAndSlot(pharmacyId, "logo")).thenReturn(Optional.empty());
     assertThatThrownBy(() -> outlets.download(admin, pharmacyId, "logo"))
         .hasMessage("Document was not found");

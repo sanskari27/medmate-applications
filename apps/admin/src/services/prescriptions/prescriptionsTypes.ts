@@ -1,4 +1,5 @@
-import type { PrescriptionSummary } from "@/libs/types/prescriptions";
+import type { Paged, StatusQuery } from "@/libs/types/paged";
+import type { PrescriptionStatus, PrescriptionSummary } from "@/libs/types/prescriptions";
 
 export type {
   DecisionBody,
@@ -7,4 +8,5 @@ export type {
   StockedMedicine,
 } from "@/libs/types/prescriptions";
 
-export type PrescriptionPage = { uploads: PrescriptionSummary[] };
+export type PrescriptionPage = Paged & { uploads: PrescriptionSummary[] };
+export type PrescriptionQuery = StatusQuery<PrescriptionStatus>;

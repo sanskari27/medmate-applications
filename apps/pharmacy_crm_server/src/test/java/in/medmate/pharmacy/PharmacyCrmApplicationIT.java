@@ -78,8 +78,11 @@ class PharmacyCrmApplicationIT {
   @Test
   void sessionReturnsTheLoadedAccount() throws Exception {
     UUID accountId = UUID.randomUUID();
-    when(accounts.load(accountId)).thenReturn(new Principal(accountId, AccountKind.CUSTOMER, null));
-    mvc.perform(get("/session").header("Authorization", "Bearer " + tokens.issue(accountId)))
+    when(accounts.signedIn(accountId, 0))
+        .thenReturn(new Principal(accountId, AccountKind.CUSTOMER, null));
+    mvc.perform(
+            get("/session")
+                .header("Authorization", "Bearer " + tokens.issue(accountId, 0, UUID.randomUUID())))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.accountId").value(accountId.toString()));
   }
@@ -87,8 +90,11 @@ class PharmacyCrmApplicationIT {
   @Test
   void unknownRouteIsNotFoundAfterSignIn() throws Exception {
     UUID accountId = UUID.randomUUID();
-    when(accounts.load(accountId)).thenReturn(new Principal(accountId, AccountKind.ADMIN, null));
-    mvc.perform(get("/missing").header("Authorization", "Bearer " + tokens.issue(accountId)))
+    when(accounts.signedIn(accountId, 0))
+        .thenReturn(new Principal(accountId, AccountKind.ADMIN, null));
+    mvc.perform(
+            get("/missing")
+                .header("Authorization", "Bearer " + tokens.issue(accountId, 0, UUID.randomUUID())))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }

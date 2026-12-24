@@ -2,11 +2,20 @@ package in.medmate.pharmacy.launch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.notifications.StockDigestSweep;
 import jakarta.persistence.EntityManagerFactory;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -186,6 +195,115 @@ class LaunchSpeedIT extends LaunchIT {
             raw("/api/v1/admin/order-prescriptions/" + order + "/file/0", login("admin").token()))
         .isEqualTo(200);
     assertThat(open).hasSize(2).containsOnly(false);
+  }
+
+  @Test
+  void aRiderWhoNeverReadTheProfileCanSaveIt() throws Exception { // fix round 2, older fault
+    Login rider = login("rider");
+    Reply saved = profile(rider, "name", "Asha", false);
+    assertThat(saved.status()).as("%s", saved.body()).isEqualTo(200);
+    assertThat(saved.body().at("/data/name").asText()).isEqualTo("Asha");
+    // A wrong value opens nothing and sends no file.
+    Login wrong = login("rider");
+    assertThat(profile(wrong, "email", "no address", true).status()).isEqualTo(400);
+    verify(documents, never()).put(any(), startsWith(wrong.id().toString()), any(), any());
+  }
+
+  /** The files go to a store outside, and the app sends the state of the rider all the time. */
+  @Test
+  void anUploadOfARiderHoldsNoLock() throws Exception { // fix round 2, N3
+    Login rider = rider();
+    List<Boolean> open = new ArrayList<>();
+    List<Reply> beside = new ArrayList<>();
+    doAnswer(
+            invocation -> {
+              open.add(TransactionSynchronizationManager.isActualTransactionActive());
+              beside.add(
+                  call(
+                      "POST",
+                      "/api/v1/rider/presence",
+                      Map.of("online", beside.isEmpty()),
+                      rider.token()));
+              return invocation.callRealMethod();
+            })
+        .when(documents)
+        .put(any(), startsWith(rider.id().toString()), any(), any());
+    Reply saved = profile(rider, "name", "Asha", true);
+    assertThat(saved.status()).as("%s", saved.body()).isEqualTo(200);
+    assertThat(open).containsExactly(false, false);
+    assertThat(count(beside, 200)).isEqualTo(2);
+    assertThat(saved.body().at("/data/documents/pan").asBoolean()).isTrue();
+    assertThat(saved.body().at("/data/photos")).hasSize(1);
+    // What the rider did meanwhile stays.
+    assertThat(saved.body().at("/data/online").asBoolean()).isFalse();
+    assertThat(raw(saved.body().at("/data/photos/0/url").asText(), rider.token())).isEqualTo(200);
+  }
+
+  /** The rules are checked again with the row of now, and the new files are taken away. */
+  @Test
+  void aFileThatCameTooLateIsNotSaved() throws Exception { // fix round 2, N3
+    Login rider = rider();
+    List<String> keys = new ArrayList<>();
+    doAnswer(
+            invocation -> {
+              // The same rider sent this document from another phone a moment earlier.
+              jdbc.update(
+                  "insert into rider_document (id, account_id, slot, object_key, content_type,"
+                      + " file_name) values (?, ?, 'pan', 'first', 'image/png', 'p.png')"
+                      + " on conflict do nothing",
+                  UUID.randomUUID(),
+                  rider.id());
+              keys.add((String) invocation.callRealMethod());
+              return keys.get(keys.size() - 1);
+            })
+        .when(documents)
+        .put(any(), startsWith(rider.id().toString()), any(), any());
+    assertThat(profile(rider, "name", "Late", true).status()).isEqualTo(409);
+    assertThat(text("select object_key from rider_document where account_id = ?", rider.id()))
+        .isEqualTo("first");
+    assertThat(text("select name from rider_profile where account_id = ?", rider.id()))
+        .isEqualTo("Launch Rider");
+    assertThat(number("select count(*) from rider_photo where account_id = ?", rider.id()))
+        .isZero();
+    assertThat(keys).hasSize(2).allSatisfy(key -> assertThat(documents.get(key)).isEmpty());
+  }
+
+  /** What the rider app sends: one field, and with files a PAN card and one photo. */
+  private Reply profile(Login rider, String field, String value, boolean files) throws Exception {
+    String part = "\r\n--cut\r\nContent-Disposition: form-data; name=\"";
+    String png = ".png\"\r\nContent-Type: image/png\r\n\r\n\u0089PNG\r\n\u001a\n";
+    String body =
+        part
+            + field
+            + "\"\r\n\r\n"
+            + value
+            + (files
+                ? part
+                    + "panDocument\"; filename=\"p"
+                    + png
+                    + part
+                    + "photos\"; filename=\"f"
+                    + png
+                    + part
+                    + "photoLatitudes\"\r\n\r\n12.97"
+                    + part
+                    + "photoLongitudes\"\r\n\r\n77.59"
+                : "")
+            + "\r\n--cut--\r\n";
+    HttpResponse<String> response =
+        HttpClient.newHttpClient()
+            .send(
+                HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api/v1/rider/profile"))
+                    .timeout(Duration.ofSeconds(60))
+                    .header("Content-Type", "multipart/form-data; boundary=cut")
+                    .header("Authorization", "Bearer " + rider.token())
+                    .PUT(
+                        HttpRequest.BodyPublishers.ofString(
+                            body.substring(2), StandardCharsets.ISO_8859_1))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString());
+    return new Reply(response.statusCode(), json.readTree(response.body()));
   }
 
   private Reply sell(Login owner, String product) {

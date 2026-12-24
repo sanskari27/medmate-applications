@@ -4,7 +4,7 @@ import java.util.UUID;
 
 public interface AccessTokens {
 
-  String issue(UUID accountId);
+  String issue(UUID accountId, int epoch, UUID session);
 
   long expiresInSeconds();
 

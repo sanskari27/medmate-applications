@@ -332,9 +332,27 @@ public class BillingService {
     }
     ReturnBody done = giveBack(pharmacyId, actor.accountId(), bill, key, fields(body));
     if (bill.getOrderId() != null) {
-      payouts.giveBack(bill.getOrderId(), pharmacyId, new BigDecimal(done.saleReturn().amount()));
+      payouts.giveBack(
+          bill.getOrderId(),
+          pharmacyId,
+          new BigDecimal(done.saleReturn().amount()),
+          fullPrice(bill, done.saleReturn().lines()));
     }
     return done;
+  }
+
+  /** What the returned goods cost before the discount of the whole bill. */
+  private BigDecimal fullPrice(Bill bill, List<ReturnLineView> returned) {
+    Map<Integer, BigDecimal> prices = new HashMap<>();
+    for (BillLine line : billLines.findByBillIdOrderByPositionAsc(bill.getId())) {
+      prices.put(line.getPosition(), line.getUnitPrice());
+    }
+    BigDecimal sum = BigDecimal.ZERO;
+    for (ReturnLineView line : returned) {
+      // An online order has whole packs only.
+      sum = sum.add(prices.get(line.billPosition()).multiply(BigDecimal.valueOf(line.qty())));
+    }
+    return sum;
   }
 
   /** Puts everything a cancelled online order took back on the shelf. */

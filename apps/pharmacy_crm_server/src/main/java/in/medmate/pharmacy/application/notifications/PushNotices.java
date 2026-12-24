@@ -1,9 +1,11 @@
 package in.medmate.pharmacy.application.notifications;
 
 import in.medmate.pharmacy.application.customer.CustomerProfileService;
+import in.medmate.pharmacy.application.messages.SendLog;
 import in.medmate.pharmacy.application.notifications.ports.Fcm;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.notifications.ports.PushWorker;
+import in.medmate.pharmacy.domain.messages.MessageRules;
 import in.medmate.pharmacy.domain.notifications.Audience;
 import in.medmate.pharmacy.domain.notifications.DevicePushToken;
 import in.medmate.pharmacy.persistence.notifications.DevicePushTokenRepository;
@@ -24,16 +26,19 @@ public class PushNotices implements Notices {
   private final DevicePushTokenRepository tokens;
   private final Fcm fcm;
   private final PushWorker worker;
+  private final SendLog sendLog;
 
   public PushNotices(
       CustomerProfileService profiles,
       DevicePushTokenRepository tokens,
       Fcm fcm,
-      PushWorker worker) {
+      PushWorker worker,
+      SendLog sendLog) {
     this.profiles = profiles;
     this.tokens = tokens;
     this.fcm = fcm;
     this.worker = worker;
+    this.sendLog = sendLog;
   }
 
   @Override
@@ -76,11 +81,14 @@ public class PushNotices implements Notices {
 
   private void deliver(Notice notice, DevicePushToken device) {
     try {
-      if (!fcm.send(notice, device.getToken())) {
+      boolean arrived = fcm.send(notice, device.getToken());
+      if (!arrived) {
         tokens.delete(device);
       }
+      sendLog.push(notice, arrived ? null : MessageRules.APP_GONE);
     } catch (RuntimeException exception) {
       log.warn("Push failed type={} id={}", notice.type(), notice.subjectId(), exception);
+      sendLog.push(notice, "Firebase did not take the message.");
     }
   }
 }

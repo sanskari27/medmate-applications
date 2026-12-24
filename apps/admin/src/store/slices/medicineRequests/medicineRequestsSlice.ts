@@ -1,28 +1,31 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { showRecord } from "@/libs/types/asyncState";
 import { bindAsync } from "@/store/bindAsync";
 import { medicineRequestsInitialState } from "./medicineRequestsTypes";
-import { decideMedicineRequest, fetchMedicineRequests } from "./medicineRequestsThunks";
+import {
+  decideMedicineRequest,
+  fetchMedicineRequest,
+  fetchMedicineRequests,
+} from "./medicineRequestsThunks";
 const slice = createSlice({
   name: "medicineRequests",
   initialState: medicineRequestsInitialState,
   reducers: {},
   extraReducers: (builder) => {
-    bindAsync(builder, fetchMedicineRequests, (state) => state.list, "Could not load requests", {
-      pending: (state, arg) => {
-        state.listArgs = arg;
-      },
-    });
+    bindAsync(builder, fetchMedicineRequests, (state) => state.list, "Could not load requests");
+    bindAsync(
+      builder,
+      fetchMedicineRequest,
+      (state) => state.detail,
+      "Could not load this request",
+    );
     bindAsync(
       builder,
       decideMedicineRequest,
       (state) => state.decide,
       "Could not complete this request",
       {
-        fulfilled: (state, detail) => {
-          state.detail.data = detail;
-          state.detail.status = "succeeded";
-          state.detail.error = null;
-        },
+        fulfilled: (state, detail) => showRecord(state.detail, detail.id, detail),
       },
     );
   },

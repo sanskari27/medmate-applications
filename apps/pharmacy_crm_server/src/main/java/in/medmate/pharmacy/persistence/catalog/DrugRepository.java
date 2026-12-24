@@ -1,11 +1,14 @@
 package in.medmate.pharmacy.persistence.catalog;
 
 import in.medmate.pharmacy.domain.catalog.Drug;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -224,4 +227,8 @@ public interface DrugRepository extends JpaRepository<Drug, String> {
           """,
       nativeQuery = true)
   List<String> categoryLabels(@Param("from") String from, @Param("limit") int limit);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select d from Drug d where d.productId = :id")
+  Optional<Drug> lockById(@Param("id") String id);
 }

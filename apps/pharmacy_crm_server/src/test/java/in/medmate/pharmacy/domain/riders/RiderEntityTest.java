@@ -23,6 +23,7 @@ class RiderEntityTest {
             RiderPhoto.class,
             RiderLocation.class,
             RiderWorkRates.class,
+            RiderBankChange.class,
             RiderBonusStage.class,
             RiderWallet.class,
             RiderWalletEntry.class,
@@ -108,9 +109,13 @@ class RiderEntityTest {
     assertThat(earn.getId()).isNotNull();
     assertThat(earn.getCreatedAt()).isEqualTo(NOW);
     RiderCashout cashout =
-        RiderCashout.request(id, 20, "bank", "Asha", "123456789", "HDFC0001234", null, NOW);
-    cashout.decide("paid", id, NOW);
+        RiderCashout.request(
+            id, 20, new RiderBank("bank", "Asha", "123456789", "HDFC0001234", null), null, NOW);
+    assertThat(cashout.wasPaid()).isFalse();
+    cashout.send(id, NOW);
+    cashout.pay(id, "UTR 1", LocalDate.of(2026, 12, 24), NOW);
     assertThat(cashout.getStatus()).isEqualTo("paid");
+    assertThat(cashout.wasPaid()).isTrue();
     assertThat(cashout.getAmount()).isEqualTo(20);
     assertThat(cashout.getPayoutKind()).isEqualTo("bank");
     assertThat(cashout.getAccountHolder()).isEqualTo("Asha");

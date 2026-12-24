@@ -43,6 +43,15 @@ class LaunchPrivacyIT extends LaunchIT {
         UUID.randomUUID(),
         customer.id(),
         "token-" + UUID.randomUUID());
+    jdbc.update(
+        "insert into send_log (id, at, channel, type, state, phone, receiver, ended_at,"
+            + " account_type)"
+            + " values (?, now(), 'sms', 'sign_in_code', 'sent', ?, 'x', now(), 'customer'),"
+            + " (?, now(), 'sms', 'sign_in_code', 'sent', ?, 'x', now(), 'rider')",
+        UUID.randomUUID(),
+        "+91" + phone,
+        UUID.randomUUID(),
+        "+91" + phone);
     UUID order = placed(customer.id(), null, shop, "CONFIRMATION_PENDING", "p1", 1, "15.00");
     shipTo(order);
 
@@ -51,6 +60,11 @@ class LaunchPrivacyIT extends LaunchIT {
     jdbc.update("update customer_order set status = 'DELIVERED' where id = ?", order);
     Reply erased = call("DELETE", "/api/v1/customer/profile", null, customer.token());
     assertThat(erased.status()).as("%s", erased.body()).isLessThan(300);
+    assertThat(
+            jdbc.queryForList(
+                "select account_type from send_log where phone = ?", String.class, "+91" + phone))
+        .as("a rider with the same number keeps the own rows")
+        .containsExactly("rider");
 
     for (String table :
         List.of(

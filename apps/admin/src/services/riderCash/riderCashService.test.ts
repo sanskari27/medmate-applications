@@ -6,29 +6,30 @@ afterEach(() => {
 });
 
 describe("riderCashService", () => {
-  it("reads both lists and sends a deposit and a decision", async () => {
+  it("records money with the key of its form", async () => {
     const calls: unknown[] = [];
-    const keys: (string | null)[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const request = input as Request;
-        const text = await request.text();
-        keys.push(request.headers.get("Idempotency-Key"));
-        calls.push([request.method, new URL(request.url).pathname, text ? JSON.parse(text) : null]);
+        const { pathname } = new URL(request.url);
+        const form = await request.formData();
+        calls.push([
+          request.method,
+          pathname,
+          request.headers.get("Idempotency-Key"),
+          form.get("amount"),
+        ]);
         return new Response("{}", { headers: { "content-type": "application/json" } });
       }),
     );
-    await riderCashService.held();
-    await riderCashService.deposit("rider-1", "250.00", "form-key");
-    await riderCashService.cashouts();
-    await riderCashService.decide("cashout-1", "paid");
-    expect(keys).toEqual([null, "form-key", null, null]);
+    const form = new FormData();
+    form.set("amount", "250.00");
+    await riderCashService.handIn("rider-1", "deposits", "form-key", form);
+    await riderCashService.handIn("rider-1", "repayments", "other-key", form);
     expect(calls).toEqual([
-      ["GET", "/api/v1/admin/rider-cash", null],
-      ["POST", "/api/v1/admin/riders/rider-1/cash-deposits", { amount: "250.00" }],
-      ["GET", "/api/v1/admin/rider-cashouts", null],
-      ["POST", "/api/v1/admin/rider-cashouts/cashout-1", { decision: "paid" }],
+      ["POST", "/api/v1/admin/riders/rider-1/cash-deposits", "form-key", "250.00"],
+      ["POST", "/api/v1/admin/riders/rider-1/cash-repayments", "other-key", "250.00"],
     ]);
   });
 });

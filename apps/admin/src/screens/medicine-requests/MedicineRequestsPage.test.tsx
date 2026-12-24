@@ -99,9 +99,10 @@ describe("MedicineRequestsPage", () => {
       vi.fn(async () => json({ requests: [] })),
     );
     renderPage();
-    expect(await screen.findByText("No requests are waiting.")).toBeTruthy();
+    expect(await screen.findByText("No requests are waiting")).toBeTruthy();
   });
 
+  // 04 AC-5
   it("counts two requests, an empty filter, and a failed load", async () => {
     const second = { ...pending, id: "rq-2", name: "Crocin" };
     vi.stubGlobal(
@@ -109,15 +110,16 @@ describe("MedicineRequestsPage", () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
         if (!url.includes("status=")) return json({ detail: "Requests are down" }, 500);
-        if (url.includes("status=completed")) return json({ requests: [] });
-        return json({ requests: [pending, second] });
+        if (url.includes("status=completed")) return json({ requests: [], total: 0 });
+        return json({ requests: [pending, { ...second, status: "completed" }], total: 2 });
       }),
     );
     renderPage();
-    expect(await screen.findByText("2 requests in this view")).toBeTruthy();
+    expect(await screen.findByText("2 requests")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Completed" }));
-    expect(await screen.findByText("No requests match this filter.")).toBeTruthy();
+    expect(await screen.findByText("No requests here")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(await screen.findByText("Requests are down")).toBeTruthy();
+    expect(await screen.findByText(/Requests are down/)).toBeTruthy();
   });
 });

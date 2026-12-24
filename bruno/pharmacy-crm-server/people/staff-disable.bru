@@ -1,0 +1,26 @@
+meta {
+  name: Disable a person
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/disable
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reasonCode": "left",
+    "note": "Last day was Friday"
+  }
+}
+
+docs {
+  Staff, and an admin who never signed in. Any other admin needs removal-request or suspend.
+}

@@ -1,5 +1,8 @@
 package in.medmate.pharmacy.application.leads;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.domain.leads.LeadRules;
 import in.medmate.pharmacy.domain.leads.WebsiteLead;
 import in.medmate.pharmacy.persistence.leads.WebsiteLeadRepository;
@@ -25,16 +28,19 @@ public class LeadService {
 
   private final WebsiteLeadRepository leads;
   private final AppClock clock;
+  private final StaffAudit audit;
   private final int maxPosts;
   private final Duration window;
 
   public LeadService(
       WebsiteLeadRepository leads,
       AppClock clock,
+      StaffAudit audit,
       @Value("${app.leads.rate-limit.max:30}") int maxPosts,
       @Value("${app.leads.rate-limit.window:1h}") Duration window) {
     this.leads = leads;
     this.clock = clock;
+    this.audit = audit;
     this.maxPosts = maxPosts;
     this.window = window;
   }
@@ -63,15 +69,14 @@ public class LeadService {
     String statusFilter = check(() -> LeadRules.filterStatus(status));
     String siteFilter = check(() -> LeadRules.filterSite(site));
     String typeFilter = check(() -> LeadRules.filterForm(type));
+    // New leads are a queue: the one that waits longest comes first.
+    Sort.Direction order = "new".equals(statusFilter) ? Sort.Direction.ASC : Sort.Direction.DESC;
     org.springframework.data.domain.Page<WebsiteLead> found =
         leads.search(
             statusFilter,
             siteFilter,
             typeFilter,
-            PageRequest.of(
-                page.page() - 1,
-                page.size(),
-                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+            PageRequest.of(page.page() - 1, page.size(), Sort.by(order, "createdAt", "id")));
     return new LeadList(
         found.getContent().stream().map(LeadService::summary).toList(),
         page.page(),
@@ -88,7 +93,9 @@ public class LeadService {
   public LeadBody mark(UUID id, Map<String, Object> body) {
     Principal principal = requireStaff();
     String status = check(() -> LeadRules.nextStatus(body));
-    WebsiteLead lead = find(id);
+    WebsiteLead lead =
+        leads.lockById(id).orElseThrow(() -> ApiException.notFound(LeadRules.MISSING));
+    audit.write(AuditEntry.of("lead.stage", "lead", id).change("status", lead.getStatus(), status));
     lead.mark(status, principal.accountId(), clock.instant());
     return new LeadBody(detail(leads.save(lead)));
   }
@@ -99,7 +106,7 @@ public class LeadService {
 
   private Principal requireStaff() {
     Principal principal = CurrentPrincipal.require();
-    if (!LeadRules.staff(principal)) {
+    if (!StaffRight.LEADS_ACT.allows(principal)) {
       throw ApiException.forbidden(LeadRules.FORBIDDEN);
     }
     return principal;

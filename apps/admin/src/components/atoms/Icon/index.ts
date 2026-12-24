@@ -1,4 +1,11 @@
 export {
+  IconAlert,
+  IconBike,
+  IconChevronLeft,
+  IconInfo,
+  IconRefresh,
+  IconSliders,
+  IconWallet,
   IconArrowRight,
   IconChevronRight,
   IconChart,

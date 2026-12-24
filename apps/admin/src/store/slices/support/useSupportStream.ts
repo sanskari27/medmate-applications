@@ -1,17 +1,15 @@
 import { useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { supportSocketUrl } from "@/services/support";
-import { useAppDispatch } from "@/store/hooks";
 import { selectAuth } from "@/store/slices/auth/authSelectors";
-import { fetchCase, fetchCases } from "./supportThunks";
 
-export function useSupportStream(scope: { page?: number; caseId?: string }) {
+/** Calls `onUpdate` when a case or a message changed on the server. */
+export function useSupportStream(onUpdate: () => void) {
   const token = useSelector(selectAuth).session?.accessToken;
-  const dispatch = useAppDispatch();
   const tokenRef = useRef(token);
-  const scopeRef = useRef(scope);
+  const updateRef = useRef(onUpdate);
   tokenRef.current = token;
-  scopeRef.current = scope;
+  updateRef.current = onUpdate;
 
   useEffect(() => {
     if (!token || typeof WebSocket === "undefined") return;
@@ -29,16 +27,7 @@ export function useSupportStream(scope: { page?: number; caseId?: string }) {
       };
       socket.onmessage = (event) => {
         const data = typeof event.data === "string" ? event.data : "";
-        if (!data.includes("case.updated") && !data.includes("message.created")) return;
-        const current = scopeRef.current;
-        if (current.page != null) {
-          const request = fetchCases({ page: current.page, size: 25 });
-          void dispatch(request);
-        }
-        if (current.caseId) {
-          const request = fetchCase(current.caseId);
-          void dispatch(request);
-        }
+        if (data.includes("case.updated") || data.includes("message.created")) updateRef.current();
       };
       socket.onclose = () => {
         if (stopped) return;
@@ -53,5 +42,5 @@ export function useSupportStream(scope: { page?: number; caseId?: string }) {
       window.clearTimeout(timer);
       socket?.close();
     };
-  }, [dispatch, token]);
+  }, [token]);
 }

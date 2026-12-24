@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import type { OwnerDetail } from "@/libs/types/pharmacy";
+import { showRecord } from "@/libs/types/asyncState";
 import { bindAsync } from "@/store/bindAsync";
 import { pharmaciesInitialState, type PharmaciesState } from "./pharmaciesTypes";
 import {
@@ -14,9 +15,7 @@ import {
 } from "./pharmaciesThunks";
 
 function applyOwner(state: PharmaciesState, detail: OwnerDetail) {
-  state.detail.data = detail;
-  state.detail.status = "succeeded";
-  state.detail.error = null;
+  showRecord(state.detail, detail.pharmacyId, detail);
 }
 
 const pharmaciesSlice = createSlice({
@@ -24,11 +23,7 @@ const pharmaciesSlice = createSlice({
   initialState: pharmaciesInitialState,
   reducers: {},
   extraReducers: (builder) => {
-    bindAsync(builder, fetchOwners, (state) => state.list, "Could not load pharmacy owners", {
-      pending: (state, arg) => {
-        state.listArgs = arg;
-      },
-    });
+    bindAsync(builder, fetchOwners, (state) => state.list, "Could not load pharmacy owners");
     bindAsync(builder, fetchOwner, (state) => state.detail, "Could not open this pharmacy");
     bindAsync(builder, fetchFleet, (state) => state.fleet, "Could not load pharmacies");
     bindAsync(

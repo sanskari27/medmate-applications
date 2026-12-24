@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
@@ -49,6 +50,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 
 class PrepServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-11-15T08:00:00Z");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -61,13 +63,14 @@ class PrepServiceTest {
   private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final PrepService service =
-      new PrepService(lists, lines, catalogProducts, batches, clock);
+      new PrepService(lists, lines, catalogProducts, batches, clock, audit);
 
   @BeforeEach
   void setUp() {
     when(lists.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(lists.findByOwnerAccountIdOrderByUpdatedAtDescIdDesc(any())).thenReturn(List.of());
     when(lists.findByIdAndOwnerAccountId(any(), any())).thenReturn(Optional.empty());
+    when(lists.lock(any(), any())).thenReturn(Optional.empty());
     when(lists.existsByOwnerAccountIdAndNameKey(any(), any())).thenReturn(false);
     when(lists.existsByOwnerAccountIdAndNameKeyAndIdNot(any(), any(), any())).thenReturn(false);
     when(lines.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -477,6 +480,7 @@ class PrepServiceTest {
   private PrepList owned(String name) {
     PrepList sheet = PrepList.create(accountId, name, NOW);
     when(lists.findByIdAndOwnerAccountId(sheet.getId(), accountId)).thenReturn(Optional.of(sheet));
+    when(lists.lock(accountId, sheet.getId())).thenReturn(Optional.of(sheet));
     return sheet;
   }
 

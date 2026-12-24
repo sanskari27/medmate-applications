@@ -1,0 +1,21 @@
+meta {
+  name: Admin cashout number
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/rider-cashouts/{{cashoutId}}/number
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Bank transfer"
+  }
+}

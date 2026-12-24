@@ -9,13 +9,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.application.riders.ports.RiderCash;
 import in.medmate.pharmacy.domain.riders.RiderBonusStage;
-import in.medmate.pharmacy.domain.riders.RiderCashout;
 import in.medmate.pharmacy.domain.riders.RiderProfile;
 import in.medmate.pharmacy.domain.riders.RiderRules;
 import in.medmate.pharmacy.domain.riders.RiderWallet;
 import in.medmate.pharmacy.domain.riders.RiderWalletEntry;
+import in.medmate.pharmacy.persistence.privacy.HealthAccessRepository;
+import in.medmate.pharmacy.persistence.riders.RiderBankChangeRepository;
 import in.medmate.pharmacy.persistence.riders.RiderBonusStageRepository;
 import in.medmate.pharmacy.persistence.riders.RiderCashoutRepository;
 import in.medmate.pharmacy.persistence.riders.RiderProfileRepository;
@@ -35,9 +37,11 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 
 class RiderWalletServiceTest {
+  private final HealthAccessRepository views = mock(HealthAccessRepository.class);
+  private final HealthAccessLog access =
+      new HealthAccessLog(views, new AppClock(java.time.Clock.systemUTC()));
 
   private static final Instant NOW = Instant.parse("2026-12-13T10:00:00Z");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -48,11 +52,21 @@ class RiderWalletServiceTest {
   private final RiderCashoutRepository cashouts = mock(RiderCashoutRepository.class);
   private final RiderProfileRepository profiles = mock(RiderProfileRepository.class);
   private final RiderBonusStageRepository stages = mock(RiderBonusStageRepository.class);
+  private final RiderBankChangeRepository changes = mock(RiderBankChangeRepository.class);
+  private final RiderBankHold hold = mock(RiderBankHold.class);
   private final RiderCash cash = mock(RiderCash.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final RiderWalletService service =
       new RiderWalletService(
-          new RiderWallets(rows, clock), cash, entries, cashouts, profiles, stages, clock);
+          new RiderWallets(rows, clock),
+          cash,
+          entries,
+          cashouts,
+          profiles,
+          stages,
+          changes,
+          hold,
+          clock);
 
   @AfterEach
   void clear() {
@@ -108,18 +122,18 @@ class RiderWalletServiceTest {
   }
 
   @Test
-  void cashoutRequestsAndAdminDecides() throws Exception {
+  void aCashoutTakesTheDetailsOfTheProfile() throws Exception {
     CurrentPrincipal.set(new Principal(id, AccountKind.RIDER, null));
-    when(cash.held(id)).thenReturn(BigDecimal.ZERO);
+    when(cash.sums(id)).thenReturn(new RiderCash.Sums(BigDecimal.ZERO, BigDecimal.ZERO));
     RiderProfile profile = RiderProfile.open(id, NOW);
     profile.apply(draft("upi"), NOW);
-    when(profiles.findById(id)).thenReturn(Optional.empty());
+    when(profiles.lock(id)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.cashout(JSON.readTree("{\"amount\":10}")))
         .hasMessage(RiderRules.PAYOUT_SAVE);
-    when(profiles.findById(id)).thenReturn(Optional.of(RiderProfile.open(id, NOW)));
+    when(profiles.lock(id)).thenReturn(Optional.of(RiderProfile.open(id, NOW)));
     assertThatThrownBy(() -> service.cashout(JSON.readTree("{\"amount\":10}")))
         .hasMessage(RiderRules.PAYOUT_SAVE);
-    when(profiles.findById(id)).thenReturn(Optional.of(profile));
+    when(profiles.lock(id)).thenReturn(Optional.of(profile));
     profile.apply(draft("bank"), NOW);
     RiderWallet wallet = RiderWallet.open(id, NOW);
     wallet.add(35, NOW);
@@ -139,36 +153,10 @@ class RiderWalletServiceTest {
     assertThat(upi.payoutKind()).isEqualTo("upi");
     assertThat(upi.upiId()).isEqualTo("asha@okaxis");
     assertThat(upi.accountNumber()).isNull();
-    CurrentPrincipal.set(new Principal(id, AccountKind.ADMIN, null));
-    when(cashouts.findByStatusOrderByCreatedAtAscIdAsc("requested")).thenReturn(List.of());
-    assertThat(service.queue().cashouts()).isEmpty();
-    RiderCashout row = RiderCashout.request(id, 20, "upi", null, null, null, "asha@okaxis", NOW);
-    when(cashouts.findByStatusOrderByCreatedAtAscIdAsc("requested")).thenReturn(List.of(row));
-    RiderWalletService.CashoutRow listed = service.queue().cashouts().get(0);
-    assertThat(listed.createdAt()).isEqualTo(NOW);
-    assertThat(listed.accountId()).isEqualTo(id);
-    assertThat(listed.upiId()).isEqualTo("asha@okaxis");
-    when(cashouts.lock(row.getId())).thenReturn(Optional.empty());
-    assertThatThrownBy(() -> service.decide(row.getId(), JSON.readTree("{\"decision\":\"paid\"}")))
-        .hasMessage("Cash-out was not found");
-    when(cashouts.lock(row.getId())).thenReturn(Optional.of(row));
-    RiderWalletService.CashoutDecision paid =
-        service.decide(row.getId(), JSON.readTree("{\"decision\":\"paid\"}"));
-    assertThat(paid.status()).isEqualTo("paid");
-    assertThat(paid.amount()).isEqualTo("20.00");
-    RiderCashout open =
-        RiderCashout.request(id, 10, "bank", "Asha Rao", "123456789012", "HDFC0001234", null, NOW);
-    when(cashouts.lock(open.getId())).thenReturn(Optional.of(open));
-    when(rows.lock(id)).thenReturn(Optional.of(wallet));
-    int before = wallet.getBalance();
-    assertThat(service.decide(open.getId(), JSON.readTree("{\"decision\":\"rejected\"}")).status())
-        .isEqualTo("rejected");
-    assertThat(wallet.getBalance()).isEqualTo(before + 10);
-    CurrentPrincipal.set(new Principal(id, AccountKind.RIDER, null));
-    assertThatThrownBy(() -> service.queue())
-        .satisfies(
-            thrown ->
-                assertThat(((ApiException) thrown).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+    // 13 AC-10: missing cash counts like cash in the hand.
+    when(cash.sums(id)).thenReturn(new RiderCash.Sums(BigDecimal.ZERO, new BigDecimal("3000.00")));
+    wallet.add(2000, NOW);
+    assertThatThrownBy(() -> service.cashout(null)).hasMessage(RiderRules.CASH_HELD);
   }
 
   private static in.medmate.pharmacy.domain.riders.RiderOnboarding.Draft draft(String kind) {

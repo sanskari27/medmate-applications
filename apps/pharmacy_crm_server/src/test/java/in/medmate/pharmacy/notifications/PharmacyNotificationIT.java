@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,8 +69,10 @@ class PharmacyNotificationIT {
     jdbc.update("delete from customer_order_line");
     jdbc.update("delete from customer_order_pharmacy");
     jdbc.update("delete from rider_duty");
-    jdbc.update("delete from rider_cash_entry");
-    jdbc.update("delete from pharmacy_payout");
+    // Entries about money can never be deleted, so the triggers are away for these statements.
+    jdbc.execute(
+        "set session_replication_role = replica; delete from rider_cash_entry;"
+            + " delete from pharmacy_payout; reset session_replication_role");
     jdbc.update("delete from customer_order");
     jdbc.update("delete from order_checkout");
   }
@@ -228,12 +231,7 @@ class PharmacyNotificationIT {
 
   private String admin() throws Exception {
     String national = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + national + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, national);
     mvc.perform(json(post("/auth/otp/send"), otp(national, "admin", "login")))
         .andExpect(status().isOk());
     return verify(national, "admin", "login").path("accessToken").asText();

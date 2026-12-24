@@ -1,4 +1,5 @@
 import type { RequestStatus } from "@/libs/types/medicineRequests";
+import type { Tone } from "@/libs/types/tone";
 import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const LABELS: Record<RequestStatus, string> = {
@@ -20,17 +21,16 @@ export function statusLabel(status: string): string {
   return status;
 }
 
-export function statusTone(status: string): string {
+export function statusTone(status: string): Tone {
   switch (status) {
     case "pending":
-      return "bg-amber-bg text-gold-d";
+      return "warn";
     case "rejected":
-    case "cancelled":
-      return "bg-rose-bg text-rose";
+      return "bad";
     case "completed":
-      return "bg-wash text-mid";
+      return "good";
     default:
-      return "bg-gray-pill text-muted";
+      return "quiet";
   }
 }
 

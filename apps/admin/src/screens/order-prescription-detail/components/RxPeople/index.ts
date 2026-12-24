@@ -1,0 +1,1 @@
+export { RxPeople } from "./RxPeople";

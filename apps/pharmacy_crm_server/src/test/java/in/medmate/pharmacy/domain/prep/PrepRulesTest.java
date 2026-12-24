@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import in.medmate.pharmacy.domain.prep.PrepRules.CsvRow;
 import in.medmate.pharmacy.domain.prep.PrepRules.Invalid;
 import in.medmate.pharmacy.domain.prep.PrepRules.Line;
-import in.medmate.pharmacy.shared.security.AccountKind;
-import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -21,7 +19,6 @@ class PrepRulesTest {
   @Test
   void namesTrimAndRejectBlankOrLongValues() {
     new PrepRules();
-    new PrepAccess();
     assertThat(PrepRules.name(Map.of("name", "  City opening  "))).isEqualTo("City opening");
     assertThat(PrepRules.name(Map.of("name", "n".repeat(80)))).hasSize(80);
     assertThat(PrepRules.nameKey("City Opening")).isEqualTo("city opening");
@@ -308,20 +305,6 @@ class PrepRulesTest {
     assertThat(PrepRules.catalogName(null, "  ", "DR100")).isEqualTo("DR100");
     assertThat(PrepRules.catalogName(" ", null, "DR100")).isEqualTo("DR100");
     assertThat(PrepRules.money(new BigDecimal("12.50"))).isEqualTo("12.50");
-  }
-
-  @Test
-  void accessAndLineKey() {
-    assertThat(PrepAccess.allowed(principal(AccountKind.ADMIN, false))).isTrue();
-    assertThat(PrepAccess.allowed(principal(AccountKind.ADMIN, true))).isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.PLATFORM_STAFF, false, "sales"))).isTrue();
-    assertThat(PrepAccess.allowed(principal(AccountKind.PLATFORM_STAFF, true, "sales"))).isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.PLATFORM_STAFF, false, "support")))
-        .isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.PHARMACY_OWNER, false))).isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.PHARMACY_STAFF, false))).isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.CUSTOMER, false))).isFalse();
-    assertThat(PrepAccess.allowed(principal(AccountKind.RIDER, false))).isFalse();
 
     UUID listId = UUID.randomUUID();
     PrepLine.Key left = new PrepLine.Key(listId, 1);
@@ -339,11 +322,6 @@ class PrepRulesTest {
     assertThat(left).isNotEqualTo("1");
     assertThat(left).isNotEqualTo(null);
     assertThat(otherList.hashCode()).isNotEqualTo(left.hashCode());
-  }
-
-  private static Principal principal(AccountKind kind, boolean disabled, String... subtypes) {
-    return new Principal(
-        UUID.randomUUID(), kind, null, disabled, false, null, List.of(), List.of(subtypes));
   }
 
   private static Map<String, Object> fullRow() {

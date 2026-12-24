@@ -1,132 +1,141 @@
-import { useState, useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
-import { fetchLeads, selectLeads } from "@/store/slices/leads";
-import { Link } from "react-router-dom";
-import { PageBar } from "@/components/molecules/PageBar";
-import { Stack, Text } from "@medmate/ui";
+import type { DataTableColumn } from "@medmate/ui";
+import { Age } from "@/components/molecules/Age";
+import { FilterSelect, FilterTabs } from "@/components/molecules/Filters";
+import { RecordLink } from "@/components/molecules/RecordLink";
+import { StatusPill } from "@/components/molecules/StatusPill";
+import { ListTable, Page } from "@/components/organisms";
+import { useListView } from "@/libs/hooks/useListView";
+import { QUEUE_REFRESH, useLoad } from "@/libs/hooks/useLoad";
 import {
   contactLine,
-  emptyFilters,
   formatWhen,
+  formLabel,
+  siteLabel,
   statusLabel,
+  statusTone,
   type LeadFilters,
   type LeadSummary,
 } from "@/libs/utils/leads/model";
-import { problemMessage } from "@/libs/utils/problemMessage";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { fetchLeads, selectLeads } from "@/store/slices/leads";
 
-const selectClass =
-  "w-full rounded-sm border border-line-2 bg-paper px-3 py-[9px] text-[13.5px] text-ink outline-none hover:border-[#b9d0c2] focus:border-mid focus:shadow-focus";
+const PAGE_SIZE = 25;
 
-function LeadRow({ row }: { row: LeadSummary }) {
-  return (
-    <Link
-      to={`/leads/${row.id}`}
-      aria-label={row.name}
-      className="grid gap-2 rounded-lg border border-line bg-paper px-4 py-3.5 transition-colors hover:border-mid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-    >
-      <span className="min-w-0">
-        <Text className="truncate text-[15px] font-bold text-dark">{row.name}</Text>
-        <Text variant="muted" className="mt-0.5">
-          {contactLine(row)}
-        </Text>
-      </span>
-      <span className="flex flex-wrap items-center gap-2 sm:justify-end">
-        <Text
-          as="span"
-          className="rounded-full bg-wash px-2.5 py-1 text-[11px] font-bold tracking-wide text-dark uppercase"
-        >
-          {statusLabel(row.status)}
-        </Text>
-        <time dateTime={row.createdAt} className="text-[12.5px] text-muted">
-          {formatWhen(row.createdAt)}
-        </time>
-      </span>
-    </Link>
-  );
-}
+type Status = LeadFilters["status"] | "all";
+
+const TABS: { value: Status; label: string }[] = [
+  { value: "new", label: "New" },
+  { value: "contacted", label: "Contacted" },
+  { value: "all", label: "All" },
+];
+
+const SITES = [
+  ["", "All"],
+  ["nammamedmate", "Namma MedMate"],
+  ["medmatepharmacy", "MedMate Pharmacy"],
+] as const;
+
+const FORMS = [
+  ["", "All"],
+  ["contact", "Contact"],
+  ["demo", "Demo"],
+  ["early-access", "Early access"],
+  ["pharmacy-partner", "Pharmacy partner"],
+] as const;
+
+const columns: DataTableColumn<LeadSummary>[] = [
+  {
+    key: "name",
+    header: "Name",
+    render: (row) => (
+      <>
+        <RecordLink to={`/leads/${row.id}`}>{row.name}</RecordLink>
+        <span className="block text-[12.5px] text-muted">{contactLine(row)}</span>
+      </>
+    ),
+  },
+  { key: "form", header: "Form", render: (row) => formLabel(row.type) },
+  { key: "site", header: "Site", render: (row) => siteLabel(row.site) },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusPill tone={statusTone(row.status)} label={statusLabel(row.status)} />,
+  },
+  {
+    key: "age",
+    header: "Waiting for",
+    render: (row) => (row.status === "new" ? <Age since={row.createdAt} /> : "—"),
+  },
+  {
+    key: "received",
+    header: "Received",
+    cellClassName: "whitespace-nowrap",
+    render: (row) => <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>,
+  },
+];
 
 export function LeadsPage() {
-  const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<LeadFilters>(emptyFilters);
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectLeads);
-  useEffect(() => {
-    void dispatch(fetchLeads({ page, size: 25, ...filters }));
-  }, [dispatch, filters, page]);
-
-  function choose<Key extends keyof LeadFilters>(key: Key, value: LeadFilters[Key]) {
-    setFilters((current) => ({ ...current, [key]: value }));
-    setPage(1);
-  }
-
-  const rows = list.data?.leads ?? [];
-  const total = list.data?.total ?? 0;
+  const view = useListView({ status: "new" as Status, site: "", type: "" }, ["status"]);
+  const { status, site, type } = view.filters;
+  const query = {
+    page: view.page,
+    size: PAGE_SIZE,
+    status: status === "all" ? "" : status,
+    site,
+    type,
+  };
+  const reload = useLoad(() => dispatch(fetchLeads(query)), query, QUEUE_REFRESH);
 
   return (
-    <Stack className="gap-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid gap-1.5 text-[13px] font-bold text-dark">
-          Status
-          <select
-            className={selectClass}
-            value={filters.status}
-            onChange={(event) => choose("status", event.target.value as LeadFilters["status"])}
-          >
-            <option value="">All</option>
-            <option value="new">New</option>
-            <option value="contacted">Contacted</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-[13px] font-bold text-dark">
-          Site
-          <select
-            className={selectClass}
-            value={filters.site}
-            onChange={(event) => choose("site", event.target.value as LeadFilters["site"])}
-          >
-            <option value="">All</option>
-            <option value="nammamedmate">Namma MedMate</option>
-            <option value="medmatepharmacy">MedMate Pharmacy</option>
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-[13px] font-bold text-dark">
-          Form
-          <select
-            className={selectClass}
-            value={filters.type}
-            onChange={(event) => choose("type", event.target.value as LeadFilters["type"])}
-          >
-            <option value="">All</option>
-            <option value="contact">Contact</option>
-            <option value="demo">Demo</option>
-            <option value="early-access">Early access</option>
-            <option value="pharmacy-partner">Pharmacy partner</option>
-          </select>
-        </label>
-      </div>
-      {list.status === "failed" ? (
-        <Text className="text-[13.5px] font-bold text-rose">
-          {problemMessage(list.error, "Could not load leads")}
-        </Text>
-      ) : null}
-      {awaitingData(list) ? <Text className="text-[13.5px] text-muted">Loading leads</Text> : null}
-      {!awaitingData(list) && list.status !== "failed" && total === 0 ? (
-        <Text className="text-[13.5px] text-muted">No leads yet.</Text>
-      ) : null}
-      {!awaitingData(list) && list.status !== "failed" && total > 0 ? (
-        <Stack className="gap-3">
-          {rows.map((row) => (
-            <LeadRow key={row.id} row={row} />
-          ))}
-          <PageBar
-            page={list.data?.page ?? page}
-            size={list.data?.size ?? 25}
-            total={total}
-            onPage={setPage}
+    <Page title="Leads" sub="Requests from the website forms. Contact each new one.">
+      <ListTable
+        noun={["lead", "leads"]}
+        state={list}
+        arg={query}
+        rows={(data) => data.leads}
+        total={(data) => data.total}
+        size={PAGE_SIZE}
+        view={view}
+        columns={columns}
+        rowKey={(row) => row.id}
+        rowTo={(row) => `/leads/${row.id}`}
+        failed="Could not load leads"
+        empty={
+          status === "new"
+            ? {
+                title: "No new leads",
+                body: "Every lead is contacted. A new website request shows here.",
+              }
+            : { title: "No leads here", body: "Choose another status to see more." }
+        }
+        onRefresh={reload}
+        tabs={
+          <FilterTabs
+            label="Lead status"
+            value={status}
+            options={TABS}
+            onChange={(next) => view.set({ status: next })}
           />
-        </Stack>
-      ) : null}
-    </Stack>
+        }
+        filters={
+          <>
+            <FilterSelect
+              label="Site"
+              value={site}
+              options={SITES}
+              onChange={(next) => view.set({ site: next })}
+            />
+            <FilterSelect
+              label="Form"
+              value={type}
+              options={FORMS}
+              onChange={(next) => view.set({ type: next })}
+            />
+          </>
+        }
+      />
+    </Page>
   );
 }
