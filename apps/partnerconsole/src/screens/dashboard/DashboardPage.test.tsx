@@ -211,7 +211,7 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Collected today")).toBeNull();
     expect(screen.getAllByText("Collected").length).toBeGreaterThan(0);
     expect(screen.getByText("Purchase tax")).toBeTruthy();
-    expect(screen.getByText("Cash ₹50.00")).toBeTruthy();
+    expect(screen.getByText("Cash ₹10.00")).toBeTruthy();
     expect(screen.getByText("Sold 2 units")).toBeTruthy();
     expect(screen.getByText("4 units purchased · tax ₹10.00")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dashboard period" })).toBeTruthy();
@@ -222,8 +222,11 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Payment modes")).toBeTruthy();
     expect(screen.queryByText("Cash and udhaar")).toBeNull();
     expect(screen.queryByText("Collections")).toBeNull();
-    expect(screen.getByText("Udhaar · ₹20.00")).toBeTruthy();
-    expect(screen.getByText("UPI · ₹4.00")).toBeTruthy();
+    expect(screen.getByText("Udhaar given")).toBeTruthy();
+    expect(screen.getByText("₹4.00", { selector: "span" })).toBeTruthy();
+    // Cash share leaves UPI out: 10 of 14 collected. The split bar shows the same share.
+    expect(screen.getAllByText("71.43%")).toHaveLength(2);
+    expect(screen.getByText("Purchases ahead by ₹10.00")).toBeTruthy();
     expect(screen.getByText("This month")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     await waitFor(() => expect(requested.some((url) => url.includes("range=month"))).toBe(true));

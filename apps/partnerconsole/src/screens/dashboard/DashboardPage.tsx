@@ -16,6 +16,7 @@ import { loadDashboard, selectDashboard } from "@/store/slices/dashboard";
 import {
   DASHBOARD_PRESETS,
   dashboardWindow,
+  elapsedBuckets,
   greeting,
   gross,
   inr,
@@ -26,7 +27,7 @@ import {
   type DashboardRange,
   type DashboardSnapshot,
 } from "@/libs/utils/dashboardUtils/model";
-import { HBar, PurchaseChart, SalesChart, Spark } from "./components/Charts";
+import { HBar, PaymentSplit, RunningTotals, Spark } from "./components/Charts";
 
 const EXPENSE_COLORS = [
   "var(--color-gold)",
@@ -68,7 +69,7 @@ export function DashboardPage() {
   const view = query.data;
   const recent = view.recent ?? [];
   const topSellers = view.topSellers ?? [];
-  const buckets = view.window.buckets ?? [];
+  const buckets = elapsedBuckets(view.window.buckets ?? [], view.from, view.to, today);
   const expenseLines = view.window.expenseLines ?? [];
   const salesSeries = buckets.map((bucket) => moneyNumber(bucket.sales));
   const purchaseSeries = buckets.map((bucket) => moneyNumber(bucket.purchases));
@@ -83,9 +84,6 @@ export function DashboardPage() {
     ? moneyNumber(view.window.profit.margin)
     : margin(view.window.sales);
   const billCount = buckets.reduce((sum, bucket) => sum + bucket.cashBills + bucket.udhaarBills, 0);
-  const salesTotal = salesSeries.reduce((sum, value) => sum + value, 0);
-  const cashTotal = buckets.reduce((sum, bucket) => sum + moneyNumber(bucket.cash), 0);
-  const cashShare = salesTotal <= 0 ? 0 : (cashTotal / salesTotal) * 100;
   const sellerMax = Math.max(...topSellers.map((seller) => moneyNumber(seller.amount)), 1);
   const expenseMax = Math.max(...expenseLines.map((line) => moneyNumber(line.amount)), 1);
   const collectedTotal =
@@ -93,6 +91,8 @@ export function DashboardPage() {
     moneyNumber(view.window.collected.upi) +
     moneyNumber(view.window.collected.card) +
     moneyNumber(view.window.collected.other);
+  const cashShare =
+    collectedTotal <= 0 ? 0 : (moneyNumber(view.window.collected.cash) / collectedTotal) * 100;
 
   return (
     <Box className="mx-auto flex max-w-[1680px] flex-col gap-5">
@@ -206,7 +206,7 @@ export function DashboardPage() {
             {
               label: "Cash share",
               value: percent(cashShare),
-              hint: `Cash ${inr(cashTotal)}`,
+              hint: `Cash ${inr(view.window.collected.cash)}`,
             },
             {
               label: "Returns",
@@ -229,9 +229,9 @@ export function DashboardPage() {
       <Box className="grid gap-3 xl:grid-cols-[1.45fr_1fr]">
         <Panel
           title="Sales and purchases"
-          hint="Inclusive sales against purchase cost in this range"
+          hint="Running totals. Purchases include stock not sold yet, so the gap is not profit."
         >
-          <PurchaseChart
+          <RunningTotals
             buckets={buckets.map((bucket) => ({
               label: bucket.label,
               sales: moneyNumber(bucket.sales),
@@ -239,8 +239,11 @@ export function DashboardPage() {
             }))}
           />
         </Panel>
-        <Panel title="Payment modes" hint="Collections by mode, including udhaar, in this range">
-          <SalesChart kind="donut" format={inr} slices={collectionSlices(view)} buckets={[]} />
+        <Panel title="Payment modes" hint="How the money came in during this range">
+          <PaymentSplit
+            modes={paymentModes(view)}
+            udhaar={moneyNumber(view.window.collected.udhaar)}
+          />
         </Panel>
       </Box>
 
@@ -380,23 +383,22 @@ export function DashboardPage() {
   );
 }
 
-function collectionSlices(view: DashboardSnapshot) {
+function paymentModes(view: DashboardSnapshot) {
   const collected = view.window.collected;
   return [
-    { key: "cash", label: "Cash", color: "var(--color-gold)", amount: moneyNumber(collected.cash) },
-    { key: "upi", label: "UPI", color: "var(--color-mid)", amount: moneyNumber(collected.upi) },
-    { key: "card", label: "Card", color: "var(--color-teal)", amount: moneyNumber(collected.card) },
+    { key: "cash", label: "Cash", color: "var(--color-mid)", amount: moneyNumber(collected.cash) },
+    { key: "upi", label: "UPI", color: "var(--color-blue)", amount: moneyNumber(collected.upi) },
+    {
+      key: "card",
+      label: "Card",
+      color: "var(--color-gold-d)",
+      amount: moneyNumber(collected.card),
+    },
     {
       key: "other",
       label: "Other",
-      color: "var(--color-olive)",
+      color: "var(--color-line-2)",
       amount: moneyNumber(collected.other),
-    },
-    {
-      key: "udhaar",
-      label: "Udhaar",
-      color: "var(--color-rose)",
-      amount: moneyNumber(collected.udhaar),
     },
   ];
 }
