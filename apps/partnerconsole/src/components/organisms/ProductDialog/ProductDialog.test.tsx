@@ -176,6 +176,26 @@ describe("ProductDialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("shows the product code as a barcode over the name and prints that label alone", () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    renderDialog(product({ productId: "DRS091817" }));
+    fireEvent.click(screen.getByRole("button", { name: "Print label" }));
+    expect(print).toHaveBeenCalledOnce();
+    const label = document.querySelector("body > .product-label-print") as HTMLElement;
+    const barcode = label.querySelector("svg") as SVGElement;
+    expect(barcode.getAttribute("aria-label")).toBe("Barcode DRS091817");
+    // 154 modules of 0.25 mm: whole printer dots, inside a 48 mm print head.
+    expect(barcode.style.width).toBe("38.5mm");
+    expect(label.textContent).toMatch(/DRS091817Crocin$/);
+    print.mockRestore();
+  });
+
+  it.each(["दवा-1", "DRS-0918-17-XL"])("does not offer a label for the code %s", (productId) => {
+    renderDialog(product({ productId }));
+    expect(screen.getByText(/a barcode cannot hold/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Print label" })).toBeNull();
+  });
+
   it("saves hsn, location, and price, then opens a purchase", async () => {
     const { onClose, onLocationSaved, release } = renderDialog(
       product({ looselySellable: true, unitsPerPack: 10, sellLoose: true }),

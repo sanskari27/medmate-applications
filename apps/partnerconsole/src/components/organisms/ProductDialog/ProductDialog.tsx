@@ -58,6 +58,7 @@ import {
   type ExpiryTone,
   type InventoryProduct,
 } from "@/libs/utils/inventoryUtils/model";
+import { ProductLabel } from "./ProductLabel";
 
 const footCell =
   "border-t-2 border-line-2 bg-wash-2 px-3.5 py-[11px] text-13 font-extrabold text-ink-2";
@@ -230,6 +231,10 @@ export function ProductDialog({
                   <Detail label="Pack" value={product.pack ?? "—"} />
                   <Detail label="Type" value={product.type ?? "—"} />
                 </Box>
+              </Box>
+              <Box className={panel}>
+                <Text className={sectionLabel}>Barcode</Text>
+                <ProductLabel product={product} />
               </Box>
               <Box className={panel}>
                 <Text className={sectionLabel}>Selling</Text>

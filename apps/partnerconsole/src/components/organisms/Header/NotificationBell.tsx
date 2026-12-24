@@ -64,9 +64,9 @@ export function NotificationBell() {
         <Stack
           role="dialog"
           aria-label="Notifications"
-          className="absolute top-[calc(100%+8px)] right-0 z-50 w-[min(360px,calc(100vw-24px))] gap-2 rounded-lg border border-line bg-paper p-3 shadow-pop"
+          className="absolute top-[calc(100%+8px)] right-0 z-50 max-h-[min(480px,calc(100dvh-96px))] w-[min(360px,calc(100vw-24px))] gap-2 rounded-lg border border-line bg-paper p-3 shadow-pop"
         >
-          <Stack direction="row" align="center" justify="between" className="gap-2">
+          <Stack direction="row" align="center" justify="between" className="shrink-0 gap-2">
             <Text className="text-13 font-bold">Notifications</Text>
             {count > 0 ? (
               <Button
@@ -85,44 +85,46 @@ export function NotificationBell() {
           {notices.length === 0 ? (
             <Text variant="caption">No notifications</Text>
           ) : (
-            notices.map((notice) => {
-              const cta = ctaLabel(notice.type);
-              return (
-                <Stack
-                  key={notice.id}
-                  className="gap-1 rounded-md border border-line bg-wash-2 p-2.5"
-                >
-                  <Stack direction="row" align="start" justify="between" className="gap-2">
-                    <Text className="text-13 font-bold">{notice.title}</Text>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label={`Clear ${notice.title}`}
-                      className="h-7 w-7 shrink-0 rounded-sm p-0"
-                      onClick={() => closeNotice(notice.id, notice.type)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Stack>
-                  <Text variant="caption">{notice.body}</Text>
-                  <Stack direction="row" align="center" justify="between" className="gap-2">
-                    <Text variant="caption">{noticeWhen(notice.createdAt)}</Text>
-                    {cta ? (
-                      <Link
-                        to={notice.href}
-                        className="text-12 font-bold text-dark"
-                        onClick={() => {
-                          if (notice.type === "order_new") stopOrderRing();
-                          setOpen(false);
-                        }}
+            <Stack className="min-h-0 gap-2 overflow-y-auto overscroll-contain">
+              {notices.map((notice) => {
+                const cta = ctaLabel(notice.type);
+                return (
+                  <Stack
+                    key={notice.id}
+                    className="shrink-0 gap-1 rounded-md border border-line bg-wash-2 p-2.5"
+                  >
+                    <Stack direction="row" align="start" justify="between" className="gap-2">
+                      <Text className="text-13 font-bold">{notice.title}</Text>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={`Clear ${notice.title}`}
+                        className="h-7 w-7 shrink-0 rounded-sm p-0"
+                        onClick={() => closeNotice(notice.id, notice.type)}
                       >
-                        {cta}
-                      </Link>
-                    ) : null}
+                        <IconX size={14} />
+                      </Button>
+                    </Stack>
+                    <Text variant="caption">{notice.body}</Text>
+                    <Stack direction="row" align="center" justify="between" className="gap-2">
+                      <Text variant="caption">{noticeWhen(notice.createdAt)}</Text>
+                      {cta ? (
+                        <Link
+                          to={notice.href}
+                          className="text-12 font-bold text-dark"
+                          onClick={() => {
+                            if (notice.type === "order_new") stopOrderRing();
+                            setOpen(false);
+                          }}
+                        >
+                          {cta}
+                        </Link>
+                      ) : null}
+                    </Stack>
                   </Stack>
-                </Stack>
-              );
-            })
+                );
+              })}
+            </Stack>
           )}
         </Stack>
       ) : null}

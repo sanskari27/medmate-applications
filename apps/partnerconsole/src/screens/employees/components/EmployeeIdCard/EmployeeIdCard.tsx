@@ -9,7 +9,7 @@ import {
   type Employee,
   type Workplace,
 } from "@/libs/utils/employeesUtils/model";
-import { code128Bars } from "@/screens/employees/model/barcode";
+import { code128Bars } from "@/libs/utils/barcodeUtils";
 
 const ACCENTS = [
   { key: "Forest", className: "!bg-[linear-gradient(135deg,var(--color-dark),var(--color-mid))]" },
