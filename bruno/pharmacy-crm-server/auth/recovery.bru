@@ -1,0 +1,18 @@
+meta {
+  name: Sign in with a recovery code
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/auth/recovery
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "phone": "9800000002",
+    "code": "3-K7QF9-XWM2P"
+  }
+}

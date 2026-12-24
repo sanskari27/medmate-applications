@@ -32,6 +32,10 @@ public class CustomerOrderPharmacy {
   @Column(nullable = false, precision = 12, scale = 2)
   private BigDecimal discount;
 
+  /** The part of the discount that MedMate pays. The shop bears the rest. */
+  @Column(name = "medmate_discount", nullable = false, precision = 12, scale = 2)
+  private BigDecimal medmateDiscount;
+
   @Column(name = "platform_fee", nullable = false, precision = 12, scale = 2)
   private BigDecimal platformFee;
 
@@ -67,11 +71,18 @@ public class CustomerOrderPharmacy {
     row.longitude = longitude;
     row.merchandise = merchandise;
     row.discount = discount;
+    row.medmateDiscount = BigDecimal.ZERO.setScale(2);
     row.platformFee = platformFee;
     row.extraFee = extraFee;
     row.walletSpent = walletSpent;
     row.payable = payable;
     return row;
+  }
+
+  /** The coupon belongs to MedMate, so the shop gets the full price. */
+  public CustomerOrderPharmacy medmatePays() {
+    this.medmateDiscount = discount;
+    return this;
   }
 
   public UUID getOrderId() {
@@ -104,6 +115,10 @@ public class CustomerOrderPharmacy {
 
   public BigDecimal getDiscount() {
     return discount;
+  }
+
+  public BigDecimal getMedmateDiscount() {
+    return medmateDiscount;
   }
 
   public BigDecimal getPlatformFee() {

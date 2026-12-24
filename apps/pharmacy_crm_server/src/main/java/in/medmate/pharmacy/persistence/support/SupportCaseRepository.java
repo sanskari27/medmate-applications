@@ -21,6 +21,14 @@ public interface SupportCaseRepository extends JpaRepository<SupportCase, UUID> 
   @Query("select item from SupportCase item where item.id = :id")
   Optional<SupportCase> lockById(@Param("id") UUID id);
 
+  List<SupportCase> findByAssigneeIdAndStatusOrderByCreatedAtAsc(UUID assigneeId, String status);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      "select item from SupportCase item where item.assigneeId = :person and item.status = 'open'"
+          + " order by item.id")
+  List<SupportCase> lockTakenBy(@Param("person") UUID person);
+
   void deleteByOpenedByAndPharmacyIdIsNull(UUID openedBy);
 
   Page<SupportCase> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
@@ -29,6 +37,13 @@ public interface SupportCaseRepository extends JpaRepository<SupportCase, UUID> 
 
   Page<SupportCase> findByOpenedByAndPharmacyIdIsNullOrderByCreatedAtDescIdDesc(
       UUID openedBy, Pageable pageable);
+
+  Page<SupportCase> findByStatus(String status, Pageable pageable);
+
+  Page<SupportCase> findByPharmacyIdAndStatus(UUID pharmacyId, String status, Pageable pageable);
+
+  Page<SupportCase> findByOpenedByAndPharmacyIdIsNullAndStatus(
+      UUID openedBy, String status, Pageable pageable);
 
   @Query(
       """

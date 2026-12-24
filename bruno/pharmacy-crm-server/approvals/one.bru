@@ -1,0 +1,23 @@
+meta {
+  name: One request
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/approvals/{{approvalId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  For an admin, and for the person who asked while the role still allows the action.
+}

@@ -485,7 +485,7 @@ class OrderBehaviorTest {
     RiderBusy duty = mock(RiderBusy.class);
     RiderEarnings earnings = mock(RiderEarnings.class);
     RiderCash cash = mock(RiderCash.class);
-    when(cash.held(riderId)).thenReturn(BigDecimal.ZERO);
+    when(cash.sums(riderId)).thenReturn(new RiderCash.Sums(BigDecimal.ZERO, BigDecimal.ZERO));
     OrderRewards rewards = mock(OrderRewards.class);
     var photos = mock(in.medmate.pharmacy.persistence.orders.OrderParcelPhotoRepository.class);
     PayoutService payouts = mock(PayoutService.class);

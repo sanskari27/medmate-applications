@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseParty, caseRows, caseTotal, statusLabel } from "./model";
+import { caseParty, caseRows, caseTotal, statusLabel, statusTone } from "./model";
 
 describe("support cases", () => {
   it("reads rows from a page and falls back to the pharmacy name", () => {
@@ -25,5 +25,10 @@ describe("support cases", () => {
     expect(statusLabel("waiting")).toBe("Waiting");
     expect(statusLabel("open")).toBe("Open");
     expect(statusLabel("resolved")).toBe("Resolved");
+    expect((["waiting", "open", "resolved"] as const).map(statusTone)).toEqual([
+      "warn",
+      "info",
+      "good",
+    ]);
   });
 });

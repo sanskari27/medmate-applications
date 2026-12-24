@@ -2,6 +2,7 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import { AUTH_SESSION_CLEARED, AUTH_SESSION_STARTED } from "@/libs/constants";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import type { OtpPurpose } from "@/libs/types";
+import { RequestError } from "@/services/api";
 import { authService } from "@/services/auth";
 import type { AuthState } from "./authTypes";
 
@@ -81,16 +82,23 @@ export const savePin = createAsyncThunk<
 
 export const signOutAccount = createAsyncThunk<null, void>(
   "auth/signOut",
-  async (_, { dispatch, getState }) => {
-    const refreshToken = (getState() as Tree).auth.session?.refreshToken;
+  async (_, { dispatch, getState, requestId }) => {
+    const auth = () => (getState() as Tree).auth;
+    const refreshToken = auth().session?.refreshToken;
+    let unheard = false;
     if (refreshToken) {
       try {
         await authService.signOut({ refreshToken });
-      } catch {
-        // A failed revoke still ends the local session.
+      } catch (error) {
+        // A failed revoke still ends the local session. After a 401 the server has none left.
+        unheard = !(error instanceof RequestError && error.status === 401);
       }
     }
-    dispatch({ type: AUTH_SESSION_CLEARED });
+    // The session can have ended while the answer was on its way, and another one can have begun.
+    // A refresh keeps this request in the state, the end of a session does not.
+    if (auth().signOut.requestId === requestId) {
+      dispatch({ type: AUTH_SESSION_CLEARED, payload: unheard });
+    }
     return null;
   },
 );

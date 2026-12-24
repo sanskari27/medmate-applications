@@ -40,6 +40,7 @@ export function ctaLabel(type: string): string | null {
   ) {
     return "Open inventory";
   }
+  if (type === "payout_bank") return "Open payouts";
   return null;
 }
 

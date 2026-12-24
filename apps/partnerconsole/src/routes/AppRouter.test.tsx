@@ -886,8 +886,14 @@ describe("AppRouter", () => {
     renderAt("/reports/payouts");
     expect(screen.getByText("Loading payouts")).toBeTruthy();
     cleanup();
+    renderAt("/reports/payouts/statement");
+    expect(screen.getByText("Loading the statement")).toBeTruthy();
+    cleanup();
     writeSession({ ...session, account: { ...staff, permissions: ["reports:export"] } });
     renderAt("/reports/payouts");
+    expect(screen.getByText("Loading dashboard")).toBeTruthy();
+    cleanup();
+    renderAt("/reports/payouts/statement");
     expect(screen.getByText("Loading dashboard")).toBeTruthy();
   });
 

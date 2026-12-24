@@ -1,0 +1,23 @@
+meta {
+  name: Pharmacies with open money
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts?show=ready&page=1&size=25
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  show is ready, owes or empty. q searches a name.
+}

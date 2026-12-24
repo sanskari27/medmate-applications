@@ -1,0 +1,25 @@
+meta {
+  name: Change name and roles
+  type: http
+  seq: 21
+}
+
+patch {
+  url: {{baseUrl}}/staff/{{staffId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "displayName": "Ada",
+    "subtypes": [
+      "support"
+    ],
+    "reason": "New team"
+  }
+}

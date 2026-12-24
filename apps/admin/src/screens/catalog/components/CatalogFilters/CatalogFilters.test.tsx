@@ -7,38 +7,34 @@ afterEach(() => {
   cleanup();
 });
 
+function type(label: string, value: string) {
+  const input = screen.getByLabelText(label);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.submit(input.closest("form")!);
+}
+
 describe("CatalogFilters", () => {
-  it("applies drug filters and clears them", () => {
+  it("applies drug filters", () => {
     const onChoose = vi.fn();
-    const onClear = vi.fn();
     render(
-      <CatalogFilters
-        kind="drug"
-        filters={{ ...emptyFilters, form: "tab" }}
-        onChoose={onChoose}
-        onClear={onClear}
-      />,
+      <CatalogFilters kind="drug" filters={{ ...emptyFilters, form: "tab" }} onChoose={onChoose} />,
     );
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "present" } });
     fireEvent.change(screen.getByLabelText("Prescription"), { target: { value: "yes" } });
-    fireEvent.change(screen.getByLabelText("Form"), { target: { value: "capsule" } });
-    fireEvent.change(screen.getByLabelText("Medicine type"), { target: { value: "tablet" } });
-    fireEvent.change(screen.getByLabelText("Marketer"), { target: { value: "Ada" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    type("Form", "capsule");
+    type("Medicine type", "tablet");
+    type("Marketer", "Ada");
     expect(onChoose).toHaveBeenCalledWith("displayName", "present");
     expect(onChoose).toHaveBeenCalledWith("prescription", "yes");
     expect(onChoose).toHaveBeenCalledWith("form", "capsule");
     expect(onChoose).toHaveBeenCalledWith("medicineType", "tablet");
     expect(onChoose).toHaveBeenCalledWith("marketer", "Ada");
-    expect(onClear).toHaveBeenCalled();
   });
 
   it("shows the FMCG type field", () => {
     const onChoose = vi.fn();
-    render(
-      <CatalogFilters kind="fmcg" filters={emptyFilters} onChoose={onChoose} onClear={() => {}} />,
-    );
-    fireEvent.change(screen.getByLabelText("FMCG type"), { target: { value: "soap" } });
+    render(<CatalogFilters kind="fmcg" filters={emptyFilters} onChoose={onChoose} />);
+    type("FMCG type", "soap");
     expect(onChoose).toHaveBeenCalledWith("fmcgType", "soap");
     expect(screen.queryByLabelText("Prescription")).toBeNull();
   });

@@ -1,94 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import type { Payout } from "@/libs/types/payouts";
+import type { DueShop, Prepared } from "@/libs/types/payouts";
+import { json, openPage, serve } from "../../../test-page";
+import { dueShop } from "../../../test-payouts";
 import { PayoutsPage } from "./PayoutsPage";
-
-function payout(id: string, net: string, overrides: Partial<Payout> = {}): Payout {
-  return {
-    id,
-    orderId: `${id}00000-order`,
-    pharmacyId: "shop-1",
-    pharmacy: "Care Pharmacy",
-    deliveredAt: "2026-12-20T10:00:00Z",
-    gross: "100.00",
-    returned: "0.00",
-    commission: "5.00",
-    net,
-    status: "due",
-    paidAt: null,
-    reference: null,
-    ...overrides,
-  };
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-type Server = {
-  payouts?: Payout[];
-  total?: number;
-  pay?: () => Response;
-  list?: () => Response;
-  csv?: () => Response;
-  shops?: (page: number) => Response;
-};
-
-function serve(state: Server) {
-  const seen: { gets: string[]; posts: unknown[] } = { gets: [], posts: [] };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
-      const request = input as Request;
-      const url = new URL(request.url);
-      if (request.method === "POST") {
-        seen.posts.push(await request.json());
-        return state.pay!();
-      }
-      if (url.pathname === "/pharmacy-owners") {
-        const page = Number(url.searchParams.get("page"));
-        if (state.shops) return state.shops(page);
-        return json({
-          owners: [{ pharmacyId: "shop-1", name: "Care Pharmacy", phone: "+919800000000" }],
-          page,
-          size: 100,
-          total: 1,
-        });
-      }
-      seen.gets.push(url.pathname + url.search);
-      if (url.pathname.endsWith("/export")) {
-        if (state.csv) return state.csv();
-        return new Response("id,net", { headers: { "content-type": "text/csv" } });
-      }
-      if (state.list) return state.list();
-      const payouts = state.payouts ?? [];
-      return json({
-        payouts,
-        due: "145.10",
-        page: Number(url.searchParams.get("page")),
-        size: 25,
-        total: state.total ?? payouts.length,
-      });
-    }),
-  );
-  return seen;
-}
-
-function renderPage() {
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter>
-        <PayoutsPage />
-      </MemoryRouter>
-    </Provider>,
-  );
-}
 
 beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:csv");
@@ -100,161 +15,209 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(URL, "createObjectURL");
-  Reflect.deleteProperty(URL, "revokeObjectURL");
 });
 
+type Options = {
+  role?: string;
+  address?: string;
+  prepare?: () => Response;
+  csv?: () => Response;
+  list?: () => Response;
+};
+
+function show(
+  rows: DueShop[],
+  { role = "finance", address = "/payouts", ...answers }: Options = {},
+) {
+  const state = { rows };
+  const calls = serve((url, request) => {
+    if (request.method === "POST") return answers.prepare!();
+    if (url.pathname.endsWith("/export")) return answers.csv!();
+    if (answers.list) return answers.list();
+    return json({
+      rows: state.rows,
+      page: 1,
+      size: 25,
+      total: state.rows.length,
+      toPay: "300.00",
+      waitDays: 7,
+      onePerson: { amount: "5000.00", hours: 24 },
+    });
+  });
+  return { state, calls, ...openPage(address, { "/payouts": <PayoutsPage /> }, role) };
+}
+
+const made = (id: string, more: Partial<Prepared> = {}): Prepared => ({
+  pharmacyId: id,
+  pharmacy: `Shop ${id}`,
+  paymentId: `pay-${id}`,
+  total: "100.00",
+  problem: null,
+  approval: null,
+  ...more,
+});
+
+const box = (name: RegExp) => screen.findByRole<HTMLInputElement>("checkbox", { name });
+
 describe("PayoutsPage", () => {
-  it("shows an empty list and a load failure", async () => {
-    serve({});
-    renderPage();
-    expect(screen.getByText("Loading payouts")).toBeTruthy();
-    expect(await screen.findByText("No payouts match.")).toBeTruthy();
-    expect(screen.getByText("₹145.10")).toBeTruthy();
-    cleanup();
-    serve({
-      list: () =>
-        json({ success: false, data: null, message: "Payouts are not allowed", code: "X" }, 403),
+  it("shows what each pharmacy gets and why it cannot be paid", async () => {
+    show([
+      dueShop("a", { parts: { ...dueShop("a").parts, commission: "5.00", correction: "-2.00" } }),
+      dueShop("b", { bank: "missing" }),
+      dueShop("c", { onHold: true, pharmacy: null }),
+      dueShop("d", { toPay: "-20.00", owesSince: "2026-12-01T04:00:00Z", owes: "20.00" }),
+      // On hold, so nothing is payable, and the debt is there all the same.
+      dueShop("e", {
+        toPay: "0.00",
+        onHold: true,
+        owesSince: "2026-12-02T04:00:00Z",
+        owes: "35.50",
+      }),
+    ]);
+    const row = (await screen.findByRole("link", { name: "Shop a" })).closest("tr")!;
+    expect(within(row).getByRole("link").getAttribute("href")).toBe("/payouts/shops/a");
+    expect(within(row).getByText("-₹5.00")).toBeTruthy();
+    expect(within(row).getByText("-₹2.00")).toBeTruthy();
+    // 12 AC-5
+    expect(screen.getByText("Bank details missing")).toBeTruthy();
+    // An amount that nobody can pay now never looks payable.
+    const amounts = (name: string) =>
+      within(screen.getByRole("link", { name }).closest("tr")!).queryAllByText(
+        /^(Must be covered first|Not before the bank details)$/,
+      );
+    expect(amounts("Shop a")).toHaveLength(0);
+    expect(amounts("Shop b")[0]!.textContent).toBe("Not before the bank details");
+    expect(amounts("Shop d")[0]!.textContent).toBe("Must be covered first");
+    expect(screen.getAllByText("Pharmacy on hold")).toHaveLength(2);
+    expect(screen.getByText(/^Owes ₹20\.00 since 01 Dec 2026/)).toBeTruthy();
+    expect(screen.getByText(/^Owes ₹35\.50 since 02 Dec 2026/)).toBeTruthy();
+    expect(screen.getByText(/An order can be paid 7 days after its delivery\./)).toBeTruthy();
+    expect((await box(/^Choose all/)).disabled).toBe(false);
+    for (const name of [/^Choose Shop b/, /^Choose Pharmacy without a name/, /^Choose Shop d/]) {
+      expect((await box(name)).disabled).toBe(true);
+    }
+  });
+
+  // 12 AC-1: one payment for each pharmacy, and a problem with one does not stop the others.
+  it("prepares the chosen pharmacies and shows what came of each", async () => {
+    const page = show([dueShop("a"), dueShop("b", { toPay: "200.50" }), dueShop("c")], {
+      prepare: () => {
+        page.state.rows = [dueShop("c")];
+        return json([
+          made("a"),
+          made("b", {
+            approval: { id: "r", title: "Pay", expiresAt: "2026-12-27T04:00:00Z", runsAt: null },
+          }),
+          made("c", { paymentId: null, total: null, problem: "Nothing is due now." }),
+        ]);
+      },
     });
-    renderPage();
-    expect(await screen.findByText("Payouts are not allowed")).toBeTruthy();
-  });
-
-  it("filters by pharmacy, status and dates, and exports the same filters", async () => {
-    const seen = serve({ payouts: [payout("a", "95.00")] });
-    renderPage();
-    await screen.findByRole("option", { name: "Care Pharmacy" });
-    fireEvent.change(screen.getByLabelText("Pharmacy"), { target: { value: "shop-1" } });
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "due" } });
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-01" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-12-22" } });
-    const query = "pharmacyId=shop-1&status=due&from=2026-12-01&to=2026-12-22";
-    await waitFor(() =>
-      expect(seen.gets.at(-1)).toBe(`/api/v1/admin/payouts?${query}&page=1&size=25`),
-    );
-    expect(await screen.findByText("Due to this pharmacy")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
-    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalled());
-    expect(seen.gets.at(-1)).toBe(`/api/v1/admin/payouts/export?${query}`);
-  });
-
-  it("shows why an export failed", async () => {
-    serve({
-      csv: () => json({ success: false, data: null, message: "Date is not valid", code: "X" }, 400),
-    });
-    renderPage();
-    await screen.findByText("No payouts match.");
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
-    expect(await screen.findByText("Date is not valid")).toBeTruthy();
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
-  });
-
-  it("marks the chosen payouts as paid once, with the count, the total and the reference", async () => {
-    const state: Server = {
-      payouts: [
-        payout("a", "95.05"),
-        payout("b", "50.05", { pharmacy: "" }),
-        payout("c", "10.00", {
-          status: "paid",
-          paidAt: "2026-12-21T10:00:00Z",
-          reference: "UTR-0",
-        }),
+    fireEvent.click(await box(/^Choose all/));
+    expect(screen.getByText("3 chosen · ₹400.50")).toBeTruthy();
+    fireEvent.click(await box(/^Choose all/));
+    expect(screen.queryByText(/chosen/)).toBeNull();
+    for (const name of [/^Choose Shop a/, /^Choose Shop b/, /^Choose Shop c/]) {
+      fireEvent.click(await box(name));
+    }
+    fireEvent.click(await box(/^Choose Shop c/));
+    expect(screen.getByText("2 chosen · ₹300.50")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Prepare payments" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Prepare 2 payments?")).toBeTruthy();
+    expect(
+      dialog.getByText(/more than ₹5,000 within 24 hours goes to an admin first/),
+    ).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Prepare payments" }));
+    expect(await screen.findByText("2 payments prepared.")).toBeTruthy();
+    expect(page.calls.filter(([line]) => line.startsWith("POST"))).toEqual([
+      [
+        "POST /api/v1/admin/payouts/payments",
+        // The amounts that the question showed. The server refuses another one.
+        { pharmacyIds: ["a", "b"], amounts: { a: "100.00", b: "200.50" } },
       ],
-    };
-    state.pay = () => {
-      state.payouts = [];
-      return json({ count: 2, total: "145.10" });
-    };
-    const seen = serve(state);
-    renderPage();
-    expect(await screen.findByText("UTR-0")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Mark as paid" })).toBeNull();
-    const boxes = screen.getAllByRole("checkbox", { name: /^Choose payout/ });
-    expect(boxes).toHaveLength(2);
-    fireEvent.click(boxes[0]!);
-    expect(screen.getByText("1 chosen · ₹95.05")).toBeTruthy();
-    fireEvent.click(boxes[0]!);
-    expect(screen.queryByText(/chosen/)).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Choose all due payouts" }));
-    expect(screen.getByText("2 chosen · ₹145.10")).toBeTruthy();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Choose all due payouts" }));
-    expect(screen.queryByText(/chosen/)).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Choose all due payouts" }));
-
-    const open = screen.getByRole("button", { name: "Mark as paid" }) as HTMLButtonElement;
-    expect(open.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Payment reference"), { target: { value: " UTR-9 " } });
-    fireEvent.click(open);
-    let dialog = screen.getByRole("dialog", { name: "Mark 2 payouts as paid?" });
-    expect(within(dialog).getByText(/^Total ₹145\.10, reference UTR-9\./)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
-    fireEvent.click(open);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(seen.posts).toEqual([]);
-    fireEvent.click(open);
-    dialog = screen.getByRole("dialog");
-    const yes = within(dialog).getByRole("button", { name: "Mark as paid" });
-    fireEvent.click(yes);
-    fireEvent.click(yes);
-    expect(await screen.findByText("2 payouts marked as paid. Total ₹145.10.")).toBeTruthy();
-    expect(seen.posts).toEqual([{ ids: ["a", "b"], reference: "UTR-9" }]);
-    expect(await screen.findByText("No payouts match.")).toBeTruthy();
+    ]);
+    const result = within(screen.getByRole("table", { name: "Prepared just now" }));
+    expect(result.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/payouts/payments/pay-a",
+      "/payouts/payments/pay-b",
+    ]);
+    expect(result.getByText(/An admin must approve it/)).toBeTruthy();
+    expect(result.getByText("Nothing is due now.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Shop a" })).toBeNull());
   });
 
-  it("shows the server's refusal and loads the list again", async () => {
-    const seen = serve({
-      payouts: [payout("a", "95.00")],
-      pay: () =>
-        json(
-          {
-            success: false,
-            data: null,
-            message: "A payout is already paid. Refresh the list.",
-            code: "X",
-          },
-          409,
-        ),
+  it("does not call it a success when nothing was prepared", async () => {
+    show([dueShop("a")], {
+      prepare: () =>
+        json([made("a", { paymentId: null, total: null, problem: "The amount is ₹90.00 now." })]),
+      csv: () => json({ detail: "This file has too many lines." }, 400),
     });
-    renderPage();
-    fireEvent.click(await screen.findByRole("checkbox", { name: /^Choose payout/ }));
-    fireEvent.change(screen.getByLabelText("Payment reference"), { target: { value: "UTR-9" } });
-    const before = seen.gets.length;
-    fireEvent.click(screen.getByRole("button", { name: "Mark as paid" }));
-    const dialog = screen.getByRole("dialog", { name: "Mark 1 payout as paid?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Mark as paid" }));
-    expect(await screen.findByText("A payout is already paid. Refresh the list.")).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(seen.gets.length).toBeGreaterThan(before);
+    fireEvent.click(await box(/^Choose Shop a/));
+    fireEvent.click(screen.getByRole("button", { name: "Prepare payments" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Prepare payments" }));
+    expect(await screen.findByText(/^No payment was prepared\. The table says why/)).toBeTruthy();
+    expect(screen.getByText("The amount is ₹90.00 now.")).toBeTruthy();
+    expect(screen.queryByText(/payments prepared\./)).toBeNull();
+    // Another action: its problem must be seen too.
+    fireEvent.click(screen.getByRole("button", { name: /^Export orders/ }));
+    expect((await screen.findByText(/This file has too many lines\./)).textContent).toMatch(
+      /^No payment was prepared\./,
+    );
   });
 
-  it("clears the choice on another page and lists every pharmacy", async () => {
-    const seen = serve({
-      payouts: [payout("a", "95.00")],
-      total: 60,
-      shops: (page) =>
-        json({
-          owners: [
-            { pharmacyId: `shop-${page}`, name: page === 1 ? "First" : null, phone: "+9198" },
-          ],
-          page,
-          size: 100,
-          total: 101,
-        }),
+  it("keeps the question open after a refusal, and loads the list again", async () => {
+    const page = show([dueShop("a")], {
+      prepare: () => json({ detail: "The server is busy." }, 503),
     });
-    renderPage();
-    expect(await screen.findByRole("option", { name: "+9198" })).toBeTruthy();
-    fireEvent.click(await screen.findByRole("checkbox", { name: /^Choose payout/ }));
-    expect(screen.getByText(/1 chosen/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.queryByText(/chosen/)).toBeNull();
-    await waitFor(() => expect(seen.gets.at(-1)).toContain("page=2"));
+    fireEvent.click(await box(/^Choose Shop a/));
+    fireEvent.click(screen.getByRole("button", { name: "Prepare payments" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Prepare 1 payment?")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Prepare payments" }));
+    expect((await dialog.findByRole("alert")).textContent).toBeTruthy();
+    expect(page.calls.filter(([line]) => line.startsWith("GET"))).toHaveLength(2);
   });
 
-  it("still works when the pharmacy names cannot be loaded", async () => {
-    serve({ payouts: [payout("a", "95.00")], shops: () => json({}, 500) });
-    renderPage();
-    expect(await screen.findByText("Pharmacy names could not be loaded")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /^Choose payout/ })).toBeTruthy();
+  it("keeps the filters in the address, and the choice does not survive them", async () => {
+    const page = show([dueShop("a")]);
+    fireEvent.click(await box(/^Choose Shop a/));
+    fireEvent.click(screen.getByRole("button", { name: "Owe MedMate" }));
+    await waitFor(() => expect(page.address()).toBe("/payouts?show=owes"));
+    expect(await screen.findByRole("link", { name: "Shop a" })).toBeTruthy();
+    expect(screen.queryByText(/chosen/)).toBeNull();
+    const search = screen.getByRole("searchbox", { name: "Search pharmacies" });
+    fireEvent.change(search, { target: { value: "care" } });
+    fireEvent.submit(search.closest("form")!);
+    await waitFor(() => expect(page.address()).toBe("/payouts?show=owes&q=care"));
+    await waitFor(() => expect(page.calls.at(-1)![0]).toContain("q=care&show=owes&page=1"));
+  });
+
+  // Somebody can make transfers from this file, so its name and its button say what is in it.
+  it("only shows the list to a reader, and exports it", async () => {
+    const names: string[] = [];
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    const page = show([dueShop("a")], {
+      role: "compliance",
+      csv: () => new Response("id", { headers: { "content-type": "text/csv" } }),
+    });
+    expect(await screen.findByRole("link", { name: "Shop a" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Export orders that can be paid or wait" }));
+    await waitFor(() => expect(names).toEqual(["payout-orders-can-be-paid-or-waits.csv"]));
+    expect(page.calls.at(-1)).toEqual(["GET /api/v1/admin/payouts/export?status=due"]);
+  });
+
+  it("says that the list cannot be loaded, and that nothing is open", async () => {
+    show([], { list: () => json({ detail: "x" }, 500) });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    cleanup();
+    show([]);
+    expect(await screen.findByText("Nothing is open")).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

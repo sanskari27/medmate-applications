@@ -1,0 +1,25 @@
+meta {
+  name: Withdraw a payment that has not left
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/{{paymentId}}/withdraw
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}

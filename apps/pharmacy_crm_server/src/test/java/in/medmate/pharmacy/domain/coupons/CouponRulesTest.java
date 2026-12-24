@@ -360,18 +360,6 @@ class CouponRulesTest {
     invalid(() -> CouponRules.idempotency("k".repeat(65)), CouponRules.KEY_LONG);
     assertThat(CouponRules.slot(PHARMACY))
         .isEqualTo("coupon-" + PHARMACY.toString().replace("-", ""));
-  }
-
-  @Test
-  void staffAndCustomers() {
-    assertThat(CouponRules.manage(null)).isFalse();
-    assertThat(CouponRules.manage(person(AccountKind.ADMIN, true, List.of()))).isFalse();
-    assertThat(CouponRules.manage(person(AccountKind.ADMIN, false, List.of()))).isTrue();
-    assertThat(CouponRules.manage(person(AccountKind.PLATFORM_STAFF, false, List.of("sales"))))
-        .isTrue();
-    assertThat(CouponRules.manage(person(AccountKind.PLATFORM_STAFF, false, List.of("finance"))))
-        .isFalse();
-    assertThat(CouponRules.manage(person(AccountKind.CUSTOMER, false, List.of()))).isFalse();
     assertThat(CouponRules.customer(null)).isFalse();
     assertThat(CouponRules.customer(person(AccountKind.CUSTOMER, true, List.of()))).isFalse();
     assertThat(CouponRules.customer(person(AccountKind.PHARMACY_OWNER, false, List.of())))

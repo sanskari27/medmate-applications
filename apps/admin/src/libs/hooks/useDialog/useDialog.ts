@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 
 const DialogClose = createContext<() => void>(() => {});
 
@@ -8,56 +8,52 @@ export function useDialogClose() {
 
 export { DialogClose };
 
-function supportsClosedBy() {
-  return typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype;
+/** The browser drops the focus when a dialog leaves the page while it is open. */
+function returnFocus(opener: Element | null) {
+  if (document.activeElement !== document.body) return;
+  if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+  // The action can remove or disable its own button. Then the page itself gets the focus.
+  if (document.activeElement === document.body) document.getElementById("content")?.focus();
 }
 
-function pointerOutside(event: PointerEvent, dialog: HTMLDialogElement) {
-  const rect = dialog.getBoundingClientRect();
-  return (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  );
-}
-
-export function useModalDialog(onClose: () => void) {
+export function useModalDialog(
+  onClose: () => void,
+  /** Nothing closes the dialog, because a request is on its way. */
+  locked = false,
+) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    return () => void window.setTimeout(() => returnFocus(opener), 0);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const node: HTMLDialogElement = dialog;
     let active = true;
-    let pressedOutside = false;
 
     function onDialogClose() {
       if (active) onCloseRef.current();
     }
-    function onPointerDown(event: PointerEvent) {
-      pressedOutside = pointerOutside(event, node);
-    }
-    function onPointerUp(event: PointerEvent) {
-      if (pressedOutside && pointerOutside(event, node) && typeof node.close === "function") {
-        node.close();
-      }
+    function onCancel(event: Event) {
+      if (lockedRef.current) event.preventDefault();
     }
 
     node.addEventListener("close", onDialogClose);
+    node.addEventListener("cancel", onCancel);
     const openDialog = window.setTimeout(() => {
       if (!active || node.open) return;
-      node.setAttribute("closedby", "any");
+      node.setAttribute("closedby", "closerequest");
       try {
         node.showModal();
       } catch {
         node.setAttribute("open", "");
-      }
-      if (!supportsClosedBy()) {
-        node.addEventListener("pointerdown", onPointerDown);
-        node.addEventListener("pointerup", onPointerUp);
       }
     }, 0);
 
@@ -65,8 +61,7 @@ export function useModalDialog(onClose: () => void) {
       active = false;
       window.clearTimeout(openDialog);
       node.removeEventListener("close", onDialogClose);
-      node.removeEventListener("pointerdown", onPointerDown);
-      node.removeEventListener("pointerup", onPointerUp);
+      node.removeEventListener("cancel", onCancel);
     };
   }, []);
 

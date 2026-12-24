@@ -3,7 +3,11 @@ package in.medmate.pharmacy.application.riders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +32,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class RiderProfileWritesTest {
 
@@ -40,6 +48,7 @@ class RiderProfileWritesTest {
   private final RiderPhotoRepository photos = mock(RiderPhotoRepository.class);
   private final DocumentStore store = mock(DocumentStore.class);
   private final UploadSwap swap = mock(UploadSwap.class);
+  private final PlatformTransactionManager database = mock(PlatformTransactionManager.class);
   private final RiderProfileWrites writes =
       new RiderProfileWrites(
           profiles,
@@ -47,16 +56,21 @@ class RiderProfileWritesTest {
           photos,
           store,
           swap,
-          new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))));
+          new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata"))),
+          mock(RiderBankHold.class),
+          new TransactionTemplate(database));
 
   @Test
   void writesANewDocumentAndReplacesAPhoto() {
     RiderProfile profile = RiderProfile.open(id, NOW);
+    when(profiles.findById(id)).thenReturn(Optional.of(profile));
     when(profiles.lock(id)).thenReturn(Optional.of(profile));
     when(documents.findByAccountId(id)).thenReturn(List.of());
     when(photos.findByAccountIdOrderByCreatedAtAscIdAsc(id))
         .thenReturn(
-            List.of(), List.of(RiderPhoto.create(id, id, "old-photo", "image/jpeg", 1, 2, NOW)));
+            List.of(),
+            List.of(),
+            List.of(RiderPhoto.create(id, id, "old-photo", "image/jpeg", 1, 2, NOW)));
     when(documents.findByAccountIdAndSlot(id, "pan")).thenReturn(Optional.empty());
     when(store.put(any(), any(), any(), any())).thenReturn("new-doc", "new-photo");
     Input input =
@@ -85,7 +99,7 @@ class RiderProfileWritesTest {
   @Test
   void aFailedPutDeletesTheNewObjectAndAMissingProfileIsNotFound() {
     RiderProfile profile = RiderProfile.open(id, NOW);
-    when(profiles.lock(id)).thenReturn(Optional.of(profile), Optional.empty());
+    when(profiles.findById(id)).thenReturn(Optional.of(profile));
     when(documents.findByAccountId(id))
         .thenReturn(List.of(RiderDocument.create(id, "aadhaar", "a", "image/jpeg", "a.jpg")));
     when(photos.findByAccountIdOrderByCreatedAtAscIdAsc(id)).thenReturn(List.of());
@@ -95,8 +109,43 @@ class RiderProfileWritesTest {
             Map.of(), Map.of("pan", new Named("pan.jpg", JPEG)), List.of(), List.of(), List.of());
     assertThatThrownBy(() -> writes.apply(id, input)).isInstanceOf(IllegalStateException.class);
     verify(swap).deletePrevious(List.of());
+    verify(profiles, never()).lock(id);
+    doReturn("new-doc").when(store).put(any(), any(), any(), any());
     assertThatThrownBy(() -> writes.apply(id, input))
         .isInstanceOf(ApiException.class)
         .hasMessage(RiderRules.NOT_FOUND);
+    verify(swap).deletePrevious(List.of("new-doc"));
+  }
+
+  /** Then nothing was saved for sure, so the new files go away. */
+  @Test
+  void aRowThatTheDatabaseRefusesTakesItsFilesAway() { // fix round 2, N3
+    RiderProfile profile = RiderProfile.open(id, NOW);
+    when(profiles.findById(id)).thenReturn(Optional.of(profile));
+    when(profiles.lock(id)).thenReturn(Optional.of(profile));
+    when(store.put(any(), any(), any(), any())).thenReturn("new-doc");
+    doThrow(new DataIntegrityViolationException("refused")).when(profiles).flush();
+    Input input =
+        new Input(
+            Map.of(), Map.of("pan", new Named("pan.jpg", JPEG)), List.of(), List.of(), List.of());
+    assertThatThrownBy(() -> writes.apply(id, input))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    verify(swap).deletePrevious(List.of("new-doc"));
+  }
+
+  /** The answer of the commit can be lost after the rows were saved. */
+  @Test
+  void aFailedCommitLeavesTheFiles() { // fix round 2, N3
+    RiderProfile profile = RiderProfile.open(id, NOW);
+    when(profiles.findById(id)).thenReturn(Optional.of(profile));
+    when(profiles.lock(id)).thenReturn(Optional.of(profile));
+    when(store.put(any(), any(), any(), any())).thenReturn("new-doc");
+    doNothing().doThrow(new TransactionSystemException("lost")).when(database).commit(any());
+    Input input =
+        new Input(
+            Map.of(), Map.of("pan", new Named("pan.jpg", JPEG)), List.of(), List.of(), List.of());
+    assertThatThrownBy(() -> writes.apply(id, input))
+        .isInstanceOf(TransactionSystemException.class);
+    verify(swap, never()).deletePrevious(any());
   }
 }

@@ -1,0 +1,22 @@
+meta {
+  name: Ask to remove an admin
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/removal-request
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reasonCode": "left",
+    "note": "Last day was Friday"
+  }
+}

@@ -13,3 +13,9 @@ get {
 auth:bearer {
   token: {{accessToken}}
 }
+
+docs {
+  Optional: page, size (1 to 100), q (name, city, owner phone or pharmacy id), status
+  (incomplete, pending_compliance, pending_admin, approved, rejected), block (clear, requested,
+  blocked), sort (name, newest).
+}

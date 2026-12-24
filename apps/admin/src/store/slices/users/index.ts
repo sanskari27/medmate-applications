@@ -1,3 +1,3 @@
 export { usersReducer } from "./usersSlice";
-export { selectStaff, selectStaffCreate, selectStaffUpdate } from "./usersSelectors";
-export { createStaff, fetchStaff, updateStaff } from "./usersThunks";
+export { selectPerson, selectStaff } from "./usersSelectors";
+export { actOnPerson, fetchPerson, fetchStaff } from "./usersThunks";

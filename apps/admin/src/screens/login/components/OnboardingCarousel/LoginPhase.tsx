@@ -11,6 +11,7 @@ import {
   type LoginFields,
 } from "@/libs/utils/auth/auth.schema";
 import type { FieldFault } from "@/libs/types/auth";
+import { RecoveryPhase } from "./RecoveryPhase";
 
 export function LoginPhase({ onBack }: { onBack: () => void }) {
   const auth = useAuthActions();
@@ -18,6 +19,7 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
   const [otpSent, setOtpSent] = useState(false);
   const [pinMode, setPinMode] = useState(false);
   const [resetPin, setResetPin] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const [fault, setFault] = useState<FieldFault | null>(null);
   const form = useForm<LoginFields>({
     resolver: zodResolver(loginFieldsSchema),
@@ -83,6 +85,18 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
     form.setValue("otp", "");
   }
 
+  if (recovery) return <RecoveryPhase phone={phone} onBack={() => setRecovery(false)} />;
+
+  const recoveryLink = (
+    <Button
+      variant="link"
+      className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-[13px]"
+      onClick={() => setRecovery(true)}
+    >
+      No SMS? Use a recovery code
+    </Button>
+  );
+
   const heading = otpSent ? "Enter the OTP" : pinMode ? "Enter your PIN" : "Sign in";
   const subtitle = otpSent
     ? `We sent a 6-digit code to ${phone}.`
@@ -125,6 +139,7 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
           >
             Continue <IconArrowRight size={16} />
           </Button>
+          {recoveryLink}
         </Stack>
       ) : null}
       {pinMode && !otpSent ? (
@@ -204,6 +219,11 @@ export function LoginPhase({ onBack }: { onBack: () => void }) {
           >
             ← Change number
           </Button>
+          <Text className="mt-3.5 text-center text-[12.5px] text-muted">
+            No SMS after a minute? Check the number and send the code again with "Change number". An
+            admin can also use a recovery code.
+          </Text>
+          {recoveryLink}
         </Stack>
       ) : null}
       <Stack direction="row" justify="center" className="mt-[18px]">

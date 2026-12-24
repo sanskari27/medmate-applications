@@ -1,20 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "@/libs/types";
-import type { ApplicationDetail, ApplicationSummary } from "@/libs/types/reviews";
+import type { ApplicationDetail } from "@/libs/types/reviews";
 import {
   applicationSections,
   decisionNote,
   decisionRoute,
   formatWhen,
-  isRemoteFile,
   listValue,
-  mergeQueues,
-  slotLabel,
   stageLabel,
   statusLabel,
+  statusTone,
   textValue,
   yesNo,
 } from "./reviewModel";
+import { rightsOf } from "../../../../../test-rights";
 
 const admin: Account = {
   id: "a",
@@ -27,22 +26,22 @@ const admin: Account = {
   rejection: null,
   subtypes: [],
   permissions: [],
+  rights: rightsOf("admin"),
   pinSetupRequired: false,
 };
 
-const compliance: Account = { ...admin, accountType: "staff", subtypes: ["compliance"] };
-const sales: Account = { ...admin, accountType: "staff", subtypes: ["sales"] };
-
-function summary(id: string, submittedAt: string | null): ApplicationSummary {
-  return {
-    pharmacyId: id,
-    name: id,
-    phone: "1",
-    status: "pending_admin",
-    submittedAt,
-    live: false,
-  };
-}
+const compliance: Account = {
+  ...admin,
+  accountType: "staff",
+  subtypes: ["compliance"],
+  rights: rightsOf("compliance"),
+};
+const sales: Account = {
+  ...admin,
+  accountType: "staff",
+  subtypes: ["sales"],
+  rights: rightsOf("sales"),
+};
 
 function detail(overrides: Partial<ApplicationDetail> = {}): ApplicationDetail {
   return {
@@ -90,15 +89,16 @@ describe("review labels", () => {
     expect(statusLabel("approved")).toBe("Approved");
   });
 
-  it("sorts queues and describes a decision", () => {
+  it("names stages and describes a decision", () => {
     expect(stageLabel("pending_admin")).toBe("Final review");
     expect(statusLabel("pending_compliance")).toBe("Compliance review");
     expect(statusLabel("pending_admin")).toBe("Final review");
     expect(statusLabel("incomplete")).toBe("Incomplete");
     expect(statusLabel("rejected")).toBe("Rejected");
     expect(statusLabel("other")).toBe("other");
-    expect(slotLabel("pan")).toBe("PAN card");
-    expect(slotLabel("other")).toBe("other");
+    expect(
+      ["pending_compliance", "pending_admin", "rejected", "approved", "incomplete"].map(statusTone),
+    ).toEqual(["warn", "warn", "bad", "good", "quiet"]);
     expect(textValue(" Ada ")).toBe("Ada");
     expect(textValue(" ")).toBe("—");
     expect(yesNo(false)).toBe("No");
@@ -108,29 +108,6 @@ describe("review labels", () => {
     expect(listValue(["A"])).toBe("A");
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-01-02T03:04:00Z")).not.toBe("2026-01-02T03:04:00Z");
-    expect(isRemoteFile("/file")).toBe(false);
-    const ids = (rows: ApplicationSummary[]) => rows.map((row) => row.pharmacyId);
-    expect(ids(mergeQueues([summary("a", null), summary("b", null)], []))).toEqual(["a", "b"]);
-    expect(ids(mergeQueues([summary("a", null)], [summary("b", "2020-01-01")]))).toEqual([
-      "b",
-      "a",
-    ]);
-    expect(ids(mergeQueues([summary("a", "2020-01-01")], [summary("b", null)]))).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(ids(mergeQueues([summary("a", "2020-01-02")], [summary("b", "2020-01-01")]))).toEqual([
-      "b",
-      "a",
-    ]);
-    expect(ids(mergeQueues([summary("a", "2020-01-01")], [summary("b", "2020-01-02")]))).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(ids(mergeQueues([summary("a", "2020-01-01")], [summary("b", "2020-01-01")]))).toEqual([
-      "a",
-      "b",
-    ]);
     expect(decisionRoute(admin, "pending_compliance")).toBe("compliance-decision");
     expect(decisionRoute(compliance, "pending_compliance")).toBe("compliance-decision");
     expect(decisionRoute(sales, "pending_compliance")).toBeNull();

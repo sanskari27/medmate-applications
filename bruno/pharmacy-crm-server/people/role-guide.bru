@@ -1,0 +1,20 @@
+meta {
+  name: Role guide
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/staff/role-guide
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Any admin or platform staff member may call this. It lists every right and the roles that hold it.
+  The server uses the same map to allow or refuse each staff route.
+}

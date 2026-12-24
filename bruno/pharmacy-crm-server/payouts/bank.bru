@@ -1,0 +1,31 @@
+meta {
+  name: Record new bank details
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/bank
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  kind: bank
+  holder: Care Pharmacy
+  number: 000011112222
+  ifsc: HDFC0001234
+  proof: @file(proof.png)
+}
+
+docs {
+  kind is bank or upi. The details stay on hold until the call with the owner and an admin confirm them.
+}

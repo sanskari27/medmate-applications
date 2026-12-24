@@ -1,3 +1,4 @@
+import type { Tone } from "@/libs/types/tone";
 import { displayDateTime } from "@/libs/utils/dateUtils";
 
 export type LeadStatus = "new" | "contacted";
@@ -65,8 +66,8 @@ export function statusLabel(status: string): string {
   return status;
 }
 
-export function contactLine(lead: Pick<LeadSummary, "type" | "phone" | "email">): string {
-  return `${formLabel(lead.type)} · ${lead.phone || lead.email || "—"}`;
+export function contactLine(lead: Pick<LeadSummary, "phone" | "email">): string {
+  return lead.phone || lead.email || "—";
 }
 
 export function formatWhen(value: string): string {
@@ -78,4 +79,8 @@ export function fieldValue(value: string | boolean | null): string {
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return value;
+}
+
+export function statusTone(status: string): Tone {
+  return status === "new" ? "warn" : "good";
 }

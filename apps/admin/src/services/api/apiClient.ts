@@ -44,6 +44,7 @@ const refreshSkipped = new Set<string>([
   authEndpoints.pin,
   authEndpoints.signOut,
   authEndpoints.refresh,
+  authEndpoints.recovery,
   "/auth/admin-bootstrap",
 ]);
 
@@ -214,10 +215,12 @@ async function refreshSession(): Promise<boolean> {
         body: JSON.stringify({ refreshToken }),
       }),
     );
+    const data = response.ok ? unwrapData(await response.json()) : null;
+    // The person signed out, or somebody else signed in, while this was on its way. The answer
+    // belongs to a session that is over. The server ends it together with the sign-out.
+    if (appStore.getState().auth?.session?.refreshToken !== refreshToken) return false;
     // Only a 401 means the session is over. A busy server or a lost network must not sign staff out.
     if (response.status === 401) appStore.dispatch({ type: AUTH_SESSION_CLEARED });
-    if (!response.ok) return false;
-    const data = unwrapData(await response.json());
     if (!isSession(data)) return false;
     const pinReset = appStore.getState().auth?.pinReset ?? false;
     appStore.dispatch({
@@ -230,7 +233,7 @@ async function refreshSession(): Promise<boolean> {
   }
 }
 
-function refreshOnce(): Promise<boolean> {
+export function refreshOnce(): Promise<boolean> {
   if (refreshing) return refreshing;
   refreshing = refreshSession().finally(() => {
     refreshing = null;

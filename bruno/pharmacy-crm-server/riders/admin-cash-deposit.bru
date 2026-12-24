@@ -1,0 +1,43 @@
+meta {
+  name: Record a deposit
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/cash-deposits
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:multipart-form {
+  amount: 450.00
+  method: cash
+  reference: 
+  ~photo: @file(slip.png)
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.entryId) {
+    bru.setVar("cashEntryId", res.body.data.entryId)
+  }
+}
+
+docs {
+  method is cash, bank or upi. bank and upi need a reference.
+  The same Idempotency-Key records one deposit.
+}

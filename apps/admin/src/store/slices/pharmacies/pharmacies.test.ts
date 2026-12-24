@@ -7,6 +7,7 @@ import {
   blockOwner,
   decideBlock,
   fetchFleet,
+  fetchInsights,
   fetchOwner,
   fetchOwners,
   requestBlock,
@@ -72,6 +73,7 @@ describe("pharmacies slice", () => {
     };
     vi.mocked(pharmaciesService.fleet).mockResolvedValue(fleet);
     const store = configureStore({ reducer: { pharmacies: pharmaciesReducer } });
+    expect(selectFleetStats(store.getState())).toBeNull();
     await store.dispatch(fetchFleet());
     expect(store.getState().pharmacies.fleet.data?.board.total).toBe(1);
     expect(selectFleetStats(store.getState())).toMatchObject({
@@ -92,12 +94,14 @@ describe("pharmacies slice", () => {
 
   it("stores a failure for owner actions", async () => {
     const store = configureStore({ reducer: { pharmacies: pharmaciesReducer } });
+    await store.dispatch(fetchInsights({ id: "id", range: "30d" }));
+    expect(store.getState().pharmacies.insights.error).toBe("Could not load pharmacy activity");
     await store.dispatch(fetchOwner("id"));
     expect(store.getState().pharmacies.detail.error).toBe("Could not open this pharmacy");
-    await store.dispatch(requestBlock({ id: "id", reason: "closed" }));
+    await store.dispatch(requestBlock({ id: "id", reason: { reasonCode: "fraud", note: "" } }));
     await store.dispatch(decideBlock({ id: "id", requestId: "req", decision: "approve" }));
-    await store.dispatch(blockOwner("id"));
-    await store.dispatch(unblockOwner("id"));
+    await store.dispatch(blockOwner({ id: "id", reason: { reasonCode: "fraud", note: "" } }));
+    await store.dispatch(unblockOwner({ id: "id", reason: "open" }));
     expect(store.getState().pharmacies.block.error).toBe("Could not update this block");
   });
 });

@@ -1,4 +1,5 @@
-import type { MedicineRequestSummary } from "@/libs/types/medicineRequests";
+import type { Paged, StatusQuery } from "@/libs/types/paged";
+import type { MedicineRequestSummary, RequestStatus } from "@/libs/types/medicineRequests";
 
 export type {
   MedicineRequestDetail,
@@ -7,4 +8,5 @@ export type {
   StockedMedicine,
 } from "@/libs/types/medicineRequests";
 
-export type RequestPage = { requests: MedicineRequestSummary[] };
+export type RequestPage = Paged & { requests: MedicineRequestSummary[] };
+export type RequestQuery = StatusQuery<RequestStatus>;

@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.application.prescriptions;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.cart.CartQuote.Cart;
 import in.medmate.pharmacy.application.cart.CartService;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
@@ -11,10 +12,14 @@ import in.medmate.pharmacy.application.identity.UploadSwap;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.notifications.Notice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.cart.CartRules.Item;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
 import in.medmate.pharmacy.domain.identity.Account;
+import in.medmate.pharmacy.domain.identity.PageRules;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.domain.notifications.Audience;
 import in.medmate.pharmacy.domain.prescriptions.Invalid;
 import in.medmate.pharmacy.domain.prescriptions.MedicineRequest;
@@ -27,6 +32,7 @@ import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules.Chosen;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules.UploadDecision;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUpload;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionUploadPage;
+import in.medmate.pharmacy.domain.privacy.HealthAccess;
 import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
@@ -50,11 +56,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PrescriptionService {
+
+  /** The reason can name a medicine, and others can see the screen of a phone. */
+  private static final String SEE_REASON = "Open the app to see the reason.";
 
   private final PrescriptionUploadRepository uploads;
   private final PrescriptionUploadPageRepository pages;
@@ -71,6 +83,8 @@ public class PrescriptionService {
   private final PrescriptionWrites writes;
   private final Notices notices;
   private final AppClock clock;
+  private final HealthAccessLog access;
+  private final StaffAudit audit;
 
   public PrescriptionService(
       PrescriptionUploadRepository uploads,
@@ -87,7 +101,9 @@ public class PrescriptionService {
       UploadSwap swap,
       PrescriptionWrites writes,
       Notices notices,
-      AppClock clock) {
+      AppClock clock,
+      HealthAccessLog access,
+      StaffAudit audit) {
     this.uploads = uploads;
     this.pages = pages;
     this.lines = lines;
@@ -103,6 +119,8 @@ public class PrescriptionService {
     this.writes = writes;
     this.notices = notices;
     this.clock = clock;
+    this.access = access;
+    this.audit = audit;
   }
 
   public UploadDetail upload(byte[] body, String originalName) {
@@ -183,12 +201,20 @@ public class PrescriptionService {
   public FileDownload file(UUID id, int page) {
     Principal actor = CurrentPrincipal.require();
     PrescriptionUpload row = uploads.findById(id).orElseThrow(PrescriptionService::missingUpload);
-    if (!PrescriptionRules.mayRead(actor, row.getAccountId())) {
-      if (actor.kind() == AccountKind.CUSTOMER) {
-        throw missingUpload();
-      }
-      throw ApiException.forbidden(CustomerAccess.DENIED);
-    }
+    access.guard(
+        HealthAccess.PRESCRIPTION,
+        row.getAccountId(),
+        id.toString(),
+        "page " + (page + 1),
+        () -> {
+          if (!PrescriptionRules.mayRead(actor, row.getAccountId())) {
+            if (actor.kind() == AccountKind.CUSTOMER) {
+              throw missingUpload();
+            }
+            throw ApiException.forbidden(CustomerAccess.DENIED);
+          }
+          return actor;
+        });
     return stored.page(id, page);
   }
 
@@ -213,15 +239,30 @@ public class PrescriptionService {
   }
 
   @Transactional(readOnly = true)
-  public UploadList listUploads(String status) {
+  public UploadPage listUploads(String status, String page, String size) {
     reviewer();
     String filter =
         check(() -> PrescriptionRules.status(status, "pending", "approved", "rejected"));
-    List<PrescriptionUpload> rows =
-        filter == null
-            ? uploads.findTop100ByOrderByCreatedAtDescIdDesc()
-            : uploads.findTop100ByStatusOrderByCreatedAtDescIdDesc(filter);
-    return uploadList(rows);
+    PageRequest window = window(filter, page, size);
+    Page<PrescriptionUpload> found =
+        filter == null ? uploads.findAll(window) : uploads.findByStatus(filter, window);
+    return new UploadPage(
+        uploadList(found.getContent()).uploads(),
+        window.getPageNumber() + 1,
+        window.getPageSize(),
+        found.getTotalElements());
+  }
+
+  @Transactional
+  public UploadDetail staffUpload(UUID id) {
+    access.guard(HealthAccess.PRESCRIPTION, null, id.toString(), null, this::reviewer);
+    PrescriptionUpload row = uploads.findById(id).orElseThrow(PrescriptionService::missingUpload);
+    access.viewed(HealthAccess.PRESCRIPTION, row.getAccountId(), id.toString());
+    return uploadDetail(
+        row,
+        lines.findByUploadIdOrderByNameAscIdAsc(id),
+        phone(row.getAccountId()),
+        pages.findByUploadIdOrderByPageIndexAsc(id));
   }
 
   @Transactional
@@ -239,13 +280,18 @@ public class PrescriptionService {
       row.reject(actor.accountId(), clock.instant(), decision.reason());
     }
     uploads.saveAndFlush(row);
+    // The reason is about the customer's health, so it stays on the record only.
+    audit.write(
+        AuditEntry.of(
+                decision.approve() ? "clinical.upload_approve" : "clinical.upload_reject",
+                "prescription",
+                id)
+            .change("status", "pending", row.getStatus()));
     notifyCustomer(
         row.getAccountId(),
         "prescription",
         "approved".equals(row.getStatus()) ? "Prescription verified" : "Prescription not verified",
-        "approved".equals(row.getStatus())
-            ? "Your prescription was verified."
-            : row.getRejectionReason(),
+        "approved".equals(row.getStatus()) ? "Your prescription was verified." : SEE_REASON,
         row.getId());
     return uploadDetail(
         row, stored, phone(row.getAccountId()), pages.findByUploadIdOrderByPageIndexAsc(id));
@@ -309,14 +355,25 @@ public class PrescriptionService {
   }
 
   @Transactional(readOnly = true)
-  public RequestList listRequests(String status) {
+  public RequestPage listRequests(String status, String page, String size) {
     reviewer();
     String filter = check(() -> MedicineRequestRules.status(status));
-    List<MedicineRequest> rows =
-        filter == null
-            ? requests.findTop100ByOrderByCreatedAtDescIdDesc()
-            : requests.findTop100ByStatusOrderByCreatedAtDescIdDesc(filter);
-    return requestList(rows);
+    PageRequest window = window(filter, page, size);
+    Page<MedicineRequest> found =
+        filter == null ? requests.findAll(window) : requests.findByStatus(filter, window);
+    return new RequestPage(
+        requestList(found.getContent()).requests(),
+        window.getPageNumber() + 1,
+        window.getPageSize(),
+        found.getTotalElements());
+  }
+
+  @Transactional
+  public RequestDetail staffRequest(UUID id) {
+    access.guard(HealthAccess.MEDICINE_REQUEST, null, id.toString(), null, this::reviewer);
+    MedicineRequest row = requests.findById(id).orElseThrow(PrescriptionService::missingRequest);
+    access.viewed(HealthAccess.MEDICINE_REQUEST, row.getAccountId(), id.toString());
+    return requestDetail(row, phone(row.getAccountId()));
   }
 
   @Transactional
@@ -337,13 +394,14 @@ public class PrescriptionService {
       row.reject(actor.accountId(), clock.instant(), decision.reason());
     }
     requests.saveAndFlush(row);
+    audit.write(
+        AuditEntry.of("clinical.request_decide", "medicine_request", id)
+            .change("status", "pending", row.getStatus()));
     notifyCustomer(
         row.getAccountId(),
         "medicine_request",
         "completed".equals(row.getStatus()) ? "Medicine is available" : "Medicine request update",
-        "completed".equals(row.getStatus())
-            ? "Your medicine request was completed."
-            : row.getRejectionReason(),
+        "completed".equals(row.getStatus()) ? "Your medicine request was completed." : SEE_REASON,
         row.getId());
     return requestDetail(row, phone(row.getAccountId()));
   }
@@ -379,6 +437,9 @@ public class PrescriptionService {
       List<PageView> pages) {}
 
   public record UploadList(List<UploadSummary> uploads) {}
+
+  /** The staff list. The customer's own list has no page fields. */
+  public record UploadPage(List<UploadSummary> uploads, int page, int size, long total) {}
 
   public record FileDownload(byte[] body, String contentType) {}
 
@@ -418,6 +479,8 @@ public class PrescriptionService {
       Instant reviewedAt) {}
 
   public record RequestList(List<RequestSummary> requests) {}
+
+  public record RequestPage(List<RequestSummary> requests, int page, int size, long total) {}
 
   private List<PrescriptionLine> bind(
       PrescriptionUpload row, UploadDecision decision, UUID reviewerId) {
@@ -637,10 +700,21 @@ public class PrescriptionService {
 
   private Principal reviewer() {
     Principal actor = CurrentPrincipal.require();
-    if (!PrescriptionRules.reviewer(actor)) {
+    if (!StaffRight.PRESCRIPTIONS_ACT.allows(actor)) {
       throw ApiException.forbidden(CustomerAccess.DENIED);
     }
     return actor;
+  }
+
+  /** Waiting work is oldest first, everything else newest first. */
+  private static PageRequest window(String status, String page, String size) {
+    PageRules.Page parsed = PageRules.parse(page, size);
+    if (parsed == null) {
+      throw ApiException.badRequest("Page is not valid");
+    }
+    Sort sort = Sort.by("createdAt", "id");
+    return PageRequest.of(
+        parsed.page() - 1, parsed.size(), "pending".equals(status) ? sort : sort.descending());
   }
 
   private static ApiException missingUpload() {

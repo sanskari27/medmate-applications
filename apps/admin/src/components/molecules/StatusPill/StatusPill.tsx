@@ -1,18 +1,25 @@
-import { Box, Text } from "@medmate/ui";
+import type { Tone } from "@/libs/types/tone";
 import { cn } from "@/libs/utils/className";
-import { statusLabel, statusTone } from "@/libs/utils/orders/model";
 
-export function StatusPill({ status }: { status: string }) {
+const tones: Record<Tone, string> = {
+  warn: "bg-amber-bg text-amber-ink",
+  bad: "bg-rose-bg text-rose-ink",
+  good: "bg-wash text-dark",
+  info: "bg-blue-bg text-blue",
+  quiet: "bg-gray-pill text-ink-2",
+};
+
+/** The label says the state. The tone only helps the eye, so never leave the label out. */
+export function StatusPill({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <Text
-      as="span"
+    <span
+      data-tone={tone}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
-        statusTone(status),
+        "inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap",
+        tones[tone],
       )}
     >
-      <Box className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-      {statusLabel(status)}
-    </Text>
+      {label}
+    </span>
   );
 }

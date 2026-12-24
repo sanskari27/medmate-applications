@@ -25,42 +25,12 @@ public final class AccessPolicy {
     return principal.kind() == AccountKind.PHARMACY_STAFF && principal.permissions().contains(key);
   }
 
-  public static boolean complianceReader(Principal principal) {
-    if (principal.disabled()) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF
-        && principal.subtypes().contains("compliance");
-  }
-
-  public static boolean ownerReader(Principal principal) {
-    if (principal.disabled()) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF && !principal.subtypes().isEmpty();
-  }
-
-  public static boolean enabledAdmin(Principal principal) {
-    return principal.kind() == AccountKind.ADMIN && !principal.disabled();
-  }
-
   public static boolean documentReader(Principal principal, UUID pharmacyId) {
-    if (principal.disabled()) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
+    if (StaffRight.PHARMACY_TAX_READ.allows(principal)) {
       return true;
     }
-    if (principal.kind() == AccountKind.PLATFORM_STAFF && !principal.subtypes().isEmpty()) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PHARMACY_OWNER
+    return !principal.disabled()
+        && principal.kind() == AccountKind.PHARMACY_OWNER
         && pharmacyId.equals(principal.pharmacyId());
   }
 

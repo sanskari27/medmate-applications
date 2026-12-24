@@ -25,6 +25,8 @@ public interface CouponRepository extends JpaRepository<Coupon, UUID> {
 
   Optional<Coupon> findByCode(String code);
 
+  boolean existsByCodeAndOwnerPharmacyIdIsNull(String code);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select coupon from Coupon coupon where coupon.code = :code")
   Optional<Coupon> lockByCode(@Param("code") String code);
@@ -41,4 +43,8 @@ public interface CouponRepository extends JpaRepository<Coupon, UUID> {
       order by coupon.createdAt desc, coupon.id desc
       """)
   List<Coupon> visibleAt(@Param("pharmacyId") UUID pharmacyId, @Param("now") Instant now);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select coupon from Coupon coupon where coupon.id = :id")
+  Optional<Coupon> lockById(@Param("id") UUID id);
 }

@@ -1,151 +1,159 @@
-import { useState, useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button, type DataTableColumn, Text } from "@medmate/ui";
+import { FilterSelect } from "@/components/molecules/Filters";
+import { RecordLink } from "@/components/molecules/RecordLink";
+import { StatusPill } from "@/components/molecules/StatusPill";
+import { ListTable, Page, StaffDialog, type StaffDraft } from "@/components/organisms";
+import { useAction } from "@/libs/hooks/useAction";
+import { useListView } from "@/libs/hooks/useListView";
+import { useLoad } from "@/libs/hooks/useLoad";
+import { useReloadAt } from "@/libs/hooks/useReloadAt";
+import { sentNotice } from "@/libs/utils/approvals/model";
+import { formatWhen } from "@/libs/utils/orders/model";
 import {
-  createStaff as createStaffThunk,
-  fetchStaff,
-  selectStaff,
-  selectStaffCreate,
-  selectStaffUpdate,
-  updateStaff as updateStaffThunk,
-} from "@/store/slices/users";
-import { Button, Heading, Stack, Switch, Text } from "@medmate/ui";
+  nameOf,
+  registrationWarning,
+  ROLE_OPTIONS,
+  rolesOf,
+  STATE_OPTIONS,
+  stateView,
+  type StaffRow,
+} from "@/libs/utils/users/model";
+import { usersService } from "@/services/users";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { useCan } from "@/store/slices/auth";
+import { fetchStaff, selectStaff } from "@/store/slices/users";
 
-import { StaffDialog } from "./components/StaffDialog/StaffDialog";
-import { roleLabels, type PlatformStaff, type StaffDraft } from "@/libs/utils/users/model";
-import { problemMessage } from "@/libs/utils/problemMessage";
+const PAGE_SIZE = 25;
+
+const columns: DataTableColumn<StaffRow>[] = [
+  {
+    key: "name",
+    header: "Name",
+    render: (row) => (
+      <>
+        <RecordLink to={`/users/${row.id}`}>{nameOf(row)}</RecordLink>
+        {registrationWarning(row.registration) ? (
+          <div className="mt-1">
+            <StatusPill {...registrationWarning(row.registration)!} />
+          </div>
+        ) : null}
+      </>
+    ),
+  },
+  {
+    key: "phone",
+    header: "Mobile",
+    cellClassName: "whitespace-nowrap tabular-nums",
+    render: (row) => row.phone,
+  },
+  { key: "roles", header: "Roles", render: rolesOf },
+  { key: "state", header: "State", render: (row) => <StatusPill {...stateView(row.state)} /> },
+  {
+    key: "signIn",
+    header: "Last sign-in",
+    cellClassName: "whitespace-nowrap",
+    render: (row) => (row.lastSignInAt ? formatWhen(row.lastSignInAt) : "Never"),
+  },
+  {
+    key: "createdBy",
+    header: "Created by",
+    render: (row) => <Text className="text-[13.5px]">{row.createdBy ?? "—"}</Text>,
+  },
+];
 
 export function UsersPage() {
+  const editor = useCan()("staff:act");
   const dispatch = useAppDispatch();
-  const staff = useAppSelector(selectStaff);
-  useEffect(() => {
-    void dispatch(fetchStaff());
-  }, [dispatch]);
-  const created = useAppSelector(selectStaffCreate);
-  const createStaff = (arg: Parameters<typeof createStaffThunk>[0]) =>
-    dispatch(createStaffThunk(arg));
-  const updated = useAppSelector(selectStaffUpdate);
-  const updateStaff = (arg: Parameters<typeof updateStaffThunk>[0]) =>
-    dispatch(updateStaffThunk(arg));
-  const [editing, setEditing] = useState<PlatformStaff | "new" | null>(null);
-  const [dialogError, setDialogError] = useState<string | null>(null);
-  const [pageError, setPageError] = useState<string | null>(null);
-  const rows = staff.data ?? [];
+  const navigate = useNavigate();
+  const list = useAppSelector(selectStaff);
+  const view = useListView({ state: "", role: "" });
+  const query = { ...view.filters, page: view.page, size: PAGE_SIZE };
+  const reload = useLoad(() => dispatch(fetchStaff(query)), query);
+  const ends = (list.data?.rows ?? []).map((row) => row.suspendedUntil).filter(Boolean);
+  useReloadAt(reload, ends.sort()[0]);
+  const [adding, setAdding] = useState<"person" | "admin" | null>(null);
+  const { busy, error, notice, run, clear } = useAction("Could not add this account");
 
-  function closeDialog() {
-    setEditing(null);
-    setDialogError(null);
+  function open(kind: "person" | "admin") {
+    clear();
+    setAdding(kind);
   }
 
-  async function save(draft: StaffDraft) {
-    setDialogError(null);
-    const member = editing !== "new" && editing ? editing : null;
-    const result = member
-      ? await updateStaff({
-          id: member.id,
-          body: { displayName: draft.displayName, subtypes: draft.subtypes },
-        })
-      : await createStaff({
-          displayName: draft.displayName,
-          phone: draft.phone,
-          subtypes: draft.subtypes,
-        });
-    if ("error" in result) {
-      setDialogError(problemMessage(result.payload, "Could not save this user"));
-      return;
-    }
-    closeDialog();
-  }
-
-  async function setDisabled(member: PlatformStaff, disabled: boolean) {
-    setPageError(null);
-    const result = await updateStaff({ id: member.id, body: { disabled } });
-    if ("error" in result) {
-      setPageError(problemMessage(result.payload, "Could not update this user"));
-    }
+  async function save({ displayName, phone, email, subtypes, reason }: StaffDraft) {
+    const done = await run(
+      async () => {
+        if (adding === "admin") {
+          return sentNotice(await usersService.addAdmin({ phone, displayName, email, reason }));
+        }
+        const { person } = await usersService.add({ phone, displayName, email, subtypes });
+        navigate(`/users/${person.id}`, { state: { notice: `${displayName} is added.` } });
+        return null;
+      },
+      (sent) => sent ?? "",
+    );
+    if (done) setAdding(null);
   }
 
   return (
-    <Stack className="gap-4">
-      <Stack direction="row" align="center" className="justify-between gap-3">
-        <Heading level={2} className="text-[18px]">
-          Platform staff
-        </Heading>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogError(null);
-            setEditing("new");
-          }}
-        >
-          Add user
-        </Button>
-      </Stack>
-      {staff.status === "failed" ? (
-        <Text className="text-[13.5px] font-bold text-rose">
-          {problemMessage(staff.error, "Could not load staff")}
-        </Text>
-      ) : null}
-      {pageError ? <Text className="text-[13.5px] font-bold text-rose">{pageError}</Text> : null}
-      {awaitingData(staff) ? <Text className="text-[13.5px] text-muted">Loading staff</Text> : null}
-      {!awaitingData(staff) && staff.status !== "failed" && rows.length === 0 ? (
-        <Text className="text-[13.5px] text-muted">No staff yet.</Text>
-      ) : null}
-      {!awaitingData(staff) && staff.status !== "failed" && rows.length > 0 ? (
-        <Stack className="gap-3">
-          {rows.map((member) => (
-            <article
-              key={member.id}
-              className="grid gap-3 rounded-lg border border-line bg-paper px-4 py-3.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center"
-            >
-              <span className="min-w-0">
-                <Text className="truncate text-[15px] font-bold text-dark">
-                  {member.displayName}
-                </Text>
-                <Text variant="muted" className="mt-0.5">
-                  {member.phone}
-                </Text>
-              </span>
-              <Text className="text-[13.5px] text-ink-2">{roleLabels(member.subtypes)}</Text>
-              <span className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <Switch
-                  checked={!member.disabled}
-                  label={
-                    member.disabled
-                      ? `Enable ${member.displayName}`
-                      : `Disable ${member.displayName}`
-                  }
-                  disabled={updated.status === "loading"}
-                  onClick={() => void setDisabled(member, !member.disabled)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Edit ${member.displayName}`}
-                  onClick={() => {
-                    setDialogError(null);
-                    setEditing(member);
-                  }}
-                >
-                  Edit
-                </Button>
-              </span>
-            </article>
-          ))}
-        </Stack>
-      ) : null}
-      {editing ? (
+    <Page
+      title="Platform staff"
+      sub="The people who can sign in to this portal, and their roles."
+      notice={notice}
+      actions={
+        editor ? (
+          <>
+            <Button type="button" onClick={() => open("person")}>
+              Add a person
+            </Button>
+            <Button type="button" variant="line" onClick={() => open("admin")}>
+              Add an admin
+            </Button>
+          </>
+        ) : null
+      }
+    >
+      <ListTable
+        noun={["person", "people"]}
+        state={list}
+        arg={query}
+        rows={(data) => data.rows}
+        total={(data) => data.total}
+        size={PAGE_SIZE}
+        view={view}
+        columns={columns}
+        rowKey={(row) => row.id}
+        rowTo={(row) => `/users/${row.id}`}
+        failed="Could not load staff"
+        empty={{ title: "No staff yet", body: "A person that you add shows here." }}
+        onRefresh={reload}
+        filters={
+          <>
+            <FilterSelect
+              label="State"
+              value={view.filters.state}
+              options={STATE_OPTIONS}
+              onChange={(state) => view.set({ state })}
+            />
+            <FilterSelect
+              label="Role"
+              value={view.filters.role}
+              options={ROLE_OPTIONS}
+              onChange={(role) => view.set({ role })}
+            />
+          </>
+        }
+      />
+      {adding ? (
         <StaffDialog
-          key={editing === "new" ? "new" : editing.id}
-          member={editing === "new" ? null : editing}
-          saving={created.status === "loading" || updated.status === "loading"}
-          error={dialogError}
-          onClose={closeDialog}
+          kind={adding}
+          saving={busy}
+          error={error}
+          onClose={() => setAdding(null)}
           onSave={(draft) => void save(draft)}
         />
       ) : null}
-    </Stack>
+    </Page>
   );
 }

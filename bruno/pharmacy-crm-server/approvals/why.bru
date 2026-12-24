@@ -1,0 +1,23 @@
+meta {
+  name: Why a second person
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/approvals/why?type=payout.pay&receiverId={{pharmacyId}}&amount=6000.00
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Why this payment would need a second person: the limit for one person, the payments of the last hours that count, and their sum. The types are payout.pay, payout.failed, payout.release, payout.correct, pharmacy.bank, cashout.pay and rider.rates. A change of the rates has no receiver and no amount.
+}

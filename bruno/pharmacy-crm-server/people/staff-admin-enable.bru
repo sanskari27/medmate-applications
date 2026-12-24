@@ -1,0 +1,21 @@
+meta {
+  name: Ask to enable an admin
+  type: http
+  seq: 38
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/enable-request
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Checked by phone"
+  }
+}

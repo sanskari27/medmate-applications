@@ -19,6 +19,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.SearchResult;
@@ -54,6 +55,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 class CatalogServicesTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
 
@@ -66,7 +68,7 @@ class CatalogServicesTest {
   private final CatalogProductService reads = new CatalogProductService(drugs, fmcg);
   private final StockService stock = mock(StockService.class);
   private final CatalogWriteService writes =
-      new CatalogWriteService(drugs, fmcg, products, clock, stock);
+      new CatalogWriteService(drugs, fmcg, products, clock, audit, stock, new ObjectMapper());
   private final Principal admin =
       new Principal(
           UUID.randomUUID(), AccountKind.ADMIN, null, false, false, null, List.of(), List.of());
@@ -126,8 +128,8 @@ class CatalogServicesTest {
     when(fmcg.findByProductIdIn(any())).thenReturn(List.of());
     when(products.existsById(anyString())).thenReturn(false);
     when(products.save(any())).thenAnswer(call -> call.getArgument(0));
-    when(drugs.save(any())).thenAnswer(call -> call.getArgument(0));
-    when(fmcg.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(drugs.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+    when(fmcg.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
   }
 
   @Test
@@ -484,7 +486,7 @@ class CatalogServicesTest {
     assertThat(created.drug().get(0).ingredients().get(0).name()).isEqualTo("Paracetamol");
     assertThat(created.drug().get(0).marketerAddress()).isEqualTo("Mumbai");
     ArgumentCaptor<Drug> saved = ArgumentCaptor.forClass(Drug.class);
-    verify(drugs).save(saved.capture());
+    verify(drugs).saveAndFlush(saved.capture());
     assertThat(saved.getValue().getCreatedBy()).isEqualTo(admin.accountId());
     assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
     assertThat(saved.getValue().getUpdatedBy()).isEqualTo(admin.accountId());
@@ -502,42 +504,42 @@ class CatalogServicesTest {
         .isInstanceOf(ApiException.class)
         .hasMessage("Product already exists");
     doReturn(new CatalogProduct("DR9")).when(products).save(any());
-    doThrow(new DataRetrievalFailureException("down")).when(drugs).save(any());
+    doThrow(new DataRetrievalFailureException("down")).when(drugs).saveAndFlush(any());
     assertThatThrownBy(() -> writes.createDrug(admin, minimalDrug("DR9", "Other")))
         .isInstanceOf(ApiException.class)
         .hasMessage(CatalogIo.UNAVAILABLE);
 
     when(products.save(any())).thenAnswer(call -> call.getArgument(0));
-    when(fmcg.save(any())).thenAnswer(call -> call.getArgument(0));
+    when(fmcg.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
     StaffProducts fmcgCreated = writes.createFmcg(admin, fullFmcg());
     assertThat(fmcgCreated.fmcg().get(0).pack()).isEqualTo("Bottle");
     assertThat(fmcgCreated.drug()).isEmpty();
 
     Drug existing =
         Drug.create(CatalogRules.drug(minimalDrug("DR100", "Crocin")), admin.accountId(), NOW);
-    when(drugs.findById("DR100")).thenReturn(Optional.of(existing));
-    org.mockito.Mockito.doAnswer(call -> call.getArgument(0)).when(drugs).save(any());
+    when(drugs.lockById("DR100")).thenReturn(Optional.of(existing));
+    org.mockito.Mockito.doAnswer(call -> call.getArgument(0)).when(drugs).saveAndFlush(any());
     Map<String, Object> renamed = minimalDrug("DR100", "Crocin Plus");
     StaffProducts updated = writes.updateDrug(admin, " DR100 ", renamed);
     assertThat(updated.drug().get(0).productName()).isEqualTo("Crocin Plus");
     verify(stock).followCatalog(any(DrugPublic.class));
     assertThat(existing.getCreatedAt()).isEqualTo(NOW);
     assertThat(existing.getUpdatedAt()).isEqualTo(NOW);
-    when(drugs.findById("NO")).thenReturn(Optional.empty());
+    when(drugs.lockById("NO")).thenReturn(Optional.empty());
     assertThatThrownBy(() -> writes.updateDrug(admin, "NO", minimalDrug("NO", "Missing")))
         .isInstanceOf(ApiException.class)
         .hasMessage("Product was not found");
     assertThatThrownBy(() -> writes.updateDrug(admin, "DR100", minimalDrug("OTHER", "Crocin")))
         .isInstanceOf(ApiException.class)
         .hasMessage(CatalogRules.PRODUCT);
-    when(drugs.findById("DR100")).thenThrow(new DataRetrievalFailureException("down"));
+    when(drugs.lockById("DR100")).thenThrow(new DataRetrievalFailureException("down"));
     assertThatThrownBy(() -> writes.updateDrug(admin, "DR100", minimalDrug("DR100", "Crocin")))
         .isInstanceOf(ApiException.class)
         .hasMessage(CatalogIo.UNAVAILABLE);
 
     Fmcg existingFmcg =
         Fmcg.create(CatalogRules.fmcg(minimalFmcg("OT1", "Wash")), admin.accountId(), NOW);
-    when(fmcg.findById("OT1")).thenReturn(Optional.of(existingFmcg));
+    when(fmcg.lockById("OT1")).thenReturn(Optional.of(existingFmcg));
     StaffProducts fmcgUpdated = writes.updateFmcg(admin, "OT1", minimalFmcg("OT1", "Wash Plus"));
     assertThat(fmcgUpdated.fmcg().get(0).productName()).isEqualTo("Wash Plus");
     verify(stock).followCatalog(any(FmcgPublic.class));
@@ -545,11 +547,11 @@ class CatalogServicesTest {
     assertThat(existingFmcg.getCreatedAt()).isEqualTo(NOW);
     assertThat(existingFmcg.getUpdatedBy()).isEqualTo(admin.accountId());
     assertThat(existingFmcg.getUpdatedAt()).isEqualTo(NOW);
-    when(fmcg.findById("NO")).thenReturn(Optional.empty());
+    when(fmcg.lockById("NO")).thenReturn(Optional.empty());
     assertThatThrownBy(() -> writes.updateFmcg(admin, "NO", minimalFmcg("NO", "Missing")))
         .isInstanceOf(ApiException.class)
         .hasMessage("Product was not found");
-    when(fmcg.findById("OT1")).thenThrow(new DataIntegrityViolationException("clash"));
+    when(fmcg.lockById("OT1")).thenThrow(new DataIntegrityViolationException("clash"));
     assertThatThrownBy(() -> writes.updateFmcg(admin, "OT1", minimalFmcg("OT1", "Wash")))
         .isInstanceOf(ApiException.class)
         .hasMessage(CatalogIo.UNAVAILABLE);

@@ -1,0 +1,36 @@
+meta {
+  name: Ask for missing cash
+  type: http
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/cash-shortages
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "amount": "200.00",
+    "reason": "The bag was lost"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  A second person always decides. After that the rider owes this money.
+}

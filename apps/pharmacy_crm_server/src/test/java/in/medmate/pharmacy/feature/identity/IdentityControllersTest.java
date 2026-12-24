@@ -3,6 +3,7 @@ package in.medmate.pharmacy.feature.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,9 +12,9 @@ import in.medmate.pharmacy.application.coupons.CouponService;
 import in.medmate.pharmacy.application.identity.AccountViews.AccountView;
 import in.medmate.pharmacy.application.identity.AccountViews.StaffView;
 import in.medmate.pharmacy.application.identity.AuthService;
-import in.medmate.pharmacy.application.identity.AuthService.BootstrapResult;
 import in.medmate.pharmacy.application.identity.AuthService.OtpMode;
 import in.medmate.pharmacy.application.identity.AuthService.Session;
+import in.medmate.pharmacy.application.identity.Bootstrap;
 import in.medmate.pharmacy.application.identity.OutletService;
 import in.medmate.pharmacy.application.identity.OutletService.Download;
 import in.medmate.pharmacy.application.identity.OutletService.InvoicePharmacy;
@@ -23,18 +24,16 @@ import in.medmate.pharmacy.application.identity.OutletService.Verification;
 import in.medmate.pharmacy.application.identity.OwnerService;
 import in.medmate.pharmacy.application.identity.ReviewService;
 import in.medmate.pharmacy.application.identity.StaffService;
-import in.medmate.pharmacy.feature.identity.AuthController.Bootstrap;
+import in.medmate.pharmacy.feature.identity.AuthController.BootstrapBody;
 import in.medmate.pharmacy.feature.identity.AuthController.OtpSend;
 import in.medmate.pharmacy.feature.identity.AuthController.OtpVerify;
 import in.medmate.pharmacy.feature.identity.AuthController.PinLogin;
 import in.medmate.pharmacy.feature.identity.AuthController.PinSet;
+import in.medmate.pharmacy.feature.identity.AuthController.Recovery;
 import in.medmate.pharmacy.feature.identity.AuthController.Refresh;
 import in.medmate.pharmacy.feature.identity.OwnerController.Decision;
-import in.medmate.pharmacy.feature.identity.OwnerController.Reason;
 import in.medmate.pharmacy.feature.identity.StaffController.PharmacyCreate;
 import in.medmate.pharmacy.feature.identity.StaffController.PharmacyPatch;
-import in.medmate.pharmacy.feature.identity.StaffController.PlatformCreate;
-import in.medmate.pharmacy.feature.identity.StaffController.PlatformPatch;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.CurrentPrincipal;
@@ -50,6 +49,7 @@ import org.springframework.mock.web.MockMultipartFile;
 class IdentityControllersTest {
 
   private final AuthService auth = mock(AuthService.class);
+  private final Bootstrap bootstrap = mock(Bootstrap.class);
   private final StaffService staff = mock(StaffService.class);
   private final OutletService outlets = mock(OutletService.class);
   private final ReviewService reviews = mock(ReviewService.class);
@@ -62,7 +62,7 @@ class IdentityControllersTest {
 
   @Test
   void authRoutesDelegate() {
-    AuthController controller = new AuthController(auth);
+    AuthController controller = new AuthController(auth, bootstrap);
     when(auth.send(any(), any(), any(), any())).thenReturn(new OtpMode("login"));
     MockHttpServletRequest request = new MockHttpServletRequest();
     request.setRemoteAddr("127.0.0.1");
@@ -75,14 +75,19 @@ class IdentityControllersTest {
         .isEqualTo("login");
     AccountView account = account();
     Session session = new Session("access", "refresh", 900, account);
-    when(auth.verify(any(), any(), any(), any())).thenReturn(session);
-    when(auth.pin(any(), any(), any(), any())).thenReturn(session);
+    request.addHeader("User-Agent", "Phone");
+    when(auth.verify(any(), any(), any(), any(), eq("Phone"))).thenReturn(session);
+    when(auth.pin(any(), any(), any(), any(), eq("Phone"))).thenReturn(session);
+    when(auth.recover("9800000001", "code", "127.0.0.1", "Phone")).thenReturn(session);
     when(auth.refresh(any())).thenReturn(session);
     when(auth.setPin(any(), any(), any())).thenReturn(account);
-    when(auth.bootstrap(any(), any())).thenReturn(new BootstrapResult(account.id(), true));
+    when(bootstrap.run("Bearer secret", "9800000001", "enable", "127.0.0.1"))
+        .thenReturn(new Bootstrap.Result(account.id(), true, "created"));
+    assertThat(controller.recovery(new Recovery("9800000001", "code"), request).getBody().data())
+        .isEqualTo(session);
     assertThat(
             controller
-                .verify(new OtpVerify("9800000001", "pharmacy", "login", "123456"))
+                .verify(new OtpVerify("9800000001", "pharmacy", "login", "123456"), request)
                 .getBody()
                 .data())
         .isEqualTo(session);
@@ -103,7 +108,7 @@ class IdentityControllersTest {
     verify(auth).signOut("refresh");
     assertThat(
             controller
-                .bootstrap("Bearer secret", new Bootstrap("9800000001"))
+                .bootstrap("Bearer secret", new BootstrapBody("9800000001", "enable"), request)
                 .getBody()
                 .data()
                 .created())
@@ -125,28 +130,10 @@ class IdentityControllersTest {
             List.of(),
             false,
             false);
-    when(staff.platformStaff(any())).thenReturn(List.of(view));
-    when(staff.createPlatformStaff(any(), any(), any(), any())).thenReturn(view);
-    when(staff.updatePlatformStaff(any(), any(), any(), any(), any())).thenReturn(view);
     when(staff.pharmacyStaff(any())).thenReturn(List.of(view));
     when(staff.createPharmacyStaff(any(), any(), any(), any(), any())).thenReturn(view);
     when(staff.updatePharmacyStaff(any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(view);
-    assertThat(controller.platform().getBody().data()).containsExactly(view);
-    assertThat(
-            controller
-                .createPlatform(new PlatformCreate("9800000001", "Ada", List.of("compliance")))
-                .getStatusCode())
-        .isEqualTo(HttpStatus.CREATED);
-    assertThat(
-            controller
-                .updatePlatform(view.id().toString(), new PlatformPatch("Ada", null, false))
-                .getBody()
-                .data())
-        .isEqualTo(view);
-    assertThatThrownBy(() -> controller.updatePlatform("bad", new PlatformPatch(null, null, null)))
-        .isInstanceOf(ApiException.class)
-        .hasMessage("Must be a valid UUID");
     assertThat(controller.pharmacy().getBody().data()).containsExactly(view);
     assertThat(
             controller
@@ -445,15 +432,21 @@ class IdentityControllersTest {
     assertThatThrownBy(() -> ownersController.detail("bad"))
         .isInstanceOf(ApiException.class)
         .hasMessage("Must be a valid UUID");
-    assertThatThrownBy(() -> ownersController.request("bad", new Reason("licence")))
+    assertThatThrownBy(
+            () -> ownersController.request("bad", new OwnerController.Stop("safety", null)))
         .isInstanceOf(ApiException.class)
         .hasMessage("Must be a valid UUID");
-    when(owners.list(any(), any(), any())).thenReturn(new OwnerService.Page(List.of(), 1, 25, 0));
-    assertThat(ownersController.list("1", "25").getBody().data().size()).isEqualTo(25);
+    when(owners.list(any(), any(), any(), any(), any(), any(), any()))
+        .thenReturn(new OwnerService.Page(List.of(), 1, 25, 0));
+    assertThat(ownersController.list("1", "25", null, null, null, null).getBody().data().size())
+        .isEqualTo(25);
     when(owners.detail(any(), any())).thenReturn(null);
     assertThat(ownersController.detail(id.toString()).getBody().success()).isTrue();
-    when(owners.requestBlock(any(), any(), any())).thenReturn(null);
-    assertThat(ownersController.request(id.toString(), new Reason("licence")).getStatusCode())
+    when(owners.requestBlock(any(), any(), any(), any())).thenReturn(null);
+    assertThat(
+            ownersController
+                .request(id.toString(), new OwnerController.Stop("safety", null))
+                .getStatusCode())
         .isEqualTo(HttpStatus.OK);
     when(owners.decide(any(), any(), any(), any())).thenReturn(null);
     assertThat(
@@ -461,10 +454,18 @@ class IdentityControllersTest {
                 .decide(id.toString(), UUID.randomUUID().toString(), new Decision("approve"))
                 .getStatusCode())
         .isEqualTo(HttpStatus.OK);
-    when(owners.block(any(), any())).thenReturn(null);
-    when(owners.unblock(any(), any())).thenReturn(null);
-    assertThat(ownersController.block(id.toString()).getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(ownersController.unblock(id.toString()).getStatusCode()).isEqualTo(HttpStatus.OK);
+    when(owners.block(any(), any(), any(), any())).thenReturn(null);
+    when(owners.unblock(any(), any(), any())).thenReturn(null);
+    assertThat(
+            ownersController
+                .block(id.toString(), new OwnerController.Stop("other", "Court order"))
+                .getStatusCode())
+        .isEqualTo(HttpStatus.OK);
+    assertThat(
+            ownersController
+                .unblock(id.toString(), new OwnerController.Reason("Lifted"))
+                .getStatusCode())
+        .isEqualTo(HttpStatus.OK);
     assertThatThrownBy(() -> ownersController.decide("bad", id.toString(), new Decision("approve")))
         .isInstanceOf(ApiException.class)
         .hasMessage("Must be a valid UUID");
@@ -484,6 +485,8 @@ class IdentityControllersTest {
         List.of(),
         false,
         false,
-        "pharmacy");
+        "pharmacy",
+        null,
+        null);
   }
 }

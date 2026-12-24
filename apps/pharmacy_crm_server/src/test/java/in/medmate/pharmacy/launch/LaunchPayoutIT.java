@@ -99,22 +99,30 @@ class LaunchPayoutIT extends LaunchIT {
     assertThat(mine.path("payouts")).hasSize(1);
     assertThat(mine.path("payouts").get(0).path("orderId").asText()).isEqualTo(order.toString());
 
-    JsonNode queue = payouts(admin, "/api/v1/admin/payouts?status=due&pharmacyId=" + shop);
-    String id = queue.path("payouts").get(0).path("id").asText();
-    assertThat(queue.path("payouts").get(0).path("net").asText()).isEqualTo("30.00");
-    assertThat(raw("/api/v1/admin/payouts/export?status=due", admin.token())).isEqualTo(200);
+    // A customer can still complain, so it is not paid before 7 days are over (12 rule 4).
+    bank(shop);
+    assertThat(prepare(shop, admin).path("problem").asText()).isEqualTo("Nothing is due now.");
+    aWeekLater(order);
+    List<Reply> made =
+        together(
+            4,
+            () ->
+                call(
+                    "POST",
+                    "/api/v1/admin/payouts/payments",
+                    Map.of("pharmacyIds", List.of(shop)),
+                    admin.token()));
+    assertThat(made.stream().map(reply -> reply.body().path("data").get(0).path("total").asText()))
+        .containsOnlyOnce("30.00");
+    String payment = text("select id::text from pharmacy_payment where pharmacy_id = ?", shop);
     assertThat(raw("/api/v1/admin/payouts/export?status=due", owner.token())).isEqualTo(403);
-
-    Map<String, Object> body = Map.of("ids", List.of(id), "reference", "NEFT 1");
-    List<Reply> paid =
-        together(4, () -> call("POST", "/api/v1/admin/payouts/paid", body, admin.token()));
-    assertThat(count(paid, 200)).isEqualTo(1);
-    assertThat(count(paid, 409)).isEqualTo(3);
-    assertThat(call("POST", "/api/v1/admin/payouts/paid", body, owner.token()).status())
-        .isEqualTo(403);
+    ready(call("POST", "/api/v1/admin/payouts/payments/" + payment + "/sent", null, admin.token()));
+    assertThat(pay(payment, "30", "NEFT 1", owner).status()).isEqualTo(403);
+    ready(pay(payment, "30", "NEFT 1", admin));
     mine = payouts(owner, "/api/v1/pharmacy/payouts");
     assertThat(mine.path("due").asText()).isEqualTo("0.00");
     assertThat(mine.path("payouts").get(0).path("reference").asText()).isEqualTo("NEFT 1");
+    assertThat(mine.path("payouts").get(0).path("status").asText()).isEqualTo("paid");
   }
 
   @Test
@@ -138,8 +146,25 @@ class LaunchPayoutIT extends LaunchIT {
     finish(order, rider());
     ready(call("POST", returns, one, owner.token()));
     assertThat(payouts(owner, "/api/v1/pharmacy/payouts").path("due").asText()).isEqualTo("15.00");
-    jdbc.update("update pharmacy_payout set status = 'paid' where order_id = ?", order);
-    assertThat(call("POST", returns, one, owner.token()).status()).isEqualTo(409);
+    // 12 AC-2 and rule 3: the payment is fixed, so a later return lowers the next one.
+    Login admin = login("admin");
+    bank(shop);
+    aWeekLater(order);
+    String payment = prepare(shop, admin).path("paymentId").asText();
+    ready(call("POST", returns, one, owner.token()));
+    ready(call("POST", "/api/v1/admin/payouts/payments/" + payment + "/sent", null, admin.token()));
+    ready(pay(payment, "15.00", "NEFT of " + payment, admin));
+    JsonNode mine = payouts(owner, "/api/v1/pharmacy/payouts");
+    assertThat(mine.path("due").asText()).isEqualTo("-15.00");
+    assertThat(mine.path("payouts").get(0).path("net").asText()).isEqualTo("15.00");
+    assertThat(mine.path("payouts").get(0).path("later").asText()).isEqualTo("-15.00");
+    assertThat(prepare(shop, admin).path("problem").asText())
+        .isEqualTo(
+            "This pharmacy owes MedMate ₹15.00. New orders must cover it before anything is paid.");
+    earned(shop, "100");
+    assertThat(prepare(shop, admin).path("total").asText()).isEqualTo("85.00");
+    // Both packs are back, so there is nothing left to return.
+    assertThat(call("POST", returns, one, owner.token()).status()).isEqualTo(400);
   }
 
   @Test
@@ -245,6 +270,15 @@ class LaunchPayoutIT extends LaunchIT {
     UUID order = placed(login("customer").id(), null, shop, "ASSIGNING_RIDER", product, 2, "15");
     finish(order, rider);
     return order;
+  }
+
+  /** The time of a delivery never changes, so the trigger is away for this one statement. */
+  private void aWeekLater(UUID order) {
+    jdbc.execute(
+        "set session_replication_role = replica; update pharmacy_payout set delivered_at ="
+            + " delivered_at - interval '7 days' where order_id = '"
+            + order
+            + "'; reset session_replication_role");
   }
 
   private void finish(UUID order, Login rider) {

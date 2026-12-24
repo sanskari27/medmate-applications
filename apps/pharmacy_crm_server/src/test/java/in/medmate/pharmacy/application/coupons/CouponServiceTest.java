@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.coupons.CouponService.BannerUpload;
 import in.medmate.pharmacy.application.coupons.CouponService.Preview;
 import in.medmate.pharmacy.application.coupons.CouponService.Redemption;
@@ -52,6 +53,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 class CouponServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private final CouponRepository coupons = mock(CouponRepository.class);
   private final CouponPharmacyRepository links = mock(CouponPharmacyRepository.class);
@@ -59,7 +61,7 @@ class CouponServiceTest {
   private final PharmacyRepository pharmacies = mock(PharmacyRepository.class);
   private final DocumentStore documents = mock(DocumentStore.class);
   private final UploadSwap swap = new UploadSwap(documents);
-  private final CouponCommits commits = new CouponCommits(coupons, links);
+  private final CouponCommits commits = new CouponCommits(coupons, links, audit);
   private final AppClock clock =
       new AppClock(Clock.fixed(Instant.parse("2026-06-01T10:00:00Z"), ZoneId.of("Asia/Kolkata")));
   private final CouponService service =
@@ -95,8 +97,14 @@ class CouponServiceTest {
     assertThatThrownBy(() -> service.listPlatform(null, null))
         .isInstanceOf(ApiException.class)
         .hasMessage("Sign in to continue.");
-    signIn(AccountKind.PLATFORM_STAFF, null, List.of(), List.of("finance"));
+    signIn(AccountKind.PLATFORM_STAFF, null, List.of(), List.of("compliance"));
     assertThatThrownBy(() -> service.listPlatform(null, null)).hasMessage(CouponRules.DENIED);
+    // Finance and support read a coupon, and only sales and an admin change it.
+    signIn(AccountKind.PLATFORM_STAFF, null, List.of(), List.of("finance"));
+    assertThatThrownBy(() -> service.listPlatform("0", "25")).hasMessage(CouponRules.PAGE);
+    assertThatThrownBy(() -> service.createPlatform(null, null)).hasMessage(CouponRules.DENIED);
+    assertThatThrownBy(() -> service.updatePlatform(UUID.randomUUID(), null, null))
+        .hasMessage(CouponRules.DENIED);
     signIn(AccountKind.ADMIN, null, List.of(), List.of());
     CurrentPrincipal.set(
         new Principal(
@@ -239,6 +247,7 @@ class CouponServiceTest {
     signIn(AccountKind.ADMIN, null, List.of(), List.of());
     Coupon row = stored("all", null, true, null);
     when(coupons.findByIdAndOwnerPharmacyIdIsNull(row.getId())).thenReturn(Optional.of(row));
+    when(coupons.lockById(row.getId())).thenReturn(Optional.of(row));
     var kept = service.updatePlatform(row.getId(), json.readTree(couponJson()), null);
     assertThat(kept.coupon().banner().contentType()).isEqualTo("image/png");
     verify(documents, never()).put(any(), any(), any(), any());
@@ -257,8 +266,8 @@ class CouponServiceTest {
             () -> service.updatePlatform(UUID.randomUUID(), json.readTree(couponJson()), png()))
         .hasMessage(CouponRules.NOT_FOUND);
 
-    when(coupons.findByIdAndOwnerPharmacyIdIsNull(row.getId()))
-        .thenReturn(Optional.of(row), Optional.empty());
+    when(coupons.findByIdAndOwnerPharmacyIdIsNull(row.getId())).thenReturn(Optional.of(row));
+    when(coupons.lockById(row.getId())).thenReturn(Optional.empty());
     when(documents.put(any(), any(), any(), any())).thenReturn("object-1");
     assertThatThrownBy(
             () -> service.updatePlatform(row.getId(), json.readTree(couponJson()), png()))
@@ -312,8 +321,7 @@ class CouponServiceTest {
     when(coupons.findByIdAndOwnerPharmacyId(row.getId(), pharmacyId)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.updatePharmacy(row.getId(), json.readTree(couponJson()), null))
         .hasMessage(CouponRules.NOT_FOUND);
-    when(coupons.findByIdAndOwnerPharmacyId(row.getId(), pharmacyId))
-        .thenReturn(Optional.of(row), Optional.empty());
+    when(coupons.findByIdAndOwnerPharmacyId(row.getId(), pharmacyId)).thenReturn(Optional.of(row));
     assertThatThrownBy(() -> service.updatePharmacy(row.getId(), json.readTree(couponJson()), null))
         .hasMessage(CouponRules.NOT_FOUND);
     verify(documents, never()).delete(any());
@@ -321,6 +329,7 @@ class CouponServiceTest {
     Coupon paused = stored("selected", pharmacyId, false, null);
     when(coupons.findByIdAndOwnerPharmacyId(paused.getId(), pharmacyId))
         .thenReturn(Optional.of(paused));
+    when(coupons.lockById(paused.getId())).thenReturn(Optional.of(paused));
     var updated = service.updatePharmacy(paused.getId(), json.readTree(couponJson()), null);
     assertThat(updated.coupon().active()).isTrue();
   }

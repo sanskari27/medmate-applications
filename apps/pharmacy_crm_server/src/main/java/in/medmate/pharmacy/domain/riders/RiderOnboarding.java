@@ -540,6 +540,17 @@ public final class RiderOnboarding {
     throw new Invalid(invalid);
   }
 
+  /**
+   * Bank details that a person of MedMate types for somebody else, with the same rules.
+   *
+   * @param number an account number, or a UPI id
+   */
+  public static RiderBank bank(String kindRaw, String holder, String number, String ifsc) {
+    return "bank".equals(kind(kindRaw == null ? "" : kindRaw))
+        ? RiderBank.of(RiderBank.BANK, holder(holder), account(number), ifsc(ifsc), null)
+        : RiderBank.of(RiderBank.UPI, null, null, null, upi(number));
+  }
+
   private static String kind(String raw) {
     if (raw.isBlank()) {
       throw new Invalid(PAYOUT_KIND);

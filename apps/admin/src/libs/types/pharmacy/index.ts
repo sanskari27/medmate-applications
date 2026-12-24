@@ -6,6 +6,23 @@ export type OwnerSummary = {
   phone: string;
   status: string;
   blockState: BlockState;
+  city: string | null;
+  createdAt: string;
+};
+
+export type OwnerStatus =
+  "incomplete" | "pending_compliance" | "pending_admin" | "approved" | "rejected";
+
+export type OwnerSort = "name" | "newest";
+
+/** An empty filter is left out of the request. */
+export type OwnerQuery = {
+  page: number;
+  size: number;
+  q?: string;
+  status?: OwnerStatus | "";
+  block?: BlockState | "";
+  sort?: OwnerSort;
 };
 
 export type OwnerDocument = {
@@ -16,7 +33,12 @@ export type OwnerDocument = {
 
 export type BlockRequest = {
   id: string;
-  reason: string;
+  /** Empty in a request from before the list of reasons. */
+  reasonCode: string | null;
+  /** The code in the words of the list. */
+  reasonLabel: string | null;
+  /** The note. Empty when nobody typed one. */
+  reason: string | null;
   requestedAt: string;
 };
 
@@ -34,7 +56,10 @@ export type ReviewEvent = {
 };
 
 export type BlockHistory = {
-  reason: string;
+  reasonCode: string | null;
+  /** The code in the words of the list. */
+  reasonLabel: string | null;
+  reason: string | null;
   status: string;
   requestedBy: string;
   requestedAt: string;
@@ -65,8 +90,9 @@ export type OwnerDetail = {
   drugLicenceNo: string | null;
   fssaiNo: string | null;
   tradeLicenceNo: string | null;
-  enableTds: boolean;
-  enableTcs: boolean;
+  /** Null, like the tax numbers, for a role that cannot read them. */
+  enableTds: boolean | null;
+  enableTcs: boolean | null;
   pharmacistName: string | null;
   invoicePrefix: string | null;
   terms: string | null;

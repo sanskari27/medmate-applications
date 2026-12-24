@@ -11,4 +11,7 @@ public interface SecretHasher {
   String otpCode();
 
   String refreshToken();
+
+  /** Random characters of this alphabet. */
+  String random(String alphabet, int length);
 }

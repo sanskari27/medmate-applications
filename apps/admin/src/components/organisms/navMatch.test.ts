@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { activeNavItem, isNavActive } from "./navMatch";
+import { activeNavPath } from "./navMatch";
 
-const items = [{ path: "/orders" }, { path: "/orders/open" }, { path: "/riders" }];
+const paths = ["/orders", "/orders?status=STUCK", "/support", "/support/faqs"];
 
-describe("navMatch", () => {
-  it("matches a path and its children, and prefers the longest match", () => {
-    expect(isNavActive("/orders", "/orders")).toBe(true);
-    expect(isNavActive("/orders", "/orders/1")).toBe(true);
-    expect(isNavActive("/orders", "/order")).toBe(false);
-    expect(activeNavItem(items, "/orders/open/1")?.path).toBe("/orders/open");
-    expect(activeNavItem(items, "/pharmacies")).toBeUndefined();
+describe("activeNavPath", () => {
+  it.each([
+    ["/orders", "", "/orders"],
+    ["/orders", "?status=DELIVERED", "/orders"],
+    ["/orders", "?page=2&status=STUCK", "/orders?status=STUCK"],
+    ["/orders/a", "?status=STUCK", "/orders"],
+    ["/support/faqs", "", "/support/faqs"],
+    ["/support/cases/a", "", "/support"],
+    ["/ordersheet", "", undefined],
+  ])("%s%s belongs to %s", (pathname, search, path) => {
+    expect(activeNavPath(paths, pathname, search)).toBe(path);
   });
 });

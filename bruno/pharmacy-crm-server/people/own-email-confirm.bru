@@ -1,0 +1,26 @@
+meta {
+  name: Confirm own alert address
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/staff/me/email/confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "code": "000000"
+  }
+}

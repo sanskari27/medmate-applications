@@ -59,6 +59,15 @@ public class ReviewController {
             reviews.admin(CurrentPrincipal.require(), uuid(id), body.decision(), body.comment())));
   }
 
+  @PostMapping("/pharmacy-applications/{id}/decision-preview")
+  public ResponseEntity<ApiResponse<ReviewService.Preview>> preview(
+      @PathVariable String id, @RequestBody Decision body) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(
+            reviews.preview(
+                CurrentPrincipal.require(), uuid(id), body.decision(), body.comment())));
+  }
+
   private static UUID uuid(String raw) {
     try {
       return UUID.fromString(raw);

@@ -9,6 +9,7 @@ import in.medmate.pharmacy.persistence.identity.PharmacyMembershipRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.StaffSubtypeRepository;
+import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
@@ -25,27 +26,46 @@ public class JpaAccountDirectory implements AccountDirectory {
   private final PharmacyMembershipRepository memberships;
   private final PharmacyPermissionRepository permissions;
   private final StaffSubtypeRepository subtypes;
+  private final AppClock clock;
 
   public JpaAccountDirectory(
       AccountRepository accounts,
       PharmacyRepository pharmacies,
       PharmacyMembershipRepository memberships,
       PharmacyPermissionRepository permissions,
-      StaffSubtypeRepository subtypes) {
+      StaffSubtypeRepository subtypes,
+      AppClock clock) {
     this.accounts = accounts;
     this.pharmacies = pharmacies;
     this.memberships = memberships;
     this.permissions = permissions;
     this.subtypes = subtypes;
+    this.clock = clock;
   }
 
   @Override
   @Transactional(readOnly = true)
   public Principal load(UUID accountId) {
-    Account account =
-        accounts
-            .findById(accountId)
-            .orElseThrow(() -> ApiException.unauthorized("Session was not accepted."));
+    return load(account(accountId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Principal signedIn(UUID accountId, int epoch) {
+    Account account = account(accountId);
+    if (account.getSessionEpoch() != epoch) {
+      throw ApiException.unauthorized("Session was not accepted.");
+    }
+    return load(account);
+  }
+
+  private Account account(UUID accountId) {
+    return accounts
+        .findById(accountId)
+        .orElseThrow(() -> ApiException.unauthorized("Session was not accepted."));
+  }
+
+  private Principal load(Account account) {
     return switch (account.getAccountType()) {
       case "admin" ->
           principal(account, AccountKind.ADMIN, null, null, List.of(), List.of(), false);
@@ -111,7 +131,7 @@ public class JpaAccountDirectory implements AccountDirectory {
     return subtypes.findByAccountId(accountId).stream().map(row -> row.getSubtype()).toList();
   }
 
-  private static Principal principal(
+  private Principal principal(
       Account account,
       AccountKind kind,
       UUID pharmacyId,
@@ -123,7 +143,7 @@ public class JpaAccountDirectory implements AccountDirectory {
         account.getId(),
         kind,
         pharmacyId,
-        account.isDisabled(),
+        !account.mayAct(clock.instant()),
         restricted,
         status,
         permissions,

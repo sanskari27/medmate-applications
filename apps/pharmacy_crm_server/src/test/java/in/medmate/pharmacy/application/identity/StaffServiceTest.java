@@ -8,20 +8,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.identity.AccountViews.StaffView;
 import in.medmate.pharmacy.application.identity.ports.SecretHasher;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.PharmacyMembership;
 import in.medmate.pharmacy.domain.identity.PharmacyPermission;
-import in.medmate.pharmacy.domain.identity.PinCredential;
-import in.medmate.pharmacy.domain.identity.StaffSubtypeRow;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyMembershipRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
-import in.medmate.pharmacy.persistence.identity.StaffSubtypeRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
-import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Clock;
@@ -35,12 +33,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 
 class StaffServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T08:00:00Z");
   private final AccountRepository accounts = mock(AccountRepository.class);
   private final PharmacyMembershipRepository memberships = mock(PharmacyMembershipRepository.class);
   private PharmacyPermissionRepository permissions;
-  private StaffSubtypeRepository subtypes;
   private PinCredentialRepository pins;
   private IdentityCommits commits;
   private SecretHasher secrets;
@@ -50,7 +48,6 @@ class StaffServiceTest {
   void setUp() {
     reset(accounts, memberships);
     permissions = mock(PharmacyPermissionRepository.class);
-    subtypes = mock(StaffSubtypeRepository.class);
     pins = mock(PinCredentialRepository.class);
     commits = mock(IdentityCommits.class);
     secrets = mock(SecretHasher.class);
@@ -59,7 +56,6 @@ class StaffServiceTest {
             accounts,
             memberships,
             permissions,
-            subtypes,
             pins,
             commits,
             secrets,
@@ -68,38 +64,8 @@ class StaffServiceTest {
   }
 
   @Test
-  void platformAndPharmacyRejections() {
-    Principal customer = new Principal(UUID.randomUUID(), AccountKind.CUSTOMER, null);
-    assertThatThrownBy(() -> staff.platformStaff(customer)).isInstanceOf(ApiException.class);
-    Principal admin = new Principal(UUID.randomUUID(), AccountKind.ADMIN, null);
-    assertThatThrownBy(() -> staff.createPlatformStaff(admin, "12", "Ada", List.of("compliance")))
-        .hasMessage("Enter an Indian mobile number");
-    assertThatThrownBy(
-            () -> staff.createPlatformStaff(admin, "9800000001", " ", List.of("compliance")))
-        .hasMessage("Display name is required");
-    assertThatThrownBy(() -> staff.createPlatformStaff(admin, "9800000001", "Ada", List.of()))
-        .hasMessage("Choose a staff subtype");
-    when(accounts.existsByPhoneAndAccountType("+919800000001", "admin")).thenReturn(true);
-    assertThatThrownBy(
-            () -> staff.createPlatformStaff(admin, "9800000001", "Ada", List.of("compliance")))
-        .hasMessage("A platform admin already exists for this phone");
-    when(accounts.existsByPhoneAndAccountType("+919800000001", "admin")).thenReturn(false);
-    when(accounts.existsByPhoneAndAccountType("+919800000001", "staff")).thenReturn(true);
-    assertThatThrownBy(
-            () -> staff.createPlatformStaff(admin, "9800000001", "Ada", List.of("compliance")))
-        .hasMessage("A staff account already exists for this phone");
-    when(accounts.existsByPhoneAndAccountType("+919800000001", "staff")).thenReturn(false);
-    doThrow(new DataIntegrityViolationException("race")).when(accounts).saveAndFlush(any());
-    assertThatThrownBy(
-            () -> staff.createPlatformStaff(admin, "9800000001", "Ada", List.of("compliance")))
-        .hasMessage("A staff account already exists for this phone");
-    assertThatThrownBy(() -> staff.updatePlatformStaff(admin, UUID.randomUUID(), null, null, null))
-        .hasMessage("Account was not found");
+  void pharmacyRejections() {
     Account pharmacy = new Account(UUID.randomUUID(), "+919800000001", "pharmacy", "Ada", NOW);
-    when(accounts.findById(pharmacy.getId())).thenReturn(Optional.of(pharmacy));
-    assertThatThrownBy(
-            () -> staff.updatePlatformStaff(admin, pharmacy.getId(), "x".repeat(81), null, null))
-        .hasMessage("Account was not found");
     UUID pharmacyId = UUID.randomUUID();
     Principal owner =
         new Principal(
@@ -123,6 +89,11 @@ class StaffServiceTest {
             "approved",
             List.of(),
             List.of());
+    assertThatThrownBy(() -> staff.createPharmacyStaff(enabled, "12", "Ada", "1234", List.of()))
+        .hasMessage("Enter an Indian mobile number");
+    assertThatThrownBy(
+            () -> staff.createPharmacyStaff(enabled, "9800000001", " ", "1234", List.of()))
+        .hasMessage("Display name is required");
     assertThatThrownBy(
             () -> staff.createPharmacyStaff(enabled, "9800000001", "Ada", "12", List.of()))
         .hasMessage("PIN must be 4 digits");
@@ -141,7 +112,7 @@ class StaffServiceTest {
             () ->
                 staff.updatePharmacyStaff(enabled, UUID.randomUUID(), null, null, null, null, null))
         .hasMessage("Account was not found");
-    when(accounts.findById(pharmacy.getId())).thenReturn(Optional.of(pharmacy));
+    when(accounts.lockById(pharmacy.getId())).thenReturn(Optional.of(pharmacy));
     when(memberships.findById(pharmacy.getId())).thenReturn(Optional.empty());
     assertThatThrownBy(
             () ->
@@ -169,33 +140,32 @@ class StaffServiceTest {
   }
 
   @Test
-  void platformStaffListsAndUpdates() {
-    Principal admin = new Principal(UUID.randomUUID(), AccountKind.ADMIN, null);
-    Account ada = new Account(UUID.randomUUID(), "+919800000001", "staff", "Ada", NOW);
-    Account blank = new Account(UUID.randomUUID(), "+919800000002", "staff", null, NOW);
-    when(accounts.findByAccountTypeOrderByDisplayNameAscPhoneAsc("staff"))
-        .thenReturn(List.of(ada, blank));
-    when(subtypes.findByAccountId(ada.getId()))
-        .thenReturn(List.of(new StaffSubtypeRow(UUID.randomUUID(), ada.getId(), "compliance")));
-    when(pins.findById(ada.getId()))
-        .thenReturn(Optional.of(new PinCredential(ada.getId(), "h", NOW)));
-    assertThat(staff.platformStaff(admin)).extracting(StaffView::phone).hasSize(2);
-
-    when(accounts.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-    StaffView created =
-        staff.createPlatformStaff(
-            admin, "9800000004", " Bea ", List.of("compliance", "compliance"));
-    assertThat(created.displayName()).isEqualTo("Bea");
-
-    when(accounts.findById(ada.getId())).thenReturn(Optional.of(ada));
-    assertThat(staff.updatePlatformStaff(admin, ada.getId(), null, null, null).displayName())
-        .isEqualTo("Ada");
+  void theRoleGuideIsTheMapThatTheServerUses() {
+    StaffService.RoleGuide guide = staff.roleGuide(role("sales"));
+    assertThat(guide.roles())
+        .extracting(StaffService.RoleView::label)
+        .containsExactly("Finance", "Support", "Sales", "Compliance", "Pharmacist", "Admin");
+    assertThat(guide.rights()).hasSize(StaffRight.values().length);
+    assertThat(guide.rights())
+        .contains(
+            new StaffService.RightView(
+                "payouts:act", StaffRight.PAYOUTS_ACT.area(), List.of("finance", "admin")));
     assertThatThrownBy(
-            () -> staff.updatePlatformStaff(admin, ada.getId(), "Ada", List.of("nope"), null))
-        .hasMessage("Staff subtype is not recognised");
-    StaffView updated =
-        staff.updatePlatformStaff(admin, ada.getId(), "Ada", List.of("sales"), false);
-    assertThat(updated.disabled()).isFalse();
+            () ->
+                staff.roleGuide(new Principal(UUID.randomUUID(), AccountKind.PHARMACY_OWNER, null)))
+        .hasMessage("The role guide is for MedMate staff");
+  }
+
+  private static Principal role(String key) {
+    return new Principal(
+        UUID.randomUUID(),
+        AccountKind.PLATFORM_STAFF,
+        null,
+        false,
+        false,
+        null,
+        List.of(),
+        List.of(key));
   }
 
   @Test
@@ -249,12 +219,12 @@ class StaffServiceTest {
         .isEqualTo("+919800000016");
 
     Account wrong = new Account(UUID.randomUUID(), "+919800000021", "staff", "Ada", NOW);
-    when(accounts.findById(wrong.getId())).thenReturn(Optional.of(wrong));
+    when(accounts.lockById(wrong.getId())).thenReturn(Optional.of(wrong));
     assertThatThrownBy(
             () -> staff.updatePharmacyStaff(owner, wrong.getId(), null, null, null, null, null))
         .hasMessage("Account was not found");
 
-    when(accounts.findById(ada.getId())).thenReturn(Optional.of(ada));
+    when(accounts.lockById(ada.getId())).thenReturn(Optional.of(ada));
     when(memberships.findById(ada.getId()))
         .thenReturn(Optional.of(new PharmacyMembership(ada.getId(), pharmacyId)));
     StaffView samePhone =

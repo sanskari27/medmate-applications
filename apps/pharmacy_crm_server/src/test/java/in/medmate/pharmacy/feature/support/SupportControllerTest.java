@@ -53,7 +53,7 @@ class SupportControllerTest {
         new MessageView(
             UUID.randomUUID(), UUID.randomUUID(), "", "Hi", detail.createdAt(), false, null);
     when(support.create(Map.of())).thenReturn(detail);
-    when(support.list("1", "25")).thenReturn(page);
+    when(support.list("1", "25", null)).thenReturn(page);
     when(support.get(detail.id())).thenReturn(detail);
     when(support.reply(detail.id(), Map.of())).thenReturn(message);
     MultipartFile image = mock(MultipartFile.class);
@@ -67,7 +67,7 @@ class SupportControllerTest {
     assertThat(controller.updateFaq(faq.id(), Map.of()).getBody().data()).isEqualTo(faq);
     assertThat(controller.reorder(Map.of()).getBody().data()).containsExactly(faq);
     assertThat(controller.create(Map.of()).getBody().data()).isEqualTo(detail);
-    assertThat(controller.list("1", "25").getBody().data()).isEqualTo(page);
+    assertThat(controller.list("1", "25", null).getBody().data()).isEqualTo(page);
     assertThat(controller.one(detail.id()).getBody().data()).isEqualTo(detail);
     assertThat(controller.reply(detail.id(), Map.of()).getBody().data()).isEqualTo(message);
     assertThat(controller.replyFile(detail.id(), "Hi", image).getBody().data()).isEqualTo(message);

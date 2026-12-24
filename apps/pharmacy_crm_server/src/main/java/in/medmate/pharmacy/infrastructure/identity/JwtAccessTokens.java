@@ -18,8 +18,8 @@ public class JwtAccessTokens implements AccessTokens {
   }
 
   @Override
-  public String issue(UUID accountId) {
-    return codec.issue(accountId);
+  public String issue(UUID accountId, int epoch, UUID session) {
+    return codec.issue(accountId, epoch, session);
   }
 
   @Override

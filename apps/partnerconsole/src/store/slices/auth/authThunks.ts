@@ -6,6 +6,8 @@ import type {
   PinSetRequest,
   SignOutRequest,
 } from "@/libs/utils/authUtils/auth.types";
+import { AUTH_SESSION_CLEARED } from "@/libs/constants";
+import { RequestError } from "@/services/http";
 import { attempt } from "@/store/attempt";
 import {
   pinLogin as pinLoginRequest,
@@ -44,6 +46,29 @@ export const signOutRequest = createAsyncThunk(
     attempt(() => signOutRequestCall(body), "Could not sign out", rejectWithValue),
 );
 
+/** Ends the session of this browser, and tells the server first. */
+export const signOutAccount = createAsyncThunk(
+  "auth/signOutAccount",
+  async (_, { dispatch, getState }) => {
+    const auth = () => (getState() as { auth: AuthState }).auth;
+    const refreshToken = auth().session?.refreshToken;
+    let unheard = false;
+    if (refreshToken) {
+      try {
+        await signOutRequestCall({ refreshToken });
+      } catch (error) {
+        // A failed revoke still ends the local session. After a 401 the server has none left.
+        unheard = !(error instanceof RequestError && error.status === 401);
+      }
+    }
+    // The session can have ended while the answer was on its way, and another one can have begun.
+    // A refresh keeps this request in the state, the end of a session does not.
+    if (auth().signOut.status === "loading") {
+      dispatch({ type: AUTH_SESSION_CLEARED, payload: unheard });
+    }
+  },
+);
+
 export function bindAuth(builder: ActionReducerMapBuilder<AuthState>) {
   builder
     .addCase(sendOtp.pending, (state) => beginTask(state.otpSend))
@@ -66,6 +91,7 @@ export function bindAuth(builder: ActionReducerMapBuilder<AuthState>) {
     .addCase(setPin.rejected, (state, action) =>
       fail(state.setPin, rejectedText(action.payload, "Could not save PIN")),
     )
+    .addCase(signOutAccount.pending, (state) => beginTask(state.signOut))
     .addCase(signOutRequest.pending, (state) => beginTask(state.signOut))
     .addCase(signOutRequest.fulfilled, (state) => succeedTask(state.signOut))
     .addCase(signOutRequest.rejected, (state, action) =>

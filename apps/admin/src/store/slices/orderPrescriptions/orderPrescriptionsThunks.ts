@@ -1,12 +1,12 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { DecisionBody, OrderPrescriptionFilter } from "@/libs/types/orderPrescriptions";
+import type { DecisionBody, OrderPrescriptionQuery } from "@/libs/types/orderPrescriptions";
 import { orderPrescriptionsService } from "@/services/orderPrescriptions";
 import { loadThunk } from "@/store/loadThunk";
 
 export const fetchOrderPrescriptions = loadThunk(
   "orderPrescriptions/fetchList",
-  (status: OrderPrescriptionFilter) => orderPrescriptionsService.list(status),
+  (query: OrderPrescriptionQuery) => orderPrescriptionsService.list(query),
   "Could not load order prescriptions",
 );
 

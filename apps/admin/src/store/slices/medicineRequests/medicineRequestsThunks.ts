@@ -1,24 +1,24 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { RequestDecision, RequestStatus } from "@/libs/types/medicineRequests";
-import { medicineRequestsService } from "@/services/medicineRequests";
+import type { RequestDecision } from "@/libs/types/medicineRequests";
+import { medicineRequestsService, type RequestQuery } from "@/services/medicineRequests";
 import { loadThunk } from "@/store/loadThunk";
-import type { MedicineRequestsState } from "./medicineRequestsTypes";
 
 export const fetchMedicineRequests = loadThunk(
   "medicineRequests/fetchList",
-  (status: RequestStatus | "all") => medicineRequestsService.list(status),
+  (query: RequestQuery) => medicineRequestsService.list(query),
   "Could not load requests",
+);
+export const fetchMedicineRequest = loadThunk(
+  "medicineRequests/fetchOne",
+  (id: string) => medicineRequestsService.detail(id),
+  "Could not load this request",
 );
 export const decideMedicineRequest = createAsyncThunk(
   "medicineRequests/decide",
   async (arg: { id: string; body: RequestDecision }, api) => {
     try {
-      const detail = await medicineRequestsService.decide(arg.id, arg.body);
-      const status = (api.getState() as { medicineRequests: MedicineRequestsState })
-        .medicineRequests.listArgs;
-      if (status) await api.dispatch(fetchMedicineRequests(status));
-      return detail;
+      return await medicineRequestsService.decide(arg.id, arg.body);
     } catch (error) {
       const fallback =
         arg.body.decision === "complete"

@@ -1,0 +1,21 @@
+meta {
+  name: End all sessions
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/sessions/end
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Checked by phone"
+  }
+}

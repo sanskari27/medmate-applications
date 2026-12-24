@@ -12,11 +12,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.support.TransactionTemplate;
 
 class LaunchMoneyIT extends LaunchIT {
 
-  @Autowired private TransactionTemplate transactions;
   @Autowired private CustomerWallet wallets;
   @Autowired private OrderExpiry expiry;
 
@@ -70,9 +68,10 @@ class LaunchMoneyIT extends LaunchIT {
     UUID cashout = UUID.randomUUID();
     jdbc.update(
         "insert into rider_cashout (id, account_id, amount, status, payout_kind, upi_id,"
-            + " created_at) values (?, ?, 500, 'requested', 'upi', 'launch@upi', now())",
+            + " created_at) values (?, ?, 500, 'requested', 'upi', ?, now())",
         cashout,
-        rider.id());
+        rider.id(),
+        receiver(rider));
     AtomicInteger turn = new AtomicInteger();
     List<Reply> replies =
         together(
@@ -81,7 +80,11 @@ class LaunchMoneyIT extends LaunchIT {
                 call(
                     "POST",
                     "/api/v1/admin/rider-cashouts/" + cashout,
-                    Map.of("decision", turn.getAndIncrement() % 2 == 0 ? "paid" : "rejected"),
+                    Map.of(
+                        "decision",
+                        turn.getAndIncrement() % 2 == 0 ? "sent" : "rejected",
+                        "reasonCode",
+                        "check"),
                     admin.token()));
     assertThat(count(replies, 200)).isEqualTo(1);
     String status = text("select status from rider_cashout where id = ?", cashout);
@@ -183,29 +186,9 @@ class LaunchMoneyIT extends LaunchIT {
                 .status())
         .isEqualTo(200);
 
-    String deposit = "/api/v1/admin/riders/" + rider.id() + "/cash-deposits";
-    assertThat(call("POST", deposit, Map.of("amount", "10"), rider.token()).status())
-        .isEqualTo(403);
-    assertThat(
-            call(
-                    "POST",
-                    deposit,
-                    Map.of("amount", "301"),
-                    admin.token(),
-                    "Idempotency-Key",
-                    "desk-1")
-                .status())
-        .isEqualTo(400);
-    assertThat(
-            call(
-                    "POST",
-                    deposit,
-                    Map.of("amount", "300"),
-                    admin.token(),
-                    "Idempotency-Key",
-                    "desk-1")
-                .status())
-        .isEqualTo(200);
+    assertThat(deposit(rider, "10", "desk-0", rider.token()).status()).isEqualTo(403);
+    assertThat(deposit(rider, "301", "desk-1", admin.token()).status()).isEqualTo(400);
+    assertThat(deposit(rider, "300", "desk-1", admin.token()).status()).isEqualTo(200);
     assertThat(held(rider)).isEqualTo("0.00");
   }
 
@@ -229,9 +212,9 @@ class LaunchMoneyIT extends LaunchIT {
     String path = "/api/v1/admin/orders/" + order + "/cancel";
     assertThat(call("POST", path, Map.of("reason", "x"), customer.token()).status()).isEqualTo(403);
     assertThat(call("POST", path, Map.of(), admin.token()).status()).isEqualTo(400);
-    assertThat(call("POST", path, Map.of("reason", "Shop closed"), admin.token()).status())
+    assertThat(call("POST", path, Map.of("reasonCode", "shop_silent"), admin.token()).status())
         .isEqualTo(200);
-    assertThat(call("POST", path, Map.of("reason", "Shop closed"), admin.token()).status())
+    assertThat(call("POST", path, Map.of("reasonCode", "shop_silent"), admin.token()).status())
         .isEqualTo(409);
     assertThat(onHand(shop, product)).isEqualTo(10);
     assertThat(number("select count(*) from rider_duty where account_id = ? and busy", rider.id()))
@@ -284,6 +267,8 @@ class LaunchMoneyIT extends LaunchIT {
         "update customer_order set wallet_spent = 25, updated_at = now() - interval '3 hours'"
             + " where id = ?",
         stale);
+    // Other live test servers keep this lock for 10s after a sweep.
+    jdbc.update("delete from shedlock where name = 'orderExpiry'");
     expiry.sweep();
     assertThat(text("select status from customer_order where id = ?", stale))
         .isEqualTo("CANCELLED");

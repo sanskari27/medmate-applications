@@ -100,7 +100,6 @@ public final class PharmacyChecks {
       Set.of("image/jpeg", "image/png", "image/webp", "application/pdf");
   private static final Set<String> IMAGES = Set.of("image/jpeg", "image/png", "image/webp");
   private static final Pattern CLOCK = Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
-  private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
   private static final Pattern GSTIN =
       Pattern.compile("^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
   private static final Pattern PAN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
@@ -324,9 +323,8 @@ public final class PharmacyChecks {
     if (input.industry() == null || !INDUSTRIES.contains(input.industry())) {
       return "Industry is required";
     }
-    if (blank(input.email())
-        || input.email().trim().length() > 160
-        || !EMAIL.matcher(input.email().trim()).matches()) {
+    String email = EmailAddresses.clean(input.email());
+    if (email == null || email.length() > 160) {
       return "Email is required";
     }
     if (blank(input.address()) || input.address().trim().length() > 300) {

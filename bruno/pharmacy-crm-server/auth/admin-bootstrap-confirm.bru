@@ -1,0 +1,22 @@
+meta {
+  name: Confirm a suspension with the bootstrap token
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/auth/admin-bootstrap
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bootstrapToken}}
+}
+
+body:json {
+  {
+    "phone": "9800000002",
+    "action": "confirm_suspension"
+  }
+}

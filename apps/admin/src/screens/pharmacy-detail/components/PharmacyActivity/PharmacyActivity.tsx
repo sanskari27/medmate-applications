@@ -1,38 +1,23 @@
-import { useState, type ReactNode, useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
-import { fetchInsights, selectPharmacyInsights } from "@/store/slices/pharmacies";
-import { Button, Heading, Stack, Text } from "@medmate/ui";
-import { formatWhen } from "@/libs/utils/pharmacy/ownerModel";
-import { problemMessage } from "@/libs/utils/problemMessage";
+import { useState } from "react";
+import { Text } from "@medmate/ui";
+import { FilterTabs } from "@/components/molecules/Filters";
+import { Loaded } from "@/components/molecules/PageStates";
+import { FactList, Section } from "@/components/molecules/Section";
+import { useLoad } from "@/libs/hooks/useLoad";
 import type { PharmacyInsights } from "@/libs/types/pharmacy";
+import { money } from "@/libs/utils/orders/model";
+import { formatWhen } from "@/libs/utils/pharmacy/ownerModel";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { fetchInsights, selectPharmacyInsights } from "@/store/slices/pharmacies";
 
 const RANGES = [
-  { id: "7d", label: "7 days" },
-  { id: "30d", label: "30 days" },
-  { id: "12m", label: "12 months" },
+  { value: "7d", label: "7 days" },
+  { value: "30d", label: "30 days" },
+  { value: "12m", label: "12 months" },
 ] as const;
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <Text as="span" variant="label">
-        {label}
-      </Text>
-      <Text className="mt-0.5 text-[13.5px] break-words">{value}</Text>
-    </div>
-  );
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="rounded-lg border border-line bg-paper px-4 py-4">
-      <Heading level={3} className="text-[15px]">
-        {title}
-      </Heading>
-      {children}
-    </section>
-  );
+function count(value: number) {
+  return String(value);
 }
 
 function ActivityBody({ insights }: { insights: PharmacyInsights }) {
@@ -42,133 +27,145 @@ function ActivityBody({ insights }: { insights: PharmacyInsights }) {
   const stock = insights.stock;
   const people = insights.people;
   return (
-    <Stack className="gap-4">
-      <Card title="Today">
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Stat label="Net sales" value={today.netSales} />
-          <Stat label="Bills" value={String(today.bills)} />
-          <Stat label="Average bill" value={today.averageBill} />
-          <Stat label="Units" value={String(today.units)} />
-          <Stat label="Cash" value={today.cash} />
-          <Stat label="Credit" value={today.credit} />
-          <Stat label="Returns" value={today.returns} />
-          <Stat label="Return documents" value={String(today.returnCount)} />
-        </dl>
-      </Card>
-      <Card title="This month">
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Stat label="Net sales" value={month.netSales} />
-          <Stat label="Purchases" value={month.purchases} />
-          <Stat label="Expenses" value={month.expenses} />
-          <Stat label="Net profit" value={month.netProfit} />
-        </dl>
-      </Card>
-      <Card title={`${insights.from} to ${insights.to}`}>
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Stat label="Net sales" value={window.netSales} />
-          <Stat label="Bills" value={String(window.bills)} />
-          <Stat label="Average bill" value={window.averageBill} />
-          <Stat label="Units" value={String(window.units)} />
-          <Stat label="Cash sales" value={window.cash} />
-          <Stat label="Credit sales" value={window.creditSales} />
-          <Stat label="Collected cash" value={window.collected.cash} />
-          <Stat label="Collected UPI" value={window.collected.upi} />
-          <Stat label="Collected card" value={window.collected.card} />
-          <Stat label="Taxable sales" value={window.taxable} />
-          <Stat label="COGS" value={window.cogs} />
-          <Stat label="Gross profit" value={window.gross} />
-          <Stat label="Margin" value={`${window.margin}%`} />
-          <Stat label="Expenses" value={window.expenses} />
-          <Stat label="Net profit" value={window.netProfit} />
-          <Stat label="Returns" value={window.returns} />
-          <Stat label="Return documents" value={String(window.returnCount)} />
-          <Stat label="Return rate" value={`${window.returnRate}%`} />
-          <Stat label="Outward GST" value={window.gst.outward} />
-          <Stat label="Purchase GST" value={window.gst.inward} />
-          <Stat
-            label={window.gst.position === "credit" ? "Net GST credit" : "Net GST payable"}
-            value={window.gst.amount}
-          />
-          <Stat label="Open credit bills" value={String(window.dues.bills)} />
-          <Stat label="Credit outstanding" value={window.dues.outstanding} />
-          <Stat label="Distributor outstanding" value={window.distributorOutstanding} />
-          <Stat label="Last sale" value={window.lastSale ?? "—"} />
-          <Stat label="Last purchase" value={window.lastPurchase ?? "—"} />
-        </dl>
-        <Text className="mt-4 text-[12px] font-bold tracking-wide text-muted uppercase">
-          Credit ageing
-        </Text>
-        <ul className="mt-2 grid gap-1">
+    <>
+      <Section title="Today">
+        <FactList
+          columns={4}
+          items={[
+            ["Net sales", money(today.netSales)],
+            ["Bills", count(today.bills)],
+            ["Average bill", money(today.averageBill)],
+            ["Units", count(today.units)],
+            ["Cash", money(today.cash)],
+            ["Credit", money(today.credit)],
+            ["Returns", money(today.returns)],
+            ["Return documents", count(today.returnCount)],
+          ]}
+        />
+      </Section>
+      <Section title="This month">
+        <FactList
+          columns={4}
+          items={[
+            ["Net sales", money(month.netSales)],
+            ["Purchases", money(month.purchases)],
+            ["Expenses", money(month.expenses)],
+            ["Net profit", money(month.netProfit)],
+          ]}
+        />
+      </Section>
+      <Section title={`${formatWhen(insights.from)} to ${formatWhen(insights.to)}`}>
+        <FactList
+          columns={4}
+          items={[
+            ["Net sales", money(window.netSales)],
+            ["Bills", count(window.bills)],
+            ["Average bill", money(window.averageBill)],
+            ["Units", count(window.units)],
+            ["Cash sales", money(window.cash)],
+            ["Credit sales", money(window.creditSales)],
+            ["Collected cash", money(window.collected.cash)],
+            ["Collected UPI", money(window.collected.upi)],
+            ["Collected card", money(window.collected.card)],
+            ["Taxable sales", money(window.taxable)],
+            ["COGS", money(window.cogs)],
+            ["Gross profit", money(window.gross)],
+            ["Margin", `${window.margin}%`],
+            ["Expenses", money(window.expenses)],
+            ["Net profit", money(window.netProfit)],
+            ["Returns", money(window.returns)],
+            ["Return documents", count(window.returnCount)],
+            ["Return rate", `${window.returnRate}%`],
+            ["Outward GST", money(window.gst.outward)],
+            ["Purchase GST", money(window.gst.inward)],
+            [
+              window.gst.position === "credit" ? "Net GST credit" : "Net GST payable",
+              money(window.gst.amount),
+            ],
+            ["Open credit bills", count(window.dues.bills)],
+            ["Credit outstanding", money(window.dues.outstanding)],
+            ["Distributor outstanding", money(window.distributorOutstanding)],
+            ["Last sale", window.lastSale ? formatWhen(window.lastSale) : "—"],
+            ["Last purchase", window.lastPurchase ? formatWhen(window.lastPurchase) : "—"],
+          ]}
+        />
+      </Section>
+      <Section title="Credit ageing">
+        <ul className="grid gap-1">
           {window.dues.buckets.map((bucket) => (
             <li key={bucket.bucket} className="flex justify-between gap-3">
               <Text className="text-[13.5px]">{bucket.bucket}</Text>
               <Text className="text-[13.5px]">
-                {bucket.bills} · {bucket.amount}
+                {bucket.bills} · {money(bucket.amount)}
               </Text>
             </li>
           ))}
         </ul>
-        <Text className="mt-4 text-[12px] font-bold tracking-wide text-muted uppercase">
-          Top expenses
-        </Text>
+      </Section>
+      <Section title="Top expenses">
         {window.topExpenses.length === 0 ? (
-          <Text className="mt-2 text-[13.5px] text-muted">None in this period.</Text>
+          <Text className="text-[13.5px] text-muted">None in this period.</Text>
         ) : (
-          <ul className="mt-2 grid gap-1">
+          <ul className="grid gap-1">
             {window.topExpenses.map((expense) => (
               <li key={expense.category} className="flex justify-between gap-3">
                 <Text className="text-[13.5px]">{expense.category}</Text>
-                <Text className="text-[13.5px]">{expense.amount}</Text>
+                <Text className="text-[13.5px]">{money(expense.amount)}</Text>
               </li>
             ))}
           </ul>
         )}
-      </Card>
-      <Card title="Stock">
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Stat label="Products" value={String(stock.products)} />
-          <Stat label="Batches" value={String(stock.batches)} />
-          <Stat label="Stock at cost" value={stock.cost} />
-          <Stat label="Stock at retail" value={stock.retail} />
-          <Stat label="Low stock" value={String(stock.low)} />
-          <Stat label="Out of stock" value={String(stock.out)} />
-          <Stat label="Expiring in 4 months" value={String(stock.expiring)} />
-          <Stat label="Expiring value" value={stock.expiringValue} />
-          <Stat label="Expired quantity" value={String(stock.expiredQty)} />
-          <Stat label="Expired value" value={stock.expiredValue} />
-          <Stat label="Prescription required" value={`${stock.prescriptionShare}%`} />
-          <Stat label="Racks in use" value={String(stock.racksInUse)} />
-          <Stat label="Empty racks" value={String(stock.emptyRacks)} />
-        </dl>
-      </Card>
-      <Card title="People">
-        <dl className="mt-3 grid gap-3 sm:grid-cols-4">
-          <Stat label="Login staff" value={String(people.staff.count)} />
-          <Stat label="Disabled staff" value={String(people.staff.disabled)} />
-          <Stat label="Active employees" value={String(people.employees.active)} />
-          <Stat label="Inactive employees" value={String(people.employees.inactive)} />
-          <Stat label="Full-time" value={String(people.employees.fullTime)} />
-          <Stat label="Part-time" value={String(people.employees.partTime)} />
-          <Stat label="Contract" value={String(people.employees.contract)} />
-          <Stat label="Buyers" value={String(people.patients.buyers)} />
-          <Stat label="Repeat buyers" value={String(people.patients.repeat)} />
-          <Stat label="Consented profiles" value={String(people.patients.consented)} />
-          <Stat label="Points redeemed" value={String(people.crm.pointsRedeemed)} />
-          <Stat label="Campaigns" value={String(people.crm.campaigns)} />
-          <Stat label="Campaign reach" value={String(people.crm.reach)} />
-          <Stat label="Average rating" value={people.crm.rating ?? "—"} />
-          <Stat label="Average NPS" value={people.crm.nps ?? "—"} />
-          <Stat label="Percent offers" value={String(people.offers.percent)} />
-          <Stat label="Flat offers" value={String(people.offers.flat)} />
-          <Stat label="Lines with an offer" value={String(people.offers.stampedLines)} />
-        </dl>
-        <Text className="mt-4 text-[12px] font-bold tracking-wide text-muted uppercase">
-          Staff permissions
-        </Text>
+      </Section>
+      <Section title="Stock">
+        <FactList
+          columns={4}
+          items={[
+            ["Products", count(stock.products)],
+            ["Batches", count(stock.batches)],
+            ["Stock at cost", money(stock.cost)],
+            ["Stock at retail", money(stock.retail)],
+            ["Low stock", count(stock.low)],
+            ["Out of stock", count(stock.out)],
+            ["Expiring in 4 months", count(stock.expiring)],
+            ["Expiring value", money(stock.expiringValue)],
+            ["Expired quantity", count(stock.expiredQty)],
+            ["Expired value", money(stock.expiredValue)],
+            ["Prescription required", `${stock.prescriptionShare}%`],
+            ["Racks in use", count(stock.racksInUse)],
+            ["Empty racks", count(stock.emptyRacks)],
+          ]}
+        />
+      </Section>
+      <Section title="People">
+        <FactList
+          columns={4}
+          items={[
+            ["Login staff", count(people.staff.count)],
+            ["Disabled staff", count(people.staff.disabled)],
+            ["Active employees", count(people.employees.active)],
+            ["Inactive employees", count(people.employees.inactive)],
+            ["Full-time", count(people.employees.fullTime)],
+            ["Part-time", count(people.employees.partTime)],
+            ["Contract", count(people.employees.contract)],
+            ["Buyers", count(people.patients.buyers)],
+            ["Repeat buyers", count(people.patients.repeat)],
+            ["Consented profiles", count(people.patients.consented)],
+            ["Points redeemed", count(people.crm.pointsRedeemed)],
+            ["Campaigns", count(people.crm.campaigns)],
+            ["Campaign reach", count(people.crm.reach)],
+            ["Average rating", people.crm.rating ?? "—"],
+            ["Average NPS", people.crm.nps ?? "—"],
+            ["Percent offers", count(people.offers.percent)],
+            ["Flat offers", count(people.offers.flat)],
+            ["Lines with an offer", count(people.offers.stampedLines)],
+          ]}
+        />
+      </Section>
+      <Section title="Staff permissions">
         {people.staff.members.length === 0 ? (
-          <Text className="mt-2 text-[13.5px] text-muted">No login staff.</Text>
+          <Text className="text-[13.5px] text-muted">No login staff.</Text>
         ) : (
-          <ul className="mt-2 grid gap-1">
+          <ul className="grid gap-1">
             {people.staff.members.map((member) => (
               <li key={member.name} className="flex justify-between gap-3">
                 <Text className="text-[13.5px]">
@@ -180,10 +177,9 @@ function ActivityBody({ insights }: { insights: PharmacyInsights }) {
             ))}
           </ul>
         )}
-        <Text className="mt-4 text-[12px] font-bold tracking-wide text-muted uppercase">
-          Reminders
-        </Text>
-        <ul className="mt-2 grid gap-1">
+      </Section>
+      <Section title="Reminders">
+        <ul className="grid gap-1">
           {people.crm.reminders.map((reminder) => (
             <li key={reminder.kind} className="flex justify-between gap-3">
               <Text className="text-[13.5px]">{reminder.kind}</Text>
@@ -191,12 +187,12 @@ function ActivityBody({ insights }: { insights: PharmacyInsights }) {
             </li>
           ))}
         </ul>
-      </Card>
-      <Card title="Support cases">
+      </Section>
+      <Section title="Support cases">
         {insights.cases.length === 0 ? (
-          <Text className="mt-3 text-[13.5px] text-muted">No cases for this pharmacy.</Text>
+          <Text className="text-[13.5px] text-muted">No cases for this pharmacy.</Text>
         ) : (
-          <ul className="mt-3 grid gap-3">
+          <ul className="grid gap-3">
             {insights.cases.map((item) => (
               <li key={item.ticketNumber}>
                 <Text className="text-[13.5px] font-bold">
@@ -211,48 +207,33 @@ function ActivityBody({ insights }: { insights: PharmacyInsights }) {
             ))}
           </ul>
         )}
-      </Card>
-    </Stack>
+      </Section>
+    </>
   );
 }
 
 export function PharmacyActivity({ pharmacyId }: { pharmacyId: string }) {
-  const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("30d");
+  const [range, setRange] = useState<(typeof RANGES)[number]["value"]>("30d");
   const dispatch = useAppDispatch();
   const insights = useAppSelector(selectPharmacyInsights);
-  useEffect(() => {
-    void dispatch(fetchInsights({ id: pharmacyId, range }));
-  }, [dispatch, pharmacyId, range]);
+  const arg = { id: pharmacyId, range };
+  const reload = useLoad(() => dispatch(fetchInsights(arg)), arg);
   return (
-    <Stack className="gap-4">
-      <Stack direction="row" align="center" justify="between" className="gap-3">
-        <Heading level={3} className="text-[18px]">
-          Activity
-        </Heading>
-        <div className="flex flex-wrap gap-2">
-          {RANGES.map((item) => (
-            <Button
-              key={item.id}
-              type="button"
-              size="sm"
-              variant={range === item.id ? "primary" : "line"}
-              aria-pressed={range === item.id}
-              onClick={() => setRange(item.id)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      </Stack>
-      {awaitingData(insights) ? (
-        <Text className="text-[13.5px] text-muted">Loading activity</Text>
-      ) : null}
-      {insights.status === "failed" ? (
-        <Text className="text-[13.5px] font-bold text-rose">
-          {problemMessage(insights.error, "Could not load pharmacy activity")}
-        </Text>
-      ) : null}
-      {insights.data ? <ActivityBody insights={insights.data} /> : null}
-    </Stack>
+    <>
+      <FilterTabs label="Activity period" value={range} options={RANGES} onChange={setRange} />
+      <Loaded
+        state={insights}
+        arg={arg}
+        loading="Loading activity"
+        failed="Could not load pharmacy activity"
+        onRetry={reload}
+      >
+        {(data) => (
+          <div className="grid gap-4">
+            <ActivityBody insights={data} />
+          </div>
+        )}
+      </Loaded>
+    </>
   );
 }

@@ -8,12 +8,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "border-[#10301d1a] bg-mid text-white shadow-sm hover:bg-green",
+        primary: "border-[#10301d1a] bg-mid text-white shadow-sm hover:bg-[#27694a]",
         secondary: "border-primary bg-paper text-primary hover:bg-wash",
         gold: "border-[#10301d14] bg-gold text-deep hover:bg-[#c99a3d]",
         ghost: "border-line-2 bg-paper text-ink-2 hover:bg-wash-2",
         line: "border-line-2 bg-paper text-ink-2 hover:border-mid hover:bg-wash-2 hover:text-mid",
-        rose: "border-[#dc26262e] bg-rose-bg text-rose hover:bg-[#fbdada]",
+        rose: "border-[#dc26262e] bg-rose-bg text-rose-ink hover:bg-[#fbdada]",
         whatsapp: "border-[#25d366] bg-[#25d366] text-white hover:brightness-95",
         link: "border-0 bg-transparent text-mid underline-offset-2 hover:underline active:translate-y-0",
       },

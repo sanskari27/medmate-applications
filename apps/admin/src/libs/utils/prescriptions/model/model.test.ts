@@ -10,10 +10,10 @@ describe("prescription statusLabel", () => {
     expect(statusLabel("pending")).toBe("Pending");
     expect(statusLabel("rejected")).toBe("Rejected");
     expect(statusLabel("other")).toBe("other");
-    expect(statusTone("pending")).toContain("amber");
-    expect(statusTone("rejected")).toContain("rose");
-    expect(statusTone("approved")).toContain("wash");
-    expect(statusTone("other")).toContain("gray");
+    expect(statusTone("pending")).toBe("warn");
+    expect(statusTone("rejected")).toBe("bad");
+    expect(statusTone("approved")).toBe("good");
+    expect(statusTone("other")).toBe("quiet");
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-01-02T03:04:00Z")).not.toBe("2026-01-02T03:04:00Z");
   });

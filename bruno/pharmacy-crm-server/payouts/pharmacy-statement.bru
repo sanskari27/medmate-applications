@@ -1,0 +1,19 @@
+meta {
+  name: Statement as the pharmacy sees it
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/api/v1/pharmacy/payouts/statement?from=2026-12-01&to=2026-12-24
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

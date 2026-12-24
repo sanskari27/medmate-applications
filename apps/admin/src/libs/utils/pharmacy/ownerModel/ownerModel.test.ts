@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { OwnerDetail } from "@/libs/types/pharmacy";
 import {
   blockLabel,
+  blockTone,
   decisionName,
   formatWhen,
-  isRemoteFile,
   listValue,
   missingSlots,
   ownerSections,
@@ -12,6 +12,7 @@ import {
   slotLabel,
   stageName,
   statusLabel,
+  statusTone,
   textValue,
   yesNo,
 } from "./ownerModel";
@@ -77,6 +78,14 @@ describe("owner statusLabel", () => {
     expect(blockLabel("blocked")).toBe("Blocked");
     expect(blockLabel("clear")).toBe("Active");
     expect(slotLabel("gst")).toBe("GST certificate");
+    expect(
+      ["pending_compliance", "pending_admin", "rejected", "approved", "incomplete"].map(statusTone),
+    ).toEqual(["warn", "warn", "bad", "good", "quiet"]);
+    expect((["requested", "blocked", "clear"] as const).map(blockTone)).toEqual([
+      "warn",
+      "bad",
+      "quiet",
+    ]);
     expect(slotLabel("other")).toBe("other");
     expect(missingSlots([{ slot: "gst", contentType: "image/png", url: "/a" }])).not.toContain(
       "gst",
@@ -97,13 +106,11 @@ describe("owner statusLabel", () => {
     expect(listValue(["A", "B"])).toBe("A, B");
     expect(formatWhen("not-a-date")).toBe("not-a-date");
     expect(formatWhen("2026-01-02T03:04:00Z")).not.toBe("2026-01-02T03:04:00Z");
-    expect(isRemoteFile("https://cdn.example/a")).toBe(true);
-    expect(isRemoteFile("/files/a")).toBe(false);
     expect(rowName(" Ada ", "999")).toBe("Ada");
     expect(rowName(" ", "999")).toBe("999");
     expect(rowName(null, "999")).toBe("999");
 
-    const sparse = ownerSections(owner()).flatMap((section) => section.rows);
+    const sparse = ownerSections(owner(), true).flatMap((section) => section.rows);
     expect(sparse.find((row) => row.label === "Map pin")?.value).toBe("—");
     const full = ownerSections(
       owner({
@@ -115,11 +122,16 @@ describe("owner statusLabel", () => {
         businessTypes: ["Retail"],
         extraDetails: [{ label: "Floor", value: "2" }],
       }),
+      false,
     );
     expect(full.some((section) => section.title === "Extra details")).toBe(true);
+    expect(sparse.some((row) => row.label === "GSTIN")).toBe(true);
+    expect(sparse.find((row) => row.label === "Account")?.value).toBe("Active");
+    // 01 AC-3
+    expect(full.some((section) => section.title === "Licences")).toBe(false);
     expect(full[0]?.rows.find((row) => row.label === "Rejection")?.value).toContain("Compliance");
     expect(
-      ownerSections(owner({ rejection: { stage: "other", comment: "" } }))[0]?.rows.find(
+      ownerSections(owner({ rejection: { stage: "other", comment: "" } }), true)[0]?.rows.find(
         (row) => row.label === "Rejection",
       )?.value,
     ).toContain("other");

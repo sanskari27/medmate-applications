@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blankDraft, draftFrom, type AppSection } from "@/libs/utils/appSections/model";
 import { SectionDialog } from "./SectionDialog";
+import { held } from "../../../../../test-page";
 
 const section: AppSection = {
   id: "section-1",
@@ -149,7 +150,6 @@ describe("SectionDialog", () => {
     expect(saved.categories[0].images).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -192,16 +192,8 @@ describe("SectionDialog", () => {
   });
 
   it("shows a loading category list and disables save while a save is in flight", async () => {
-    let release: ((value: Response) => void) | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      ),
-    );
+    const late = held();
+    vi.stubGlobal("fetch", late.ask);
     render(
       <SectionDialog
         section={null}
@@ -216,20 +208,16 @@ describe("SectionDialog", () => {
     expect(
       (screen.getByRole("button", { name: "Save section" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    release?.(Response.json({ categories: ["Pain"] }));
+    // A running save locks the dialog.
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    late.send(Response.json({ categories: ["Pain"] }));
   });
 
   it("ignores a category load that finishes after the dialog closes", async () => {
-    let release: ((value: Response) => void) | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      ),
-    );
+    const late = held();
+    vi.stubGlobal("fetch", late.ask);
     const view = render(
       <SectionDialog
         section={null}
@@ -241,21 +229,15 @@ describe("SectionDialog", () => {
       />,
     );
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
+    await late.started();
     view.unmount();
-    release?.(Response.json({ categories: ["Pain"] }));
+    late.send(Response.json({ categories: ["Pain"] }));
     await Promise.resolve();
     await Promise.resolve();
 
     cleanup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            release = resolve;
-          }),
-      ),
-    );
+    const later = held();
+    vi.stubGlobal("fetch", later.ask);
     const again = render(
       <SectionDialog
         section={null}
@@ -267,8 +249,9 @@ describe("SectionDialog", () => {
       />,
     );
     expect(await screen.findByRole("heading", { name: "Add section" })).toBeTruthy();
+    await later.started();
     again.unmount();
-    release?.(Response.json({ detail: "Categories are down" }, { status: 500 }));
+    later.send(Response.json({ detail: "Categories are down" }, { status: 500 }));
     await Promise.resolve();
     await Promise.resolve();
   });
@@ -310,7 +293,7 @@ describe("SectionDialog", () => {
         dialog.removeAttribute("open");
       };
     }
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(dialog?.open).toBe(false);
   });
 
@@ -333,7 +316,7 @@ describe("SectionDialog", () => {
     dialog!.close = () => {
       dialog!.dispatchEvent(new Event("close"));
     };
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -372,7 +355,7 @@ describe("SectionDialog", () => {
     const open = document.querySelector("dialog")!;
     open.setAttribute("open", "");
     open.close = () => {};
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(stayed).toHaveBeenCalled();
   });
 });

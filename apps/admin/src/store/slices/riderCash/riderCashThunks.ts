@@ -1,51 +1,39 @@
-import { createAsyncThunk } from "@reduxjs/toolkit";
-import type { CashoutDecision } from "@/libs/types/riderCash";
-import { problemMessage } from "@/libs/utils/problemMessage";
+import type { CashoutQuery, CashQuery, StatementDay } from "@/libs/types/riderCash";
 import { riderCashService } from "@/services/riderCash";
 import { loadThunk } from "@/store/loadThunk";
 
+export const ENTRIES = 25;
+
 export const fetchCashHeld = loadThunk(
   "riderCash/fetchHeld",
-  (_unused: void) => riderCashService.held(),
+  (query: CashQuery) => riderCashService.held(query),
   "Could not load the cash riders hold",
+);
+
+/** The key is "rider/page", one text for `reloadRecord`. */
+export const fetchCashAccount = loadThunk(
+  "riderCash/fetchAccount",
+  (key: string) => {
+    const [accountId, page] = key.split("/") as [string, string];
+    return riderCashService.account(accountId, { page: Number(page), size: ENTRIES });
+  },
+  "Could not open the cash of this rider",
+);
+
+export const fetchRiderStatement = loadThunk(
+  "riderCash/fetchStatement",
+  (query: StatementDay) => riderCashService.statement(query),
+  "Could not load the statement",
 );
 
 export const fetchCashouts = loadThunk(
   "riderCash/fetchCashouts",
-  (_unused: void) => riderCashService.cashouts(),
+  (query: CashoutQuery) => riderCashService.cashouts(query),
   "Could not load cash-outs",
 );
 
-export const recordDeposit = createAsyncThunk(
-  "riderCash/deposit",
-  async (arg: { accountId: string; amount: string; key: string }, api) => {
-    try {
-      return await riderCashService.deposit(arg.accountId, arg.amount, arg.key);
-    } catch (error) {
-      // Only this form holds the key, so staff must retry here and not in a new form.
-      return api.rejectWithValue(
-        problemMessage(
-          error,
-          "We do not know if the deposit was saved. Try again in this form, and it is saved only once. If you close the form, check the cash held first.",
-        ),
-      );
-    } finally {
-      await api.dispatch(fetchCashHeld());
-    }
-  },
-);
-
-export const decideCashout = createAsyncThunk(
-  "riderCash/decide",
-  async (arg: { id: string; decision: CashoutDecision }, api) => {
-    try {
-      return await riderCashService.decide(arg.id, arg.decision);
-    } catch (error) {
-      return api.rejectWithValue(
-        problemMessage(error, "Could not save this decision. Check the list before you try again."),
-      );
-    } finally {
-      await api.dispatch(fetchCashouts());
-    }
-  },
+export const fetchCashout = loadThunk(
+  "riderCash/fetchCashout",
+  (id: string) => riderCashService.cashout(id),
+  "Could not open this cash-out",
 );

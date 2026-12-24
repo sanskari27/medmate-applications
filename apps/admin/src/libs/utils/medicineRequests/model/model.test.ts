@@ -11,11 +11,11 @@ describe("medicine request statusLabel", () => {
     expect(statusLabel("rejected")).toBe("Rejected");
     expect(statusLabel("cancelled")).toBe("Cancelled");
     expect(statusLabel("other")).toBe("other");
-    expect(statusTone("pending")).toContain("amber");
-    expect(statusTone("rejected")).toContain("rose");
-    expect(statusTone("cancelled")).toContain("rose");
-    expect(statusTone("completed")).toContain("wash");
-    expect(statusTone("other")).toContain("gray");
+    expect(statusTone("pending")).toBe("warn");
+    expect(statusTone("rejected")).toBe("bad");
+    expect(statusTone("cancelled")).toBe("quiet");
+    expect(statusTone("completed")).toBe("good");
+    expect(statusTone("other")).toBe("quiet");
     expect(prescriptionNeedLabel("required")).toBe("Rx required");
     expect(prescriptionNeedLabel("not_required")).toBe("No Rx");
     expect(prescriptionNeedLabel("unsure")).toBe("Rx unsure");

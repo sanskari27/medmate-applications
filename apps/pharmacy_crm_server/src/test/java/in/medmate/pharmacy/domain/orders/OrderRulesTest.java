@@ -175,6 +175,7 @@ class OrderRulesTest {
     assertThatThrownBy(
             () -> OrderRules.desk("0", null, null, null, null, null, null, null, null, null, null))
         .hasMessage(OrderRules.PAGE);
+    assertThatThrownBy(() -> OrderRules.window("2147483647", "100")).hasMessage(OrderRules.PAGE);
     assertThatThrownBy(() -> OrderRules.tender("CASH")).hasMessage(OrderRules.METHOD);
   }
 

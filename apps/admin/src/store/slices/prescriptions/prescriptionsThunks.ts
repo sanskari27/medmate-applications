@@ -1,24 +1,24 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { problemMessage } from "@/libs/utils/problemMessage";
-import type { DecisionBody, PrescriptionStatus } from "@/libs/types/prescriptions";
-import { prescriptionsService } from "@/services/prescriptions";
+import type { DecisionBody } from "@/libs/types/prescriptions";
+import { prescriptionsService, type PrescriptionQuery } from "@/services/prescriptions";
 import { loadThunk } from "@/store/loadThunk";
-import type { PrescriptionsState } from "./prescriptionsTypes";
 
 export const fetchPrescriptions = loadThunk(
   "prescriptions/fetchList",
-  (status: PrescriptionStatus | "all") => prescriptionsService.list(status),
+  (query: PrescriptionQuery) => prescriptionsService.list(query),
   "Could not load prescriptions",
+);
+export const fetchPrescription = loadThunk(
+  "prescriptions/fetchOne",
+  (id: string) => prescriptionsService.detail(id),
+  "Could not load this prescription",
 );
 export const decidePrescription = createAsyncThunk(
   "prescriptions/decide",
   async (arg: { id: string; body: DecisionBody }, api) => {
     try {
-      const detail = await prescriptionsService.decide(arg.id, arg.body);
-      const status = (api.getState() as { prescriptions: PrescriptionsState }).prescriptions
-        .listArgs;
-      if (status) await api.dispatch(fetchPrescriptions(status));
-      return detail;
+      return await prescriptionsService.decide(arg.id, arg.body);
     } catch (error) {
       const fallback =
         arg.body.decision === "approve"

@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authInitialState, authReducer } from "@/store/slices/auth";
 import { apiBaseUrl, apiFileUrl, injectStore, request, RequestError } from "@/services/api";
+import { AUTH_SESSION_CLEARED, AUTH_SESSION_STARTED } from "@/libs/constants";
 import type { Session } from "@/libs/types";
 
 const session: Session = {
@@ -142,6 +143,33 @@ describe("request", () => {
     } finally {
       releaseFirstAttempts();
       releaseRefresh();
+    }
+  });
+
+  it("drops the answer of a refresh that comes after the sign-out", async () => {
+    for (const answer of [json(rotated), json({ title: "Unauthorized" }, 401)]) {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          if (!asRequest(input).url.includes("/auth/refresh")) return json({}, 401);
+          await held;
+          return answer;
+        }),
+      );
+      const store = makeStore();
+      const asked = request("/ping").catch((error: unknown) => error);
+      await flush();
+      store.dispatch({ type: AUTH_SESSION_CLEARED });
+      const next = answer.ok ? null : { ...session, refreshToken: "somebody-else" };
+      if (next)
+        store.dispatch({ type: AUTH_SESSION_STARTED, payload: { session: next, pinReset: false } });
+      release();
+      expect(await asked).toMatchObject({ status: 401 });
+      expect(store.getState().auth.session).toEqual(next);
     }
   });
 

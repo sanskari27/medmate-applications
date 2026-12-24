@@ -1,0 +1,25 @@
+meta {
+  name: Enable a person
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/enable
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Checked by phone"
+  }
+}
+
+docs {
+  Staff only. An admin needs enable-request.
+}

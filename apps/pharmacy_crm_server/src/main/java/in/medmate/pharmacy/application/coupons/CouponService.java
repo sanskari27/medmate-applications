@@ -12,6 +12,7 @@ import in.medmate.pharmacy.domain.coupons.CouponRedemption;
 import in.medmate.pharmacy.domain.coupons.CouponRules;
 import in.medmate.pharmacy.domain.coupons.CouponRules.Draft;
 import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.coupons.CouponPharmacyRepository;
 import in.medmate.pharmacy.persistence.coupons.CouponRedemptionRepository;
 import in.medmate.pharmacy.persistence.coupons.CouponRepository;
@@ -72,7 +73,7 @@ public class CouponService {
 
   @Transactional(readOnly = true)
   public PlatformPage listPlatform(String page, String size) {
-    manage();
+    platform(StaffRight.COUPONS_READ);
     CouponRules.Page query = check(() -> CouponRules.page(page, size));
     Page<Coupon> listed =
         coupons.findByOwnerPharmacyIdIsNull(
@@ -89,19 +90,19 @@ public class CouponService {
 
   @Transactional(readOnly = true)
   public PlatformBody getPlatform(UUID id) {
-    manage();
+    platform(StaffRight.COUPONS_READ);
     return new PlatformBody(detail(platform(id)));
   }
 
   public PlatformBody createPlatform(JsonNode body, BannerUpload banner) {
-    manage();
+    platform(StaffRight.COUPONS_ACT);
     Draft draft = check(() -> CouponRules.create(fields(body, CouponRules.TITLE)));
     requirePharmacies(draft.pharmacyIds());
     return new PlatformBody(detail(saveNew(null, draft, banner).coupon()));
   }
 
   public PlatformBody updatePlatform(UUID id, JsonNode body, BannerUpload banner) {
-    manage();
+    platform(StaffRight.COUPONS_ACT);
     Coupon existing = platform(id);
     Draft draft =
         check(() -> CouponRules.replace(fields(body, CouponRules.TITLE), existing.getCode()));
@@ -226,6 +227,11 @@ public class CouponService {
         orderTotal,
         pharmacyFor(snap, pharmacyIds),
         clock.instant());
+  }
+
+  /** True for a coupon that MedMate made, false for one of a pharmacy. */
+  public boolean ofMedmate(String code) {
+    return coupons.existsByCodeAndOwnerPharmacyIdIsNull(CouponRules.lookupCode(code));
   }
 
   @Transactional
@@ -557,8 +563,8 @@ public class CouponService {
     return owner;
   }
 
-  private void manage() {
-    if (!CouponRules.manage(CurrentPrincipal.require())) {
+  private static void platform(StaffRight right) {
+    if (!right.allows(CurrentPrincipal.require())) {
       throw ApiException.forbidden(CouponRules.DENIED);
     }
   }

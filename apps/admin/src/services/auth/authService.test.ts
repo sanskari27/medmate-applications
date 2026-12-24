@@ -51,3 +51,14 @@ describe("authService", () => {
     expect(urls.some((url) => url.includes("/auth/pin/set") || url.includes("pin"))).toBe(true);
   });
 });
+
+// 01 AC-12
+it("does not try to renew a session after a refused recovery code", async () => {
+  const fetchMock = vi.fn(async (_request: Request) => json({ detail: "That did not work." }, 401));
+  vi.stubGlobal("fetch", fetchMock);
+  await expect(
+    authService.recovery({ phone: "9876543210", code: "3-K7QF9-XWM2P" }),
+  ).rejects.toMatchObject({ detail: "That did not work." });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0]![0].url).toContain("/auth/recovery");
+});

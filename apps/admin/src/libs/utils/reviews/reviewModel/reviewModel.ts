@@ -1,30 +1,13 @@
 import type { Account } from "@/libs/types";
-import type { ApplicationDetail, ApplicationSummary, WaitingStatus } from "@/libs/types/reviews";
+import type { ApplicationDetail, WaitingStatus } from "@/libs/types/reviews";
+import type { FieldSection } from "@/libs/types/fieldSection";
+import type { Tone } from "@/libs/types/tone";
+import { can } from "@/libs/utils/portalAccount/portalAccount";
+import { codeLabel } from "@/libs/utils/codeLabel";
 import { displayDateTime } from "@/libs/utils/dateUtils";
-
-const SLOT_LABELS: Record<string, string> = {
-  logo: "Logo",
-  gst: "GST certificate",
-  pan: "PAN card",
-  "drug-licence": "Drug licence",
-  fssai: "FSSAI",
-  "trade-licence": "Trade licence",
-  "pharmacist-certificate": "Pharmacist certificate",
-  signature: "Signature",
-};
+import { licenceNumber } from "@/libs/utils/pharmacy/ownerModel";
 
 export type DecisionRoute = "compliance-decision" | "admin-decision";
-
-export type FieldRow = {
-  label: string;
-  value: string;
-  dateTime?: string;
-};
-
-export type FieldSection = {
-  title: string;
-  rows: FieldRow[];
-};
 
 export function stageLabel(status: WaitingStatus): string {
   return status === "pending_compliance" ? "Compliance review" : "Final review";
@@ -40,8 +23,11 @@ export function statusLabel(status: string): string {
   return status;
 }
 
-export function slotLabel(slot: string): string {
-  return SLOT_LABELS[slot] ?? slot;
+export function statusTone(status: string): Tone {
+  if (status === "pending_compliance" || status === "pending_admin") return "warn";
+  if (status === "rejected") return "bad";
+  if (status === "approved") return "good";
+  return "quiet";
 }
 
 function pinValue(latitude: number | null | undefined, longitude: number | null | undefined) {
@@ -67,32 +53,11 @@ export function formatWhen(value: string): string {
   return formatted === "—" ? value : formatted;
 }
 
-export function mergeQueues(
-  compliance: ApplicationSummary[],
-  admin: ApplicationSummary[],
-): ApplicationSummary[] {
-  return [...compliance, ...admin].sort((left, right) => {
-    if (!left.submittedAt && !right.submittedAt) return 0;
-    if (!left.submittedAt) return 1;
-    if (!right.submittedAt) return -1;
-    if (left.submittedAt < right.submittedAt) return -1;
-    if (left.submittedAt > right.submittedAt) return 1;
-    return 0;
-  });
-}
-
-export function isRemoteFile(url: string): boolean {
-  return url.startsWith("https://");
-}
-
 export function decisionRoute(account: Account, status: string): DecisionRoute | null {
-  if (
-    status === "pending_compliance" &&
-    (account.accountType === "admin" || account.subtypes.includes("compliance"))
-  ) {
+  if (status === "pending_compliance" && can(account, "applications:act")) {
     return "compliance-decision";
   }
-  if (status === "pending_admin" && account.accountType === "admin") {
+  if (status === "pending_admin" && can(account, "applications-final:act")) {
     return "admin-decision";
   }
   return null;
@@ -144,20 +109,20 @@ export function applicationSections(detail: ApplicationDetail): FieldSection[] {
     {
       title: "Registration",
       rows: [
-        { label: "Business types", value: listValue(detail.businessTypes) },
-        { label: "Industry", value: textValue(detail.industry) },
-        { label: "Registration type", value: textValue(detail.registrationType) },
-        { label: "Pharmacy type", value: textValue(detail.pharmacyType) },
+        { label: "Business types", value: listValue(detail.businessTypes?.map(codeLabel)) },
+        { label: "Industry", value: codeLabel(textValue(detail.industry)) },
+        { label: "Registration type", value: codeLabel(textValue(detail.registrationType)) },
+        { label: "Pharmacy type", value: codeLabel(textValue(detail.pharmacyType)) },
       ],
     },
     {
       title: "Licences",
       rows: [
-        { label: "GSTIN", value: textValue(detail.gstin) },
-        { label: "PAN", value: textValue(detail.pan) },
-        { label: "Drug licence number", value: textValue(detail.drugLicenceNo) },
-        { label: "FSSAI number", value: textValue(detail.fssaiNo) },
-        { label: "Trade licence number", value: textValue(detail.tradeLicenceNo) },
+        licenceNumber("GSTIN", "gstin", detail.gstin),
+        licenceNumber("PAN", "pan", detail.pan),
+        licenceNumber("Drug licence number", "drugLicenceNo", detail.drugLicenceNo),
+        licenceNumber("FSSAI number", "fssaiNo", detail.fssaiNo),
+        licenceNumber("Trade licence number", "tradeLicenceNo", detail.tradeLicenceNo),
         { label: "TDS", value: yesNo(detail.enableTds) },
         { label: "TCS", value: yesNo(detail.enableTcs) },
       ],

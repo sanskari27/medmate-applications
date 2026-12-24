@@ -4,6 +4,8 @@ import type { DecisionBody } from "@/libs/types/reviews";
 import type { DecisionRoute } from "@/libs/utils/reviews/reviewModel";
 import { reviewsService } from "@/services/reviews";
 import { loadThunk } from "@/store/loadThunk";
+import { reloadRecord } from "@/store/reloadRecord";
+import { selectApplication } from "./reviewsSelectors";
 import type { ReviewsState } from "./reviewsTypes";
 
 export const fetchApplications = loadThunk(
@@ -28,7 +30,7 @@ export const decideApplication = createAsyncThunk(
         size: 25,
       };
       await api.dispatch(fetchApplications(args));
-      await api.dispatch(fetchApplication(arg.id));
+      await api.dispatch(reloadRecord(fetchApplication, selectApplication, arg.id));
       return arg.id;
     } catch (error) {
       return api.rejectWithValue(problemMessage(error, "Could not save this decision"));

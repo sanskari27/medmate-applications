@@ -1,0 +1,1 @@
+export { CashoutDetailPage } from "./CashoutDetailPage";

@@ -60,8 +60,10 @@ public class SupportController {
 
   @GetMapping("/api/v1/support/cases")
   public ResponseEntity<ApiResponse<CasePage>> list(
-      @RequestParam(required = false) String page, @RequestParam(required = false) String size) {
-    return ResponseEntity.ok(ApiResponse.ok(support.list(page, size)));
+      @RequestParam(required = false) String page,
+      @RequestParam(required = false) String size,
+      @RequestParam(required = false) String status) {
+    return ResponseEntity.ok(ApiResponse.ok(support.list(page, size, status)));
   }
 
   @GetMapping("/api/v1/support/cases/{id}")

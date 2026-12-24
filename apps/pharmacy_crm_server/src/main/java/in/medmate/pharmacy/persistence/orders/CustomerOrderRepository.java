@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -70,9 +71,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
         and exists (
           select line.id from CustomerOrderLine line
           where line.orderId = sale.id and line.requiresPrescription = true)
-      order by sale.createdAt desc, sale.id desc
       """)
-  List<CustomerOrder> prescriptions(
+  Page<CustomerOrder> prescriptions(
       @Param("statuses") Collection<String> statuses, Pageable pageable);
 
   @Query("select o.id from CustomerOrder o where o.accountId = :accountId and o.status = :status")

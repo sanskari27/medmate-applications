@@ -1,0 +1,23 @@
+meta {
+  name: Proof of bank details
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/bank/{{bankId}}/proof
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Each view is written down.
+}

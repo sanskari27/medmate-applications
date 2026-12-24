@@ -1,0 +1,39 @@
+meta {
+  name: Correct a deposit, repayment or shortage
+  type: http
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/cash/{{cashEntryId}}/corrections
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "amount": "50.00",
+    "reasonCode": "typed_wrong",
+    "note": "One zero too many"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  amount is the part to take back. The first entry stays.
+  Above 5,000 rupees a second person decides. Then data is the request, and otherwise null.
+}

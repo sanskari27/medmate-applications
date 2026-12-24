@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.domain.customer.AppSection;
 import in.medmate.pharmacy.domain.customer.AppSectionCategory;
 import in.medmate.pharmacy.domain.customer.AppSectionImage;
@@ -26,12 +27,15 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
 
 class AppSectionServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T04:30:00Z");
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -41,7 +45,7 @@ class AppSectionServiceTest {
   private final AppSectionImageRepository images = mock(AppSectionImageRepository.class);
   private final AppClock clock = new AppClock(Clock.fixed(NOW, ZoneId.of("Asia/Kolkata")));
   private final AppSectionService service =
-      new AppSectionService(sections, categories, images, clock);
+      new AppSectionService(sections, categories, images, clock, audit);
   private final UUID accountId = UUID.randomUUID();
   private final List<AppSection> sectionRows = new ArrayList<>();
   private final List<AppSectionCategory> categoryRows = new ArrayList<>();
@@ -60,12 +64,13 @@ class AppSectionServiceTest {
               sectionRows.add(row);
               return row;
             });
-    when(sections.findById(any()))
-        .thenAnswer(
-            invocation ->
-                sectionRows.stream()
-                    .filter(row -> row.getId().equals(invocation.getArgument(0)))
-                    .findFirst());
+    Answer<Optional<AppSection>> stored =
+        invocation ->
+            sectionRows.stream()
+                .filter(row -> row.getId().equals(invocation.getArgument(0)))
+                .findFirst();
+    when(sections.findById(any())).thenAnswer(stored);
+    when(sections.lockById(any())).thenAnswer(stored);
     when(sections.findByPublishedTrueOrderByPositionAscTitleKeyAscIdAsc())
         .thenAnswer(invocation -> sectionRows.stream().filter(AppSection::isPublished).toList());
     when(sections.findAllByOrderByPositionAscTitleKeyAscIdAsc())

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import in.medmate.pharmacy.application.customer.CustomerProfileService;
+import in.medmate.pharmacy.application.messages.SendLog;
 import in.medmate.pharmacy.application.notifications.ports.Fcm;
 import in.medmate.pharmacy.domain.notifications.Audience;
 import in.medmate.pharmacy.domain.notifications.DevicePushToken;
@@ -27,7 +28,9 @@ class PushNoticesTest {
   private final CustomerProfileService profiles = mock(CustomerProfileService.class);
   private final DevicePushTokenRepository tokens = mock(DevicePushTokenRepository.class);
   private final Fcm fcm = mock(Fcm.class);
-  private final PushNotices notices = new PushNotices(profiles, tokens, fcm, Runnable::run);
+  private final SendLog sendLog = mock(SendLog.class);
+  private final PushNotices notices =
+      new PushNotices(profiles, tokens, fcm, Runnable::run, sendLog);
   private final UUID accountId = UUID.randomUUID();
 
   @AfterEach
@@ -54,6 +57,9 @@ class PushNoticesTest {
     verify(tokens).delete(gone);
     verify(tokens, never()).delete(good);
     verify(tokens, never()).delete(broken);
+    verify(sendLog).push(notice, null);
+    verify(sendLog).push(notice, "The app is no longer on this phone.");
+    verify(sendLog).push(notice, "Firebase did not take the message.");
     verify(profiles, never()).allowsPush(any());
   }
 

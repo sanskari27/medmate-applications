@@ -1,7 +1,13 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { bindAsync } from "@/store/bindAsync";
 import { riderCashInitialState } from "./riderCashTypes";
-import { decideCashout, fetchCashHeld, fetchCashouts, recordDeposit } from "./riderCashThunks";
+import {
+  fetchCashAccount,
+  fetchCashHeld,
+  fetchCashout,
+  fetchCashouts,
+  fetchRiderStatement,
+} from "./riderCashThunks";
 
 const riderCashSlice = createSlice({
   name: "riderCash",
@@ -9,9 +15,20 @@ const riderCashSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     bindAsync(builder, fetchCashHeld, (state) => state.held, "Could not load the cash riders hold");
+    bindAsync(
+      builder,
+      fetchCashAccount,
+      (state) => state.account,
+      "Could not open the cash of this rider",
+    );
+    bindAsync(
+      builder,
+      fetchRiderStatement,
+      (state) => state.statement,
+      "Could not load the statement",
+    );
     bindAsync(builder, fetchCashouts, (state) => state.cashouts, "Could not load cash-outs");
-    bindAsync(builder, recordDeposit, (state) => state.deposit, "Could not record this deposit");
-    bindAsync(builder, decideCashout, (state) => state.decision, "Could not save this decision");
+    bindAsync(builder, fetchCashout, (state) => state.cashout, "Could not open this cash-out");
   },
 });
 

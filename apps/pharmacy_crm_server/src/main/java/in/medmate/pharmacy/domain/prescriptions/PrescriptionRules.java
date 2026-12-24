@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
@@ -133,20 +134,7 @@ public final class PrescriptionRules {
     if (actor.kind() == AccountKind.CUSTOMER && ownerId.equals(actor.accountId())) {
       return true;
     }
-    if (actor.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return actor.kind() == AccountKind.PLATFORM_STAFF && actor.subtypes().contains("pharmacist");
-  }
-
-  public static boolean reviewer(Principal actor) {
-    if (actor == null || actor.disabled()) {
-      return false;
-    }
-    if (actor.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return actor.kind() == AccountKind.PLATFORM_STAFF && actor.subtypes().contains("pharmacist");
+    return StaffRight.PRESCRIPTIONS_ACT.allows(actor);
   }
 
   public static boolean current(

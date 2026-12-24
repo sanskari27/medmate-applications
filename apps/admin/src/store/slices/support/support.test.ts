@@ -1,12 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
+import { caseRows, caseTotal } from "@/libs/utils/support/model";
 import { supportService } from "@/services/support";
-import {
-  selectCaseClaim,
-  selectCaseResolve,
-  selectSupportTicketTotal,
-  selectSupportTickets,
-} from "./supportSelectors";
+import { selectCaseClaim, selectCaseResolve, selectCases } from "./supportSelectors";
 import { supportReducer } from "./supportSlice";
 import {
   claimCase,
@@ -71,8 +67,8 @@ describe("support slice", () => {
         },
       },
     };
-    expect(selectSupportTickets(state)).toEqual([ticket]);
-    expect(selectSupportTicketTotal(state)).toBe(4);
+    expect(caseRows(selectCases(state).data!)).toEqual([ticket]);
+    expect(caseTotal(selectCases(state).data!)).toBe(4);
     expect(selectCaseClaim(state).status).toBe("idle");
     expect(selectCaseResolve(state).status).toBe("idle");
   });
@@ -96,7 +92,7 @@ describe("support slice", () => {
     await store.dispatch(sendCaseMessage({ id: "case-1", text: "hi" }));
     await store.dispatch(claimCase("case-1"));
     await store.dispatch(resolveCase("case-1"));
-    await store.dispatch(fetchCases({ page: 1, size: 25 }));
+    await store.dispatch(fetchCases({ page: 1, size: 25, status: "all" }));
     await store.dispatch(sendCaseMessage({ id: "case-1", text: "again" }));
     await store.dispatch(claimCase("case-1"));
     await store.dispatch(resolveCase("case-1"));

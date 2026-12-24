@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -272,12 +273,7 @@ class LeadFlowIT {
 
   private String admin() throws Exception {
     String phone = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header("Authorization", "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + phone + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, phone);
     mvc.perform(
             post("/auth/otp/send")
                 .contentType(MediaType.APPLICATION_JSON)

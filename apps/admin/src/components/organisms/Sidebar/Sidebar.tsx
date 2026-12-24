@@ -1,9 +1,32 @@
-import { useId } from "react";
-import { Box, Button, Stack, Text } from "@medmate/ui";
-import { IconLogout } from "@/components/atoms/Icon";
+import { useId, type ReactNode } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { Box } from "@medmate/ui";
+import {
+  IconBike,
+  IconDashboard,
+  IconHelp,
+  IconLogout,
+  IconReceipt,
+  IconRx,
+  IconSliders,
+  IconStore,
+  IconUsers,
+  IconWallet,
+} from "@/components/atoms/Icon";
 import { cn } from "@/libs/utils/className";
-import { isNavActive } from "../navMatch";
-import type { SidebarProps } from "./Sidebar.types";
+import { MENU_GROUPS, type MenuGroup, type SidebarProps } from "./Sidebar.types";
+
+const icons: Record<MenuGroup, ReactNode> = {
+  Today: <IconDashboard size={16} />,
+  Orders: <IconReceipt size={16} />,
+  Pharmacies: <IconStore size={16} />,
+  Customers: <IconUsers size={16} />,
+  Riders: <IconBike size={16} />,
+  Clinical: <IconRx size={16} />,
+  Money: <IconWallet size={16} />,
+  "Growth and support": <IconHelp size={16} />,
+  Platform: <IconSliders size={16} />,
+};
 
 function BrandMark() {
   const gradientId = useId().replace(/:/g, "");
@@ -35,112 +58,118 @@ function BrandMark() {
   );
 }
 
+function Count({ value }: { value: number | null }) {
+  return (
+    <span className={cn("ml-auto text-xs tabular-nums", value ? "text-mint" : "text-white/60")}>
+      <span aria-hidden>{value ?? "–"}</span>
+      <span className="sr-only">{value === null ? ", count not known" : `, ${value} waiting`}</span>
+    </span>
+  );
+}
+
 export function Sidebar({
   items,
-  currentPath,
+  current,
+  counts,
   open,
   displayName,
   roleLabel,
-  onNavigate,
   onSignOut,
 }: SidebarProps) {
+  const id = useId();
   const initial = (displayName.trim()[0] || "P").toUpperCase();
   return (
-    <Stack
+    <div
       data-slot="app-sidebar"
       className={cn(
-        "h-dvh w-[248px] shrink-0 border-r border-black/20 bg-[linear-gradient(180deg,#10301d,#0c2516)] text-white motion-reduce:transition-none max-[1099px]:fixed max-[1099px]:top-0 max-[1099px]:left-0 max-[1099px]:z-40 max-[1099px]:-translate-x-[105%] max-[1099px]:transition-transform max-[1099px]:duration-[180ms] max-[1099px]:ease-[ease]",
-        open && "max-[1099px]:translate-x-0",
+        "flex h-dvh w-[248px] shrink-0 flex-col bg-sidebar text-white max-[1099px]:fixed max-[1099px]:top-0 max-[1099px]:left-0 max-[1099px]:z-40 max-[1099px]:transition-[translate,visibility] max-[1099px]:duration-200 motion-reduce:transition-none",
+        // Hidden, not only moved away: its links must not take the focus while it is closed.
+        !open && "max-[1099px]:invisible max-[1099px]:-translate-x-full",
       )}
     >
-      <Stack direction="row" align="center" className="gap-2.5 px-[18px] pt-[18px] pb-4">
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
         <BrandMark />
-        <span className="block leading-[1.5]">
-          <Text
-            as="span"
-            className="block font-display text-[15px] font-extrabold tracking-[-0.01em] text-white"
-          >
+        <span className="leading-tight">
+          <span className="block text-[15px] font-extrabold">
             <span className="text-gold">Namma</span> MedMate
-          </Text>
-          <Text as="span" className="text-[9px] font-bold tracking-[0.14em] text-mint uppercase">
-            Admin Console
-          </Text>
+          </span>
+          <span className="text-xs text-white/70">Admin portal</span>
         </span>
-      </Stack>
-      <Stack data-slot="nav" className="min-h-0 flex-1 gap-0.5 overflow-y-auto px-3 py-1.5">
-        {items.map((item, index) => {
-          const active = isNavActive(item.path, currentPath);
-          const showGroup = Boolean(item.group) && item.group !== items[index - 1]?.group;
+      </div>
+      <nav
+        data-slot="nav"
+        aria-label="Main"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2.5 py-2"
+      >
+        {MENU_GROUPS.map((group, index) => {
+          const entries = items.filter((item) => item.group === group);
+          if (entries.length === 0) return null;
           return (
-            <span key={item.path} className="block">
-              {showGroup ? (
-                <Text
-                  as="span"
-                  data-slot="nav-section-label"
-                  className="block px-2.5 pt-4 pb-1.5 text-[10px] font-extrabold tracking-[0.14em] text-[#8fd4a87a] uppercase"
-                >
-                  {item.group}
-                </Text>
-              ) : null}
-              <Button
-                variant="ghost"
-                aria-current={active ? "page" : undefined}
-                onClick={() => onNavigate(item.path)}
-                className={cn(
-                  "relative h-auto w-full justify-start gap-[11px] rounded-sm border-0 bg-transparent px-3 py-2 text-left text-[13px] font-semibold text-[#ffffffa8] shadow-none hover:bg-[#ffffff12] hover:text-white active:translate-y-0",
-                  active &&
-                    "bg-[#ffffff1a] font-bold text-white before:absolute before:top-1/2 before:-left-3 before:h-[18px] before:w-[3px] before:-translate-y-1/2 before:rounded-r-[3px] before:bg-mint before:content-['']",
-                )}
+            <div key={group} role="group" aria-labelledby={`${id}-${index}`}>
+              <div
+                id={`${id}-${index}`}
+                data-slot="nav-section-label"
+                className="flex items-center gap-2.5 px-2 pb-0.5 text-xs font-semibold text-[#9ccfb0]"
               >
-                <Box
+                {icons[group]}
+                {group}
+              </div>
+              {entries.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  aria-current={item.path === current ? "page" : undefined}
                   className={cn(
-                    "grid h-5 w-5 shrink-0 place-items-center",
-                    active ? "opacity-100" : "opacity-80",
+                    "flex h-[30px] items-center gap-2 rounded-xs pr-2.5 pl-[34px] text-[13.5px]",
+                    item.path === current
+                      ? "bg-white/[0.14] font-semibold text-white"
+                      : "text-white/80 hover:bg-white/[0.07] hover:text-white",
                   )}
                 >
-                  {item.icon}
-                </Box>
-                {item.label}
-              </Button>
-            </span>
+                  {item.label}
+                  {item.queue && counts[item.queue] !== undefined ? (
+                    <Count value={counts[item.queue]!} />
+                  ) : null}
+                </Link>
+              ))}
+            </div>
           );
         })}
-      </Stack>
-      <Stack className="border-t border-white/[0.09] px-3.5 pt-3.5 pb-4">
-        <Stack direction="row" align="center" className="gap-2.5">
-          <Box className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-mint font-display text-[14px] font-extrabold text-deep">
-            {initial}
-          </Box>
-          <Stack className="min-w-0 flex-1">
-            <Text as="span" className="truncate text-[12.5px] leading-[1.3] font-bold text-white">
-              {displayName}
-            </Text>
-            {roleLabel ? (
-              <Text
-                as="span"
-                className="block text-[10.5px] leading-[1.3] font-medium text-[#ffffff73]"
-              >
-                {roleLabel}
-              </Text>
-            ) : null}
-          </Stack>
-          <button
-            type="button"
-            title="Log out"
-            aria-label="Log out"
-            onClick={onSignOut}
-            className="ml-auto grid h-[30px] w-[30px] shrink-0 place-items-center rounded-sm border border-white/[0.14] bg-[#ffffff0d] text-[#ffffffb3] hover:border-[#dc262680] hover:bg-[#dc262640] hover:text-white"
-          >
-            <IconLogout size={17} />
-          </button>
-        </Stack>
-        <Text
-          as="span"
-          className="block w-full px-3 pt-2 pb-3 text-center text-[10px] leading-[1.5] tracking-[0.01em] text-white/40"
+      </nav>
+      <div className="flex items-center gap-2.5 border-t border-white/10 px-4 py-3">
+        <NavLink
+          to="/account"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm hover:bg-white/[0.07] aria-[current=page]:bg-white/[0.14]"
         >
-          © 2026 Medmate India Technology Private Limited
-        </Text>
-      </Stack>
-    </Stack>
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-sm bg-mint text-sm font-extrabold text-deep"
+          >
+            {initial}
+          </span>
+          <span className="min-w-0 flex-1 text-[13px] leading-snug">
+            <span className="block truncate font-semibold">
+              <span className="sr-only">Your account: </span>
+              {displayName}
+            </span>
+            {roleLabel ? (
+              <span className="block truncate text-xs text-white/70">
+                <span className="sr-only">, </span>
+                {roleLabel}
+              </span>
+            ) : null}
+          </span>
+        </NavLink>
+        <button
+          type="button"
+          title="Log out"
+          aria-label="Log out"
+          onClick={onSignOut}
+          className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-sm text-white/80 hover:bg-white/10 hover:text-white"
+        >
+          <IconLogout size={17} />
+        </button>
+      </div>
+    </div>
   );
 }

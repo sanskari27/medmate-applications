@@ -1,0 +1,33 @@
+meta {
+  name: Ask for a correction
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/corrections
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "payoutId": "{{payoutId}}",
+    "correctsId": null,
+    "amount": "-12.50",
+    "reasonCode": "typed_wrong",
+    "note": "The amount was typed wrong"
+  }
+}
+
+docs {
+  Always needs an admin. A minus means that the pharmacy gets less.
+}

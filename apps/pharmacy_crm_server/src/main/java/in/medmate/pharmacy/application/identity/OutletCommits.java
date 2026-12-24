@@ -7,6 +7,7 @@ import in.medmate.pharmacy.domain.identity.Pharmacy.OutletDraft;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks;
 import in.medmate.pharmacy.domain.identity.PharmacyDocument;
 import in.medmate.pharmacy.domain.identity.PharmacyHour;
+import in.medmate.pharmacy.domain.identity.PharmacyMails;
 import in.medmate.pharmacy.domain.identity.ReviewRules;
 import in.medmate.pharmacy.persistence.identity.PharmacyDocumentRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyHourRepository;
@@ -25,14 +26,17 @@ public class OutletCommits {
   private final PharmacyRepository pharmacies;
   private final PharmacyDocumentRepository documents;
   private final PharmacyHourRepository hours;
+  private final PharmacyMail mail;
 
   public OutletCommits(
       PharmacyRepository pharmacies,
       PharmacyDocumentRepository documents,
-      PharmacyHourRepository hours) {
+      PharmacyHourRepository hours,
+      PharmacyMail mail) {
     this.pharmacies = pharmacies;
     this.documents = documents;
     this.hours = hours;
+    this.mail = mail;
   }
 
   @Transactional
@@ -49,6 +53,7 @@ public class OutletCommits {
     pharmacy.applySubmission(draft, now);
     pharmacies.save(pharmacy);
     replaceHours(pharmacyId, opening);
+    mail.send(pharmacy, PharmacyMails.received());
     return swapDocuments(pharmacyId, staged, List.of());
   }
 
@@ -67,6 +72,9 @@ public class OutletCommits {
     if (opening != null) {
       replaceHours(pharmacyId, opening);
     }
+    if (reopen) {
+      mail.send(pharmacy, PharmacyMails.changesReceived());
+    }
     return swapDocuments(pharmacyId, staged, removed);
   }
 
@@ -76,6 +84,9 @@ public class OutletCommits {
     Pharmacy pharmacy = load(pharmacyId);
     pharmacy.applyInvoice(draft, reopen, now);
     pharmacies.save(pharmacy);
+    if (reopen) {
+      mail.send(pharmacy, PharmacyMails.changesReceived());
+    }
     return swapDocuments(pharmacyId, staged, List.of());
   }
 
@@ -123,9 +134,10 @@ public class OutletCommits {
     return previous;
   }
 
+  /** Locked, because a decision of the review can arrive at the same moment. */
   private Pharmacy load(UUID pharmacyId) {
     return pharmacies
-        .findById(pharmacyId)
+        .lockById(pharmacyId)
         .orElseThrow(() -> ApiException.notFound("Pharmacy was not found"));
   }
 }

@@ -18,7 +18,9 @@ describe("orderPrescriptionsService", () => {
       "fetch",
       vi.fn(async () => json({ orders: [] })),
     );
-    await expect(orderPrescriptionsService.list("pending")).resolves.toEqual({ orders: [] });
+    await expect(
+      orderPrescriptionsService.list({ status: "pending", page: 1, size: 25 }),
+    ).resolves.toEqual({ orders: [] });
   });
 
   it("rejects with the problem detail", async () => {
@@ -26,7 +28,9 @@ describe("orderPrescriptionsService", () => {
       "fetch",
       vi.fn(async () => json({ detail: "Could not load order prescriptions" }, 403)),
     );
-    await expect(orderPrescriptionsService.list("pending")).rejects.toMatchObject({
+    await expect(
+      orderPrescriptionsService.list({ status: "pending", page: 1, size: 25 }),
+    ).rejects.toMatchObject({
       detail: "Could not load order prescriptions",
       status: 403,
     });

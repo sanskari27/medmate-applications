@@ -9,6 +9,8 @@ export type AuthState = {
   pin: AsyncState<Session>;
   setPin: AsyncState<Account>;
   signOut: AsyncState<null>;
+  /** The browser is signed out, but the server was not told. The sign-in page says so. */
+  signOutUnheard: boolean;
 };
 
 export const authInitialState: AuthState = {
@@ -18,4 +20,5 @@ export const authInitialState: AuthState = {
   pin: idle(),
   setPin: idle(),
   signOut: idle(),
+  signOutUnheard: false,
 };

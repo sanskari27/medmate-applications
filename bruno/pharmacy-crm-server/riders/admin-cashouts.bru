@@ -1,11 +1,11 @@
 meta {
-  name: List requested cash-outs
+  name: List cash-outs
   type: http
   seq: 16
 }
 
 get {
-  url: {{baseUrl}}/api/v1/admin/rider-cashouts
+  url: {{baseUrl}}/api/v1/admin/rider-cashouts?status=requested&page=1&size=25
   body: none
   auth: bearer
 }
@@ -21,4 +21,9 @@ headers {
 assert {
   res.status: eq 200
   res.body.success: eq true
+}
+
+docs {
+  status is requested, sent, paid, rejected or failed. Without it every state is listed.
+  q finds the name or phone number of a rider, or the reference of the bank.
 }

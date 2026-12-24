@@ -1,0 +1,33 @@
+meta {
+  name: Prepare payments
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "pharmacyIds": ["{{pharmacyId}}"],
+    "amounts": { "{{pharmacyId}}": "1000.00" }
+  }
+}
+
+docs {
+  One payment for each pharmacy, for all that is due now. A problem of one does not stop the others.
+  Above 5,000 rupees for one pharmacy within 24 hours the payment waits for an admin.
+  A payment that was sent and then failed counts too, from the time when it was sent.
+  "amounts" is optional. With it, a pharmacy that is owed another amount now is refused.
+}

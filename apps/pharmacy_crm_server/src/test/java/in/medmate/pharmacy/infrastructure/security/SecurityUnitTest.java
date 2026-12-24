@@ -73,8 +73,19 @@ class SecurityUnitTest {
             new SecurityProperties(SECRET, Duration.ofMinutes(15), null, null),
             new AppClock(Clock.fixed(now, ZoneOffset.UTC)));
     UUID accountId = UUID.randomUUID();
-    String token = codec.issue(accountId);
-    assertThat(codec.parse(token)).isEqualTo(accountId);
+    UUID session = UUID.randomUUID();
+    String token = codec.issue(accountId, 3, session);
+    assertThat(codec.parse(token))
+        .isEqualTo(new AccessTokenCodec.AccessToken(accountId, 3, session));
+    // A token from before the release names no number. The person stays signed in with it.
+    String older =
+        Jwts.builder()
+            .subject(accountId.toString())
+            .issuedAt(Date.from(now))
+            .expiration(Date.from(now.plusSeconds(60)))
+            .signWith(HmacKeys.require(SECRET))
+            .compact();
+    assertThat(codec.parse(older)).isEqualTo(new AccessTokenCodec.AccessToken(accountId, 0, null));
     assertThatThrownBy(() -> AccessTokenCodec.accountId(null)).isInstanceOf(ApiException.class);
     assertThatThrownBy(() -> AccessTokenCodec.accountId("")).isInstanceOf(ApiException.class);
     assertThatThrownBy(() -> AccessTokenCodec.accountId(" ")).isInstanceOf(ApiException.class);
@@ -132,13 +143,14 @@ class SecurityUnitTest {
             new SecurityProperties(SECRET, Duration.ofMinutes(15), null, null),
             new AppClock(Clock.fixed(Instant.now(), ZoneOffset.UTC)));
     AccountDirectory accounts = mock(AccountDirectory.class);
-    when(accounts.load(accountId)).thenReturn(principal);
+    when(accounts.signedIn(accountId, 3)).thenReturn(principal);
     JwtAuthenticationFilter filter = new JwtAuthenticationFilter(codec, accounts);
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + codec.issue(accountId));
+    UUID session = UUID.randomUUID();
+    request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + codec.issue(accountId, 3, session));
     FilterChain chain =
         (servletRequest, servletResponse) -> {
-          assertThat(CurrentPrincipal.require()).isEqualTo(principal);
+          assertThat(CurrentPrincipal.require()).isEqualTo(principal.on(session));
           assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
         };
     filter.doFilter(request, new MockHttpServletResponse(), chain);
@@ -173,7 +185,12 @@ class SecurityUnitTest {
 
     for (String path :
         java.util.List.of(
-            "/auth/refresh", "/auth/sign-out", "/auth/otp/send", "/auth/otp/verify", "/auth/pin")) {
+            "/auth/refresh",
+            "/auth/sign-out",
+            "/auth/otp/send",
+            "/auth/otp/verify",
+            "/auth/pin",
+            "/auth/recovery")) {
       MockHttpServletRequest credential = new MockHttpServletRequest("POST", path);
       credential.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
       filter.doFilter(credential, new MockHttpServletResponse(), chain);
@@ -224,8 +241,9 @@ class SecurityUnitTest {
     filter.doFilter(otherBanner, otherBannerResponse, chain);
     assertThat(otherBannerResponse.getContentAsString()).contains("Session was not accepted.");
 
-    when(codec.parse("known")).thenReturn(accountId);
-    when(accounts.load(accountId)).thenThrow(ApiException.unauthorized("Sign in to continue."));
+    when(codec.parse("known")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 3, null));
+    when(accounts.signedIn(accountId, 3))
+        .thenThrow(ApiException.unauthorized("Sign in to continue."));
     MockHttpServletRequest unknown = new MockHttpServletRequest("GET", "/session");
     unknown.addHeader(HttpHeaders.AUTHORIZATION, "Bearer known");
     filter.doFilter(unknown, new MockHttpServletResponse(), chain);
@@ -234,7 +252,7 @@ class SecurityUnitTest {
     bootstrap.addHeader(HttpHeaders.AUTHORIZATION, "Bearer bad");
     filter.doFilter(bootstrap, new MockHttpServletResponse(), chain);
 
-    verify(chain, org.mockito.Mockito.times(11))
+    verify(chain, org.mockito.Mockito.times(12))
         .doFilter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     assertThatThrownBy(CurrentPrincipal::require).isInstanceOf(ApiException.class);
   }
@@ -246,7 +264,7 @@ class SecurityUnitTest {
     JwtAuthenticationFilter filter = new JwtAuthenticationFilter(codec, accounts);
     FilterChain chain = mock(FilterChain.class);
     UUID accountId = UUID.randomUUID();
-    when(codec.parse("token")).thenReturn(accountId);
+    when(codec.parse("token")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 3, null));
 
     Principal disabledOwner =
         new Principal(
@@ -258,7 +276,7 @@ class SecurityUnitTest {
             "approved",
             java.util.List.of(),
             java.util.List.of());
-    when(accounts.load(accountId)).thenReturn(disabledOwner);
+    when(accounts.signedIn(accountId, 3)).thenReturn(disabledOwner);
     MockHttpServletResponse blocked = new MockHttpServletResponse();
     filter.doFilter(request("GET", "/session", "token"), blocked, chain);
     assertThat(blocked.getContentAsString()).contains("Session was not accepted.");
@@ -278,7 +296,7 @@ class SecurityUnitTest {
             "approved",
             java.util.List.of("invoice-settings:read"),
             java.util.List.of());
-    when(accounts.load(accountId)).thenReturn(restricted);
+    when(accounts.signedIn(accountId, 3)).thenReturn(restricted);
     MockHttpServletResponse held = new MockHttpServletResponse();
     filter.doFilter(request("POST", "/auth/refresh", "token"), held, chain);
     assertThat(held.getContentAsString()).contains("This pharmacy is restricted.");
@@ -293,7 +311,7 @@ class SecurityUnitTest {
             "approved",
             java.util.List.of(),
             java.util.List.of());
-    when(accounts.load(accountId)).thenReturn(disabledStaff);
+    when(accounts.signedIn(accountId, 3)).thenReturn(disabledStaff);
     MockHttpServletResponse staff = new MockHttpServletResponse();
     filter.doFilter(request("POST", "/auth/refresh", "token"), staff, chain);
     assertThat(staff.getContentAsString()).contains("Session was not accepted.");

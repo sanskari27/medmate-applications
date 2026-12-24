@@ -1,0 +1,21 @@
+meta {
+  name: End a suspension early
+  type: http
+  seq: 39
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/suspend/lift
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Wrong person"
+  }
+}

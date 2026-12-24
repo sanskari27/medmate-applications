@@ -1,0 +1,1 @@
+export { NoRightPage } from "./NoRightPage";

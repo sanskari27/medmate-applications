@@ -1,6 +1,11 @@
+import { createAsyncThunk } from "@reduxjs/toolkit";
+import type { CodedReason } from "@/libs/types/approvals";
 import type { OrderAction, OrderListQuery } from "@/libs/types/orders";
+import { problemMessage } from "@/libs/utils/problemMessage";
 import { ordersService } from "@/services/orders";
 import { loadThunk } from "@/store/loadThunk";
+import { reloadRecord } from "@/store/reloadRecord";
+import { selectOrder } from "./ordersSelectors";
 
 export const fetchOrders = loadThunk(
   "orders/fetchOrders",
@@ -12,14 +17,22 @@ export const fetchOrder = loadThunk(
   (id: string) => ordersService.orderDetail(id),
   "Could not load this order",
 );
-export const runOrderAction = loadThunk(
+export const runOrderAction = createAsyncThunk(
   "orders/runAction",
-  (arg: { id: string; action: OrderAction; reason: string }) => {
-    if (arg.action === "cancel") return ordersService.cancelOrder(arg.id, arg.reason);
-    if (arg.action === "reassign") return ordersService.reassignOrder(arg.id, arg.reason);
-    return ordersService.newDeliveryCode(arg.id);
+  async (arg: { id: string; action: OrderAction; reason: CodedReason }, api) => {
+    try {
+      const saved =
+        arg.action === "cancel"
+          ? await ordersService.cancelOrder(arg.id, arg.reason)
+          : arg.action === "reassign"
+            ? await ordersService.reassignOrder(arg.id, arg.reason.note)
+            : await ordersService.newDeliveryCode(arg.id);
+      await api.dispatch(reloadRecord(fetchOrder, selectOrder, arg.id));
+      return saved;
+    } catch (error) {
+      return api.rejectWithValue(problemMessage(error, "Could not update this order"));
+    }
   },
-  "Could not update this order",
 );
 export const readOrderPrescriptionFile = loadThunk(
   "orders/readPrescriptionFile",

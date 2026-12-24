@@ -23,8 +23,11 @@
   --color-gold-d: #b9842f;
   --color-rose: #dc2626;
   --color-rose-bg: #feecec;
+  /* Text on the tinted backgrounds. Rose and gold-d are under 4.5:1 there. */
+  --color-rose-ink: #b91c1c;
   --color-amber: #e8941a;
   --color-amber-bg: #fdf1dd;
+  --color-amber-ink: #7a4b05;
   --color-blue: #2563eb;
   --color-blue-bg: #e8f0fe;
   --color-teal: #1f7d8c;

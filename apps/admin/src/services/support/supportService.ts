@@ -1,12 +1,20 @@
 import { request } from "@/services/api";
-import type { CasePage, Faq, SupportCase, SupportMessage } from "@/libs/utils/support/model";
+import type {
+  CasePage,
+  CaseQuery,
+  Faq,
+  SupportCase,
+  SupportMessage,
+} from "@/libs/utils/support/model";
 
 export const supportService = {
   faqs() {
     return request<Faq[]>("/api/v1/support/faqs");
   },
-  cases(query: { page: number; size: number }) {
-    return request<CasePage | SupportCase[]>("/api/v1/support/cases", { params: query });
+  cases({ status, ...page }: CaseQuery) {
+    return request<CasePage | SupportCase[]>("/api/v1/support/cases", {
+      params: status === "all" ? page : { ...page, status },
+    });
   },
   caseDetail(id: string) {
     return request<SupportCase>(`/api/v1/support/cases/${id}`);

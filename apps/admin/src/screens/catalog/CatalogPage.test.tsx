@@ -6,8 +6,9 @@ import { createAppStore } from "@/store";
 import { SESSION_STORAGE_KEY } from "@/libs/constants";
 import type { Session } from "@/libs/types";
 import { CatalogPage } from "./CatalogPage";
+import { rightsOf } from "../../../test-rights";
 
-const session: Session = {
+const stored: Session = {
   accessToken: "access",
   refreshToken: "refresh",
   expiresIn: 900,
@@ -58,11 +59,12 @@ function Opened() {
   return <div>Opened {productId}</div>;
 }
 
-function renderPage() {
+function renderPage(role = "admin", path = "/catalog") {
+  const session = { ...stored, account: { ...stored.account, rights: rightsOf(role) } };
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
     <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/catalog"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/catalog/drugs/:productId" element={<Opened />} />
@@ -80,6 +82,26 @@ afterEach(() => {
 });
 
 describe("CatalogPage", () => {
+  // 01 AC-1
+  it("lists products without links for a role that only reads", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          drug: { items: [crocin], page: 1, size: 25, total: 1, missingDisplayName: 0 },
+          fmcg: { items: [], page: 1, size: 25, total: 0, missingDisplayName: 0 },
+        }),
+      ),
+    );
+    renderPage("support");
+    const row = (await screen.findByText("Crocin")).closest("tr")!;
+    expect(screen.queryByRole("link", { name: "Crocin" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "New drug" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "New FMCG" })).toBeNull();
+    fireEvent.click(row);
+    expect(screen.queryByText("Opened DR100")).toBeNull();
+  });
+
   it("filters both catalogs, pages them, and opens a row", async () => {
     const urls: string[] = [];
     vi.stubGlobal(
@@ -110,9 +132,10 @@ describe("CatalogPage", () => {
     renderPage();
     expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
     expect(screen.getByText("Missing display name")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /Drugs/ })).toBeTruthy();
-    expect(screen.getByText("30")).toBeTruthy();
-    expect(screen.getByText("Showing 1-25 of 30 drugs · Page 1 of 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Drugs/ })).toBeTruthy();
+    expect(screen.getByText("30 drugs")).toBeTruthy();
+    expect(screen.getByText("1–25 of 30")).toBeTruthy();
+    expect(screen.getByText("Page 1 of 2")).toBeTruthy();
     expect(urls.some((url) => url.includes("/api/v1/catalog") && url.includes("size=25"))).toBe(
       true,
     );
@@ -124,11 +147,14 @@ describe("CatalogPage", () => {
     });
 
     expect(screen.queryByRole("dialog", { name: "Filters" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Missing display name/ }).className).toContain(
+      "self-end",
+    );
     fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
     fireEvent.change(screen.getByLabelText("Display name"), {
       target: { value: "missing" },
     });
-    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "crocin" } });
+    fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "crocin" } });
     await waitFor(() => {
       expect(
         urls.some(
@@ -161,8 +187,8 @@ describe("CatalogPage", () => {
 
     renderPage();
     expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "cr" } });
-    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "crocin" } });
+    fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "cr" } });
+    fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "crocin" } });
     await waitFor(() => {
       expect(urls.map(queryValue).filter((value) => value != null)).toEqual(["crocin"]);
     });
@@ -212,11 +238,10 @@ describe("CatalogPage", () => {
     );
     renderPage();
     expect(await screen.findByRole("link", { name: "DR100" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^FMCG/ }));
     expect(await screen.findByRole("link", { name: "Soap" })).toBeTruthy();
     expect(screen.getByText("Soap bar")).toBeTruthy();
-    expect(screen.getByText("Showing 1-1 of 1 FMCG · Page 1 of 1")).toBeTruthy();
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(screen.getByText("1 FMCG product")).toBeTruthy();
   });
 
   it("covers pack, price, paging, and row-size branches", async () => {
@@ -324,7 +349,7 @@ describe("CatalogPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
     fireEvent.click(screen.getByRole("button", { name: /Missing display name/ }));
-    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^FMCG/ }));
     expect(await screen.findByRole("link", { name: "Wash" })).toBeTruthy();
     expect(screen.getByText("n/a")).toBeTruthy();
     expect(screen.getByText("abc ml")).toBeTruthy();
@@ -332,9 +357,11 @@ describe("CatalogPage", () => {
 
   it("clears the advanced filters and reports a failed catalog", async () => {
     let fail = false;
+    const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
+      vi.fn(async (input: RequestInfo) => {
+        urls.push(requestUrl(input));
         if (fail) return json({ detail: "Could not load the catalog" }, 500);
         return json({
           drug: { items: [crocin], page: 1, size: 25, total: 1, missingDisplayName: 1 },
@@ -345,10 +372,56 @@ describe("CatalogPage", () => {
     renderPage();
     expect(await screen.findByRole("link", { name: "Crocin" })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Form"), { target: { value: "Tablet" } });
+    await waitFor(() => expect(urls.at(-1)).toContain("form=Tablet"));
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(urls.at(-1)).not.toContain("form="));
     fail = true;
-    fireEvent.click(screen.getByRole("tab", { name: /FMCG/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^FMCG/ }));
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  // 04 AC-5
+  it("reads filters, size and page from the address and keeps them after going back", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        urls.push(requestUrl(input));
+        return json({
+          drug: { items: [], page: 1, size: 50, total: 0 },
+          fmcg: {
+            items: [{ productId: "FM1", productName: "Soap", displayName: null }],
+            page: 2,
+            size: 50,
+            total: 60,
+          },
+        });
+      }),
+    );
+    renderPage("admin", "/catalog?kind=fmcg&marketer=HUL&size=50&page=2");
+    fireEvent.click(await screen.findByRole("link", { name: "Soap" }));
+    expect(urls[0]).toContain("kind=fmcg");
+    expect(urls[0]).toContain("marketer=HUL");
+    expect(urls[0]).toContain("size=50");
+    expect(urls[0]).toContain("page=2");
+    expect(await screen.findByText("Opened FM1")).toBeTruthy();
+  });
+
+  it("falls back to 25 rows when the address asks for another size", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo) => {
+        urls.push(requestUrl(input));
+        return json({
+          drug: { items: [], page: 1, size: 25, total: 0 },
+          fmcg: { items: [], page: 1, size: 25, total: 0 },
+        });
+      }),
+    );
+    renderPage("admin", "/catalog?size=7");
+    expect(await screen.findByText("No drugs yet")).toBeTruthy();
+    expect(urls[0]).toContain("size=25");
   });
 });
 

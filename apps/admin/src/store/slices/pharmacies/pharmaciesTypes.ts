@@ -1,10 +1,9 @@
 import type { OwnerDetail, PharmacyFleet, PharmacyInsights } from "@/libs/types/pharmacy";
 import { idle, type AsyncState } from "@/libs/types/asyncState";
-import type { OwnerList } from "@/services/pharmacies";
+import type { OwnerPage } from "@/services/pharmacies";
 
 export type PharmaciesState = {
-  list: AsyncState<OwnerList>;
-  listArgs: { page: number; size: number } | null;
+  list: AsyncState<OwnerPage>;
   detail: AsyncState<OwnerDetail>;
   fleet: AsyncState<PharmacyFleet>;
   insights: AsyncState<PharmacyInsights>;
@@ -13,7 +12,6 @@ export type PharmaciesState = {
 
 export const pharmaciesInitialState: PharmaciesState = {
   list: idle(),
-  listArgs: null,
   detail: idle(),
   fleet: idle(),
   insights: idle(),

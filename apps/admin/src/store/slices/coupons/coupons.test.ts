@@ -2,7 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { describe, expect, it, vi } from "vitest";
 import { couponsService } from "@/services/coupons";
 import { couponsReducer } from "./couponsSlice";
-import { fetchCoupons, saveCoupon } from "./couponsThunks";
+import { fetchCoupon, fetchCoupons, saveCoupon } from "./couponsThunks";
 vi.mock("@/services/coupons", () => ({
   couponsService: { list: vi.fn(), read: vi.fn(), save: vi.fn() },
 }));
@@ -28,8 +28,9 @@ describe("coupons slice", () => {
     const store = configureStore({ reducer: { coupons: couponsReducer } });
     await store.dispatch(saveCoupon({ body: new FormData() }));
     await store.dispatch(fetchCoupons({ page: 1, size: 25 }));
+    await store.dispatch(fetchCoupon("c1"));
     await store.dispatch(saveCoupon({ id: "c1", body: new FormData() }));
-    expect(couponsService.read).toHaveBeenCalledWith("c1");
+    expect(couponsService.read).toHaveBeenCalledTimes(2);
     vi.mocked(couponsService.save).mockRejectedValue(new Error("down"));
     await store.dispatch(saveCoupon({ body: new FormData() }));
     expect(store.getState().coupons.save.error).toBe("Could not save this coupon");

@@ -1,11 +1,11 @@
 package in.medmate.pharmacy.domain.riders;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import in.medmate.pharmacy.domain.identity.AccessPolicy;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,7 +25,7 @@ public final class RiderRules {
 
   public static final String RIDER_ACCESS = "Rider access is required";
   public static final String RIDER_ACCOUNT = "A rider account is required";
-  public static final String COMPLIANCE = "Compliance review is not allowed";
+  public static final String STAFF_ACCESS = "This action is not allowed.";
   public static final String NOT_APPROVED = "Rider is not approved";
   public static final String RIDE = "Your ride is in progress";
   public static final String ONLINE_REQUIRED = "Online is required";
@@ -56,19 +56,31 @@ public final class RiderRules {
   public static final String BONUS = "Each bonus is a whole number of rupees from 0 to 100000";
   public static final String PAYOUT_SAVE =
       "Save a confirmed bank account or UPI id before cashing out";
+
+  /** In the list: approved riders whose new payout details nobody has confirmed. */
+  public static final String BANK_HOLD = "bank_hold";
+
   public static final String WALLET_ZERO = "Wallet balance is zero";
   public static final String AMOUNT = "Enter an amount in rupees";
   public static final String AMOUNT_HIGH = "Amount is more than the wallet balance";
   public static final String CASH_HELD =
-      "Hand in the cash you hold before you withdraw this amount";
+      "Hand in the cash you hold, and pay what you owe MedMate, before you withdraw this amount";
   public static final String DEPOSIT_HIGH = "Amount is more than the cash the rider holds";
-  public static final String CASHOUT_WAITING = "Cash-out is not waiting";
+  public static final String REPAYMENT_HIGH = "Amount is more than the rider owes";
+  public static final String METHOD = "Choose how the money came: cash, bank or UPI";
   public static final String APPROVED_TITLE = "You're approved";
   public static final String APPROVED_BODY = "You can go on duty.";
   public static final String REJECTED_TITLE = "Rider profile needs changes";
 
   public static final List<String> SLOTS =
       List.of("aadhaar", "pan", "driving_licence", "registration_certificate", "insurance");
+
+  /**
+   * A collection that is older than this and not handed in makes the deposit late. The queue of
+   * work reads the same constant.
+   */
+  // shortcut: the same for everybody and fixed here, the settings (doc 21) make it editable
+  public static final Duration DEPOSIT_LATE = Duration.ofHours(24);
 
   RiderRules() {}
 
@@ -109,15 +121,12 @@ public final class RiderRules {
 
   public record Work(Integer perOrderRupees, Integer perKmRupees, List<Stage> dailyBonuses) {}
 
+  private static final Set<String> IDENTITY =
+      Set.of("aadhaarNumber", "panNumber", "drivingLicenceNumber", "registrationCertificateNumber");
+
   public static void rider(Principal principal, String denied) {
     if (principal == null || principal.disabled() || principal.kind() != AccountKind.RIDER) {
       throw new Denied(denied);
-    }
-  }
-
-  public static void compliance(Principal principal) {
-    if (!AccessPolicy.complianceReader(principal)) {
-      throw new Denied(COMPLIANCE);
     }
   }
 
@@ -214,7 +223,8 @@ public final class RiderRules {
     if ("incomplete".equals(value)
         || "pending".equals(value)
         || "approved".equals(value)
-        || "rejected".equals(value)) {
+        || "rejected".equals(value)
+        || BANK_HOLD.equals(value)) {
       return value;
     }
     throw new Invalid(STATUS);
@@ -297,13 +307,20 @@ public final class RiderRules {
     throw new Invalid(PAYOUT_SAVE);
   }
 
-  /** Cash the rider still holds is taken off what they can withdraw. */
-  public static int cashoutAmount(JsonNode body, int wallet, BigDecimal cashHeld) {
+  /**
+   * @param due the cash that the rider holds and the money that the rider owes, together. Paise
+   *     round against the rider, because the wallet has whole rupees only. It is below zero when an
+   *     old deposit was recorded twice, and that is no pay of the rider
+   */
+  public static int cashoutAmount(JsonNode body, int wallet, BigDecimal due) {
     if (wallet < 1) {
       throw new Invalid(WALLET_ZERO);
     }
     int balance =
-        BigDecimal.valueOf(wallet).subtract(cashHeld).setScale(0, RoundingMode.DOWN).intValue();
+        BigDecimal.valueOf(wallet)
+            .subtract(due.max(BigDecimal.ZERO))
+            .setScale(0, RoundingMode.DOWN)
+            .intValue();
     if (balance < 1) {
       throw new Invalid(CASH_HELD);
     }
@@ -315,6 +332,11 @@ public final class RiderRules {
       throw new Invalid(amount > wallet ? AMOUNT_HIGH : CASH_HELD);
     }
     return amount;
+  }
+
+  /** Finance pays the rider and may see the bank numbers in full, but not one of these. */
+  public static boolean identityField(String field) {
+    return field != null && IDENTITY.contains(field);
   }
 
   /** The reviewer compares the last digits with the document, so the full number stays hidden. */
@@ -329,37 +351,27 @@ public final class RiderRules {
     return raw.trim();
   }
 
-  public static BigDecimal deposit(JsonNode body, BigDecimal held) {
-    BigDecimal amount;
-    try {
-      amount = new BigDecimal(body.path("amount").asText().trim()).setScale(2);
-    } catch (ArithmeticException | NumberFormatException | NullPointerException exception) {
+  /**
+   * @param most what the rider holds, or what the rider owes
+   * @param high the answer to a larger amount
+   */
+  public static BigDecimal handIn(String raw, BigDecimal most, String high) {
+    String text = raw == null ? "" : raw.trim();
+    if (!text.matches("[0-9]{1,9}(\\.[0-9]{1,2})?") || new BigDecimal(text).signum() == 0) {
       throw new Invalid(AMOUNT);
     }
-    if (amount.signum() <= 0) {
-      throw new Invalid(AMOUNT);
-    }
-    if (amount.compareTo(held) > 0) {
-      throw new Invalid(DEPOSIT_HIGH);
+    BigDecimal amount = new BigDecimal(text).setScale(2);
+    if (amount.compareTo(most) > 0) {
+      throw new Invalid(high);
     }
     return amount;
   }
 
-  public static String cashout(String status, String decision) {
-    if (!"requested".equals(status)) {
-      throw new Conflict(CASHOUT_WAITING);
+  public static String method(String raw) {
+    if (raw == null || !Set.of("cash", "bank", "upi").contains(raw)) {
+      throw new Invalid(METHOD);
     }
-    if (decision == null || decision.isBlank()) {
-      throw new Invalid(DECISION);
-    }
-    String value = decision.trim().toLowerCase(Locale.ROOT);
-    if ("paid".equals(value)) {
-      return "paid";
-    }
-    if ("rejected".equals(value)) {
-      return "rejected";
-    }
-    throw new Invalid(DECISION);
+    return raw;
   }
 
   public static String rupees(int whole) {

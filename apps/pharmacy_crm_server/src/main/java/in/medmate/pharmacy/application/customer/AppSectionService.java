@@ -1,6 +1,8 @@
 package in.medmate.pharmacy.application.customer;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import in.medmate.pharmacy.application.audit.StaffAudit;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.customer.AppSection;
 import in.medmate.pharmacy.domain.customer.AppSectionCategory;
 import in.medmate.pharmacy.domain.customer.AppSectionImage;
@@ -9,6 +11,7 @@ import in.medmate.pharmacy.domain.customer.SectionRules;
 import in.medmate.pharmacy.domain.customer.SectionRules.CategoryDraft;
 import in.medmate.pharmacy.domain.customer.SectionRules.Draft;
 import in.medmate.pharmacy.domain.customer.SectionRules.ImageDraft;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.customer.AppSectionCategoryRepository;
 import in.medmate.pharmacy.persistence.customer.AppSectionImageRepository;
 import in.medmate.pharmacy.persistence.customer.AppSectionRepository;
@@ -31,16 +34,19 @@ public class AppSectionService {
   private final AppSectionCategoryRepository categories;
   private final AppSectionImageRepository images;
   private final AppClock clock;
+  private final StaffAudit audit;
 
   public AppSectionService(
       AppSectionRepository sections,
       AppSectionCategoryRepository categories,
       AppSectionImageRepository images,
-      AppClock clock) {
+      AppClock clock,
+      StaffAudit audit) {
     this.sections = sections;
     this.categories = categories;
     this.images = images;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -51,13 +57,13 @@ public class AppSectionService {
 
   @Transactional(readOnly = true)
   public SectionList list() {
-    staff();
+    staff(StaffRight.CATALOG_READ);
     return new SectionList(views(sections.findAllByOrderByPositionAscTitleKeyAscIdAsc()));
   }
 
   @Transactional
   public SectionBody create(JsonNode body) {
-    staff();
+    staff(StaffRight.CATALOG_ACT);
     Draft draft =
         CustomerBodies.check(
             () -> SectionRules.section(CustomerBodies.fields(body, SectionRules.DETAILS)));
@@ -67,24 +73,55 @@ public class AppSectionService {
     }
     sections.save(row);
     replace(row.getId(), draft.categories());
-    return new SectionBody(one(row.getId()));
+    return saved(Map.of(), false, one(row.getId()));
   }
 
   @Transactional
   public SectionBody update(UUID id, JsonNode body) {
-    staff();
+    staff(StaffRight.CATALOG_ACT);
     AppSection row =
-        sections.findById(id).orElseThrow(() -> ApiException.notFound(SectionRules.NOT_FOUND));
+        sections.lockById(id).orElseThrow(() -> ApiException.notFound(SectionRules.NOT_FOUND));
     Draft draft =
         CustomerBodies.check(
             () -> SectionRules.section(CustomerBodies.fields(body, SectionRules.DETAILS)));
     if (sections.existsByTitleKeyAndIdNot(draft.titleKey(), id)) {
       throw ApiException.badRequest(SectionRules.NAME_TAKEN);
     }
+    SectionView before = one(id);
     row.apply(draft, clock.instant());
     sections.save(row);
     replace(id, draft.categories());
-    return new SectionBody(one(id));
+    return saved(fields(before), before.published(), one(id));
+  }
+
+  private SectionBody saved(Map<String, Object> before, boolean wasPublished, SectionView after) {
+    audit.write(
+        AuditEntry.of(
+                wasPublished == after.published() ? "section.change" : "section.publish",
+                "section",
+                after.id())
+            .change(before, fields(after)));
+    return new SectionBody(after);
+  }
+
+  private static Map<String, Object> fields(SectionView section) {
+    return Map.of(
+        "title",
+        section.title(),
+        "position",
+        section.position(),
+        "published",
+        section.published(),
+        "categories",
+        section.categories().stream()
+            .map(
+                category ->
+                    Map.of(
+                        "categoryName",
+                        category.name(),
+                        "images",
+                        category.images().stream().map(ImageView::url).toList()))
+            .toList());
   }
 
   public record ImageView(UUID id, String url) {}
@@ -161,6 +198,8 @@ public class AppSectionService {
       }
       images.deleteByCategoryIdIn(ids);
       categories.deleteBySectionId(sectionId);
+      // Otherwise the new rows go in first, and a name that stays breaks the unique rule.
+      categories.flush();
     }
     int position = 0;
     for (CategoryDraft draft : drafts) {
@@ -175,9 +214,9 @@ public class AppSectionService {
     }
   }
 
-  private void staff() {
+  private static void staff(StaffRight right) {
     Principal actor = CurrentPrincipal.require();
-    if (!CustomerAccess.sections(actor)) {
+    if (!right.allows(actor)) {
       throw ApiException.forbidden(CustomerAccess.DENIED);
     }
   }

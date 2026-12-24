@@ -1,6 +1,10 @@
+import type { Tone } from "@/libs/types/tone";
 import { displayDateTime } from "@/libs/utils/dateUtils";
 
 export type RiderStatus = "incomplete" | "pending" | "approved" | "rejected";
+
+/** "bank_hold" is a filter: riders whose new bank details nobody has confirmed yet. */
+export type RiderFilter = RiderStatus | "bank_hold";
 
 export type RiderSummary = {
   accountId: string;
@@ -10,6 +14,8 @@ export type RiderSummary = {
   verificationStatus: RiderStatus;
   submittedAt: string | null;
   completedOrders: number;
+  /** Only in the list of bank changes: since when the rider waits for a call. */
+  bankChangedAt: string | null;
 };
 
 export type RiderPhoto = {
@@ -47,6 +53,24 @@ export type RiderDetail = {
   submittedAt: string | null;
   reviewedAt: string | null;
   reviewComment: string | null;
+  /** New payout details that nobody has confirmed. The fields above are then still the old ones. */
+  bankChange: BankChange | null;
+};
+
+export type BankChange = {
+  id: string;
+  changedAt: string;
+  /** The number on file before the change. */
+  phone: string;
+  /** The rider had no details before. */
+  first: boolean;
+  /** The new number is another one, but it looks like the old one after masking. */
+  sameLook: boolean;
+  payoutKind: string;
+  accountHolder: string | null;
+  accountNumber: string | null;
+  ifsc: string | null;
+  upiId: string | null;
 };
 
 export type DailyBonusStage = {
@@ -58,6 +82,13 @@ export type RiderWorkRates = {
   perOrderRupees: string | null;
   perKmRupees: string | null;
   dailyBonuses: DailyBonusStage[];
+};
+
+export type StaffWorkRates = RiderWorkRates & {
+  /** The request with new rates that waits for a second person. */
+  approvalId: string | null;
+  /** This person asked for it. */
+  mine: boolean;
 };
 
 export type RiderPage = {
@@ -87,6 +118,10 @@ const PARTNER_LABELS: Record<string, string> = {
   MEDMATE_EMPLOYEE: "Medmate employee",
 };
 
+export function riderName(name: string | null): string {
+  return name?.trim() || "Rider";
+}
+
 export function slotLabel(slot: string): string {
   return SLOT_LABELS[slot] ?? slot;
 }
@@ -95,16 +130,16 @@ export function statusLabel(status: string): string {
   return STATUS_LABELS[status as RiderStatus] ?? status;
 }
 
-export function statusTone(status: string): string {
+export function statusTone(status: string): Tone {
   switch (status) {
     case "pending":
-      return "bg-amber-bg text-gold-d";
+      return "warn";
     case "rejected":
-      return "bg-rose-bg text-rose";
+      return "bad";
     case "approved":
-      return "bg-wash text-mid";
+      return "good";
     default:
-      return "bg-gray-pill text-muted";
+      return "quiet";
   }
 }
 

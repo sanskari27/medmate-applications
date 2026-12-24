@@ -1,0 +1,25 @@
+meta {
+  name: Show the full number
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/staff/{{staffId}}/phone
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "reason": "Checked by phone"
+  }
+}
+
+docs {
+  Stored in the log of sensitive views.
+}

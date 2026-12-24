@@ -2,9 +2,10 @@ import { act, renderHook } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session } from "@/libs/types";
+import { RequestError } from "@/services/api";
 import { authService } from "@/services/auth";
 import { createAppStore } from "@/store";
-import { sessionStarted } from "./authSlice";
+import { sessionCleared, sessionStarted } from "./authSlice";
 import { useAuthActions, useAuthState } from "./useAuth";
 
 vi.mock("@/services/auth", () => ({
@@ -117,6 +118,42 @@ describe("useAuth", () => {
       await result.current.actions.signOut();
     });
     expect(store.getState().auth.session).toBeNull();
+    // fix round 1, web minor 11: the sign-in page says that the server was not told.
+    expect(store.getState().auth.signOutUnheard).toBe(true);
+  });
+
+  it("gives no warning when the server had ended the session already", async () => {
+    vi.mocked(authService.signOut).mockRejectedValue(new RequestError(401, ""));
+    const { result, store } = renderAuth();
+    store.dispatch(sessionStarted({ session, pinReset: false }));
+    await act(() => result.current.actions.signOut());
+    expect(store.getState().auth).toMatchObject({ session: null, signOutUnheard: false });
+  });
+
+  // fix round 1, web minor 12
+  it("a late sign-out ends its own session, also after a refresh, and never the next one", async () => {
+    let answer!: () => void;
+    vi.mocked(authService.signOut).mockImplementation(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const { result, store } = renderAuth();
+    const next = { ...session, refreshToken: "next" };
+    store.dispatch(sessionStarted({ session, pinReset: false }));
+    let leaving = result.current.actions.signOut();
+    act(() => void store.dispatch(sessionStarted({ session: next, pinReset: false })));
+    answer();
+    await act(() => leaving);
+    expect(store.getState().auth.session).toBeNull();
+
+    act(() => void store.dispatch(sessionStarted({ session, pinReset: false })));
+    leaving = result.current.actions.signOut();
+    act(() => {
+      store.dispatch(sessionCleared());
+      store.dispatch(sessionStarted({ session: next, pinReset: false }));
+    });
+    answer();
+    await act(() => leaving);
+    expect(store.getState().auth.session).toEqual(next);
   });
 
   it("clears a signed-out browser that has no refresh token", async () => {

@@ -344,36 +344,14 @@ class CatalogRulesTest {
   }
 
   @Test
-  void editorsAreAdminOrSales() {
-    UUID id = UUID.randomUUID();
-    assertThat(CatalogAccess.editor(null)).isFalse();
-    assertThat(CatalogAccess.editor(principal(id, AccountKind.ADMIN, true, List.of()))).isFalse();
-    assertThat(CatalogAccess.editor(principal(id, AccountKind.ADMIN, false, List.of()))).isTrue();
-    assertThat(
-            CatalogAccess.editor(principal(id, AccountKind.PLATFORM_STAFF, true, List.of("sales"))))
-        .isFalse();
-    assertThat(
-            CatalogAccess.editor(
-                principal(id, AccountKind.PLATFORM_STAFF, false, List.of("sales"))))
-        .isTrue();
-    assertThat(
-            CatalogAccess.editor(
-                principal(id, AccountKind.PLATFORM_STAFF, false, List.of("support"))))
-        .isFalse();
-    assertThat(CatalogAccess.editor(principal(id, AccountKind.PLATFORM_STAFF, false, List.of())))
-        .isFalse();
-    assertThat(CatalogAccess.editor(principal(id, AccountKind.PHARMACY_OWNER, false, List.of())))
-        .isFalse();
-    assertThat(CatalogAccess.editor(principal(id, AccountKind.CUSTOMER, false, List.of())))
-        .isFalse();
+  void moneyTextHasTwoDecimals() {
     assertThat(MoneyText.scale2(null)).isNull();
     assertThat(MoneyText.scale2(new BigDecimal("25"))).isEqualTo("25.00");
   }
 
   @Test
   void utilityConstructors() throws Exception {
-    for (Class<?> type :
-        List.of(CatalogRules.class, CatalogAccess.class, MoneyText.class, DrugParts.class)) {
+    for (Class<?> type : List.of(CatalogRules.class, MoneyText.class, DrugParts.class)) {
       Constructor<?> constructor = type.getDeclaredConstructor();
       constructor.setAccessible(true);
       constructor.newInstance();

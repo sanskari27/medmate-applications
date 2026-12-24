@@ -1,5 +1,5 @@
 export { ordersReducer } from "./ordersSlice";
-export { selectOrder, selectOrderAction, selectOrders } from "./ordersSelectors";
+export { selectOrder, selectOrders } from "./ordersSelectors";
 export {
   fetchOrder,
   fetchOrders,

@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.application.identity;
 
+import in.medmate.pharmacy.persistence.identity.EmailConfirmationRepository;
 import in.medmate.pharmacy.persistence.identity.OtpChallengeRepository;
 import in.medmate.pharmacy.persistence.identity.OtpDispatchRepository;
 import in.medmate.pharmacy.persistence.identity.RefreshSessionRepository;
@@ -18,16 +19,19 @@ public class IdentityPurge {
   private final RefreshSessionRepository sessions;
   private final OtpChallengeRepository challenges;
   private final OtpDispatchRepository dispatches;
+  private final EmailConfirmationRepository confirmations;
   private final AppClock clock;
 
   public IdentityPurge(
       RefreshSessionRepository sessions,
       OtpChallengeRepository challenges,
       OtpDispatchRepository dispatches,
+      EmailConfirmationRepository confirmations,
       AppClock clock) {
     this.sessions = sessions;
     this.challenges = challenges;
     this.dispatches = dispatches;
+    this.confirmations = confirmations;
     this.clock = clock;
   }
 
@@ -40,5 +44,6 @@ public class IdentityPurge {
     sessions.deleteExpired(now);
     challenges.deleteExpired(yesterday);
     dispatches.deleteStarted(yesterday);
+    confirmations.deleteExpired(now);
   }
 }

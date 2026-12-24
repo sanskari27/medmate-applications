@@ -12,20 +12,30 @@ vi.mock("@/services/prescriptions", () => ({
 }));
 describe("prescriptions slice", () => {
   it("stores uploads after a successful load", async () => {
-    vi.mocked(prescriptionsService.list).mockResolvedValue({ uploads: [] });
+    vi.mocked(prescriptionsService.list).mockResolvedValue({
+      uploads: [],
+      page: 1,
+      size: 25,
+      total: 0,
+    });
     const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
-    await store.dispatch(fetchPrescriptions("all"));
+    await store.dispatch(fetchPrescriptions({ page: 1, size: 25, status: "all" }));
     expect(store.getState().prescriptions.list.status).toBe("succeeded");
   });
   it("stores the problem detail when the load fails", async () => {
     vi.mocked(prescriptionsService.list).mockRejectedValue({ detail: "Not available" });
     const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
-    await store.dispatch(fetchPrescriptions("all"));
+    await store.dispatch(fetchPrescriptions({ page: 1, size: 25, status: "all" }));
     expect(store.getState().prescriptions.list.error).toBe("Not available");
   });
 
   it("approves a prescription and reports both failures", async () => {
-    vi.mocked(prescriptionsService.list).mockResolvedValue({ uploads: [] });
+    vi.mocked(prescriptionsService.list).mockResolvedValue({
+      uploads: [],
+      page: 1,
+      size: 25,
+      total: 0,
+    });
     vi.mocked(prescriptionsService.decide).mockResolvedValue({ id: "rx-1" } as never);
     const store = configureStore({ reducer: { prescriptions: prescriptionsReducer } });
     await store.dispatch(
@@ -34,7 +44,7 @@ describe("prescriptions slice", () => {
         body: { decision: "approve", expiresOn: "2026-12-31", prescribedBy: "Dr Rao", lines: [] },
       }),
     );
-    await store.dispatch(fetchPrescriptions("pending"));
+    await store.dispatch(fetchPrescriptions({ page: 1, size: 25, status: "pending" }));
     await store.dispatch(
       decidePrescription({
         id: "rx-1",

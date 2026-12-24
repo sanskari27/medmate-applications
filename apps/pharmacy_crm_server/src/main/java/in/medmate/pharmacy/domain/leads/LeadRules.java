@@ -1,7 +1,5 @@
 package in.medmate.pharmacy.domain.leads;
 
-import in.medmate.pharmacy.shared.security.AccountKind;
-import in.medmate.pharmacy.shared.security.Principal;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -133,17 +131,6 @@ public final class LeadRules {
       throw new Invalid(PAGE);
     }
     return new Page(page, size, (int) offset);
-  }
-
-  public static boolean staff(Principal principal) {
-    if (principal == null) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF
-        && principal.subtypes().contains("support");
   }
 
   private static void requireForm(Draft draft) {

@@ -14,6 +14,7 @@ import in.medmate.pharmacy.persistence.customer.DeliveryAddressRepository;
 import in.medmate.pharmacy.persistence.customer.PartnerInterestRepository;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.RefreshSessionRepository;
+import in.medmate.pharmacy.persistence.messages.SentMessageRepository;
 import in.medmate.pharmacy.persistence.notifications.DevicePushTokenRepository;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
 import in.medmate.pharmacy.persistence.support.SupportCaseRepository;
@@ -49,6 +50,7 @@ public class AccountErasure {
   private final DevicePushTokenRepository devices;
   private final SupportCaseRepository cases;
   private final PatientService patients;
+  private final SentMessageRepository messages;
   private final AppClock clock;
 
   public AccountErasure(
@@ -65,6 +67,7 @@ public class AccountErasure {
       DevicePushTokenRepository devices,
       SupportCaseRepository cases,
       PatientService patients,
+      SentMessageRepository messages,
       AppClock clock) {
     this.accounts = accounts;
     this.sessions = sessions;
@@ -79,6 +82,7 @@ public class AccountErasure {
     this.devices = devices;
     this.cases = cases;
     this.patients = patients;
+    this.messages = messages;
     this.clock = clock;
   }
 
@@ -94,6 +98,7 @@ public class AccountErasure {
     if (orders.existsByAccountIdAndStatusNotIn(id, OrderRules.finished())) {
       throw ApiException.conflict(ProfileRules.OPEN_ORDER);
     }
+    messages.forgetCustomer(account.getPhone());
     account.erase();
     accounts.save(account);
     carts.clear(id);

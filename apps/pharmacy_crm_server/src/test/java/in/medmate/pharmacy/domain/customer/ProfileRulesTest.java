@@ -176,25 +176,6 @@ class ProfileRulesTest {
         .isFalse();
     assertThat(CustomerAccess.customer(principal(id, AccountKind.CUSTOMER, false, List.of())))
         .isTrue();
-    assertThat(CustomerAccess.sections(null)).isFalse();
-    assertThat(CustomerAccess.sections(principal(id, AccountKind.ADMIN, true, List.of())))
-        .isFalse();
-    assertThat(CustomerAccess.sections(principal(id, AccountKind.ADMIN, false, List.of())))
-        .isTrue();
-    assertThat(
-            CustomerAccess.sections(
-                principal(id, AccountKind.PLATFORM_STAFF, true, List.of("sales"))))
-        .isFalse();
-    assertThat(
-            CustomerAccess.sections(
-                principal(id, AccountKind.PLATFORM_STAFF, false, List.of("sales"))))
-        .isTrue();
-    assertThat(
-            CustomerAccess.sections(
-                principal(id, AccountKind.PLATFORM_STAFF, false, List.of("support"))))
-        .isFalse();
-    assertThat(CustomerAccess.sections(principal(id, AccountKind.PHARMACY_OWNER, false, List.of())))
-        .isFalse();
   }
 
   private static void invalidPrivacy(Map<String, Object> body) {

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.application.oversight.InsightHome;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -49,6 +51,7 @@ class InsightFlowIT {
     registry.add("spring.datasource.password", () -> "postgres");
   }
 
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private MockMvc mvc;
   @Autowired private RecordingSmsSender sms;
   @Autowired private ObjectMapper json;
@@ -82,12 +85,7 @@ class InsightFlowIT {
 
   private String admin() throws Exception {
     String phone = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + phone + "\"}"))
-        .andExpect(status().isOk());
+    TestAdmins.add(jdbc, phone);
     mvc.perform(json(post("/auth/otp/send"), otp(phone, "admin", "login")))
         .andExpect(status().isOk());
     String code = sms.lastCode("+91" + phone, "login");

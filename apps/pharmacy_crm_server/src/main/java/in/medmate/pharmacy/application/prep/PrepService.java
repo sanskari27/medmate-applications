@@ -3,11 +3,14 @@ package in.medmate.pharmacy.application.prep;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.FmcgPublic;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.PublicProducts;
 import in.medmate.pharmacy.application.catalog.CatalogProductService;
-import in.medmate.pharmacy.domain.prep.PrepAccess;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
+import in.medmate.pharmacy.domain.audit.AuditFields;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.domain.prep.PrepLine;
 import in.medmate.pharmacy.domain.prep.PrepList;
 import in.medmate.pharmacy.domain.prep.PrepRules;
@@ -24,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,18 +51,21 @@ public class PrepService {
   private final CatalogProductService catalogProducts;
   private final InventoryBatchRepository batches;
   private final AppClock clock;
+  private final StaffAudit audit;
 
   public PrepService(
       PrepListRepository lists,
       PrepLineRepository lines,
       CatalogProductService catalogProducts,
       InventoryBatchRepository batches,
-      AppClock clock) {
+      AppClock clock,
+      StaffAudit audit) {
     this.lists = lists;
     this.lines = lines;
     this.catalogProducts = catalogProducts;
     this.batches = batches;
     this.clock = clock;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -81,6 +88,9 @@ public class PrepService {
       throw ApiException.conflict(PrepRules.NAME_TAKEN);
     }
     PrepList row = store(PrepList.create(actor.accountId(), name, clock.instant()));
+    audit.write(
+        AuditEntry.of("prep.create", AuditFields.PREP_SHEET, row.getId())
+            .change("listName", null, name));
     return new Created(summary(row, 0));
   }
 
@@ -94,12 +104,15 @@ public class PrepService {
   @Transactional
   public Created rename(UUID id, JsonNode body) {
     Principal actor = open();
-    PrepList sheet = sheet(actor.accountId(), id);
+    PrepList sheet = locked(actor.accountId(), id);
     String name = check(() -> PrepRules.name(fields(body)));
     if (lists.existsByOwnerAccountIdAndNameKeyAndIdNot(
         actor.accountId(), PrepRules.nameKey(name), sheet.getId())) {
       throw ApiException.conflict(PrepRules.NAME_TAKEN);
     }
+    audit.write(
+        AuditEntry.of("prep.change", AuditFields.PREP_SHEET, id)
+            .change("listName", sheet.getName(), name));
     sheet.rename(name, clock.instant());
     int count = (int) lines.countByListId(sheet.getId());
     return new Created(summary(store(sheet), count));
@@ -108,8 +121,17 @@ public class PrepService {
   @Transactional
   public Sheet replace(UUID id, JsonNode body) {
     Principal actor = open();
-    PrepList sheet = sheet(actor.accountId(), id);
+    PrepList sheet = locked(actor.accountId(), id);
     List<Line> parsed = check(() -> PrepRules.lines(rawLines(body)));
+    List<Map<String, Object>> removed = fields(stored(sheet.getId()));
+    List<Map<String, Object>> added = fields(parsed);
+    for (Map<String, Object> line : fields(parsed)) {
+      if (removed.remove(line)) {
+        added.remove(line);
+      }
+    }
+    audit.write(
+        AuditEntry.of("prep.change", AuditFields.PREP_SHEET, id).change("lines", removed, added));
     lines.deleteForList(sheet.getId());
     if (!parsed.isEmpty()) {
       List<PrepLine> rows = new ArrayList<>();
@@ -128,17 +150,38 @@ public class PrepService {
   @Transactional
   public void delete(UUID id) {
     Principal actor = open();
-    lists.delete(sheet(actor.accountId(), id));
+    PrepList sheet = locked(actor.accountId(), id);
+    audit.write(
+        AuditEntry.of("prep.delete", AuditFields.PREP_SHEET, id)
+            .change("listName", sheet.getName(), null));
+    lists.delete(sheet);
+  }
+
+  private List<Line> stored(UUID listId) {
+    return lines.findByListIdOrderByPositionAsc(listId).stream().map(PrepService::toLine).toList();
+  }
+
+  private static List<Map<String, Object>> fields(List<Line> lines) {
+    List<Map<String, Object>> rows = new ArrayList<>();
+    for (Line line : lines) {
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("productId", line.productId());
+      row.put("batchNo", line.batchNo());
+      row.put("expiry", line.expiry());
+      row.put("qty", line.qty());
+      row.put("free", line.free());
+      row.put("rate", money(line.rate()));
+      row.put("mrp", money(line.mrp()));
+      row.put("gst", line.gst());
+      rows.add(row);
+    }
+    return rows;
   }
 
   public ExportFile export(UUID id) {
     Principal actor = open();
     PrepList sheet = sheet(actor.accountId(), id);
-    List<PrepLine> stored = lines.findByListIdOrderByPositionAsc(sheet.getId());
-    List<Line> parsed = new ArrayList<>();
-    for (PrepLine row : stored) {
-      parsed.add(toLine(row));
-    }
+    List<Line> parsed = stored(sheet.getId());
     check(
         () -> {
           PrepRules.ready(parsed);
@@ -274,6 +317,10 @@ public class PrepService {
     return totals;
   }
 
+  private PrepList locked(UUID ownerId, UUID id) {
+    return lists.lock(ownerId, id).orElseThrow(() -> ApiException.notFound(PrepRules.MISSING));
+  }
+
   private PrepList sheet(UUID ownerId, UUID id) {
     return lists
         .findByIdAndOwnerAccountId(id, ownerId)
@@ -291,7 +338,7 @@ public class PrepService {
 
   private Principal open() {
     Principal actor = CurrentPrincipal.require();
-    if (!PrepAccess.allowed(actor)) {
+    if (!StaffRight.CATALOG_ACT.allows(actor)) {
       throw ApiException.forbidden(PrepRules.DENIED);
     }
     return actor;

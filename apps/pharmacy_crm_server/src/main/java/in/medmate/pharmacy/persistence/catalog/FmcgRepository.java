@@ -1,11 +1,14 @@
 package in.medmate.pharmacy.persistence.catalog;
 
 import in.medmate.pharmacy.domain.catalog.Fmcg;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -191,4 +194,8 @@ public interface FmcgRepository extends JpaRepository<Fmcg, String> {
       """)
   long countPicturedByCategoryAmong(
       @Param("category") String category, @Param("ids") Collection<String> ids);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select f from Fmcg f where f.productId = :id")
+  Optional<Fmcg> lockById(@Param("id") String id);
 }

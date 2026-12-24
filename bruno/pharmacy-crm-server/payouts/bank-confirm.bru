@@ -1,0 +1,29 @@
+meta {
+  name: Confirm new bank details after the call
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/shops/{{pharmacyId}}/bank/{{bankId}}/confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}
+
+docs {
+  Always needs an admin.
+}

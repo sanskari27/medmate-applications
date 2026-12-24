@@ -1,0 +1,38 @@
+meta {
+  name: Record a repayment of missing cash
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/riders/{{riderAccountId}}/cash-repayments
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:multipart-form {
+  amount: 450.00
+  method: cash
+  reference: 
+  ~photo: @file(slip.png)
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+script:post-res {
+  if (res.body.data && res.body.data.entryId) {
+    bru.setVar("cashEntryId", res.body.data.entryId)
+  }
+}

@@ -1,0 +1,30 @@
+meta {
+  name: Mark a payment as failed
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/{{paymentId}}/failed
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reasonCode": "transfer_failed",
+    "note": "The bank sent it back"
+  }
+}
+
+docs {
+  A payment that is marked as paid needs an admin.
+}

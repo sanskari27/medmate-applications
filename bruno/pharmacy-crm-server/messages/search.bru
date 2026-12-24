@@ -1,0 +1,32 @@
+meta {
+  name: Search send log
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/messages/search
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone": "",
+    "record": "",
+    "channel": "",
+    "state": "failed",
+    "type": "",
+    "page": 1,
+    "size": 25
+  }
+}

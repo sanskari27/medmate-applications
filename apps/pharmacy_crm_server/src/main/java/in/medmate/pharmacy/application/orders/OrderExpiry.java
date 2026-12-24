@@ -1,5 +1,7 @@
 package in.medmate.pharmacy.application.orders;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.orders.CustomerOrder;
 import in.medmate.pharmacy.domain.orders.OrderRules;
 import in.medmate.pharmacy.persistence.orders.CustomerOrderRepository;
@@ -28,6 +30,7 @@ public class OrderExpiry {
   private final OrderCancellation cancellation;
   private final TransactionTemplate transactions;
   private final AppClock clock;
+  private final StaffAudit audit;
   private final Map<String, Duration> limits = new LinkedHashMap<>();
 
   public OrderExpiry(
@@ -35,6 +38,7 @@ public class OrderExpiry {
       OrderCancellation cancellation,
       TransactionTemplate transactions,
       AppClock clock,
+      StaffAudit audit,
       @Value("${app.orders.payment-expiry:30m}") Duration payment,
       @Value("${app.orders.prescription-expiry:24h}") Duration prescription,
       @Value("${app.orders.confirmation-expiry:2h}") Duration confirmation) {
@@ -42,6 +46,7 @@ public class OrderExpiry {
     this.cancellation = cancellation;
     this.transactions = transactions;
     this.clock = clock;
+    this.audit = audit;
     limits.put(OrderRules.PAYMENT_PENDING, payment);
     limits.put(OrderRules.PRESCRIPTION_PENDING, prescription);
     limits.put(OrderRules.CONFIRMATION_PENDING, confirmation);
@@ -67,6 +72,11 @@ public class OrderExpiry {
             if (order != null
                 && status.equals(order.getStatus())
                 && order.getUpdatedAt().isBefore(before)) {
+              // First, because a refund leaves at once and cannot be taken back.
+              audit.system(
+                  AuditEntry.of("order.cancel", "order", id)
+                      .change("status", status, OrderRules.CANCELLED)
+                      .reason(OrderRules.expired(status)));
               cancellation.byOthers(order, OrderRules.expired(status), null);
             }
           });

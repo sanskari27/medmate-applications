@@ -1,30 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { Link } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAppStore } from "@/store";
-import { SESSION_STORAGE_KEY } from "@/libs/constants";
-import type { Session } from "@/libs/types";
+import { json, openPage, serve } from "../../../test-page";
 import { OrdersPage } from "./OrdersPage";
-
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "admin",
-    phone: "+919876543210",
-    displayName: "Ada",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: [],
-    permissions: [],
-    pinSetupRequired: false,
-  },
-};
 
 const order = {
   id: "00000000-0000-4000-8000-0000000000aa",
@@ -50,32 +28,43 @@ const order = {
   currency: "INR",
 };
 
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
+const sparse = {
+  ...order,
+  id: "00000000-0000-4000-8000-0000000000bb",
+  customerPhone: null,
+  customerName: null,
+  city: null,
+  pincode: null,
+  pharmacyNames: [],
+  lineCount: 1,
+  requiresPrescription: false,
+  riderAssigned: false,
+  couponCode: null,
+};
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-function renderPage() {
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/orders"]}>
-        <Routes>
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route path="/orders/:orderId" element={<div>Opened detail</div>} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
+function show(address = "/orders", orders: unknown[] = [order], total = orders.length) {
+  const calls = serve((url) =>
+    json({
+      orders,
+      page: Number(url.searchParams.get("page")),
+      size: 25,
+      total,
+      counts: { CONFIRMATION_PENDING: 3 },
+    }),
   );
+  const page = openPage(address, {
+    "/orders": <OrdersPage />,
+    "/orders/:orderId": <Link to="/orders?status=DELIVERED&page=2">Back</Link>,
+  });
+  return {
+    ...page,
+    calls,
+    sent: () => new URLSearchParams(calls.at(-1)![0].split("?")[1]),
+  };
 }
+
+const pressed = (name: string | RegExp) =>
+  screen.getByRole("button", { name }).getAttribute("aria-pressed");
 
 afterEach(() => {
   cleanup();
@@ -84,151 +73,103 @@ afterEach(() => {
 });
 
 describe("OrdersPage", () => {
-  it("lists order rows and opens detail", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo) => {
-      const url = requestUrl(input);
-      if (url.includes("/api/v1/admin/orders")) {
-        return json({
-          orders: [order],
-          page: 1,
-          size: 25,
-          total: 1,
-          counts: { DELIVERED: 1 },
-        });
-      }
-      return json({ detail: "Not found" }, 404);
+  it("lists order rows and opens the order", async () => {
+    const page = show("/orders", [order, sparse], 312);
+    expect(await screen.findAllByRole("link", { name: "000000" })).toHaveLength(2);
+    expect(screen.getByText("312 orders")).toBeTruthy();
+    expect(screen.getByText("1–25 of 312")).toBeTruthy();
+    expect(screen.getByText("919800000000 · Bengaluru 560001")).toBeTruthy();
+    expect(screen.getByText("Instant · 2 items · Rx · Rider")).toBeTruthy();
+    expect(screen.getByText("Paid · SAVE10")).toBeTruthy();
+    expect(screen.getAllByText("₹90.00")).toHaveLength(2);
+    expect(screen.getByText("Unknown customer")).toBeTruthy();
+    expect(screen.getByText("Instant · 1 item")).toBeTruthy();
+    fireEvent.click(screen.getByText("Care Pharmacy"));
+    expect(page.address()).toBe(`/orders/${order.id}`);
+  });
+
+  // 04 AC-5
+  it("keeps the filters and the page in the address, so a shared address shows the same list", async () => {
+    const page = show("/orders?q=ria&status=DELIVERED&paymentMethod=UPI&page=2", [order], 40);
+    await screen.findByRole("link", { name: "000000" });
+    expect(Object.fromEntries(page.sent())).toMatchObject({
+      q: "ria",
+      status: "DELIVERED",
+      paymentMethod: "UPI",
+      page: "2",
     });
-    vi.stubGlobal("fetch", fetchMock);
-
-    renderPage();
-    expect(await screen.findByRole("link", { name: "000000" })).toBeTruthy();
-    expect(screen.getByText("919800000000")).toBeTruthy();
-    expect(screen.getByText("Care Pharmacy")).toBeTruthy();
-    expect(screen.getByText("₹90.00")).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "000000" }).closest("tr")!);
-    expect(await screen.findByText("Opened detail")).toBeTruthy();
-  });
-
-  it("sends status filter when a count chip is pressed", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo) => {
-      const url = requestUrl(input);
-      if (url.includes("/api/v1/admin/orders")) {
-        return json({
-          orders: [],
-          page: 1,
-          size: 25,
-          total: 0,
-          counts: { CONFIRMATION_PENDING: 3 },
-        });
-      }
-      return json({ detail: "Not found" }, 404);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    renderPage();
-    expect(await screen.findByText("No orders match these filters.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Confirmation Pending/i }));
-    await waitFor(() => {
-      const urls = fetchMock.mock.calls.map((call) => requestUrl(call[0] as RequestInfo));
-      expect(urls.some((url) => url.includes("status=CONFIRMATION_PENDING"))).toBe(true);
-    });
-  });
-
-  it("shows stuck orders oldest first, without a count, and goes back to newest first", async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo) =>
-      json({ orders: [], page: 1, size: 25, total: 0, counts: { DELIVERED: 4 } }),
+    expect((screen.getByLabelText("Search orders") as HTMLInputElement).value).toBe("ria");
+    expect(screen.getByRole("button", { name: "More filters (1)" })).toBeTruthy();
+    // The layout cannot be measured here: the button stands on the line of the inputs.
+    expect(screen.getByRole("button", { name: "More filters (1)" }).className).toContain(
+      "self-end",
     );
-    vi.stubGlobal("fetch", fetchMock);
-    const last = () => new URL(requestUrl(fetchMock.mock.lastCall![0])).searchParams;
-
-    renderPage();
-    await screen.findByText("No orders match these filters.");
-    const stuck = screen.getByRole("button", { name: "Stuck" });
-    expect(stuck.textContent).toBe("Stuck");
-    const sort = screen.getByLabelText("Sort orders") as HTMLSelectElement;
-
-    fireEvent.click(stuck);
-    await waitFor(() => expect(last().get("status")).toBe("STUCK"));
-    expect(last().get("sort")).toBe("oldest");
-    expect(sort.value).toBe("oldest");
-    expect(stuck.getAttribute("aria-pressed")).toBe("true");
-
-    fireEvent.click(stuck);
-    await waitFor(() => expect(last().get("status")).toBeNull());
-    expect(sort.value).toBe("newest");
-
-    fireEvent.click(stuck);
-    fireEvent.click(screen.getByRole("button", { name: "Delivered" }));
-    await waitFor(() => expect(last().get("status")).toBe("DELIVERED"));
-    expect(sort.value).toBe("newest");
+    expect((screen.getByLabelText("Payment") as HTMLSelectElement).value).toBe("UPI");
+    fireEvent.click(screen.getByRole("link", { name: "000000" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back" }));
+    expect(await screen.findByText("Page 2 of 2")).toBeTruthy();
+    expect(pressed("Delivered 0")).toBe("true");
   });
 
-  it("shows a problem detail when the list fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/api/v1/admin/orders")) {
-          return json({ detail: "Orders are unavailable" }, 500);
-        }
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-
-    renderPage();
-    expect(await screen.findByText("Orders are unavailable")).toBeTruthy();
-  });
-
-  it("filters, searches, and renders a sparse order", async () => {
-    const sparse = {
-      ...order,
-      id: "00000000-0000-4000-8000-0000000000bb",
-      customerPhone: null,
-      customerName: null,
-      city: null,
-      pincode: null,
-      pharmacyNames: [],
-      lineCount: 1,
-      requiresPrescription: false,
-      riderAssigned: false,
-      couponCode: null,
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/api/v1/admin/orders")) {
-          return json({
-            orders: [order, sparse],
-            page: 1,
-            size: 25,
-            total: 2,
-            counts: { DELIVERED: 2 },
-          });
-        }
-        return json({ detail: "Not found" }, 404);
-      }),
-    );
-    renderPage();
-    expect(await screen.findByText("Unknown customer")).toBeTruthy();
-    expect(screen.getByText("2 orders")).toBeTruthy();
-    const search = screen.getByLabelText("Search orders");
-    fireEvent.change(search, { target: { value: " ria " } });
-    fireEvent.keyDown(search, { key: "a" });
-    fireEvent.keyDown(search, { key: "Enter" });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  it("changes one filter at a time, starts at page 1 again, and clears all", async () => {
+    const page = show("/orders?page=2", [order], 40);
+    await screen.findByRole("link", { name: "000000" });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmation pending 3" }));
+    expect(page.address()).toBe("/orders?status=CONFIRMATION_PENDING");
+    fireEvent.change(screen.getByLabelText("Search orders"), { target: { value: " ria " } });
+    fireEvent.submit(screen.getByLabelText("Search orders").closest("form")!);
     fireEvent.change(screen.getByLabelText("Sort orders"), { target: { value: "oldest" } });
-    fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
-    fireEvent.change(screen.getByLabelText("Payment"), { target: { value: "UPI" } });
-    fireEvent.change(screen.getByLabelText("Payment status"), { target: { value: "PAID" } });
-    fireEvent.change(screen.getByLabelText("Delivery"), { target: { value: "INSTANT" } });
-    fireEvent.change(screen.getByLabelText("Prescription"), { target: { value: "required" } });
-    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-03-01T10:00" } });
-    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-03-02T10:00" } });
-    const delivered = screen.getByRole("button", { name: "Delivered" });
-    fireEvent.click(delivered);
-    fireEvent.click(delivered);
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    const change = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    change("Payment", "UPI");
+    change("Payment status", "PAID");
+    change("Delivery", "INSTANT");
+    change("Prescription", "required");
+    change("From", "2026-03-01T10:00");
+    change("To", "2026-03-02T10:00");
+    await waitFor(() =>
+      expect(Object.fromEntries(page.sent())).toMatchObject({
+        page: "1",
+        q: "ria",
+        status: "CONFIRMATION_PENDING",
+        sort: "oldest",
+        paymentMethod: "UPI",
+        paymentStatus: "PAID",
+        deliveryType: "INSTANT",
+        prescription: "required",
+        // India time, whatever zone the computer uses.
+        from: "2026-03-01T04:30:00.000Z",
+        to: "2026-03-02T04:30:00.000Z",
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    // The fields stay open. Only the button closes them.
+    expect(screen.getByLabelText("Payment")).toHaveProperty("value", "");
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    expect(screen.queryByLabelText("Payment")).toBeNull();
+    // The status tab and the sort say how the list is shown. They are not filters.
+    expect(page.address()).toBe("/orders?status=CONFIRMATION_PENDING&sort=oldest");
+  });
+
+  it("shows stuck orders oldest first with their age, without a count", async () => {
+    const page = show();
+    await screen.findByRole("link", { name: "000000" });
+    fireEvent.click(screen.getByRole("button", { name: "Stuck" }));
+    expect(page.address()).toBe("/orders?status=STUCK&sort=oldest");
+    expect(pressed("Stuck")).toBe("true");
+    expect(await screen.findByRole("columnheader", { name: "Open for" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Delivered/ }));
+    expect(page.address()).toBe("/orders?status=DELIVERED");
+  });
+
+  it("shows an empty list and why a list did not load", async () => {
+    show("/orders?q=zzz", []);
+    expect(await screen.findByText("No orders match these filters")).toBeTruthy();
+    cleanup();
+    serve(() => json({ detail: "Orders are unavailable" }, 500));
+    openPage("/orders", { "/orders": <OrdersPage /> });
+    expect(await screen.findByText("Orders are unavailable")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delivered" })).toBeTruthy();
   });
 });

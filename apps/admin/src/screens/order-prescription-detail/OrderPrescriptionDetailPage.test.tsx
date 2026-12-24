@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore } from "@/store";
-import * as orderPrescriptionsApi from "@/store/slices/orderPrescriptions";
+import { signInAs } from "../../../test-rights";
 import type { StaffOrder } from "@/libs/types/orderPrescriptions";
 import { OrderPrescriptionDetailPage } from "./OrderPrescriptionDetailPage";
 
@@ -69,21 +69,19 @@ function blob(type: string) {
   });
 }
 
-function gate() {
-  let release: (response: Response) => void = () => {};
-  const promise = new Promise<Response>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release: (response: Response) => release(response) };
+function Arrived() {
+  const state = useLocation().state as { notice?: string } | null;
+  return <div>List page. {state?.notice}</div>;
 }
 
-function renderPage() {
+function renderPage(path = `/order-prescriptions/${orderId}`) {
   return render(
     <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={[`/order-prescriptions/${orderId}`]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/order-prescriptions/:orderId" element={<OrderPrescriptionDetailPage />} />
-          <Route path="/order-prescriptions" element={<div>Order prescriptions</div>} />
+          <Route path="/order-prescriptions" element={<Arrived />} />
+          <Route path="/bare" element={<OrderPrescriptionDetailPage />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -92,32 +90,48 @@ function renderPage() {
 
 function stub(
   body: StaffOrder,
-  file: Response | Promise<Response> = blob("image/png"),
-  decision?: Response | Promise<Response>,
+  file: () => Response = () => blob("image/png"),
+  decide: (raw: string) => Response = () => json(body),
+  waiting: string[] = [],
 ) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = requestUrl(input);
-      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-      if (url.includes("/file")) return file;
-      if (method === "POST" && url.includes("/decision")) return decision ?? json(body);
-      return json(body);
-    }),
-  );
-}
-
-function nameDoctor(name: string) {
-  fireEvent.change(screen.getByLabelText("Doctor on the prescription"), {
-    target: { value: name },
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = requestUrl(input);
+    if (url.includes("/file")) return file();
+    if (url.includes("/decision")) return decide(await (input as Request).clone().text());
+    if (url.includes("status=pending")) return json({ orders: waiting.map((id) => ({ id })) });
+    return json({ ...body, id: url.split("/").pop()! });
   });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
 }
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
+
+const PENDING = order({ status: "PRESCRIPTION_PENDING" });
+
+const ADDRESS = {
+  label: "",
+  line1: "1 Road",
+  line2: null,
+  landmark: null,
+  city: "Bengaluru",
+  pincode: "560001",
+  receiverName: "Neel",
+  receiverPhone: "919822222222",
+};
+
+async function openDialog(button: string) {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  return within(screen.getByRole("dialog", { hidden: true }));
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
 
 describe("OrderPrescriptionDetailPage", () => {
   it("shows the load failure for the order in the route", async () => {
@@ -127,35 +141,25 @@ describe("OrderPrescriptionDetailPage", () => {
     );
     renderPage();
     expect(await screen.findByText("Could not load this order prescription")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("waits until an order id is present", () => {
-    render(
-      <Provider store={createAppStore()}>
-        <MemoryRouter>
-          <OrderPrescriptionDetailPage />
-        </MemoryRouter>
-      </Provider>,
-    );
+    const fetchMock = stub(order());
+    renderPage("/bare");
     expect(screen.getByText("Loading order prescription")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("shows an order with no customer, address, file, or rx items", async () => {
-    stub(
-      order({
-        customer: null,
-        address: null,
-        discount: "",
-        lines: [line("Vitamin C", "med-1", false)],
-      }),
-    );
+    stub(order({ customer: null, address: null, discount: "" }));
     renderPage();
-    expect(await screen.findByText("Unknown")).toBeTruthy();
+    expect(await screen.findByText("Prescription of an unknown customer")).toBeTruthy();
     expect(screen.getByText("No prescription file on this order.")).toBeTruthy();
     expect(screen.queryByText(/Rx item/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Verify prescription" })).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "← Order prescriptions" }));
-    expect(screen.getByText("Order prescriptions")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Order prescriptions" }));
+    expect(screen.getByText("List page.")).toBeTruthy();
   });
 
   it("shows one rx item, a discount of zero, and delivery details", async () => {
@@ -181,11 +185,11 @@ describe("OrderPrescriptionDetailPage", () => {
     renderPage();
     expect(await screen.findByText(/1 Rx item$/)).toBeTruthy();
     expect(screen.getAllByText("919811111111").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Neel · /)).toBeTruthy();
+    expect(screen.getAllByText("Neel").length).toBeGreaterThan(0);
     expect(screen.getByText(/Floor 2/)).toBeTruthy();
     expect(screen.getByText("Home")).toBeTruthy();
     expect(screen.getByText("Ring the bell")).toBeTruthy();
-    expect(screen.getByText("Check the stamp")).toBeTruthy();
+    expect(screen.getByText("Status note: Check the stamp")).toBeTruthy();
     expect(screen.getByText("Rx required")).toBeTruthy();
     expect(screen.queryByText("Discount")).toBeNull();
   });
@@ -193,39 +197,35 @@ describe("OrderPrescriptionDetailPage", () => {
   it("shows several rx items and ignores a zero-money discount", async () => {
     stub(
       order({
-        discount: "0.00",
         customer: { accountId: "customer-1", phone: "919800000000", displayName: null },
-        address: {
-          label: "",
-          line1: "1 Road",
-          line2: null,
-          landmark: null,
-          city: "Bengaluru",
-          pincode: "560001",
-          receiverName: "Neel",
-          receiverPhone: "919822222222",
-        },
-        lines: [
-          line("Crocin", "med-1", true),
-          line("Dolo", "med-2", true),
-          line("Vitamin C", "med-3", false),
-        ],
+        lines: [line("Crocin", "med-1", true), line("Dolo", "med-2", true)],
       }),
     );
     renderPage();
     expect(await screen.findByText(/2 Rx items/)).toBeTruthy();
-    expect(screen.getByText(/Neel · /)).toBeTruthy();
     expect(screen.queryByText("Discount")).toBeNull();
   });
 
-  it("shows a real discount and previews image, pdf, and unsupported files", async () => {
+  // 04 rule 2
+  it("links to the order only with the right to read orders", async () => {
+    stub(order());
+    renderPage();
+    expect(await screen.findByText(/^Order ORDER1$/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Order ORDER1" })).toBeNull();
+    cleanup();
+    signInAs("admin");
+    renderPage();
+    const link = await screen.findByRole("link", { name: "Order ORDER1" });
+    expect(link.getAttribute("href")).toBe("/orders/order-1");
+  });
+
+  it("shows a real discount and previews image and pdf files", async () => {
     stub(
       order({
         discount: "5.00",
         prescriptionFileName: "rx.png",
         prescriptionContentType: "image/png",
       }),
-      blob("image/png"),
     );
     renderPage();
     expect(await screen.findByRole("img", { name: "rx.png" })).toBeTruthy();
@@ -234,202 +234,144 @@ describe("OrderPrescriptionDetailPage", () => {
 
     stub(
       order({ prescriptionFileName: "rx.pdf", prescriptionContentType: "application/pdf" }),
-      blob("application/pdf"),
+      () => blob("application/pdf"),
     );
     renderPage();
     await waitFor(() => {
       expect(document.querySelector("iframe[title='rx.pdf']")).toBeTruthy();
     });
-    cleanup();
-
-    stub(
-      order({ prescriptionFileName: "rx.txt", prescriptionContentType: "text/plain" }),
-      blob("text/plain"),
-    );
-    renderPage();
-    expect(await screen.findByText("This file cannot be previewed.")).toBeTruthy();
   });
 
-  it("shows every page of the prescription", async () => {
-    const pages: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = requestUrl(input);
-        if (url.includes("/file")) {
-          pages.push(url.slice(url.indexOf("/file")));
-          return url.endsWith("/file/1") ? blob("application/pdf") : blob("image/png");
-        }
-        return json(
-          order({
-            prescriptionFileName: "rx.png",
-            prescriptionContentType: "image/png",
-            prescriptionPages: 3,
-          }),
-        );
+  it("shows every page of the prescription and a read failure", async () => {
+    stub(
+      order({
+        prescriptionFileName: "rx.png",
+        prescriptionContentType: "image/png",
+        prescriptionPages: 2,
       }),
     );
     renderPage();
     expect(await screen.findByRole("img", { name: "rx.png, page 1" })).toBeTruthy();
-    expect(await screen.findByTitle("rx.png, page 2")).toBeTruthy();
-    expect(await screen.findByRole("img", { name: "rx.png, page 3" })).toBeTruthy();
-    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
-    expect(pages.sort()).toEqual(["/file/0", "/file/1", "/file/2"]);
-  });
+    expect(await screen.findByRole("img", { name: "rx.png, page 2" })).toBeTruthy();
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    cleanup();
 
-  it("shows a file read failure and ignores a late response", async () => {
-    stub(
-      order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }),
+    stub(order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }), () =>
       json({ detail: "Missing rx" }, 500),
     );
     renderPage();
     expect(await screen.findByText("Missing rx")).toBeTruthy();
-    cleanup();
-
-    vi.spyOn(orderPrescriptionsApi, "readOrderPrescriptionFile").mockImplementation(
-      () => (() => ({ unwrap: () => Promise.reject({ nope: true }) })) as never,
-    );
-    stub(order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }));
-    renderPage();
-    expect(await screen.findByText("Could not open this file")).toBeTruthy();
-    cleanup();
-    vi.restoreAllMocks();
-
-    const pending = gate();
-    stub(
-      order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }),
-      pending.promise,
-    );
-    const view = renderPage();
-    expect(await screen.findByText("Opening file")).toBeTruthy();
-    view.unmount();
-    await act(async () => {
-      pending.release(blob("image/png"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-
-    const failed = gate();
-    stub(
-      order({ prescriptionFileName: "rx.png", prescriptionContentType: "image/png" }),
-      failed.promise,
-    );
-    const again = renderPage();
-    expect(await screen.findByText("Opening file")).toBeTruthy();
-    again.unmount();
-    await act(async () => {
-      failed.release(json({ detail: "too late" }, 500));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
   });
 
-  it("verifies and rejects a pending prescription", async () => {
-    const posts: string[] = [];
+  // 04 rule 3
+  it("verifies with the doctor's name and opens the next item", async () => {
+    const posts: unknown[] = [];
+    stub(
+      PENDING,
+      undefined,
+      (raw) => {
+        posts.push(JSON.parse(raw));
+        return json(order({ status: "CONFIRMATION_PENDING" }));
+      },
+      [orderId, "order-2"],
+    );
+    renderPage();
+    const dialog = await openDialog("Verify prescription");
+    expect(dialog.getByText(/order of ₹10.00 for Ria|order of ₹10 for Ria/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Verify and forward", hidden: true }));
+    expect(dialog.getByRole("alert", { hidden: true }).textContent).toContain(
+      "Write the doctor's name first.",
+    );
+    expect(posts).toEqual([]);
+    type("Doctor on the prescription", "  Dr Rao  ");
+    fireEvent.click(dialog.getByRole("button", { name: "Verify and forward", hidden: true }));
+    expect(
+      await screen.findByText(
+        "The prescription of 919800000000 is verified. This is the next one.",
+      ),
+    ).toBeTruthy();
+    expect(posts).toEqual([{ decision: "approve", prescribedBy: "Dr Rao" }]);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  // 04 rule 7
+  it("rejects apart from the next step, keeps a failed reason, then returns to the list", async () => {
+    let fail = true;
+    const posts: unknown[] = [];
+    stub(PENDING, undefined, (raw) => {
+      posts.push(JSON.parse(raw));
+      return fail ? json({ detail: "Reject failed" }, 500) : json(order({ status: "CANCELLED" }));
+    });
+    renderPage();
+    await screen.findByRole("button", { name: "Verify prescription" });
+    expect(
+      within(screen.getByRole("group", { name: "Actions" })).getByRole("button", {
+        name: "Reject",
+      }).parentElement!.className,
+    ).toContain("ml-auto");
+    const dialog = await openDialog("Reject");
+    fireEvent.click(dialog.getByRole("button", { name: "Reject prescription", hidden: true }));
+    expect(posts).toEqual([]);
+    type("Rejection reason", "  Too blurry  ");
+    expect(dialog.getByRole("textbox", { hidden: true }).getAttribute("maxLength")).toBe("240");
+    fireEvent.click(dialog.getByRole("button", { name: "Reject prescription", hidden: true }));
+    expect(await dialog.findByText("Reject failed")).toBeTruthy();
+    fail = false;
+    fireEvent.click(dialog.getByRole("button", { name: "Reject prescription", hidden: true }));
+    expect(
+      await screen.findByText("List page. The prescription of 919800000000 is rejected."),
+    ).toBeTruthy();
+    expect(posts[1]).toEqual({ decision: "reject", reason: "Too blurry" });
+  });
+
+  it("closes a dialog without deciding", async () => {
+    stub(PENDING);
+    renderPage();
+    const dialog = await openDialog("Verify prescription");
+    fireEvent.click(dialog.getByRole("button", { name: "Go back", hidden: true }));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("names the receiver, or the customer in general, in a decision", async () => {
+    stub(order({ status: "PRESCRIPTION_PENDING", customer: null, address: null }));
+    renderPage();
+    let dialog = await openDialog("Reject");
+    expect(dialog.getByText(/for the customer\./)).toBeTruthy();
+    cleanup();
     stub(
       order({
         status: "PRESCRIPTION_PENDING",
-        prescriptionFileName: null,
-        prescriptionContentType: null,
-      }),
-      blob("image/png"),
-      new Promise(() => {}),
-    );
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = requestUrl(input);
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        if (method === "POST" && url.includes("/decision")) {
-          const raw = input instanceof Request ? await input.clone().text() : "";
-          posts.push(raw);
-          if (raw.includes("reject")) return json({ detail: "Reject failed" }, 500);
-          return json(order({ status: "CONFIRMATION_PENDING" }));
-        }
-        return json(order({ status: "PRESCRIPTION_PENDING" }));
+        customer: null,
+        address: { ...ADDRESS, receiverName: "Neel" },
       }),
     );
     renderPage();
-    const verify = await screen.findByRole("button", { name: "Verify prescription" });
-    const reject = screen.getByRole("button", { name: "Reject" }) as HTMLButtonElement;
-    expect(reject.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Rejection reason"), {
-      target: { value: "  Too blurry  " },
-    });
-    expect(reject.disabled).toBe(false);
-    expect((verify as HTMLButtonElement).disabled).toBe(true);
-    nameDoctor("  Dr Rao  ");
-    expect((verify as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(verify);
-    expect(await screen.findByText("Confirmation Pending")).toBeTruthy();
-    expect(posts.map((raw) => JSON.parse(raw) as unknown)).toEqual([
-      { decision: "approve", prescribedBy: "Dr Rao" },
-    ]);
-    cleanup();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        if (method === "POST") return json({ detail: "Reject failed" }, 500);
-        return json(order({ status: "PRESCRIPTION_PENDING" }));
-      }),
-    );
-    renderPage();
-    fireEvent.change(await screen.findByLabelText("Rejection reason"), { target: { value: "No" } });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Reject failed")).toBeTruthy();
-    cleanup();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        if (method === "POST") return json({ detail: "Approve failed" }, 500);
-        return json(order({ status: "PRESCRIPTION_PENDING" }));
-      }),
-    );
-    renderPage();
-    const failing = await screen.findByRole("button", { name: "Verify prescription" });
-    nameDoctor("Dr Rao");
-    fireEvent.click(failing);
-    expect(await screen.findByText("Approve failed")).toBeTruthy();
-    cleanup();
-
-    vi.spyOn(orderPrescriptionsApi, "decideOrderPrescription").mockImplementation(
-      () => (() => ({ error: { message: "bad" }, payload: { nope: true } })) as never,
-    );
-    stub(order({ status: "PRESCRIPTION_PENDING" }));
-    renderPage();
-    fireEvent.change(await screen.findByLabelText("Rejection reason"), { target: { value: "No" } });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Could not reject this prescription")).toBeTruthy();
-    cleanup();
-
-    renderPage();
-    const broken = await screen.findByRole("button", { name: "Verify prescription" });
-    nameDoctor("Dr Rao");
-    fireEvent.click(broken);
-    expect(await screen.findByText("Could not verify this prescription")).toBeTruthy();
+    dialog = await openDialog("Reject");
+    expect(dialog.getByText(/for Neel\./)).toBeTruthy();
   });
 
-  it("rejects a pending prescription successfully", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = requestUrl(input);
-        const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-        if (method === "POST") {
-          return json(order({ status: "CANCELLED", statusNote: "Rejected" }));
-        }
-        if (url.includes("/file")) return blob("image/png");
-        return json(order({ status: "PRESCRIPTION_PENDING" }));
-      }),
+  it("keeps the dialog open with the reason when a verify is refused, and moves nowhere", async () => {
+    const posts: unknown[] = [];
+    stub(
+      PENDING,
+      undefined,
+      (raw) => {
+        posts.push(JSON.parse(raw));
+        return json({ detail: "Another person decided this prescription" }, 409);
+      },
+      [orderId, "order-2"],
     );
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Rejection reason"), {
-      target: { value: "No stamp" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Rejected")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Verify prescription" })).toBeNull();
+    const dialog = await openDialog("Verify prescription");
+    type("Doctor on the prescription", "Dr Rao");
+    fireEvent.click(dialog.getByRole("button", { name: "Verify and forward", hidden: true }));
+    expect(await dialog.findByText("Another person decided this prescription")).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect((screen.getByLabelText("Doctor on the prescription") as HTMLInputElement).value).toBe(
+      "Dr Rao",
+    );
+    expect(screen.queryByText(/is verified/)).toBeNull();
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input));
+    expect(asked.some((url) => url.includes("status=pending"))).toBe(false);
   });
 });

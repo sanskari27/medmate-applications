@@ -1,0 +1,19 @@
+meta {
+  name: Create own recovery codes
+  type: http
+  seq: 33
+}
+
+post {
+  url: {{baseUrl}}/staff/me/recovery-codes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  The only answer that holds the codes.
+}

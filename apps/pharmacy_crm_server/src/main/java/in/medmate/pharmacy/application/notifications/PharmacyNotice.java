@@ -83,6 +83,20 @@ public class PharmacyNotice {
         "support-resolved:" + caseId);
   }
 
+  /**
+   * @param key the details and their state, so that each step comes once
+   */
+  public void bank(UUID pharmacyId, String key, String title, String body) {
+    inbox.record(
+        pharmacyId,
+        InboxRules.PAYOUT_BANK,
+        title,
+        body.trim(),
+        null,
+        InboxRules.PAYOUTS_HREF,
+        "payout-bank:" + key);
+  }
+
   private void emitOrder(
       CustomerOrder order, String type, String title, String body, String prefix) {
     for (CustomerOrderPharmacy shop : shops(order.getId())) {

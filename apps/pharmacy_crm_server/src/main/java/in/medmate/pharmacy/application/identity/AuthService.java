@@ -6,16 +6,21 @@ import in.medmate.pharmacy.application.identity.ports.AccountDirectory;
 import in.medmate.pharmacy.application.identity.ports.SecretHasher;
 import in.medmate.pharmacy.domain.identity.Account;
 import in.medmate.pharmacy.domain.identity.AuthRules;
+import in.medmate.pharmacy.domain.identity.DeviceNames;
 import in.medmate.pharmacy.domain.identity.OtpChallenge;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.PhoneNumbers;
 import in.medmate.pharmacy.domain.identity.PinCredential;
+import in.medmate.pharmacy.domain.identity.RecoveryCode;
+import in.medmate.pharmacy.domain.identity.RecoveryRules;
 import in.medmate.pharmacy.domain.identity.RefreshSession;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.OtpChallengeRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyPermissionRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.PinCredentialRepository;
+import in.medmate.pharmacy.persistence.identity.RecoveryCodeRepository;
 import in.medmate.pharmacy.persistence.identity.RefreshSessionRepository;
 import in.medmate.pharmacy.persistence.identity.StaffSubtypeRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
@@ -25,6 +30,7 @@ import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,7 +45,15 @@ public class AuthService {
   public record Session(
       String accessToken, String refreshToken, long expiresIn, AccountView account) {}
 
-  public record BootstrapResult(UUID accountId, boolean created) {}
+  /** The account types of MedMate, by what a client can ask for. */
+  private static final Map<String, List<String>> PLATFORM =
+      Map.of(
+          "platform", List.of("admin", "staff"),
+          "admin", List.of("admin"),
+          "staff", List.of("staff"));
+
+  /** An account that does not exist. The search for its codes takes as long as a real one. */
+  private static final UUID NOBODY = new UUID(0, 0);
 
   private final AccountRepository accounts;
   private final PharmacyRepository pharmacies;
@@ -54,8 +68,9 @@ public class AuthService {
   private final AccountViews views;
   private final OutboundNotes notes;
   private final AppClock clock;
-  private final String bootstrapToken;
+  private final RecoveryCodeRepository recoveryCodes;
   private final int otpIpSendCap;
+  private final String noCode;
 
   public AuthService(
       AccountRepository accounts,
@@ -71,7 +86,7 @@ public class AuthService {
       AccountViews views,
       OutboundNotes notes,
       AppClock clock,
-      @Value("${app.security.bootstrap-token:}") String bootstrapToken,
+      RecoveryCodeRepository recoveryCodes,
       @Value("${app.security.otp-ip-send-cap:30}") int otpIpSendCap) {
     this.accounts = accounts;
     this.pharmacies = pharmacies;
@@ -86,8 +101,9 @@ public class AuthService {
     this.views = views;
     this.notes = notes;
     this.clock = clock;
-    this.bootstrapToken = bootstrapToken;
+    this.recoveryCodes = recoveryCodes;
     this.otpIpSendCap = otpIpSendCap;
+    this.noCode = secrets.hash(secrets.random(RecoveryRules.ALPHABET, RecoveryRules.LENGTH));
   }
 
   public OtpMode send(String phoneRaw, String typeRaw, String purposeRaw, String clientIp) {
@@ -106,12 +122,8 @@ public class AuthService {
     if ("pin_reset".equals(purpose) && !"pharmacy".equals(type)) {
       throw ApiException.badRequest("PIN reset is only for a pharmacy owner");
     }
-    if ("platform".equals(type)) {
-      List<Account> rows = accounts.findByPhoneAndAccountTypeIn(phone, List.of("admin", "staff"));
-      if (rows.size() != 1) {
-        return new OtpMode("otp");
-      }
-      return dispatch(phone, rows.get(0).getAccountType(), "login", clientIp);
+    if (PLATFORM.containsKey(type)) {
+      return sendToStaff(phone, PLATFORM.get(type), clientIp);
     }
     if ("signup".equals(purpose)) {
       if (accounts.existsByPhoneAndAccountType(phone, "pharmacy")) {
@@ -128,17 +140,15 @@ public class AuthService {
     if (pinInstead(phone, type)) {
       return new OtpMode("pin");
     }
-    if (!("customer".equals(type) || "rider".equals(type))
-        && !accounts.existsByPhoneAndAccountType(phone, type)) {
-      if ("pharmacy".equals(type)) {
-        throw ApiException.notFound("No account uses this phone number. Sign up to continue.");
-      }
-      return new OtpMode("otp");
+    if ("pharmacy".equals(type) && !accounts.existsByPhoneAndAccountType(phone, type)) {
+      throw ApiException.notFound("No account uses this phone number. Sign up to continue.");
     }
     return dispatch(phone, type, purpose, clientIp);
   }
 
-  public Session verify(String phoneRaw, String typeRaw, String purposeRaw, String code) {
+  public Session verify(
+      String phoneRaw, String typeRaw, String purposeRaw, String code, String userAgent) {
+    String device = DeviceNames.of(userAgent);
     String phone = phone(phoneRaw);
     String type = AuthRules.accountType(typeRaw);
     if (type == null) {
@@ -154,16 +164,11 @@ public class AuthService {
     if ("pin_reset".equals(purpose) && !"pharmacy".equals(type)) {
       throw ApiException.badRequest("PIN reset is only for a pharmacy owner");
     }
-    String storedType = type;
-    if ("platform".equals(type)) {
-      List<Account> rows = accounts.findByPhoneAndAccountTypeIn(phone, List.of("admin", "staff"));
-      if (rows.size() != 1) {
-        throw ApiException.unauthorized("Code was not accepted");
-      }
-      storedType = rows.get(0).getAccountType();
+    if (PLATFORM.containsKey(type)) {
+      return verifyStaff(phone, PLATFORM.get(type), code, device);
     }
     OtpChallenge challenge =
-        challenges.findByPhoneAndAccountTypeAndPurpose(phone, storedType, purpose).orElse(null);
+        challenges.findByPhoneAndAccountTypeAndPurpose(phone, type, purpose).orElse(null);
     if (challenge == null) {
       throw ApiException.unauthorized("Code was not accepted");
     }
@@ -181,24 +186,53 @@ public class AuthService {
     if (verdict == AuthRules.Verdict.MISMATCH) {
       throw ApiException.unauthorized("Code was not accepted");
     }
+    notes.otpUsed(phone, type, purpose);
     if ("signup".equals(purpose)) {
-      return session(commits.openOwner(phone, challenge.getId(), clock.instant()));
+      return session(commits.openOwner(phone, challenge.getId(), clock.instant(), device));
     }
-    Account account = resolve(phone, storedType);
+    Account account = resolve(phone, type);
     Principal principal = directory.load(account.getId());
     if (principal.pharmacyRestricted()) {
       throw ApiException.unauthorized("This pharmacy is restricted.");
     }
-    if (account.isDisabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
+    if (principal.disabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
       throw ApiException.unauthorized("Code was not accepted");
     }
     if ("pin_reset".equals(purpose) && !pinResetAllowed(phone)) {
       throw ApiException.unauthorized("Code was not accepted");
     }
-    return session(commits.issue(account, challenge.getId(), clock.instant()));
+    return session(commits.issue(account, challenge.getId(), clock.instant(), device));
   }
 
-  public Session pin(String phoneRaw, String typeRaw, String pin, String clientIp) {
+  /**
+   * As in {@link #sendToStaff}, nobody may find out here which numbers belong to staff. So every
+   * refusal says the same and compares one slow hash.
+   */
+  private Session verifyStaff(String phone, List<String> types, String code, String device) {
+    Instant now = clock.instant();
+    List<Account> rows = accounts.findByPhoneAndAccountTypeIn(phone, types);
+    Account account = rows.size() == 1 ? rows.get(0) : null;
+    OtpChallenge challenge =
+        account == null
+            ? null
+            : challenges
+                .findByPhoneAndAccountTypeAndPurpose(phone, account.getAccountType(), "login")
+                .orElse(null);
+    boolean matches =
+        secrets.matches(
+            code == null ? "" : code.trim(), challenge == null ? noCode : challenge.getCodeHash());
+    if (challenge == null
+        || !commits.claimOtpAttempt(challenge.getId())
+        || AuthRules.judge(challenge.getAttempts(), challenge.getExpiresAt(), matches, now)
+            != AuthRules.Verdict.OK) {
+      throw ApiException.unauthorized(IdentityCommits.WRONG_CODE);
+    }
+    notes.otpUsed(phone, account.getAccountType(), "login");
+    return session(commits.issue(account, challenge.getId(), now, device));
+  }
+
+  public Session pin(
+      String phoneRaw, String typeRaw, String pin, String clientIp, String userAgent) {
     String phone = phone(phoneRaw);
     if (clientIp != null
         && !clientIp.isBlank()
@@ -231,7 +265,7 @@ public class AuthService {
     if (!"approved".equals(principal.verificationStatus())) {
       throw ApiException.unauthorized("PIN was not accepted.");
     }
-    if (account.isDisabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
+    if (principal.disabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
       throw ApiException.unauthorized("PIN was not accepted.");
     }
     PinCredential credential = pins.findById(account.getId()).orElse(null);
@@ -244,7 +278,7 @@ public class AuthService {
       throw ApiException.unauthorized("PIN was not accepted.");
     }
     commits.clearPinFailures(account.getId());
-    return session(commits.issue(account, null, now));
+    return session(commits.issue(account, null, now, DeviceNames.of(userAgent)));
   }
 
   @Transactional
@@ -276,43 +310,47 @@ public class AuthService {
     if (principal.pharmacyRestricted()) {
       throw ApiException.unauthorized("This pharmacy is restricted.");
     }
-    if (account.isDisabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
+    if (principal.disabled() && principal.kind() != AccountKind.PHARMACY_OWNER) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
-    if (commits.revoke(row.getTokenHash(), clock.instant()) != 1) {
-      throw ApiException.unauthorized("Session was not accepted.");
-    }
-    return session(commits.renew(account, row.getFamilyId(), clock.instant()));
+    return session(commits.renew(row, account, clock.instant()));
   }
 
   public void signOut(String refreshToken) {
-    RefreshSession row = live(refreshToken);
-    if (commits.revoke(row.getTokenHash(), clock.instant()) != 1) {
+    RefreshSession row = stored(refreshToken);
+    // A token that a refresh has just replaced still names the device that signs out.
+    if (row == null || commits.signOut(row.getFamilyId(), clock.instant()) == 0) {
       throw ApiException.unauthorized("Session was not accepted.");
     }
   }
 
-  @Transactional
-  public BootstrapResult bootstrap(String authorization, String phoneRaw) {
-    if (!bootstrapMatches(authorization)) {
-      throw ApiException.unauthorized("Sign in to continue.");
-    }
+  /**
+   * ACC-13: a recovery code in place of the SMS code, for admins only. A stranger must not learn
+   * whether a number belongs to an admin, so every refusal says the same and takes as long: it
+   * always reads one row and compares one slow hash.
+   */
+  public Session recover(String phoneRaw, String codeRaw, String clientIp, String userAgent) {
     String phone = phone(phoneRaw);
-    var existing = accounts.findByPhoneAndAccountType(phone, "admin");
-    if (existing.isPresent()) {
-      return new BootstrapResult(existing.get().getId(), false);
+    Instant now = clock.instant();
+    // The address first: what one address uses up must not count against the number.
+    if (!commits.admit(new SendLimit("recovery-ip:" + clientIp, RecoveryRules.IP_CAP), now)
+        || !commits.admit(new SendLimit("recovery:" + phone, RecoveryRules.PHONE_CAP), now)) {
+      throw ApiException.tooManyRequests("Too many tries. Try again in 15 minutes.");
     }
-    if (accounts.existsByPhoneAndAccountType(phone, "staff")) {
-      throw ApiException.conflict("A staff account already exists for this phone");
+    RecoveryRules.Typed typed = RecoveryRules.read(codeRaw);
+    if (typed == null) {
+      throw ApiException.unauthorized(IdentityCommits.REFUSED);
     }
-    try {
-      Account created =
-          accounts.saveAndFlush(
-              new Account(UUID.randomUUID(), phone, "admin", null, clock.instant()));
-      return new BootstrapResult(created.getId(), true);
-    } catch (DataIntegrityViolationException exception) {
-      throw ApiException.conflict("A staff account already exists for this phone");
+    Account admin = accounts.findByPhoneAndAccountType(phone, "admin").orElse(null);
+    RecoveryCode code =
+        recoveryCodes
+            .findByAccountIdAndPosition(
+                admin == null ? NOBODY : admin.getId(), (short) typed.position())
+            .orElse(null);
+    if (!secrets.matches(typed.secret(), code == null ? noCode : code.getCodeHash())) {
+      throw ApiException.unauthorized(IdentityCommits.REFUSED);
     }
+    return session(commits.recover(admin, code.getId(), now, DeviceNames.of(userAgent)));
   }
 
   public AccountView present(Account account) {
@@ -325,7 +363,14 @@ public class AuthService {
         permissions.findByAccountId(account.getId()).stream()
             .map(row -> row.getPermissionKey())
             .toList();
-    return views.account(account, pharmacy, principal.kind(), subtypeNames, keys, pinSet);
+    return views.account(
+        account,
+        pharmacy,
+        principal.kind(),
+        subtypeNames,
+        keys,
+        pinSet,
+        principal.staff() ? StaffRight.keys(principal) : null);
   }
 
   private Session session(IdentityCommits.Issued issued) {
@@ -340,16 +385,49 @@ public class AuthService {
     return pharmacies.findById(principal.pharmacyId()).orElse(null);
   }
 
-  private OtpMode dispatch(String phone, String type, String purpose, String clientIp) {
-    List<SendLimit> limits = new ArrayList<>();
-    limits.add(new SendLimit("phone:" + phone, AuthRules.PHONE_SEND_CAP));
-    if (clientIp != null && !clientIp.isBlank()) {
-      limits.add(new SendLimit("ip:" + clientIp, otpIpSendCap));
+  /**
+   * Nobody may find out here which numbers belong to staff. So a stranger, somebody whose access
+   * has ended and a member of staff get the same answer, also at the limits and when the SMS fails,
+   * and each try costs one slow hash. The limits have own names: a stranger who types the number of
+   * a customer here must not use up the codes of that customer.
+   */
+  private OtpMode sendToStaff(String phone, List<String> types, String clientIp) {
+    Instant now = clock.instant();
+    // The address first: what one address uses up must not count against the number.
+    if (!limits(IdentityCommits.STAFF_LIMIT, phone, clientIp).reversed().stream()
+        .allMatch(limit -> commits.admit(limit, now))) {
+      throw ApiException.tooManyRequests(IdentityCommits.TOO_MANY);
     }
     String code = secrets.otpCode();
-    commits.openChallenge(phone, type, purpose, secrets.hash(code), limits, clock.instant());
+    String hash = secrets.hash(code);
+    List<Account> rows = accounts.findByPhoneAndAccountTypeIn(phone, types);
+    if (rows.size() == 1 && rows.get(0).mayAct(now)) {
+      String type = rows.get(0).getAccountType();
+      commits.openChallenge(phone, type, "login", hash, List.of(), now);
+      try {
+        notes.otp(phone, type, "login", code);
+      } catch (ApiException notSent) {
+        // The send log and the server log have the reason.
+      }
+    }
+    return new OtpMode("otp");
+  }
+
+  private List<SendLimit> limits(String route, String phone, String clientIp) {
+    List<SendLimit> limits = new ArrayList<>();
+    limits.add(new SendLimit(route + "phone:" + phone, AuthRules.PHONE_SEND_CAP));
+    if (clientIp != null && !clientIp.isBlank()) {
+      limits.add(new SendLimit(route + "ip:" + clientIp, otpIpSendCap));
+    }
+    return limits;
+  }
+
+  private OtpMode dispatch(String phone, String type, String purpose, String clientIp) {
+    String code = secrets.otpCode();
+    commits.openChallenge(
+        phone, type, purpose, secrets.hash(code), limits("", phone, clientIp), clock.instant());
     // Outside the transaction: a slow SMS gateway must not hold a database connection.
-    notes.otp(phone, purpose, code);
+    notes.otp(phone, type, purpose, code);
     return new OtpMode("otp");
   }
 
@@ -369,11 +447,12 @@ public class AuthService {
 
   private boolean pinResetAllowed(String phone) {
     Account account = accounts.findByPhoneAndAccountType(phone, "pharmacy").orElse(null);
-    if (account == null || account.isDisabled() || !pins.findById(account.getId()).isPresent()) {
+    if (account == null || !pins.findById(account.getId()).isPresent()) {
       return false;
     }
     Principal principal = directory.load(account.getId());
-    return principal.kind() == AccountKind.PHARMACY_OWNER
+    return !principal.disabled()
+        && principal.kind() == AccountKind.PHARMACY_OWNER
         && "approved".equals(principal.verificationStatus());
   }
 
@@ -394,14 +473,17 @@ public class AuthService {
         .orElseThrow(() -> ApiException.unauthorized("Code was not accepted"));
   }
 
+  private RefreshSession stored(String refreshToken) {
+    return refreshToken == null || refreshToken.isBlank()
+        ? null
+        : sessions.findById(secrets.sha256(refreshToken.trim())).orElse(null);
+  }
+
   private RefreshSession live(String refreshToken) {
-    if (refreshToken == null || refreshToken.isBlank()) {
-      throw ApiException.unauthorized("Session was not accepted.");
-    }
-    RefreshSession row = sessions.findById(secrets.sha256(refreshToken.trim())).orElse(null);
+    RefreshSession row = stored(refreshToken);
     Instant now = clock.instant();
     if (row != null && AuthRules.replayed(row.isRevoked(), row.getRevokedAt(), now)) {
-      commits.revokeFamily(row.getFamilyId(), now);
+      commits.signOut(row.getFamilyId(), now);
     }
     if (row == null || row.isRevoked() || !now.isBefore(row.getExpiresAt())) {
       throw ApiException.unauthorized("Session was not accepted.");
@@ -418,10 +500,6 @@ public class AuthService {
         .filter(row -> accountId.equals(row.getAccountId()))
         .map(RefreshSession::getFamilyId)
         .orElse(null);
-  }
-
-  private boolean bootstrapMatches(String authorization) {
-    return BootstrapTokens.matches(bootstrapToken, authorization);
   }
 
   private static String phone(String raw) {

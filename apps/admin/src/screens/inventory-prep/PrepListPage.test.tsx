@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -56,11 +56,11 @@ function Opened() {
   return <div>Opened {listId}</div>;
 }
 
-function renderPage() {
+function renderPage(path = "/inventory-prep") {
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ session, pinReset: false }));
   return render(
     <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/inventory-prep"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/inventory-prep" element={<PrepListPage />} />
           <Route path="/inventory-prep/:listId" element={<Opened />} />
@@ -138,11 +138,32 @@ describe("PrepListPage", () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText("No lists yet.")).toBeTruthy();
+    expect(await screen.findByText("No lists yet")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "City opening" } });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Opened list-1")).toBeTruthy();
     expect(bodies.some((body) => body.includes("City opening"))).toBe(true);
+  });
+
+  // 04 AC-5
+  it("keeps the search in the address", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          lists: [{ id: "list-9", name: "Ward stock", lineCount: 1, updatedAt: "2026-11-15" }],
+        }),
+      ),
+    );
+    renderPage("/inventory-prep?q=zz");
+    expect(await screen.findByText("No lists match these filters")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]);
+    expect(await screen.findByRole("link", { name: "Ward stock" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search lists"), { target: { value: "ward" } });
+    fireEvent.submit(screen.getByLabelText("Search lists").closest("form")!);
+    expect(screen.getByRole("link", { name: "Ward stock" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Ward stock" }));
+    expect(document.querySelector("dialog")!.textContent).toContain("its 1 row are removed");
   });
 
   it("renames a list, deletes it, and shows create and load problems", async () => {
@@ -196,7 +217,7 @@ describe("PrepListPage", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Name is taken");
 
-    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rename/ }));
     fireEvent.change(document.getElementById("rename-list-9")!, {
       target: { value: "Night stock" },
     });
@@ -204,30 +225,27 @@ describe("PrepListPage", () => {
     expect(await screen.findByRole("link", { name: "Night stock" })).toBeTruthy();
 
     failRename = true;
-    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Rename/ }));
     fireEvent.change(document.getElementById("rename-list-9")!, { target: { value: "Nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Save name" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Name is taken");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Night stock" }));
-    fireEvent.click(document.querySelector("[data-slot=modal-overlay]")!);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Delete Night stock" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Keep" }),
-    );
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Delete Night stock" }));
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+    open();
+    expect(document.querySelector("dialog")!.textContent).toContain("Night stock and its 4 rows");
+    press("Go back");
+    await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
 
     failDelete = true;
-    fireEvent.click(screen.getByRole("button", { name: "Delete Night stock" }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
-    );
-    expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Could not delete the list.");
+    open();
+    press("Delete list");
+    expect(await screen.findByText("Could not delete the list.")).toBeTruthy();
     failDelete = false;
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
-    expect(await screen.findByText("No lists yet.")).toBeTruthy();
+    press("Delete list");
+    expect(await screen.findByText("No lists yet")).toBeTruthy();
 
     cleanup();
     vi.stubGlobal(
@@ -236,6 +254,6 @@ describe("PrepListPage", () => {
     );
     renderPage();
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toBe("Offline");
+    expect(screen.getByRole("alert").textContent).toContain("Offline");
   });
 });

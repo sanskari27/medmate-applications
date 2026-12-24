@@ -48,7 +48,12 @@ public class PrescriptionFiles {
     String key = stored == null ? upload.getObjectKey() : stored.getObjectKey();
     String type = stored == null ? upload.getContentType() : stored.getContentType();
     byte[] body = documents.get(key).orElseThrow(PrescriptionFiles::missing);
-    access.viewed(HealthAccess.PRESCRIPTION, upload.getAccountId(), uploadId.toString());
+    access.viewed(
+        HealthAccess.PRESCRIPTION,
+        upload.getAccountId(),
+        uploadId.toString(),
+        "page " + (page + 1),
+        null);
     return new FileDownload(body, type);
   }
 

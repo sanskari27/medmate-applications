@@ -109,7 +109,8 @@ describe("ReviewsPage", () => {
     const lists = urls.filter((url) => url.includes("/pharmacy-applications"));
     expect(lists).toHaveLength(1);
     expect(lists[0]?.includes("status=")).toBe(false);
-    expect(screen.getByText("page 1 of 1")).toBeTruthy();
+    expect(screen.getByText("2 applications")).toBeTruthy();
+    expect(screen.getAllByRole("columnheader", { name: "Waiting for" })).toHaveLength(1);
     expect(document.querySelector("time")?.getAttribute("dateTime")).toBe("2026-11-01T10:00:00Z");
 
     fireEvent.click(links[0]!);
@@ -125,7 +126,7 @@ describe("ReviewsPage", () => {
     );
     renderPage();
     const live = await screen.findByRole("link", { name: "Newer Pharmacy. Live, recheck" });
-    expect(live.textContent).toContain("Live, recheck");
+    expect(live.closest("tr")?.textContent).toContain("Live, recheck");
     expect(screen.getAllByText("Live, recheck")).toHaveLength(1);
   });
 
@@ -177,6 +178,6 @@ describe("ReviewsPage", () => {
     missing.unmount();
     body = { applications: [{ ...newer, submittedAt: null }] };
     renderPage();
-    expect(await screen.findByText("—")).toBeTruthy();
+    expect(await screen.findAllByText("—")).toHaveLength(2);
   });
 });

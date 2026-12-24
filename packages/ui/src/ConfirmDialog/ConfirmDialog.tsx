@@ -1,4 +1,10 @@
-import { useEffect, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Box } from "../Box";
 import { cn } from "../cn";
 import { Heading } from "../Heading";
@@ -13,6 +19,8 @@ const toneStyle: Record<ConfirmTone, { well: string; bar: string; mark: ReactNod
   danger: { well: "bg-rose-bg text-rose", bar: "bg-rose", mark: <AlertMark /> },
   info: { well: "bg-blue-bg text-blue", bar: "bg-blue", mark: <InfoMark /> },
 };
+
+const FOCUSABLE = "a[href], button:enabled, input:enabled, select:enabled, textarea:enabled";
 
 export type ConfirmDialogProps = {
   title: string;
@@ -43,6 +51,30 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
+  const panel = useRef<HTMLDivElement>(null);
+  // Read before the first commit, because a field with autoFocus takes the focus in it.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    const dialog = panel.current!;
+    if (!dialog.contains(document.activeElement)) dialog.focus();
+    return () => opener?.focus();
+  }, [opener]);
+
+  // The pressed button is disabled while it works, and the browser takes the focus from it.
+  useEffect(() => {
+    if (busy) panel.current!.focus();
+  }, [busy]);
+
+  function keepFocus(event: ReactKeyboardEvent) {
+    if (event.key !== "Tab") return;
+    const stops = [...panel.current!.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+    const outside = document.activeElement === panel.current && (event.shiftKey || !edge);
+    if (document.activeElement !== edge && !outside) return;
+    event.preventDefault();
+    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
+  }
+
   const style = toneStyle[tone];
   return (
     <Box
@@ -53,12 +85,15 @@ export function ConfirmDialog({
       }}
     >
       <Box
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
+        onKeyDown={keepFocus}
         data-tone={tone}
         className={cn(
-          "flex w-full max-w-[380px] animate-[pd-pop_0.2s_cubic-bezier(0.2,0.9,0.3,1.2)] flex-col overflow-hidden rounded-lg bg-paper shadow-pop motion-reduce:animate-none max-[767px]:max-h-[92dvh] max-[767px]:max-w-none max-[767px]:rounded-t-lg max-[767px]:rounded-b-none",
+          "flex w-full max-w-[380px] outline-none animate-[pd-pop_0.2s_cubic-bezier(0.2,0.9,0.3,1.2)] flex-col overflow-hidden rounded-lg bg-paper shadow-pop motion-reduce:animate-none max-[767px]:max-h-[92dvh] max-[767px]:max-w-none max-[767px]:rounded-t-lg max-[767px]:rounded-b-none",
           className,
         )}
         onClick={(event) => event.stopPropagation()}
@@ -75,7 +110,9 @@ export function ConfirmDialog({
           <Text>{body}</Text>
         </Stack>
         {error ? (
-          <Text className="px-6 pt-3 text-center text-13 font-bold text-rose">{error}</Text>
+          <Text role="alert" className="px-6 pt-3 text-center text-13 font-bold text-rose">
+            {error}
+          </Text>
         ) : null}
         {children ? (
           <Stack

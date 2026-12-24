@@ -13,7 +13,11 @@ import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { LoginPhase } from "../LoginPhase";
 
-type OnboardingCarouselProps = { className?: string };
+type OnboardingCarouselProps = {
+  className?: string;
+  /** Stands above every step. */
+  notice?: ReactNode;
+};
 
 type Phase = "intro" | "login" | "signup";
 type Glyph = (props: { size?: number }) => ReactNode;
@@ -164,7 +168,7 @@ function IntroPhase({
   );
 }
 
-export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
+export function OnboardingCarousel({ className, notice }: OnboardingCarouselProps) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [slide, setSlide] = useState(0);
   const [role, setRole] = useState<PharmacyPortalRole>("owner");
@@ -210,6 +214,7 @@ export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
       <Stack className="grid min-w-0 flex-1 place-items-center p-8 max-[767px]:px-4 max-[767px]:py-5">
         <Stack className="w-full max-w-[440px]">
           <BrandLogo onLight className="mb-6 h-14 self-center min-[861px]:hidden" />
+          {notice}
           {phase === "intro" ? (
             <IntroPhase slide={slide} onPick={pickSlide} onStart={start} onLogin={login} />
           ) : null}

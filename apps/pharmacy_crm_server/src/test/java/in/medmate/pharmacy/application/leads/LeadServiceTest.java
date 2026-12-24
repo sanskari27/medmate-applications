@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.leads.LeadService.Detail;
 import in.medmate.pharmacy.application.leads.LeadService.LeadBody;
 import in.medmate.pharmacy.application.leads.LeadService.LeadList;
@@ -44,6 +46,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 class LeadServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-11-14T08:00:00Z");
 
@@ -55,7 +58,7 @@ class LeadServiceTest {
     leads = mock(WebsiteLeadRepository.class);
     service =
         new LeadService(
-            leads, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)), 2, Duration.ofHours(1));
+            leads, new AppClock(Clock.fixed(NOW, ZoneOffset.UTC)), audit, 2, Duration.ofHours(1));
     when(leads.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     CurrentPrincipal.clear();
   }
@@ -182,14 +185,17 @@ class LeadServiceTest {
         .extracting(Sort.Order::getProperty)
         .containsExactly("createdAt", "id");
     assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection())
-        .isEqualTo(Sort.Direction.DESC);
+        .isEqualTo(Sort.Direction.ASC);
     assertThat(pageable.getValue().getSort().getOrderFor("id").getDirection())
-        .isEqualTo(Sort.Direction.DESC);
+        .isEqualTo(Sort.Direction.ASC);
 
     when(leads.search(
             nullable(String.class), nullable(String.class), nullable(String.class), any()))
         .thenReturn(new PageImpl<>(List.of()));
     LeadList empty = service.list(null, null, null, " ", null);
+    verify(leads).search(isNull(), isNull(), isNull(), pageable.capture());
+    assertThat(pageable.getValue().getSort())
+        .isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt", "id"));
     assertThat(empty.leads()).isEmpty();
     assertThat(empty.page()).isEqualTo(1);
     assertThat(empty.size()).isEqualTo(25);
@@ -214,6 +220,7 @@ class LeadServiceTest {
     UUID accountId = signIn(AccountKind.PLATFORM_STAFF, false, List.of("support"));
     WebsiteLead row = WebsiteLead.create(LeadRules.parse(contact()), "203.0.113.10", NOW);
     when(leads.findById(row.getId())).thenReturn(Optional.of(row));
+    when(leads.lockById(row.getId())).thenReturn(Optional.of(row));
 
     Detail read = service.read(row.getId()).lead();
     assertThat(read.id()).isEqualTo(row.getId());
@@ -224,7 +231,7 @@ class LeadServiceTest {
     assertThat(contacted.markedBy()).isEqualTo(accountId);
     assertThat(contacted.markedAt()).isEqualTo(NOW);
 
-    signIn(AccountKind.ADMIN, true, List.of());
+    signIn(AccountKind.PLATFORM_STAFF, false, List.of("sales"));
     Detail again = service.mark(row.getId(), Map.of("status", " new ")).lead();
     assertThat(again.status()).isEqualTo("new");
     assertThat(again.markedBy()).isNotNull();
@@ -236,6 +243,7 @@ class LeadServiceTest {
     signIn(AccountKind.ADMIN, false, List.of());
     UUID id = UUID.randomUUID();
     when(leads.findById(id)).thenReturn(Optional.empty());
+    when(leads.lockById(id)).thenReturn(Optional.empty());
     assertThatThrownBy(() -> service.read(id))
         .isInstanceOf(ApiException.class)
         .hasMessage(LeadRules.MISSING);
@@ -255,7 +263,9 @@ class LeadServiceTest {
         .isEqualTo(HttpStatus.UNAUTHORIZED);
     signIn(AccountKind.CUSTOMER, false, List.of());
     assertForbidden(() -> service.read(UUID.randomUUID()));
-    signIn(AccountKind.PLATFORM_STAFF, false, List.of("sales"));
+    signIn(AccountKind.PLATFORM_STAFF, false, List.of("finance"));
+    assertForbidden(() -> service.list(null, null, null, null, null));
+    signIn(AccountKind.ADMIN, true, List.of());
     assertForbidden(() -> service.list(null, null, null, null, null));
     signIn(AccountKind.PHARMACY_OWNER, false, List.of());
     assertForbidden(() -> service.mark(UUID.randomUUID(), Map.of("status", "new")));

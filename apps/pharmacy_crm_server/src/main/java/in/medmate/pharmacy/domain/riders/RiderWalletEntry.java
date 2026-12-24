@@ -47,6 +47,12 @@ public class RiderWalletEntry {
     return row(accountId, rupees, "cashout", null, cashoutId, createdAt);
   }
 
+  /** The transfer did not arrive, so the rider can ask for the money again. */
+  public static RiderWalletEntry returned(
+      UUID accountId, UUID cashoutId, int rupees, Instant createdAt) {
+    return row(accountId, rupees, "cashout_failed", null, cashoutId, createdAt);
+  }
+
   private static RiderWalletEntry row(
       UUID accountId, int amount, String kind, UUID orderId, UUID cashoutId, Instant createdAt) {
     RiderWalletEntry row = new RiderWalletEntry();

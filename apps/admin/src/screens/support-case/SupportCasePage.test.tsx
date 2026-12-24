@@ -1,33 +1,19 @@
-import { createAppStore } from "@/store";
-import { writeSession } from "@/services/storage";
-import type { Account, Session } from "@/libs/types";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { displayDateTime } from "@/libs/utils/dateUtils";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SupportCase, SupportMessage } from "@/libs/utils/support/model";
+import { file, held, json, openPage, serve } from "../../../test-page";
 import { SupportCasePage } from "./SupportCasePage";
 
-const session: Session = {
-  accessToken: "access",
-  refreshToken: "refresh",
-  expiresIn: 900,
-  account: {
-    id: "account-id",
-    accountType: "admin",
-    phone: "+919876543210",
-    displayName: "Ada",
-    pharmacyId: null,
-    pharmacyRole: null,
-    verificationStatus: null,
-    rejection: null,
-    subtypes: [],
-    permissions: [],
-    pinSetupRequired: false,
-  },
+const message: SupportMessage = {
+  id: "m1",
+  authorId: "owner",
+  authorName: "Ada",
+  body: "One line is wrong.",
+  hasImage: false,
+  createdAt: "2026-11-12T10:05:00Z",
 };
-
-const detail = {
+const waiting: SupportCase = {
   id: "case-1",
   ticketNumber: "TKT-4",
   pharmacyId: "pharmacy-1",
@@ -39,54 +25,47 @@ const detail = {
   assigneeName: null,
   createdAt: "2026-11-12T10:00:00Z",
   resolvedAt: null,
-  messages: [
-    {
-      id: "m1",
-      authorId: "owner",
-      authorName: "Ada",
-      body: "One line is wrong.",
-      createdAt: "2026-11-12T10:05:00Z",
-    },
-  ],
+  messages: [message],
 };
-
-function requestUrl(input: RequestInfo | URL) {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.toString();
-  return input.url;
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
+const other = { ...waiting, id: "case-2", ticketNumber: "TKT-5", subject: "Late rider" };
 
 class Socket {
-  onopen: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
-  onclose: (() => void) | null = null;
-  constructor(public url: string) {}
-  send() {}
-  close() {
-    this.onclose?.();
-  }
+  close() {}
 }
 
-function renderPage(account: Partial<Account> = {}) {
-  writeSession({ ...session, account: { ...session.account, ...account } });
-  return render(
-    <Provider store={createAppStore()}>
-      <MemoryRouter initialEntries={["/support/cases/case-1"]}>
-        <Routes>
-          <Route path="/support/cases/:caseId" element={<SupportCasePage />} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
+function show(
+  item: SupportCase,
+  {
+    role = "support",
+    post = () => json({}),
+    image = () => file("image/jpeg"),
+    queue = [],
+  }: {
+    role?: string;
+    post?: (action: string, body: unknown) => Response | Promise<Response>;
+    image?: () => Response;
+    queue?: SupportCase[];
+  } = {},
+) {
+  const state = { item };
+  const calls = serve((url, request, body) => {
+    const last = url.pathname.split("/").at(-1)!;
+    if (last === "image") return image();
+    if (request.method === "POST") return post(last, body);
+    if (last === "cases") return json({ cases: queue, page: 1, size: 2, total: queue.length });
+    return json(last === "case-2" ? other : state.item);
+  });
+  const page = openPage(
+    "/support/cases/case-1",
+    { "/support/cases/:caseId": <SupportCasePage /> },
+    role,
   );
+  return { ...page, state, sent: () => calls.filter(([line]) => line.startsWith("POST")) };
 }
 
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+beforeEach(() => void vi.stubGlobal("WebSocket", Socket));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -94,210 +73,119 @@ afterEach(() => {
 });
 
 describe("SupportCasePage", () => {
-  it("keeps the transcript read-only for a platform admin", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json(detail)),
-    );
-    renderPage();
+  // 01 AC-1
+  it("keeps the messages read-only for compliance", async () => {
+    show(waiting, { role: "compliance" });
     expect(await screen.findByText("One line is wrong.")).toBeTruthy();
     expect(screen.getByText(displayDateTime("2026-11-12T10:05:00Z"))).toBeTruthy();
-    expect(screen.getByText(/Unassigned/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pick up" })).toBeNull();
-    expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
+    expect(screen.getByText("Unassigned")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sri Sai Medicals" })).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByLabelText("Message")).toBeNull();
   });
 
-  it("lets support staff pick up, reply, and resolve", async () => {
-    let status: "waiting" | "open" | "resolved" = "waiting";
-    const messages = [...detail.messages];
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        const current = {
-          ...detail,
-          status,
-          assigneeName: status === "waiting" ? null : "Nia",
-          messages,
-        };
-        if (url.endsWith("/claim")) {
-          status = "open";
-          return json({ ...current, status, assigneeName: "Nia" });
+  it("lets support staff pick up and reply", async () => {
+    const page = show(waiting, {
+      post: (action, body) => {
+        if (action === "claim") {
+          page.state.item = { ...waiting, status: "open", assigneeName: "Nia" };
+          return json(page.state.item);
         }
-        if (url.endsWith("/resolve")) {
-          status = "resolved";
-          return json({ ...current, status, assigneeName: "Nia" });
-        }
-        if (url.endsWith("/messages")) {
-          messages.push({
-            id: "m2",
-            authorId: "account-id",
-            authorName: "Nia",
-            body: "Looking now",
-            createdAt: "2026-11-12T10:06:00Z",
-          });
-          return json(messages[messages.length - 1]);
-        }
-        return json(current);
-      }),
-    );
-    renderPage({ accountType: "staff", subtypes: ["support"], displayName: "Nia" });
-    fireEvent.click(await screen.findByRole("button", { name: "Pick up" }));
-    expect(await screen.findByText(/Nia/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pick up" })).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("Write a message"), {
-      target: { value: "Looking now" },
+        const sent = { ...message, id: "m2", body: (body as { text: string }).text };
+        page.state.item = { ...page.state.item, messages: [message, sent] };
+        return json(sent);
+      },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(await screen.findByText("Looking now")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Mark resolved" }));
-    expect(await screen.findByText(/Resolved/)).toBeTruthy();
-    expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
+    await screen.findByText("One line is wrong.");
+    press("Pick up");
+    expect(await screen.findByText("You work on this case now.")).toBeTruthy();
+    expect(screen.getByText("Nia")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pick up" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toHaveProperty("disabled", true);
+    fireEvent.change(screen.getByLabelText("Message"), { target: { value: " Looking now " } });
+    press("Send");
+    expect(await screen.findByText("Looking now", { selector: "p" })).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe(""),
+    );
   });
 
-  it("waits when the route has no case id", () => {
-    render(
-      <Provider store={createAppStore()}>
-        <MemoryRouter>
-          <SupportCasePage />
-        </MemoryRouter>
-      </Provider>,
-    );
-    expect(screen.getByText("Loading support")).toBeTruthy();
-  });
-
-  it("shows a missing case, a photo, and a failed reply", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    const withPhoto = {
-      ...detail,
-      messages: [
-        {
-          id: "m-photo",
-          authorId: "owner",
-          authorName: "",
-          body: "See this",
-          hasImage: true,
-          createdAt: "2026-11-12T10:05:00Z",
-        },
-      ],
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/messages/") && url.endsWith("/image")) {
-          return new Response(new Blob(["img"], { type: "image/jpeg" }), {
-            status: 200,
-            headers: { "content-type": "image/jpeg" },
-          });
-        }
-        if (url.endsWith("/messages")) return json({ detail: "Could not update this case" }, 500);
-        return json(withPhoto);
-      }),
-    );
-    renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByText("Support")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Photo" })).toBeTruthy();
-    fireEvent.change(screen.getByPlaceholderText("Write a message"), {
-      target: { value: "hello" },
+  // 04 rule 3
+  it("opens the case that waits longest after a case is resolved", async () => {
+    const page = show(waiting, {
+      post: () => json({ ...waiting, status: "resolved" }),
+      queue: [other],
     });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("One line is wrong.");
+    press("Mark resolved");
+    expect(await screen.findByRole("heading", { name: "Late rider" })).toBeTruthy();
+    expect(page.address()).toBe("/support/cases/case-2");
+    expect(screen.getByRole("status").textContent).toBe(
+      "Case TKT-4 is resolved. This is the next one.",
+    );
+    expect(page.sent()).toEqual([["POST /api/v1/support/cases/case-1/resolve"]]);
+  });
+
+  it("keeps the typed message when the server refuses it", async () => {
+    show(waiting, { post: () => json({ detail: "Could not update this case" }, 500) });
+    fireEvent.change(await screen.findByLabelText("Message"), { target: { value: "hello" } });
+    press("Send");
     expect(await screen.findByText("Could not update this case")).toBeTruthy();
+    expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("hello");
   });
 
-  it("skips a photo the server cannot open and one that arrives too late", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    const withPhoto = {
-      ...detail,
-      messages: [
-        {
-          id: "m-photo",
-          authorId: "owner",
-          authorName: "",
-          body: "See this",
-          hasImage: true,
-          createdAt: "2026-11-12T10:05:00Z",
-        },
-      ],
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        const url = requestUrl(input);
-        if (url.includes("/image")) return json({ detail: "no" }, 500);
-        return json(withPhoto);
-      }),
-    );
-    renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByText("See this")).toBeTruthy();
-    expect(screen.queryByRole("img", { name: "Photo" })).toBeNull();
+  it("shows a photo, or why it cannot open", async () => {
+    const photo = { ...waiting, messages: [{ ...message, authorName: "", hasImage: true }] };
+    show(photo);
+    expect(await screen.findByText("Opening the photo")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "Photo" })).toBeTruthy();
+    expect(screen.getByText("Support")).toBeTruthy();
     cleanup();
-
-    let release: (response: Response) => void = () => {};
-    const pending = new Promise<Response>((resolve) => {
-      release = resolve;
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        if (requestUrl(input).includes("/image")) return pending;
-        return json(withPhoto);
-      }),
-    );
-    const view = renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByText("See this")).toBeTruthy();
-    view.unmount();
-    release(
-      new Response(new Blob(["img"], { type: "image/jpeg" }), {
-        status: 200,
-        headers: { "content-type": "image/jpeg" },
-      }),
-    );
-    await act(async () => {
-      await pending;
-    });
-
-    let rejectRelease: (response: Response) => void = () => {};
-    const rejected = new Promise<Response>((resolve) => {
-      rejectRelease = resolve;
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo) => {
-        if (requestUrl(input).includes("/image")) return rejected;
-        return json(withPhoto);
-      }),
-    );
-    const late = renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByText("See this")).toBeTruthy();
-    late.unmount();
-    rejectRelease(json({ detail: "no" }, 500));
-    await act(async () => {
-      await rejected;
-    });
+    show(photo, { image: () => json({}, 500) });
+    expect(await screen.findByText("Could not open the photo")).toBeTruthy();
   });
 
-  it("shows the load error", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ detail: "Could not load this case" }, 500)),
-    );
-    renderPage();
-    expect(await screen.findByText("Could not load this case")).toBeTruthy();
+  it("shows a resolved case of a customer without messages", async () => {
+    show({
+      ...waiting,
+      status: "resolved",
+      resolvedAt: "2026-11-13T10:00:00Z",
+      pharmacyId: null,
+      pharmacyName: "",
+      openedByName: "Ria",
+      messages: undefined,
+    });
+    expect(await screen.findByText("No messages.")).toBeTruthy();
+    expect(screen.getByText("Ria")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("renders a case that has no messages yet", async () => {
-    vi.stubGlobal("WebSocket", Socket);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => json({ ...detail, messages: null, status: "open" })),
-    );
-    renderPage({ accountType: "staff", subtypes: ["support"] });
-    expect(await screen.findByRole("heading", { name: "GST rate" })).toBeTruthy();
-    expect(screen.queryByText("One line is wrong.")).toBeNull();
+  it("shows why it did not load", async () => {
+    serve(() => json({ detail: "Case was not found" }, 404));
+    openPage("/support/cases/x", { "/support/cases/:caseId": <SupportCasePage /> }, "support");
+    expect(await screen.findByText("Case was not found")).toBeTruthy();
+    cleanup();
+    openPage("/bare", { "/bare": <SupportCasePage /> }, "support");
+    expect(screen.getByText("Loading the case")).toBeTruthy();
+  });
+
+  it("keeps the case and the text of now when the answer about another case arrives late", async () => {
+    const late = held();
+    const page = show(waiting, { post: late.ask });
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Message"), { target: { value } });
+    await screen.findByText("One line is wrong.");
+    type("Looking now");
+    press("Send");
+    await waitFor(() => expect(page.sent()).toHaveLength(1));
+    await page.go("/support/cases/case-2");
+    expect(await screen.findByRole("heading", { level: 1, name: "Late rider" })).toBeTruthy();
+    type("For the second case");
+    await act(async () => {
+      late.send(json({ ...message, id: "m2" }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "Late rider" })).toBeTruthy();
+    expect(screen.getByLabelText("Message")).toHaveProperty("value", "For the second case");
   });
 });

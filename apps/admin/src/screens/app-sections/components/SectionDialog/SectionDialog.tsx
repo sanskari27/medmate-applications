@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
-import { DialogClose, useModalDialog } from "@/libs/hooks/useDialog";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { Button, Field, Heading, Input, Text } from "@medmate/ui";
+import { ModalDialog } from "@/components/molecules/ModalDialog";
+import { Notice } from "@/components/molecules/Notice";
+import { useDialogClose } from "@/libs/hooks/useDialog";
 import { appSectionsService } from "@/services/appSections";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import {
@@ -14,26 +16,32 @@ import {
 import { CategoryPicker } from "../CategoryPicker/CategoryPicker";
 import { TilePreview } from "../TilePreview/TilePreview";
 
-const dialogClass =
-  "m-auto max-h-[min(92dvh,860px)] w-[min(920px,calc(100%-2rem))] overflow-hidden overscroll-contain rounded-xl border-0 bg-paper p-0 text-ink shadow-pop open:flex open:flex-col backdrop:overflow-hidden backdrop:bg-[rgba(13,32,21,0.5)] backdrop:backdrop-blur-[3px] backdrop:overscroll-contain";
-
-export function SectionDialog({
-  section,
-  draft,
-  saving,
-  error,
-  onClose,
-  onSave,
-}: {
+type Props = {
   section: AppSection | null;
   draft: SectionDraft;
   saving: boolean;
   error: string | null;
   onClose: () => void;
   onSave: (draft: SectionDraft) => void;
-}) {
-  const creating = section == null;
-  const dialogRef = useModalDialog(onClose);
+};
+
+export function SectionDialog(props: Props) {
+  const titleId = useId();
+  return (
+    <ModalDialog
+      title={props.section ? "Edit section" : "Add section"}
+      titleId={titleId}
+      width="wide"
+      locked={props.saving}
+      onClose={props.onClose}
+    >
+      <SectionForm {...props} />
+    </ModalDialog>
+  );
+}
+
+function SectionForm({ draft, saving, error, onSave }: Props) {
+  const close = useDialogClose();
   const [current, setCurrent] = useState(draft);
   const [localError, setLocalError] = useState<string | null>(null);
   const [shelf, setShelf] = useState<"loading" | "ready" | "empty" | "failed">("loading");
@@ -58,16 +66,6 @@ export function SectionDialog({
     };
   }, []);
 
-  function close() {
-    const dialog = dialogRef.current;
-    if (!dialog || typeof dialog.close !== "function") {
-      onClose();
-      return;
-    }
-    dialog.close();
-    if (dialog.open) onClose();
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const problem = sectionProblem(current);
@@ -87,142 +85,113 @@ export function SectionDialog({
   }
 
   return (
-    <dialog ref={dialogRef} aria-labelledby="section-dialog-title" className={dialogClass}>
-      <div aria-hidden className="h-1.5 w-full shrink-0 bg-mid" />
-      <DialogClose.Provider value={close}>
-        <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-          <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-            <div className="min-w-0">
-              <Heading id="section-dialog-title" level={1} className="text-[1.25em]">
-                {creating ? "Add section" : "Edit section"}
-              </Heading>
-              <Text variant="muted" className="mt-1">
-                Name, position, and the categories shown in this home row.
-              </Text>
-            </div>
-            <Button type="button" variant="ghost" size="sm" onClick={close}>
-              Close
-            </Button>
-          </header>
-          <div className="grid min-h-0 flex-1 content-start gap-5 overflow-auto overscroll-contain px-5 py-5">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
-              <Field
-                label="Name"
-                htmlFor="section-name"
-                hint="Shown as the section heading in the app"
-              >
-                <Input
-                  id="section-name"
-                  name="title"
-                  autoFocus
-                  required
-                  value={current.title}
-                  onChange={(event) => {
-                    setLocalError(null);
-                    setCurrent((value) => ({ ...value, title: event.target.value }));
-                  }}
-                />
-              </Field>
-              <Field label="Position" htmlFor="section-position" hint="Lower is first">
-                <Input
-                  id="section-position"
-                  name="position"
-                  inputMode="numeric"
-                  required
-                  value={current.position}
-                  onChange={(event) => {
-                    setLocalError(null);
-                    setCurrent((value) => ({ ...value, position: event.target.value }));
-                  }}
-                />
-              </Field>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                id="section-published"
-                name="published"
-                type="checkbox"
-                className="size-4 accent-mid"
-                checked={current.published}
-                onChange={(event) => {
-                  setLocalError(null);
-                  setCurrent((value) => ({ ...value, published: event.target.checked }));
-                }}
-              />
-              <label htmlFor="section-published" className="text-[13.5px] text-ink">
-                Published
-              </label>
-            </div>
-            <section className="grid gap-3">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <Heading level={3} className="text-[15px]">
-                    Categories
-                  </Heading>
-                  <Text variant="muted" className="mt-0.5">
-                    A category is a name and an image. The app hides a category without one.
-                  </Text>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="line"
-                  onClick={() => {
-                    setLocalError(null);
-                    setCurrent((value) => ({
-                      ...value,
-                      categories: [...value.categories, blankCategory()],
-                    }));
-                  }}
-                >
-                  Add category
-                </Button>
-              </div>
-              {current.categories.map((category, index) => (
-                <CategoryFields
-                  key={category.key}
-                  index={index}
-                  category={category}
-                  taken={current.categories
-                    .filter((item) => item.key !== category.key)
-                    .map((item) => item.name)}
-                  pickerDisabled={shelf !== "ready"}
-                  removable={current.categories.length > 1}
-                  onChange={(next) => updateCategory(category.key, next)}
-                  onRemove={() => {
-                    setLocalError(null);
-                    setCurrent((value) => ({
-                      ...value,
-                      categories: value.categories.filter((item) => item.key !== category.key),
-                    }));
-                  }}
-                />
-              ))}
-              {shelf === "empty" ? (
-                <Text className="text-[13px] text-muted">
-                  Add a category on a catalog product before creating a section.
-                </Text>
-              ) : null}
-            </section>
+    <form className="grid gap-5" onSubmit={submit}>
+      <Text variant="muted">Name, position, and the categories shown in this home row.</Text>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+        <Field label="Name" htmlFor="section-name" hint="Shown as the section heading in the app">
+          <Input
+            id="section-name"
+            name="title"
+            autoFocus
+            required
+            value={current.title}
+            onChange={(event) => {
+              setLocalError(null);
+              setCurrent((value) => ({ ...value, title: event.target.value }));
+            }}
+          />
+        </Field>
+        <Field label="Position" htmlFor="section-position" hint="Lower is first">
+          <Input
+            id="section-position"
+            name="position"
+            inputMode="numeric"
+            required
+            value={current.position}
+            onChange={(event) => {
+              setLocalError(null);
+              setCurrent((value) => ({ ...value, position: event.target.value }));
+            }}
+          />
+        </Field>
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          id="section-published"
+          name="published"
+          type="checkbox"
+          className="size-4 accent-mid"
+          checked={current.published}
+          onChange={(event) => {
+            setLocalError(null);
+            setCurrent((value) => ({ ...value, published: event.target.checked }));
+          }}
+        />
+        <label htmlFor="section-published" className="text-[13.5px] text-ink">
+          Published
+        </label>
+      </div>
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <Heading level={3} className="text-[15px]">
+              Categories
+            </Heading>
+            <Text variant="muted" className="mt-0.5">
+              A category is a name and an image. The app hides a category without one.
+            </Text>
           </div>
-          <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-5 py-3">
-            {message ? (
-              <Text role="alert" className="mr-auto text-[12.5px] font-bold text-rose">
-                {message}
-              </Text>
-            ) : null}
-            <Stack direction="row" className="gap-2">
-              <Button type="button" variant="ghost" onClick={close}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={saving || shelf !== "ready"}>
-                Save section
-              </Button>
-            </Stack>
-          </footer>
-        </form>
-      </DialogClose.Provider>
-    </dialog>
+          <Button
+            type="button"
+            size="sm"
+            variant="line"
+            onClick={() => {
+              setLocalError(null);
+              setCurrent((value) => ({
+                ...value,
+                categories: [...value.categories, blankCategory()],
+              }));
+            }}
+          >
+            Add category
+          </Button>
+        </div>
+        {current.categories.map((category, index) => (
+          <CategoryFields
+            key={category.key}
+            index={index}
+            category={category}
+            taken={current.categories
+              .filter((item) => item.key !== category.key)
+              .map((item) => item.name)}
+            pickerDisabled={shelf !== "ready"}
+            removable={current.categories.length > 1}
+            onChange={(next) => updateCategory(category.key, next)}
+            onRemove={() => {
+              setLocalError(null);
+              setCurrent((value) => ({
+                ...value,
+                categories: value.categories.filter((item) => item.key !== category.key),
+              }));
+            }}
+          />
+        ))}
+        {shelf === "empty" ? (
+          <Text className="text-[13px] text-muted">
+            Add a category on a catalog product before creating a section.
+          </Text>
+        ) : null}
+      </section>
+      {message ? <Notice tone="bad">{message}</Notice> : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" disabled={saving} onClick={close}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving || shelf !== "ready"}>
+          Save section
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -246,11 +215,11 @@ function CategoryFields({
   const imagesId = `section-category-images-${category.key}`;
 
   return (
-    <div className="grid gap-3 rounded-lg border border-line bg-paper p-3">
+    <div className="grid gap-3 border-t border-line pt-3">
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className="mt-8 grid size-6 shrink-0 place-items-center rounded-full bg-wash text-[12px] font-bold text-mid"
+          className="mt-8 grid size-6 shrink-0 place-items-center rounded-full bg-wash text-[12.5px] font-bold text-mid"
         >
           {index + 1}
         </span>
@@ -266,8 +235,11 @@ function CategoryFields({
           </Button>
         ) : null}
       </div>
-      <fieldset className="grid gap-2 border-0 p-0 pl-9">
-        <legend className="text-[11.5px] font-bold tracking-wide text-ink-2">Image URLs</legend>
+      <fieldset
+        className="grid gap-2 border-0 p-0 pl-9"
+        aria-label={`Image URLs for category ${index + 1}`}
+      >
+        <legend className="text-[12.5px] font-bold text-ink-2">Image URLs</legend>
         {category.images.map((url, imageIndex) => {
           const inputId = `${imagesId}-${imageIndex}`;
           return (

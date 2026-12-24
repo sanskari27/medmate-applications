@@ -1,7 +1,7 @@
 package in.medmate.pharmacy.application.catalog;
 
-import in.medmate.pharmacy.domain.catalog.CatalogAccess;
 import in.medmate.pharmacy.domain.catalog.CatalogRules;
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.util.function.Supplier;
@@ -19,8 +19,8 @@ public final class CatalogIo {
 
   private CatalogIo() {}
 
-  public static void requireEditor(Principal principal) {
-    if (!CatalogAccess.editor(principal)) {
+  public static void require(StaffRight right, Principal principal) {
+    if (!right.allows(principal)) {
       throw ApiException.forbidden("This action is not allowed.");
     }
   }

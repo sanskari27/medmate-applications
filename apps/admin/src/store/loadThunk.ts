@@ -6,14 +6,15 @@ export function loadThunk<Arg, Result>(
   work: (arg: Arg) => Promise<Result>,
   fallback: string,
 ) {
-  return createAsyncThunk<Result, Arg, { rejectValue: string }>(
-    type,
-    async (arg, { rejectWithValue }) => {
-      try {
-        return await work(arg);
-      } catch (error) {
-        return rejectWithValue(problemMessage(error, fallback));
-      }
-    },
-  );
+  return createAsyncThunk<
+    Result,
+    Arg,
+    { rejectValue: string; fulfilledMeta: { loadedAt: number } }
+  >(type, async (arg, { rejectWithValue, fulfillWithValue }) => {
+    try {
+      return fulfillWithValue(await work(arg), { loadedAt: Date.now() });
+    } catch (error) {
+      return rejectWithValue(problemMessage(error, fallback));
+    }
+  });
 }

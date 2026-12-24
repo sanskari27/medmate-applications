@@ -6,9 +6,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "pin_credential")
+// A sign-in that clears the failed tries must not write back the PIN from before a change.
+@DynamicUpdate
 public class PinCredential {
 
   @Id

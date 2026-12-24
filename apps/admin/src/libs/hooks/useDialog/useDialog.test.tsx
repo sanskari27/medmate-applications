@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DialogClose, useDialogClose, useModalDialog } from "./useDialog";
 
@@ -21,65 +21,33 @@ function Harness({ onClose }: { onClose: () => void }) {
   );
 }
 
-function box(partial: Partial<DOMRect>) {
-  return {
-    left: 10,
-    right: 20,
-    top: 10,
-    bottom: 20,
-    width: 10,
-    height: 10,
-    x: 10,
-    y: 10,
-    toJSON() {
-      return {};
-    },
-    ...partial,
-  } as DOMRect;
-}
-
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
 });
 
 describe("useModalDialog", () => {
-  it("opens the dialog, ignores an inside press, and closes from an outside press", async () => {
-    const proto = window.HTMLDialogElement?.prototype;
-    if (proto && "closedBy" in proto) delete proto.closedBy;
+  it("opens the dialog, and only Escape or a button closes it", async () => {
+    const proto = window.HTMLDialogElement.prototype;
     const showModal = vi.fn();
-    if (proto) proto.showModal = showModal;
+    proto.showModal = showModal;
     const onClose = vi.fn();
     vi.useFakeTimers();
-    const view = render(<Harness onClose={onClose} />);
-    const dialog = document.querySelector("dialog");
-    expect(dialog).toBeTruthy();
-    dialog!.getBoundingClientRect = () => box({});
-    dialog!.close = vi.fn(() => {
-      dialog!.dispatchEvent(new Event("close"));
-    });
-
+    render(<Harness onClose={onClose} />);
+    const dialog = document.querySelector("dialog")!;
     await act(async () => {
       await vi.runAllTimersAsync();
     });
-    if (proto) expect(showModal).toHaveBeenCalled();
-    else expect(dialog!.hasAttribute("open")).toBe(true);
-
-    fireEvent.pointerDown(dialog!, { clientX: 15, clientY: 15 });
-    fireEvent.pointerUp(dialog!, { clientX: 0, clientY: 15 });
-    expect(dialog!.close).not.toHaveBeenCalled();
-
-    fireEvent.pointerDown(dialog!, { clientX: 0, clientY: 15 });
-    fireEvent.pointerUp(dialog!, { clientX: 15, clientY: 15 });
-    expect(dialog!.close).not.toHaveBeenCalled();
-
-    fireEvent.pointerDown(dialog!, { clientX: 30, clientY: 0 });
-    fireEvent.pointerUp(dialog!, { clientX: 30, clientY: 0 });
-    expect(dialog!.close).toHaveBeenCalled();
+    expect(showModal).toHaveBeenCalled();
+    // "closerequest": a press outside would lose typed text.
+    expect(dialog.getAttribute("closedby")).toBe("closerequest");
+    fireEvent.pointerDown(dialog, { clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(dialog, { clientX: 0, clientY: 0 });
+    expect(onClose).not.toHaveBeenCalled();
+    dialog.dispatchEvent(new Event("close"));
     expect(onClose).toHaveBeenCalledTimes(1);
-
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onClose).toHaveBeenCalledTimes(2);
-    view.unmount();
   });
 
   it("skips showModal when the dialog is already open", async () => {
@@ -109,6 +77,34 @@ describe("useModalDialog", () => {
       await vi.runAllTimersAsync();
     });
     expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+  });
+
+  it("gives the focus back to its button, or to the page when the button is gone", async () => {
+    vi.useFakeTimers();
+    const opener = document.body.appendChild(document.createElement("button"));
+    const page = document.body.appendChild(document.createElement("main"));
+    page.id = "content";
+    page.tabIndex = -1;
+    opener.focus();
+    const before = render(<Harness onClose={vi.fn()} />);
+    screen.getByRole("button", { name: "Dismiss" }).focus();
+    before.unmount();
+    await vi.runAllTimersAsync();
+    expect(document.activeElement).toBe(opener);
+
+    const first = render(<Harness onClose={vi.fn()} />);
+    const cancel = new Event("cancel", { cancelable: true });
+    document.querySelector("dialog")!.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(false);
+    opener.remove();
+    first.unmount();
+    await vi.runAllTimersAsync();
+    expect(document.activeElement).toBe(page);
+
+    page.remove();
+    render(<Harness onClose={vi.fn()} />).unmount();
+    await vi.runAllTimersAsync();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("does nothing when the hook is not attached to a dialog", async () => {
@@ -146,7 +142,7 @@ describe("useModalDialog", () => {
     proto.addEventListener = original;
   });
 
-  it("uses the default close and skips pointer tracking when closedBy exists", async () => {
+  it("uses the default close outside a dialog, and hears no close while it leaves", async () => {
     function BareClose() {
       const close = useDialogClose();
       return (
@@ -158,15 +154,8 @@ describe("useModalDialog", () => {
     render(<BareClose />);
     fireEvent.click(screen.getByRole("button", { name: "Bare" }));
 
-    const proto = window.HTMLDialogElement?.prototype;
-    if (proto) {
-      Object.defineProperty(proto, "closedBy", { configurable: true, value: "none" });
-    }
-    vi.useFakeTimers();
-    const view = render(<Harness onClose={vi.fn()} />);
-    await act(async () => {
-      await vi.runAllTimersAsync();
-    });
+    const onClose = vi.fn();
+    const view = render(<Harness onClose={onClose} />);
     const dialog = document.querySelector("dialog")!;
     const original = dialog.removeEventListener.bind(dialog);
     dialog.removeEventListener = ((type: string, listener: EventListener) => {
@@ -174,6 +163,6 @@ describe("useModalDialog", () => {
       return original(type, listener);
     }) as typeof dialog.removeEventListener;
     view.unmount();
-    if (proto && "closedBy" in proto) delete proto.closedBy;
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

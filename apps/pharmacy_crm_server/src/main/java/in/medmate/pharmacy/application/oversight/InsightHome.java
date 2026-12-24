@@ -1,8 +1,6 @@
 package in.medmate.pharmacy.application.oversight;
 
 import in.medmate.pharmacy.domain.reports.ReportMoney;
-import in.medmate.pharmacy.shared.security.AccountKind;
-import in.medmate.pharmacy.shared.security.Principal;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -82,13 +80,6 @@ public final class InsightHome {
       List<Quiet> quiet) {}
 
   public record Fleet(List<Outlet> outlets, FlagsEnabled flagsEnabled, Board board) {}
-
-  public static boolean reader(Principal principal) {
-    if (principal.disabled()) {
-      return false;
-    }
-    return principal.kind() == AccountKind.ADMIN || principal.kind() == AccountKind.PLATFORM_STAFF;
-  }
 
   public static Fleet fleet(List<Row> rows) {
     List<Row> ordered = new ArrayList<>(rows);

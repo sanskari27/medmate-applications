@@ -108,7 +108,7 @@ export function CategoryPicker({
               </li>
             ) : null}
             {error ? (
-              <li className="px-3 py-2 text-[13px] font-bold text-rose" role="alert">
+              <li className="px-3 py-2 text-[13px] font-bold text-rose-ink" role="alert">
                 {error}
               </li>
             ) : null}

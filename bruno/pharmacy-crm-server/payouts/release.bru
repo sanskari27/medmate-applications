@@ -1,0 +1,29 @@
+meta {
+  name: Release a hold
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/holds/{{holdId}}/release
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "reason": "Checked with the owner"
+  }
+}
+
+docs {
+  A hold by compliance or by the lock of a pharmacy needs an admin.
+}

@@ -1,4 +1,4 @@
-export type { Account, ProblemDetail, Session } from "./api.types";
+export type { Account, ProblemDetail, Right, Session } from "./api.types";
 export type {
   AccountType,
   BusinessType,

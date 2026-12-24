@@ -52,6 +52,18 @@ public final class ReviewRules {
     return "approve".equals(decision) ? "approved" : "rejected";
   }
 
+  /** The name in the audit log. A change is a new review of a pharmacy that already trades. */
+  public static String action(boolean change, boolean compliance, String decision) {
+    boolean approve = "approve".equals(decision);
+    if (change) {
+      return approve ? "pharmacy.change_approve" : "pharmacy.change_reject";
+    }
+    if (!approve) {
+      return "pharmacy.reject";
+    }
+    return compliance ? "pharmacy.compliance_approve" : "pharmacy.approve";
+  }
+
   public static String blockState(boolean ownerDisabled, boolean openRequest) {
     if (ownerDisabled) {
       return "blocked";

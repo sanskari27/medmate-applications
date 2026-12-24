@@ -4,7 +4,11 @@ import { IconArrowRight, IconCheck, IconReports, IconStore } from "@/components/
 import { cn } from "@/libs/utils/className";
 import { LoginPhase } from "./LoginPhase";
 
-type OnboardingCarouselProps = { className?: string };
+type OnboardingCarouselProps = {
+  className?: string;
+  /** Stands above every step. */
+  notice?: ReactNode;
+};
 
 type Phase = "intro" | "login";
 type Glyph = (props: { size?: number }) => ReactNode;
@@ -193,7 +197,7 @@ function IntroPhase({
   );
 }
 
-export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
+export function OnboardingCarousel({ className, notice }: OnboardingCarouselProps) {
   const [phase, setPhase] = useState<Phase>("intro");
   const [slide, setSlide] = useState(0);
 
@@ -234,6 +238,7 @@ export function OnboardingCarousel({ className }: OnboardingCarouselProps) {
       <Aside />
       <Stack className="grid min-w-0 flex-1 place-items-center p-8 max-[767px]:px-4 max-[767px]:py-5">
         <Stack className="w-full max-w-[440px]">
+          {notice ? <div className="mb-6">{notice}</div> : null}
           {phase === "intro" ? (
             <IntroPhase slide={slide} onPick={pickSlide} onStart={start} />
           ) : null}

@@ -17,6 +17,9 @@ public final class InboxRules {
   public static final String STOCK_OUT = "stock_out";
   public static final String STOCK_EXPIRING = "stock_expiring";
   public static final String STOCK_EXPIRED = "stock_expired";
+  public static final String PAYOUT_BANK = "payout_bank";
+
+  public static final String PAYOUTS_HREF = "/reports/payouts";
 
   public static final String MISSING = "Notification was not found";
   public static final String CANNOT_READ = "Notifications are not available";
@@ -45,6 +48,7 @@ public final class InboxRules {
       case SUPPORT_REPLY, SUPPORT_RESOLVED -> SupportRules.approvedOwner(principal);
       case STOCK_LOW, STOCK_OUT, STOCK_EXPIRING, STOCK_EXPIRED ->
           AccessPolicy.pharmacy(principal, pharmacyId, "inventory:read");
+      case PAYOUT_BANK -> AccessPolicy.pharmacy(principal, pharmacyId, "reports:read");
       default -> false;
     };
   }

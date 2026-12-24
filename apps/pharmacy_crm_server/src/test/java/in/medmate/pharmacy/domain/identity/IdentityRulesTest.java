@@ -14,11 +14,14 @@ import in.medmate.pharmacy.domain.identity.PharmacyChecks.InvoiceInput;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks.Licences;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks.Preserved;
 import in.medmate.pharmacy.domain.identity.PharmacyChecks.ProfileInput;
+import in.medmate.pharmacy.domain.messages.SentMessage;
+import in.medmate.pharmacy.domain.messages.SentMessage.To;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -103,25 +106,15 @@ class IdentityRulesTest {
     Principal customer = principal(AccountKind.CUSTOMER, null, false, null, List.of(), List.of());
     assertThat(AccessPolicy.pharmacy(customer, pharmacyId, "invoice-settings:read")).isFalse();
     Principal admin = principal(AccountKind.ADMIN, null, false, null, List.of(), List.of());
-    assertThat(AccessPolicy.complianceReader(admin)).isTrue();
-    assertThat(AccessPolicy.complianceReader(disabled(admin))).isFalse();
     Principal compliance =
         principal(AccountKind.PLATFORM_STAFF, null, false, null, List.of(), List.of("compliance"));
-    assertThat(AccessPolicy.complianceReader(compliance)).isTrue();
-    assertThat(AccessPolicy.complianceReader(customer)).isFalse();
-    assertThat(AccessPolicy.ownerReader(admin)).isTrue();
-    assertThat(AccessPolicy.ownerReader(disabled(admin))).isFalse();
-    assertThat(AccessPolicy.ownerReader(compliance)).isTrue();
-    assertThat(
-            AccessPolicy.ownerReader(
-                principal(AccountKind.PLATFORM_STAFF, null, false, null, List.of(), List.of())))
-        .isFalse();
-    assertThat(AccessPolicy.enabledAdmin(admin)).isTrue();
-    assertThat(AccessPolicy.enabledAdmin(disabled(admin))).isFalse();
-    assertThat(AccessPolicy.enabledAdmin(customer)).isFalse();
+    Principal plainStaff =
+        principal(AccountKind.PLATFORM_STAFF, null, false, null, List.of(), List.of("sales"));
     assertThat(AccessPolicy.documentReader(disabled(admin), pharmacyId)).isFalse();
     assertThat(AccessPolicy.documentReader(admin, pharmacyId)).isTrue();
     assertThat(AccessPolicy.documentReader(compliance, pharmacyId)).isTrue();
+    // 01 AC-3
+    assertThat(AccessPolicy.documentReader(plainStaff, pharmacyId)).isFalse();
     assertThat(AccessPolicy.documentReader(owner, pharmacyId)).isTrue();
     assertThat(AccessPolicy.documentReader(owner, UUID.randomUUID())).isFalse();
     assertThat(AccessPolicy.documentReader(staff, pharmacyId)).isFalse();
@@ -132,9 +125,6 @@ class IdentityRulesTest {
     assertThat(AccessPolicy.queueStatuses("pending_compliance"))
         .containsExactly("pending_compliance");
     assertThat(AccessPolicy.queueStatuses("pending_admin")).containsExactly("pending_admin");
-    Principal plainStaff =
-        principal(AccountKind.PLATFORM_STAFF, null, false, null, List.of(), List.of("sales"));
-    assertThat(AccessPolicy.complianceReader(plainStaff)).isFalse();
     Principal rider =
         principal(AccountKind.RIDER, pharmacyId, false, "approved", List.of(), List.of());
     assertThat(AccessPolicy.pharmacy(rider, pharmacyId, "invoice-settings:read")).isFalse();
@@ -157,7 +147,6 @@ class IdentityRulesTest {
     assertThat(ReviewRules.commentProblem("approve", null)).isNull();
     assertThat(ReviewRules.commentProblem("approve", "Looks good")).isNull();
     assertThat(ReviewRules.commentProblem("reject", "Licence is expired")).isNull();
-    assertThat(AccessPolicy.ownerReader(customer)).isFalse();
     assertThat(
             AccessPolicy.documentReader(
                 principal(AccountKind.PLATFORM_STAFF, null, false, null, List.of(), List.of()),
@@ -183,6 +172,7 @@ class IdentityRulesTest {
     assertThat(PageRules.parse("1", "0")).isNull();
     assertThat(PageRules.parse("1", "101")).isNull();
     assertThat(PageRules.parse("nope", "10")).isNull();
+    assertThat(PageRules.parse("2147483647", "100")).isNull();
     assertThat(StaffRules.displayName(null)).isNull();
     assertThat(StaffRules.displayName(" ")).isNull();
     assertThat(StaffRules.displayName("x".repeat(81))).isNull();
@@ -246,7 +236,7 @@ class IdentityRulesTest {
         .isEqualTo("Email is required");
     assertThat(
             PharmacyChecks.applicationProblem(
-                valid().email("x".repeat(160) + "@a.co").build(), "+919800000001", Set.of()))
+                valid().email("a@" + "x".repeat(160) + ".co").build(), "+919800000001", Set.of()))
         .isEqualTo("Email is required");
     assertThat(
             PharmacyChecks.applicationProblem(
@@ -767,14 +757,15 @@ class IdentityRulesTest {
     Account account = new Account(UUID.randomUUID(), phone, "pharmacy", "Ada", NOW);
     assertThat(
             views
-                .account(account, null, AccountKind.CUSTOMER, List.of(), List.of(), false)
+                .account(account, null, AccountKind.CUSTOMER, List.of(), List.of(), false, null)
                 .pharmacyId())
         .isNull();
     Pharmacy stored = new Pharmacy(UUID.randomUUID(), account.getId(), NOW);
     stored.applySubmission(draft(), NOW);
     assertThat(
             views
-                .account(account, stored, AccountKind.PHARMACY_OWNER, List.of(), List.of(), true)
+                .account(
+                    account, stored, AccountKind.PHARMACY_OWNER, List.of(), List.of(), true, null)
                 .pharmacyId())
         .isEqualTo(stored.getId());
     assertThat(
@@ -847,6 +838,32 @@ class IdentityRulesTest {
         principal.verificationStatus(),
         principal.permissions(),
         principal.subtypes());
+  }
+
+  /** The form took "asha@दुकान.in" before, and then no email ever left. */
+  @Test
+  void theFormTakesExactlyTheAddressesThatGetAnEmail() { // 20 COM-1
+    Map.of(
+            "a&b@shop.in",
+            true,
+            "o'neil@shop.in",
+            true,
+            "asha@दुकान.in",
+            false,
+            "Asha <a@b.co>",
+            false)
+        .forEach(
+            (address, good) -> {
+              SentMessage email =
+                  SentMessage.email(
+                      "t", new To(null, null, address, "p", "1"), "S", "B", Instant.EPOCH);
+              assertThat("waiting".equals(email.getState())).as(address).isEqualTo(good);
+              assertThat(
+                      PharmacyChecks.applicationProblem(
+                          valid().email(address).build(), "+919800000001", Set.of()))
+                  .as(address)
+                  .isEqualTo(good ? null : "Email is required");
+            });
   }
 
   private static Form valid() {

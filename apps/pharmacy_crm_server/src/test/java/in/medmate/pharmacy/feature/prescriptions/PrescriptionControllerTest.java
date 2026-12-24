@@ -11,8 +11,10 @@ import in.medmate.pharmacy.application.prescriptions.PrescriptionService;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.FileDownload;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestDetail;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestList;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.RequestPage;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadDetail;
 import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadList;
+import in.medmate.pharmacy.application.prescriptions.PrescriptionService.UploadPage;
 import in.medmate.pharmacy.domain.prescriptions.PrescriptionRules;
 import in.medmate.pharmacy.shared.exception.ApiException;
 import java.io.IOException;
@@ -84,13 +86,17 @@ class PrescriptionControllerTest {
     when(prescriptions.ownUpload(id)).thenReturn(upload);
     when(prescriptions.file(id)).thenReturn(new FileDownload(new byte[] {1, 2}, "application/pdf"));
     when(prescriptions.addUpload(id)).thenReturn(cart);
-    when(prescriptions.listUploads("pending")).thenReturn(uploads);
+    UploadPage uploadPage = new UploadPage(List.of(), 1, 25, 0);
+    RequestPage requestPage = new RequestPage(List.of(), 1, 25, 0);
+    when(prescriptions.listUploads("pending", "1", "25")).thenReturn(uploadPage);
+    when(prescriptions.staffUpload(id)).thenReturn(upload);
+    when(prescriptions.staffRequest(id)).thenReturn(request);
     when(prescriptions.decideUpload(id, body)).thenReturn(upload);
     when(prescriptions.createRequest(body)).thenReturn(request);
     when(prescriptions.listOwnRequests()).thenReturn(requests);
     when(prescriptions.cancelRequest(id)).thenReturn(request);
     when(prescriptions.addRequest(id)).thenReturn(cart);
-    when(prescriptions.listRequests(null)).thenReturn(requests);
+    when(prescriptions.listRequests(null, null, null)).thenReturn(requestPage);
     when(prescriptions.decideRequest(id, body)).thenReturn(request);
 
     MultipartFile file = mock(MultipartFile.class);
@@ -108,13 +114,15 @@ class PrescriptionControllerTest {
         .isEqualTo("application/pdf");
     assertThat(controller.file(id).getBody()).containsExactly(1, 2);
     assertThat(controller.addUpload(id).getBody().data()).isSameAs(cart);
-    assertThat(controller.uploads("pending").getBody().data()).isSameAs(uploads);
+    assertThat(controller.uploads("pending", "1", "25").getBody().data()).isSameAs(uploadPage);
+    assertThat(controller.staffUpload(id).getBody().data()).isSameAs(upload);
+    assertThat(controller.staffRequest(id).getBody().data()).isSameAs(request);
     assertThat(controller.decideUpload(id, body).getBody().data()).isSameAs(upload);
     assertThat(controller.createRequest(body).getStatusCode()).isEqualTo(HttpStatus.CREATED);
     assertThat(controller.ownRequests().getBody().data()).isSameAs(requests);
     assertThat(controller.cancel(id).getBody().data()).isSameAs(request);
     assertThat(controller.addRequest(id).getBody().data()).isSameAs(cart);
-    assertThat(controller.requests(null).getBody().data()).isSameAs(requests);
+    assertThat(controller.requests(null, null, null).getBody().data()).isSameAs(requestPage);
     assertThat(controller.decideRequest(id, body).getBody().data().status()).isEqualTo("pending");
 
     assertThatThrownBy(() -> controller.upload(null))

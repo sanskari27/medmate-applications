@@ -1,0 +1,36 @@
+meta {
+  name: Mark cash-out as sent
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/rider-cashouts/{{cashoutId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "decision": "sent"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  Before the transfer. A second person who presses it gets 409, so nobody makes the transfer twice.
+  Answers 409 while new bank details are on hold, while a request waits, and above 5,000 rupees for one receiver within 24 hours without an approval.
+}

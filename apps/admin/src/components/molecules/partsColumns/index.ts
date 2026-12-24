@@ -1,0 +1,1 @@
+export { partsColumns } from "./partsColumns";

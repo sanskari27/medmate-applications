@@ -17,6 +17,10 @@ export const authService = {
   verifyOtp(body: OtpVerifyRequest) {
     return request<Session>(authEndpoints.verifyOtp, { method: "POST", body });
   },
+  /** A recovery code in place of the SMS code, for an admin. */
+  recovery(body: { phone: string; code: string }) {
+    return request<Session>(authEndpoints.recovery, { method: "POST", body });
+  },
   pinLogin(body: PinRequest) {
     return request<Session>(authEndpoints.pin, { method: "POST", body });
   },

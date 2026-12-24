@@ -10,10 +10,12 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.cart.CartQuote.Cart;
 import in.medmate.pharmacy.application.cart.CartService;
 import in.medmate.pharmacy.application.catalog.CatalogDocuments.DrugPublic;
@@ -25,6 +27,7 @@ import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.application.notifications.Notice;
 import in.medmate.pharmacy.application.notifications.ports.Notices;
 import in.medmate.pharmacy.application.privacy.HealthAccessLog;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.cart.CartRules.Item;
 import in.medmate.pharmacy.domain.customer.CustomerAccess;
 import in.medmate.pharmacy.domain.customer.DeliveryAddress;
@@ -41,6 +44,7 @@ import in.medmate.pharmacy.persistence.prescriptions.MedicineRequestRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionLineRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadPageRepository;
 import in.medmate.pharmacy.persistence.prescriptions.PrescriptionUploadRepository;
+import in.medmate.pharmacy.persistence.privacy.HealthAccessRepository;
 import in.medmate.pharmacy.persistence.stock.InventoryBatchRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
@@ -58,8 +62,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 class PrescriptionServiceTest {
+  private final StaffAudit audit = mock(StaffAudit.class);
 
   private static final Instant NOW = Instant.parse("2026-12-13T04:30:00Z");
   private static final LocalDate TODAY = LocalDate.parse("2026-12-13");
@@ -77,7 +86,9 @@ class PrescriptionServiceTest {
   private final InventoryBatchRepository batches = mock(InventoryBatchRepository.class);
   private final CartService cart = mock(CartService.class);
   private final DocumentStore documents = mock(DocumentStore.class);
-  private final HealthAccessLog access = mock(HealthAccessLog.class);
+  private final HealthAccessRepository opened = mock(HealthAccessRepository.class);
+  private final HealthAccessLog access =
+      new HealthAccessLog(opened, new AppClock(java.time.Clock.systemUTC()));
   private final UploadSwap swap = mock(UploadSwap.class);
   private final PrescriptionWrites writes = mock(PrescriptionWrites.class);
   private final Notices notices = mock(Notices.class);
@@ -98,7 +109,9 @@ class PrescriptionServiceTest {
           swap,
           writes,
           notices,
-          clock);
+          clock,
+          access,
+          audit);
   private final UUID accountId = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private final UUID otherId = UUID.fromString("00000000-0000-4000-8000-0000000000bb");
   private final Account account = new Account(accountId, "+919000000000", "customer", null, NOW);
@@ -115,11 +128,11 @@ class PrescriptionServiceTest {
     when(pages.findByUploadIdOrderByPageIndexAsc(any())).thenReturn(List.of());
     when(pages.findByUploadIdIn(any())).thenReturn(List.of());
     when(pages.findByUploadIdAndPageIndex(any(), eq(0))).thenReturn(Optional.empty());
-    when(uploads.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of());
-    when(uploads.findTop100ByStatusOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
+    when(uploads.findAll(any(Pageable.class))).thenReturn(Page.empty());
+    when(uploads.findByStatus(any(), any())).thenReturn(Page.empty());
     when(uploads.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
-    when(requests.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of());
-    when(requests.findTop100ByStatusOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
+    when(requests.findAll(any(Pageable.class))).thenReturn(Page.empty());
+    when(requests.findByStatus(any(), any())).thenReturn(Page.empty());
     when(requests.findTop100ByAccountIdOrderByCreatedAtDescIdDesc(any())).thenReturn(List.of());
     when(requests.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     when(batches.stocked(any(), any())).thenReturn(List.of("DRUG1", "FMCG1"));
@@ -139,6 +152,42 @@ class PrescriptionServiceTest {
   }
 
   @Test
+  void staffListsArePagedAndOnlyPendingWorkIsOldestFirst() {
+    pharmacist();
+    when(uploads.findByStatus(any(), any())).thenReturn(Page.empty());
+    var page = service.listUploads("pending", "3", "10");
+    assertThat(page.page()).isEqualTo(3);
+    assertThat(page.size()).isEqualTo(10);
+    service.listUploads("approved", null, null);
+    ArgumentCaptor<Pageable> asked = ArgumentCaptor.forClass(Pageable.class);
+    verify(uploads, times(2)).findByStatus(any(), asked.capture());
+    assertThat(asked.getAllValues().get(0).getSort()).isEqualTo(Sort.by("createdAt", "id"));
+    assertThat(asked.getAllValues().get(1).getSort())
+        .isEqualTo(Sort.by("createdAt", "id").descending());
+    assertThatThrownBy(() -> service.listUploads(null, "1", "101")).hasMessage("Page is not valid");
+    assertThatThrownBy(() -> service.listRequests(null, "0", null)).hasMessage("Page is not valid");
+  }
+
+  @Test
+  void staffReadOneUploadOrRequestAndAMissingOneIsNotFound() {
+    UUID missing = UUID.randomUUID();
+    MedicineRequest row = openRequest();
+    when(requests.findById(row.getId())).thenReturn(Optional.of(row));
+    PrescriptionUpload upload =
+        PrescriptionUpload.pending(missing, accountId, "rx.pdf", "application/pdf", "k", NOW);
+    customer();
+    assertThatThrownBy(() -> service.staffUpload(missing)).hasMessage(CustomerAccess.DENIED);
+    assertThatThrownBy(() -> service.staffRequest(missing)).hasMessage(CustomerAccess.DENIED);
+    pharmacist();
+    assertThatThrownBy(() -> service.staffUpload(missing)).hasMessage(PrescriptionRules.NOT_FOUND);
+    assertThatThrownBy(() -> service.staffRequest(missing))
+        .hasMessage(MedicineRequestRules.NOT_FOUND);
+    when(uploads.findById(missing)).thenReturn(Optional.of(upload));
+    assertThat(service.staffUpload(missing).status()).isEqualTo("pending");
+    assertThat(service.staffRequest(row.getId()).id()).isEqualTo(row.getId());
+  }
+
+  @Test
   void customerAndReviewerAreRequired() {
     CurrentPrincipal.clear();
     assertThatThrownBy(() -> service.listOwnUploads())
@@ -148,17 +197,17 @@ class PrescriptionServiceTest {
     assertThatThrownBy(() -> service.upload(PDF, "rx.pdf"))
         .isInstanceOf(ApiException.class)
         .hasMessage(CustomerAccess.DENIED);
-    assertThatThrownBy(() -> service.listUploads(null))
+    assertThatThrownBy(() -> service.listUploads(null, null, null))
         .isInstanceOf(ApiException.class)
         .hasMessage(CustomerAccess.DENIED);
     pharmacist();
-    assertThat(service.listUploads(null).uploads()).isEmpty();
-    assertThat(service.listUploads("pending").uploads()).isEmpty();
-    assertThatThrownBy(() -> service.listUploads("held"))
+    assertThat(service.listUploads(null, null, null).uploads()).isEmpty();
+    assertThat(service.listUploads("pending", null, null).uploads()).isEmpty();
+    assertThatThrownBy(() -> service.listUploads("held", null, null))
         .isInstanceOf(ApiException.class)
         .hasMessage(PrescriptionRules.STATUS);
-    assertThat(service.listRequests(" ").requests()).isEmpty();
-    assertThatThrownBy(() -> service.listRequests("held"))
+    assertThat(service.listRequests(" ", null, null).requests()).isEmpty();
+    assertThatThrownBy(() -> service.listRequests("held", null, null))
         .isInstanceOf(ApiException.class)
         .hasMessage(PrescriptionRules.STATUS);
   }
@@ -335,6 +384,11 @@ class PrescriptionServiceTest {
             JSON.readTree(
                 "{\"decision\":\"approve\",\"prescribedBy\":\"Dr Rao\",\"expiresOn\":\"2026-12-13\",\"lines\":[{\"productId\":\"DRUG1\",\"qty\":2}]}"));
     assertThat(approved.status()).isEqualTo("approved");
+    ArgumentCaptor<AuditEntry> written = ArgumentCaptor.forClass(AuditEntry.class);
+    verify(audit, atLeastOnce()).write(written.capture());
+    assertThat(written.getValue())
+        .extracting("action")
+        .isEqualTo("clinical.upload_approve"); // 02 AC-2
     assertThat(approved.lines().get(0).name()).isEqualTo("Crocin");
     assertThat(fresh.getExpiresOn()).isEqualTo(TODAY);
     PrescriptionUpload fmcg = pending();
@@ -400,7 +454,7 @@ class PrescriptionServiceTest {
     assertThat(sent.getAllValues())
         .filteredOn(notice -> "Prescription not verified".equals(notice.title()))
         .extracting(Notice::body)
-        .contains("blurry");
+        .containsOnly("Open the app to see the reason.");
   }
 
   @Test
@@ -543,9 +597,9 @@ class PrescriptionServiceTest {
     assertThatThrownBy(() -> service.addRequest(otherId))
         .hasMessage(MedicineRequestRules.NOT_FOUND);
     pharmacist();
-    when(requests.findTop100ByStatusOrderByCreatedAtDescIdDesc("pending"))
-        .thenReturn(List.of(openRequest()));
-    assertThat(service.listRequests("pending").requests()).hasSize(1);
+    when(requests.findByStatus(eq("pending"), any()))
+        .thenReturn(new PageImpl<>(List.of(openRequest())));
+    assertThat(service.listRequests("pending", null, null).requests()).hasSize(1);
     ArgumentCaptor<Notice> sent = ArgumentCaptor.forClass(Notice.class);
     verify(notices, atLeastOnce()).send(sent.capture());
     assertThat(sent.getAllValues())
@@ -554,7 +608,7 @@ class PrescriptionServiceTest {
     assertThat(sent.getAllValues())
         .filteredOn(notice -> "Medicine request update".equals(notice.title()))
         .extracting(Notice::body)
-        .contains("no");
+        .containsOnly("Open the app to see the reason.");
   }
 
   private PrescriptionUpload pending() {

@@ -1,5 +1,6 @@
 package in.medmate.pharmacy.domain.support;
 
+import in.medmate.pharmacy.domain.identity.StaffRight;
 import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ public final class SupportRules {
   public static final String PHOTO_TYPE = "Photo must be a JPEG, PNG, or WebP.";
   public static final String PHOTO_LARGE = "Photo is too large.";
   public static final String PAGE = "Page is not valid";
+  public static final String STATUS = "Status is not recognised.";
   public static final String ORDER_REF = "Order reference is not valid.";
   public static final String BILL_REF = "Bill number is not valid.";
 
@@ -88,15 +90,7 @@ public final class SupportRules {
     if (!audience(principal)) {
       return false;
     }
-    return faqEditor(principal) || approvedOwner(principal);
-  }
-
-  public static boolean faqEditor(Principal principal) {
-    return platform(principal);
-  }
-
-  public static boolean desk(Principal principal) {
-    return platform(principal);
+    return StaffRight.SUPPORT_READ.allows(principal) || approvedOwner(principal);
   }
 
   public static boolean openCase(Principal principal) {
@@ -113,14 +107,14 @@ public final class SupportRules {
     if (!audience(principal)) {
       return false;
     }
-    return desk(principal) || openCase(principal);
+    return StaffRight.SUPPORT_READ.allows(principal) || openCase(principal);
   }
 
   public static boolean readCase(Principal principal, UUID pharmacyId, UUID openedBy) {
     if (!audience(principal)) {
       return false;
     }
-    if (desk(principal)) {
+    if (StaffRight.SUPPORT_READ.allows(principal)) {
       return true;
     }
     if (approvedOwner(principal)) {
@@ -133,21 +127,10 @@ public final class SupportRules {
   }
 
   public static boolean reply(Principal principal, UUID pharmacyId, UUID openedBy) {
-    if (!audience(principal) || principal.kind() == AccountKind.ADMIN) {
-      return false;
+    if (StaffRight.SUPPORT_ACT.allows(principal)) {
+      return true;
     }
-    if (principal.kind() == AccountKind.PLATFORM_STAFF) {
-      return principal.subtypes().contains("support");
-    }
-    return readCase(principal, pharmacyId, openedBy);
-  }
-
-  public static boolean claim(Principal principal) {
-    if (!audience(principal)) {
-      return false;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF
-        && principal.subtypes().contains("support");
+    return !StaffRight.SUPPORT_READ.allows(principal) && readCase(principal, pharmacyId, openedBy);
   }
 
   public static boolean approvedOwner(Principal principal) {
@@ -278,6 +261,18 @@ public final class SupportRules {
     throw new Invalid(PHOTO_TYPE);
   }
 
+  /** Null means every status. */
+  public static String filterStatus(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return null;
+    }
+    String value = raw.trim();
+    if (!Set.of("waiting", "open", "resolved").contains(value)) {
+      throw new Invalid(STATUS);
+    }
+    return value;
+  }
+
   public static Page page(String pageRaw, String sizeRaw) {
     int page = integer(pageRaw, DEFAULT_PAGE);
     int size = integer(sizeRaw, DEFAULT_SIZE);
@@ -293,17 +288,6 @@ public final class SupportRules {
     return principal != null
         && !principal.disabled()
         && principal.kind() != AccountKind.PHARMACY_STAFF;
-  }
-
-  private static boolean platform(Principal principal) {
-    if (!audience(principal)) {
-      return false;
-    }
-    if (principal.kind() == AccountKind.ADMIN) {
-      return true;
-    }
-    return principal.kind() == AccountKind.PLATFORM_STAFF
-        && principal.subtypes().contains("support");
   }
 
   private static Set<String> categories(AccountKind kind) {

@@ -27,6 +27,14 @@ describe("pharmaciesService", () => {
     });
   });
 
+  it("reads the fleet figures", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ outlets: [] })),
+    );
+    await expect(pharmaciesService.fleet()).resolves.toEqual({ outlets: [] });
+  });
+
   it("rejects with the problem detail", async () => {
     vi.stubGlobal(
       "fetch",

@@ -7,6 +7,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -32,9 +34,7 @@ public interface PrescriptionUploadRepository extends JpaRepository<Prescription
 
   List<PrescriptionUpload> findTop100ByAccountIdOrderByCreatedAtDescIdDesc(UUID accountId);
 
-  List<PrescriptionUpload> findTop100ByOrderByCreatedAtDescIdDesc();
-
-  List<PrescriptionUpload> findTop100ByStatusOrderByCreatedAtDescIdDesc(String status);
+  Page<PrescriptionUpload> findByStatus(String status, Pageable pageable);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select upload from PrescriptionUpload upload where upload.id = :id")

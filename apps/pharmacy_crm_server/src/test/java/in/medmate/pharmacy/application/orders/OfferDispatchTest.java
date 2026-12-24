@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -310,6 +311,46 @@ class OfferDispatchTest {
     for (OrderOffer row : rows) {
       stub = stub.thenReturn(Optional.of(row));
     }
+  }
+
+  @Test
+  void aRiderWhoMissedAnOfferIsAskedAgainOnTheSameOffer() {
+    CustomerOrder order = order();
+    due(OrderOffer.open(orderId, OrderRules.NEAR, BigDecimal.ONE, NOW));
+    when(orders.findById(orderId)).thenReturn(Optional.of(order));
+    when(shops.findByOrderIdOrderByPharmacyIdAsc(orderId))
+        .thenReturn(
+            List.of(
+                CustomerOrderPharmacy.open(
+                    orderId,
+                    pharmacyId,
+                    "Shop",
+                    12.97,
+                    77.59,
+                    BigDecimal.TEN,
+                    BigDecimal.ZERO,
+                    BigDecimal.ONE,
+                    BigDecimal.ZERO,
+                    0,
+                    BigDecimal.TEN)));
+    when(profiles.findByOnlineTrue()).thenReturn(List.of(RiderProfile.open(riderId, NOW)));
+    when(locations.findById(riderId))
+        .thenReturn(
+            Optional.of(
+                RiderLocation.open(
+                    riderId, new RiderRules.Fix(12.97, 77.59, null, null, null), NOW)));
+    when(trips.earn(order)).thenReturn(30);
+    RiderRideOffer missed = RiderRideOffer.open(riderId, orderId, 3, 20, NOW.minusSeconds(1));
+    when(rides.findByRiderIdAndOrderId(riderId, orderId)).thenReturn(Optional.of(missed));
+
+    dispatch.run(NOW);
+
+    assertThat(missed.missed(NOW)).isFalse();
+    assertThat(missed.getEarnRupees()).isEqualTo(30);
+    assertThat(missed.getExpiresAt()).isEqualTo(NOW.plusSeconds(45));
+    // A second row for the same rider and order would break the unique key.
+    verify(rides, never()).save(any());
+    verify(notices).send(any());
   }
 
   @Test

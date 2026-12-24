@@ -1,0 +1,29 @@
+meta {
+  name: Orders as a CSV file
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/payouts/export?status=due
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: text/csv
+}
+
+docs {
+  status: "due" (can be paid now or after the 7 days), "unpaid" (everything without "paid", so also
+  what is on hold or in a payment on its way), "paid", or nothing for all.
+  The first column has the state of each row in words. The times are in India time.
+  "to_pay_now" has the amount of a row that can be paid now, and 0.00 in every other row. Its sum is
+  "To pay now" of the same pharmacies. "line" says what a row is: an order, or a later return or
+  correction of an order that is in a payment already. The next payment contains those too.
+  A file with more than 50,000 lines is refused (400). Choose one pharmacy or fewer days.
+}

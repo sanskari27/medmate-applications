@@ -1,0 +1,19 @@
+meta {
+  name: Proof of a registration
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{baseUrl}}/staff/{{staffId}}/registration/proof
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Stored in the log of sensitive views.
+}

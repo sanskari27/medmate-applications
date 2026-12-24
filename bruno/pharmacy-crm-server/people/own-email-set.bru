@@ -1,0 +1,26 @@
+meta {
+  name: Set own alert address
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/staff/me/email
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "name@example.com"
+  }
+}

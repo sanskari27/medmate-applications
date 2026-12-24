@@ -7,7 +7,6 @@ export const selectPharmacyList = (state: Tree) => state.pharmacies.list;
 export const selectPharmacyDetail = (state: Tree) => state.pharmacies.detail;
 export const selectPharmacyFleet = (state: Tree) => state.pharmacies.fleet;
 export const selectPharmacyInsights = (state: Tree) => state.pharmacies.insights;
-export const selectPharmacyBlock = (state: Tree) => state.pharmacies.block;
 
 function span(value: string | null, unit: string): string {
   return value ? `${value} ${unit}` : "—";

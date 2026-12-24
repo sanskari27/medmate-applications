@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import type { SupportCase } from "@/libs/utils/support/model";
+import { showRecord } from "@/libs/types/asyncState";
 import { bindAsync } from "@/store/bindAsync";
 import { supportInitialState, type SupportState } from "./supportTypes";
 import {
@@ -14,27 +15,18 @@ import {
   updateFaq,
 } from "./supportThunks";
 
-function patchCase(state: SupportState, detail: SupportCase) {
-  state.detail.data = detail;
-  state.detail.status = "succeeded";
-  state.detail.error = null;
+function patchCase(state: SupportState, item: SupportCase) {
+  showRecord(state.detail, item.id, item);
 }
+
 const slice = createSlice({
   name: "support",
   initialState: supportInitialState,
   reducers: {},
   extraReducers: (builder) => {
     bindAsync(builder, fetchFaqs, (state) => state.faqs, "Could not load support");
-    bindAsync(builder, fetchCases, (state) => state.cases, "Could not load support", {
-      pending: (state, arg) => {
-        state.caseArgs = arg;
-      },
-    });
-    bindAsync(builder, fetchCase, (state) => state.detail, "Could not load this case", {
-      pending: (state, arg) => {
-        state.detailId = arg;
-      },
-    });
+    bindAsync(builder, fetchCases, (state) => state.cases, "Could not load support");
+    bindAsync(builder, fetchCase, (state) => state.detail, "Could not load this case");
     bindAsync(builder, createFaq, (state) => state.createFaq, "Could not load support");
     bindAsync(builder, updateFaq, (state) => state.updateFaq, "Could not load support");
     bindAsync(builder, reorderFaqs, (state) => state.reorder, "Could not load support");

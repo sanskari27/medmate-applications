@@ -1,0 +1,31 @@
+meta {
+  name: Mark a payment as paid
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/payouts/payments/{{paymentId}}/paid
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "amount": "1000.00",
+    "reference": "UTR 1234567890",
+    "paidOn": "2026-12-24"
+  }
+}
+
+docs {
+  The amount must equal the payment, and the reference must be new.
+}

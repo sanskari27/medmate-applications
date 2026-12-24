@@ -41,7 +41,7 @@ public final class PrepRules {
   public static final String GST = "GST percent is not recognised";
   public static final String PACK = "Tablets per strip must be from 2 to 999";
 
-  private static final int NAME_MAX = 80;
+  static final int NAME_MAX = 80;
   private static final int PRODUCT_MAX = 80;
   private static final int PRODUCT_NAME_MAX = 300;
   private static final int BATCH_MAX = 40;

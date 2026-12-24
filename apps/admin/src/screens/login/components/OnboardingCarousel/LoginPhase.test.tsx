@@ -10,6 +10,7 @@ vi.mock("@/services/auth", () => ({
     sendOtp: vi.fn(),
     verifyOtp: vi.fn(),
     pinLogin: vi.fn(),
+    recovery: vi.fn(),
   },
 }));
 
@@ -95,6 +96,7 @@ describe("LoginPhase", () => {
     vi.mocked(authService.sendOtp).mockResolvedValueOnce({ mode: "otp" });
     fireEvent.click(screen.getByRole("button", { name: "Forgot PIN" }));
     expect(await screen.findByRole("heading", { name: "Enter the OTP" })).toBeTruthy();
+    expect(screen.getByText(/No SMS after a minute\? Check the number/)).toBeTruthy();
     const otp = screen.getByPlaceholderText("••••••");
     fireEvent.change(otp, { target: { value: "12" } });
     fireEvent.keyDown(otp, { key: "a" });
@@ -107,5 +109,52 @@ describe("LoginPhase", () => {
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
     fireEvent.click(screen.getByRole("button", { name: /Change number/ }));
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
+  });
+
+  // 01 AC-12
+  it("signs in with a recovery code that reaches neither the store nor an action", async () => {
+    vi.mocked(authService.recovery)
+      .mockRejectedValueOnce({ detail: "That did not work." })
+      .mockResolvedValueOnce(session);
+    const store = createAppStore();
+    const seen: unknown[] = [];
+    const dispatch = store.dispatch;
+    store.dispatch = ((action: never) => {
+      seen.push(action);
+      return dispatch(action);
+    }) as typeof dispatch;
+    store.subscribe(() => seen.push(store.getState()));
+    render(
+      <Provider store={store}>
+        <LoginPhase onBack={vi.fn()} />
+      </Provider>,
+    );
+    const link = () => screen.getByRole("button", { name: "No SMS? Use a recovery code" });
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
+      target: { value: "9886012345" },
+    });
+    fireEvent.click(link());
+    fireEvent.click(screen.getByRole("button", { name: /Back to the SMS code/ }));
+    fireEvent.click(link());
+    // fix round 1, web minor 10
+    expect(screen.getByText(/Only admins have recovery codes/)).toBeTruthy();
+    const code = screen.getByLabelText("Recovery code");
+    fireEvent.keyDown(code, { key: "Enter" });
+    expect(authService.recovery).not.toHaveBeenCalled();
+    fireEvent.change(code, { target: { value: "3-k7qf9-xwm2p" } });
+    fireEvent.change(screen.getByPlaceholderText("98XXXXXXXX"), {
+      target: { value: "9886012346" },
+    });
+    fireEvent.keyDown(code, { key: "a" });
+    fireEvent.keyDown(code, { key: "Enter" });
+    expect(await screen.findByText("That did not work.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(store.getState().auth.session).toEqual(session));
+    expect(authService.recovery).toHaveBeenLastCalledWith({
+      phone: "9886012346",
+      code: "3-K7QF9-XWM2P",
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(JSON.stringify(seen).toUpperCase()).not.toContain("K7QF9");
   });
 });

@@ -276,6 +276,9 @@ export function LoginPhase({
           >
             <IconCheck size={16} /> {mode === "signup" ? "Verify & continue" : "Verify & log in"}
           </Button>
+          <Text className="mt-3.5 text-center text-xs text-muted">
+            No SMS after a minute? Check the number and send the code again with "Change number".
+          </Text>
           <Button
             variant="link"
             className="mt-3.5 block w-full px-1.5 py-1.5 text-center text-13"

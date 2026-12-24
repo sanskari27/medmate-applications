@@ -24,6 +24,8 @@ class InboxRulesTest {
     assertThat(InboxRules.visible(owner, InboxRules.ORDER_NEW)).isTrue();
     assertThat(InboxRules.visible(owner, InboxRules.SUPPORT_REPLY)).isTrue();
     assertThat(InboxRules.visible(owner, InboxRules.STOCK_LOW)).isTrue();
+    assertThat(InboxRules.visible(owner, InboxRules.PAYOUT_BANK)).isTrue();
+    assertThat(InboxRules.visible(orders, InboxRules.PAYOUT_BANK)).isFalse();
 
     assertThat(InboxRules.visible(orders, InboxRules.RIDER_ARRIVED)).isTrue();
     assertThat(InboxRules.visible(orders, InboxRules.SUPPORT_RESOLVED)).isFalse();

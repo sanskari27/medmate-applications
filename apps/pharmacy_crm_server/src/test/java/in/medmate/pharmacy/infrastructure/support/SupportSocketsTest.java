@@ -37,8 +37,8 @@ class SupportSocketsTest {
     UUID accountId = UUID.randomUUID();
     Principal admin =
         new Principal(accountId, AccountKind.ADMIN, null, false, false, null, List.of(), List.of());
-    when(tokens.parse("good")).thenReturn(accountId);
-    when(accounts.load(accountId)).thenReturn(admin);
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0)).thenReturn(admin);
     WebSocketSession session = session("desk");
     when(session.getHandshakeHeaders()).thenReturn(headers("Bearer good"));
     sockets.afterConnectionEstablished(session);
@@ -69,8 +69,8 @@ class SupportSocketsTest {
   @Test
   void aSocketThatDoesNotSignInIsClosed() throws Exception {
     UUID accountId = UUID.randomUUID();
-    when(tokens.parse("good")).thenReturn(accountId);
-    when(accounts.load(accountId))
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0))
         .thenReturn(
             new Principal(
                 accountId, AccountKind.ADMIN, null, false, false, null, List.of(), List.of()));
@@ -101,8 +101,8 @@ class SupportSocketsTest {
     WebSocketSession query = session("query");
     when(query.getHandshakeHeaders()).thenReturn(headers("Bearer good"));
     UUID accountId = UUID.randomUUID();
-    when(tokens.parse("good")).thenReturn(accountId);
-    when(accounts.load(accountId))
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0))
         .thenReturn(
             new Principal(
                 accountId, AccountKind.ADMIN, null, true, false, null, List.of(), List.of()));
@@ -121,11 +121,39 @@ class SupportSocketsTest {
     verify(late, org.mockito.Mockito.times(2)).close(CloseStatus.POLICY_VIOLATION);
   }
 
+  /** 01 ACC-4: a live connection does not outlast the access. */
+  @Test
+  void endsTheConnectionOfSomebodyWhoIsSignedOut() throws Exception {
+    UUID accountId = UUID.randomUUID();
+    Principal admin = new Principal(accountId, AccountKind.ADMIN, null);
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0)).thenReturn(admin);
+    WebSocketSession session = session("desk");
+    when(session.getHandshakeHeaders()).thenReturn(headers("Bearer good"));
+    sockets.afterConnectionEstablished(session);
+    sockets.signedOut(UUID.randomUUID());
+    sockets.caseUpdated(UUID.randomUUID(), null, null);
+    verify(session).sendMessage(any());
+    sockets.signedOut(accountId);
+    sockets.caseUpdated(UUID.randomUUID(), null, null);
+    verify(session).sendMessage(any());
+
+    // The access ends while the connection is being accepted.
+    when(accounts.signedIn(accountId, 0))
+        .thenReturn(admin)
+        .thenThrow(new IllegalStateException("ended"));
+    WebSocketSession late = session("late");
+    when(late.getHandshakeHeaders()).thenReturn(headers("Bearer good"));
+    sockets.afterConnectionEstablished(late);
+    sockets.caseUpdated(UUID.randomUUID(), null, null);
+    verify(late, never()).sendMessage(any());
+  }
+
   @Test
   void waitsForTheTransactionBeforeSending() throws Exception {
     UUID accountId = UUID.randomUUID();
-    when(tokens.parse("good")).thenReturn(accountId);
-    when(accounts.load(accountId))
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0))
         .thenReturn(
             new Principal(
                 accountId, AccountKind.CUSTOMER, null, false, false, null, List.of(), List.of()));
@@ -148,8 +176,8 @@ class SupportSocketsTest {
     when(broken.writeValueAsString(any())).thenThrow(new JsonMappingException(null, "bad"));
     SupportSockets quiet = new SupportSockets(tokens, accounts, broken, waiting::add);
     UUID accountId = UUID.randomUUID();
-    when(tokens.parse("good")).thenReturn(accountId);
-    when(accounts.load(accountId))
+    when(tokens.parse("good")).thenReturn(new AccessTokenCodec.AccessToken(accountId, 0, null));
+    when(accounts.signedIn(accountId, 0))
         .thenReturn(
             new Principal(
                 accountId, AccountKind.ADMIN, null, false, false, null, List.of(), List.of()));

@@ -3,11 +3,8 @@ export {
   selectCase,
   selectCaseClaim,
   selectCaseResolve,
-  selectCaseSend,
   selectCases,
   selectFaqs,
-  selectSupportTicketTotal,
-  selectSupportTickets,
 } from "./supportSelectors";
 export {
   claimCase,

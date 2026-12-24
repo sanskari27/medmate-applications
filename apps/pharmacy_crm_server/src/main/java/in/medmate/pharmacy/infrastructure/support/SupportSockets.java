@@ -104,6 +104,20 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
     defer(() -> send("message.created", caseId, pharmacyId, openedBy));
   }
 
+  /** The live connection keeps the rights of the moment it was opened, so it has to end too. */
+  @Override
+  public void signedOut(UUID accountId) {
+    defer(
+        () ->
+            connections.forEach(
+                (id, connection) -> {
+                  if (connection.principal.accountId().equals(accountId)) {
+                    connections.remove(id);
+                    close(connection.session);
+                  }
+                }));
+  }
+
   private void send(String type, UUID caseId, UUID pharmacyId, UUID openedBy) {
     String payload;
     try {
@@ -129,13 +143,16 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
   }
 
   private void dropStranger(WebSocketSession session) {
-    if (connections.containsKey(session.getId())) {
-      return;
+    if (!connections.containsKey(session.getId())) {
+      close(session);
     }
+  }
+
+  private static void close(WebSocketSession session) {
     try {
       session.close(CloseStatus.POLICY_VIOLATION);
     } catch (IOException exception) {
-      log.debug("A socket without a sign-in was already gone", exception);
+      log.debug("The socket was already gone", exception);
     }
   }
 
@@ -148,6 +165,11 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
         session.getId(),
         new Connection(
             new ConcurrentWebSocketSessionDecorator(session, SEND_MILLIS, SEND_BYTES), principal));
+    // The access can have ended between the first look and the line above.
+    if (principal(token) == null) {
+      connections.remove(session.getId());
+      return false;
+    }
     return true;
   }
 
@@ -156,7 +178,8 @@ public class SupportSockets extends TextWebSocketHandler implements SupportEvent
       return null;
     }
     try {
-      Principal principal = accounts.load(tokens.parse(raw));
+      AccessTokenCodec.AccessToken token = tokens.parse(raw);
+      Principal principal = accounts.signedIn(token.accountId(), token.epoch());
       if (principal.disabled()) {
         return null;
       }

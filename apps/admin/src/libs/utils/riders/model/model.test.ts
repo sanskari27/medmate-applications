@@ -5,6 +5,7 @@ import {
   formatWhen,
   partnerLabel,
   payoutLabel,
+  riderName,
   slotLabel,
   statusLabel,
   statusTone,
@@ -24,10 +25,10 @@ describe("rider status", () => {
     expect(statusLabel("rejected")).toBe("Rejected");
     expect(statusLabel("incomplete")).toBe("Incomplete");
     expect(statusLabel("other")).toBe("other");
-    expect(statusTone("pending")).toContain("amber");
-    expect(statusTone("rejected")).toContain("rose");
-    expect(statusTone("approved")).toContain("wash");
-    expect(statusTone("other")).toContain("gray");
+    expect(statusTone("pending")).toBe("warn");
+    expect(statusTone("rejected")).toBe("bad");
+    expect(statusTone("approved")).toBe("good");
+    expect(statusTone("other")).toBe("quiet");
     expect(payoutLabel("bank")).toBe("Bank account");
     expect(payoutLabel("upi")).toBe("UPI");
     expect(payoutLabel(null)).toBe("—");
@@ -45,5 +46,8 @@ describe("rider status", () => {
     expect(fieldValue("  ")).toBe("—");
     expect(fieldValue(" Ada ")).toBe("Ada");
     expect(canDecide("rejected")).toBe(true);
+    expect(riderName(null)).toBe("Rider");
+    expect(riderName("  ")).toBe("Rider");
+    expect(riderName(" Asha ")).toBe("Asha");
   });
 });

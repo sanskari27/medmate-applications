@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import in.medmate.pharmacy.application.riders.RiderAdminService;
-import in.medmate.pharmacy.application.riders.RiderCashService;
+import in.medmate.pharmacy.application.riders.RiderCashReader;
 import in.medmate.pharmacy.application.riders.RiderFile;
 import in.medmate.pharmacy.application.riders.RiderProfileService;
 import in.medmate.pharmacy.application.riders.RiderWalletService;
@@ -27,7 +27,7 @@ class RiderControllerTest {
 
   private final RiderProfileService profiles = mock(RiderProfileService.class);
   private final RiderWalletService wallets = mock(RiderWalletService.class);
-  private final RiderCashService cash = mock(RiderCashService.class);
+  private final RiderCashReader cash = mock(RiderCashReader.class);
   private final RiderAdminService admin = mock(RiderAdminService.class);
   private final RiderController controller = new RiderController(profiles, wallets, cash, admin);
 

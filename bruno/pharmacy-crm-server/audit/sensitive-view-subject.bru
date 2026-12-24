@@ -1,0 +1,21 @@
+meta {
+  name: Find the accounts of a phone number
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/sensitive-views/subject
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+body:json {
+  {
+    "phone": "9800011122"
+  }
+}

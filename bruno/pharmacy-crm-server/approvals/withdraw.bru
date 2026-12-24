@@ -1,0 +1,23 @@
+meta {
+  name: Withdraw request
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/approvals/{{approvalId}}/withdraw
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+docs {
+  Only the person who asked.
+}

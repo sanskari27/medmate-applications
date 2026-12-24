@@ -5,19 +5,28 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import in.medmate.pharmacy.TestAdmins;
 import in.medmate.pharmacy.application.identity.ports.DocumentStore;
 import in.medmate.pharmacy.infrastructure.identity.RecordingSmsSender;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -397,15 +406,15 @@ class IdentityFlowIT {
                 .header("Authorization", bearer(admin))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"displayName\":\"Bea\",\"subtypes\":[\"support\",\"compliance\"],\"disabled\":false}"))
+                    "{\"displayName\":\"Bea\",\"subtypes\":[\"support\",\"compliance\"],\"reason\":\"More work\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.displayName").value("Bea"));
+        .andExpect(jsonPath("$.data.person.displayName").value("Bea"));
     String compliance = bearer(staffToken(staffPhone));
     mvc.perform(
             post("/pharmacy-owners/" + pharmacyId + "/block-requests")
                 .header("Authorization", compliance)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reason\":\"Missing licence\"}"))
+                .content("{\"reasonCode\":\"licence_expired\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.blockState").value("requested"));
     String requestId =
@@ -425,12 +434,16 @@ class IdentityFlowIT {
         .andExpect(jsonPath("$.data.blockState").value("clear"));
     mvc.perform(
             post("/pharmacy-owners/" + pharmacyId + "/block")
-                .header("Authorization", bearer(admin)))
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reasonCode\":\"other\",\"note\":\"Court order\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.blockState").value("blocked"));
     mvc.perform(
             post("/pharmacy-owners/" + pharmacyId + "/unblock")
-                .header("Authorization", bearer(admin)))
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Court order\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.data.blockState").value("clear"));
     mvc.perform(
@@ -479,6 +492,238 @@ class IdentityFlowIT {
         .andExpect(status().isUnauthorized());
   }
 
+  /** One call for each staff route and access. The right is the name that the role guide shows. */
+  private static final String ROUTES =
+      """
+      orders:read              GET   /api/v1/admin/orders
+      orders:read              GET   /api/v1/admin/orders/{id}
+      orders:read              GET   /api/v1/admin/orders/{id}/parcel-photo
+      orders:act               POST  /api/v1/admin/orders/{id}/cancel
+      orders:act               POST  /api/v1/admin/orders/{id}/reassign
+      orders:act               POST  /api/v1/admin/orders/{id}/delivery-code
+      prescriptions:act        GET   /api/v1/admin/order-prescriptions
+      prescriptions:act        GET   /api/v1/admin/order-prescriptions/{id}
+      prescriptions:act        GET   /api/v1/admin/order-prescriptions/{id}/file
+      prescriptions:act        POST  /api/v1/admin/order-prescriptions/{id}/decision
+      prescriptions:act        GET   /api/v1/prescription-uploads
+      prescriptions:act        GET   /api/v1/prescription-uploads/{id}
+      prescriptions:act        POST  /api/v1/prescription-uploads/{id}/decision
+      prescriptions:act        GET   /api/v1/medicine-requests
+      prescriptions:act        GET   /api/v1/medicine-requests/{id}
+      prescriptions:act        POST  /api/v1/medicine-requests/{id}/decision
+      applications:act         GET   /pharmacy-applications
+      applications:act         GET   /pharmacy-applications/{id}
+      applications:act         POST  /pharmacy-applications/{id}/compliance-decision
+      applications-final:act   POST  /pharmacy-applications/{id}/admin-decision
+      pharmacies:read          GET   /pharmacy-owners
+      pharmacies:read          GET   /pharmacy-owners/{id}
+      pharmacies:read          GET   /pharmacy-insights
+      pharmacy-trading:read    GET   /pharmacy-insights/{id}
+      pharmacy-tax:read        GET   /pharmacies/{id}/documents/gst
+      pharmacy-tax:read        POST  /pharmacy-owners/{id}/number
+      pharmacy-lock:prepare    POST  /pharmacy-owners/{id}/block-requests
+      pharmacy-lock:act        POST  /pharmacy-owners/{id}/block
+      pharmacy-lock:act        POST  /pharmacy-owners/{id}/unblock
+      pharmacy-lock:act        POST  /pharmacy-owners/{id}/block-requests/{id}/decision
+      rider-bank:read          GET   /api/v1/admin/riders
+      rider-bank:read          GET   /api/v1/admin/riders/{id}
+      rider-bank:read          POST  /api/v1/admin/riders/{id}/number
+      payouts:read             POST  /api/v1/admin/rider-cashouts/{id}/number
+      applications:act         POST  /pharmacy-applications/{id}/decision-preview
+      messages:read            POST  /api/v1/admin/messages/search
+      messages:read            GET   /api/v1/admin/channels
+      audit:read               GET   /api/v1/admin/audit
+      audit:read               GET   /api/v1/admin/audit/{id}
+      audit:read               GET   /api/v1/admin/sensitive-views
+      riders:act               POST  /api/v1/admin/riders/{id}/review
+      riders:act               GET   /api/v1/admin/riders/{id}/documents/pan
+      riders:act               GET   /api/v1/admin/riders/{id}/photos/{id}
+      rider-rates:read         GET   /api/v1/admin/rider-work-rates
+      rider-rates:prepare      POST  /api/v1/admin/rider-work-rates/approval
+      rider-bank:act           POST  /api/v1/admin/riders/{id}/bank-change/{id}/confirm
+      rider-bank:act           POST  /api/v1/admin/riders/{id}/bank-change/{id}/refuse
+      payouts:act              POST  /api/v1/admin/rider-cashouts/{id}/approval
+      approvals:act            GET   /api/v1/admin/approvals
+      approvals:act            POST  /api/v1/admin/approvals/{id}/approve
+      approvals:act            POST  /api/v1/admin/approvals/{id}/reject
+      approvals:prepare        GET   /api/v1/admin/approvals/mine
+      approvals:prepare        GET   /api/v1/admin/approvals/{id}
+      approvals:prepare        POST  /api/v1/admin/approvals/{id}/withdraw
+      payouts:read             GET   /api/v1/admin/payouts
+      payouts:read             GET   /api/v1/admin/payouts/export
+      payouts:read             GET   /api/v1/admin/payouts/orders
+      payouts:read             GET   /api/v1/admin/payouts/payments
+      payouts:read             GET   /api/v1/admin/payouts/payments/export
+      payouts:read             GET   /api/v1/admin/payouts/payments/{id}
+      payouts:act              POST  /api/v1/admin/payouts/payments
+      payouts:act              POST  /api/v1/admin/payouts/payments/{id}/approval
+      payouts:act              POST  /api/v1/admin/payouts/payments/{id}/withdraw
+      payouts:act              POST  /api/v1/admin/payouts/payments/{id}/sent
+      payouts:act              POST  /api/v1/admin/payouts/payments/{id}/paid
+      payouts:act              POST  /api/v1/admin/payouts/payments/{id}/failed
+      payouts:read             GET   /api/v1/admin/payouts/shops/{id}
+      payouts:read             GET   /api/v1/admin/payouts/shops/{id}/orders/{id}
+      payouts:read             GET   /api/v1/admin/payouts/shops/{id}/statement
+      payouts:read             GET   /api/v1/admin/payouts/shops/{id}/statement/export
+      payouts:act              POST  /api/v1/admin/payouts/shops/{id}/holds
+      payouts:act              POST  /api/v1/admin/payouts/holds/{id}/release
+      payouts:act              POST  /api/v1/admin/payouts/shops/{id}/corrections
+      payouts:act              POST  /api/v1/admin/payouts/shops/{id}/bank/{id}/confirm
+      payouts:act              POST  /api/v1/admin/payouts/shops/{id}/bank/{id}/refuse
+      payouts:read             POST  /api/v1/admin/payouts/shops/{id}/bank/{id}/number
+      payouts:read             GET   /api/v1/admin/payouts/shops/{id}/bank/{id}/proof
+      payouts:read             GET   /api/v1/admin/rider-cash
+      payouts:act              POST  /api/v1/admin/riders/{id}/cash-shortages
+      payouts:read             GET   /api/v1/admin/riders/{id}/cash
+      payouts:read             GET   /api/v1/admin/riders/{id}/cash/statement
+      payouts:read             GET   /api/v1/admin/riders/{id}/cash/{id}/photo
+      payouts:act              POST  /api/v1/admin/riders/{id}/cash/{id}/corrections
+      payouts:read             GET   /api/v1/admin/rider-cashouts
+      payouts:read             GET   /api/v1/admin/rider-cashouts/{id}
+      payouts:act              POST  /api/v1/admin/rider-cashouts/{id}
+      catalog:read             GET   /api/v1/catalog
+      catalog:read             GET   /api/v1/catalog/categories?kind=drugs
+      catalog:act              POST  /api/v1/catalog/drugs
+      catalog:act              PUT   /api/v1/catalog/drugs/DR1
+      catalog:act              POST  /api/v1/catalog/fmcg
+      catalog:act              PUT   /api/v1/catalog/fmcg/FM1
+      catalog:read             GET   /api/v1/app-sections
+      catalog:act              POST  /api/v1/app-sections
+      catalog:act              PUT   /api/v1/app-sections/{id}
+      catalog:act              GET   /api/v1/inventory-prep
+      catalog:act              POST  /api/v1/inventory-prep
+      catalog:act              PATCH /api/v1/inventory-prep/{id}
+      catalog:act              PUT   /api/v1/inventory-prep/{id}/lines
+      catalog:act              DELETE /api/v1/inventory-prep/{id}
+      support:read             GET   /api/v1/support/faqs
+      support:act              POST  /api/v1/support/faqs
+      support:act              PATCH /api/v1/support/faqs/{id}
+      support:act              POST  /api/v1/support/faqs/order
+      support:read             GET   /api/v1/support/cases
+      support:act              POST  /api/v1/support/cases/{id}/claim
+      leads:act                GET   /api/v1/leads
+      leads:act                GET   /api/v1/leads/{id}
+      leads:act                PATCH /api/v1/leads/{id}
+      coupons:read             GET   /api/v1/coupons
+      coupons:read             GET   /api/v1/coupons/{id}
+      staff:read               GET   /staff
+      staff:act                POST  /staff
+      staff:read               GET   /staff/{id}
+      staff:act                PATCH /staff/{id}
+      staff:act                POST  /staff/admins
+      staff:read               POST  /staff/{id}/phone
+      staff:act                POST  /staff/requests/{id}/phone
+      staff:act                POST  /staff/{id}/disable
+      staff:act                POST  /staff/{id}/removal-request
+      staff:act                POST  /staff/{id}/enable
+      staff:act                POST  /staff/{id}/sessions/end
+      staff:act                POST  /staff/{id}/suspend
+      staff:act                POST  /staff/{id}/suspend/confirm
+      staff:read               GET   /staff/{id}/registration/proof
+      system:read              GET   /actuator/prometheus
+      """;
+
+  /** 01 AC-1, AC-2, AC-4 and AC-8: the map decides, and the server refuses the rest. */
+  @Test
+  void everyStaffRouteAnswersOnlyTheRolesThatTheMapNames() throws Exception {
+    String admin = admin();
+    Map<String, String> sessions = new LinkedHashMap<>();
+    sessions.put("admin", admin);
+    for (String role : List.of("finance", "support", "sales", "compliance", "pharmacist")) {
+      String phone = phone();
+      createPlatformStaff(admin, phone, role);
+      send(phone, "staff", "login");
+      JsonNode session = verify(phone, "staff", "login");
+      assertThat(session.path("account").path("rights")).as(role).isNotEmpty();
+      sessions.put(role, session.path("accessToken").asText());
+    }
+    Map<String, List<String>> holders = new HashMap<>();
+    JsonNode guide =
+        body(
+            mvc.perform(
+                    get("/staff/role-guide").header("Authorization", bearer(sessions.get("sales"))))
+                .andExpect(status().isOk())
+                .andReturn());
+    for (JsonNode right : guide.path("rights")) {
+      List<String> roles = new ArrayList<>();
+      right.path("roles").forEach(role -> roles.add(role.asText()));
+      holders.put(right.path("key").asText(), roles);
+    }
+    SoftAssertions routes = new SoftAssertions();
+    for (String line : ROUTES.lines().toList()) {
+      String[] cells = line.trim().split("\\s+");
+      String path = cells[2].replace("{id}", UUID.randomUUID().toString());
+      for (Map.Entry<String, String> session : sessions.entrySet()) {
+        int answer =
+            mvc.perform(
+                    request(HttpMethod.valueOf(cells[1]), path)
+                        .header("Authorization", bearer(session.getValue()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+        routes
+            .assertThat(answer == 403)
+            .as(session.getKey() + " " + line.trim() + " answered " + answer)
+            .isNotEqualTo(holders.get(cells[0]).contains(session.getKey()));
+        routes.assertThat(answer).as(line.trim()).isNotIn(401, 405, 500);
+      }
+    }
+    routes.assertAll();
+    for (String path : List.of("/api/v1/admin/payouts", "/pharmacy-applications")) {
+      mvc.perform(get(path).header("Authorization", bearer(sessions.get("finance"))))
+          .andExpect(path.contains("payouts") ? status().isOk() : status().isForbidden());
+    }
+    mvc.perform(get("/api/v1/leads").header("Authorization", bearer(sessions.get("sales"))))
+        .andExpect(status().isOk());
+  }
+
+  /** 01 AC-3 */
+  @Test
+  void supportGetsAPharmacyWithoutTaxNumbersDocumentsOrSales() throws Exception {
+    String ownerPhone = approvedOwner();
+    String admin = admin();
+    String id = null;
+    for (JsonNode owner :
+        body(mvc.perform(get("/pharmacy-owners?size=100").header("Authorization", bearer(admin)))
+                .andReturn())
+            .path("owners")) {
+      if (owner.path("phone").asText().endsWith(ownerPhone)) {
+        id = owner.path("pharmacyId").asText();
+      }
+    }
+    String phone = phone();
+    createPlatformStaff(admin, phone, "support");
+    String support = bearer(staffToken(phone));
+    JsonNode seen =
+        body(
+            mvc.perform(get("/pharmacy-owners/" + id).header("Authorization", support))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(seen.path("phone").asText()).endsWith(ownerPhone);
+    JsonNode full =
+        body(
+            mvc.perform(get("/pharmacy-owners/" + id).header("Authorization", bearer(admin)))
+                .andReturn());
+    for (String field : List.of("gstin", "pan", "drugLicenceNo", "fssaiNo", "tradeLicenceNo")) {
+      assertThat(full.path(field).asText()).as(field).isNotBlank();
+      assertThat(seen.toString()).as(field).doesNotContain(full.path(field).asText());
+    }
+    assertThat(full.path("documents")).isNotEmpty();
+    assertThat(seen.path("documents")).isEmpty();
+    mvc.perform(get("/pharmacies/" + id + "/documents/logo").header("Authorization", support))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/pharmacy-insights/" + id).header("Authorization", support))
+        .andExpect(status().isForbidden());
+    JsonNode board =
+        body(
+            mvc.perform(get("/pharmacy-insights").header("Authorization", support))
+                .andExpect(status().isOk())
+                .andReturn());
+    assertThat(board.path("board").path("payable")).isEmpty();
+  }
+
   private String approvedOwner() throws Exception {
     String phone = phone();
     send(phone, "pharmacy", "signup");
@@ -509,13 +754,7 @@ class IdentityFlowIT {
 
   private String admin() throws Exception {
     String phone = phone();
-    mvc.perform(
-            post("/auth/admin-bootstrap")
-                .header("Authorization", "Bearer it-bootstrap-token")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"phone\":\"" + phone + "\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.created").value(true));
+    TestAdmins.add(jdbc, phone);
     send(phone, "admin", "login");
     return verify(phone, "admin", "login").path("accessToken").asText();
   }
@@ -530,12 +769,12 @@ class IdentityFlowIT {
                     .content(
                         "{\"phone\":\""
                             + phone
-                            + "\",\"displayName\":\"Ada\",\"subtypes\":[\""
+                            + "\",\"displayName\":\"Ada\",\"email\":\"ada@medmate.example\",\"subtypes\":[\""
                             + subtype
                             + "\"]}"))
             .andExpect(status().isCreated())
             .andReturn();
-    return body(result).path("id").asText();
+    return body(result).path("person").path("id").asText();
   }
 
   private String staffToken(String phone) throws Exception {

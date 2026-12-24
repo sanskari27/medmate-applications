@@ -1,0 +1,29 @@
+meta {
+  name: Cash that I hold
+  type: http
+  seq: 35
+}
+
+get {
+  url: {{baseUrl}}/api/v1/rider/cash
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}
+
+docs {
+  held is the cash of MedMate that the rider carries. owed is missing cash.
+  Each entry has a title and a text for the rider, with amount, day and receipt.
+}

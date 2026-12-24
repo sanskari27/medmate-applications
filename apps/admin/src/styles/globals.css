@@ -2,6 +2,46 @@
 @source "../../../../packages/ui/src";
 @import "@medmate/ui/theme.css";
 
+@theme {
+  /* A white gap and a solid ring: at least 3:1 on every surface of the portal. */
+  --shadow-focus: 0 0 0 2px #fff, 0 0 0 4px #2f7d52;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid #2f7d52;
+    outline-offset: 2px;
+  }
+
+  [data-slot="app-sidebar"] :focus-visible {
+    outline-color: #fff;
+    outline-offset: -2px;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #2f7d52;
+  }
+
+  *,
+  ::before,
+  ::after {
+    @media (prefers-reduced-motion: reduce) {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* The border is the only sign of a field, so it needs 3:1 against the page. */
+:where([data-slot="input"], [data-slot="select"], textarea):not(:focus, [aria-invalid="true"]) {
+  border-color: #7f978a;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--color-rose-ink);
+}
+
 body {
   margin: 0;
   background: #f6f9f8;
@@ -146,5 +186,26 @@ dialog::backdrop {
     max-width: none;
     width: 100%;
     max-height: none;
+  }
+}
+
+/* Print only the part that is marked, such as a statement, and let it run over several pages. */
+@media print {
+  body:has([data-print]) :not(:has([data-print]), [data-print], [data-print] *) {
+    display: none !important;
+  }
+  body:has([data-print]) :has([data-print]) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  :has([data-print]),
+  [data-print] * {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  [data-print],
+  [data-print] * {
+    visibility: visible !important;
   }
 }

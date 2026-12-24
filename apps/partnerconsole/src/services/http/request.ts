@@ -171,10 +171,12 @@ async function refreshSessionNow() {
       undefined,
       false,
     );
+    const data = response.ok ? unwrapData(await response.json()) : null;
+    // The person signed out, or somebody else signed in, while this was on its way. The answer
+    // belongs to a session that is over. The server ends it together with the sign-out.
+    if (store.getState().auth?.session?.refreshToken !== refreshToken) return false;
     // Only a 401 means the refresh token is dead. Any other failure may pass, so keep the session.
     if (response.status === 401) store.dispatch({ type: AUTH_SESSION_CLEARED });
-    if (!response.ok) return false;
-    const data = unwrapData(await response.json());
     if (!isSession(data)) return false;
     const pinReset = store.getState().auth?.pinReset ?? false;
     store.dispatch({

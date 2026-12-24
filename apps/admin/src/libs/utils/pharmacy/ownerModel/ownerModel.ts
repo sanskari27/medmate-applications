@@ -1,4 +1,7 @@
 import type { BlockState, OwnerDetail, OwnerDocument } from "@/libs/types/pharmacy";
+import type { FieldSection } from "@/libs/types/fieldSection";
+import type { Tone } from "@/libs/types/tone";
+import { codeLabel } from "@/libs/utils/codeLabel";
 import { displayDateTime } from "@/libs/utils/dateUtils";
 
 const SLOT_LABELS: Record<string, string> = {
@@ -14,17 +17,6 @@ const SLOT_LABELS: Record<string, string> = {
 
 const DOCUMENT_SLOTS = Object.keys(SLOT_LABELS);
 
-export type FieldRow = {
-  label: string;
-  value: string;
-  dateTime?: string;
-};
-
-export type FieldSection = {
-  title: string;
-  rows: FieldRow[];
-};
-
 export function statusLabel(status: string): string {
   if (status === "incomplete") return "Incomplete";
   if (status === "rejected") return "Rejected";
@@ -32,6 +24,18 @@ export function statusLabel(status: string): string {
   if (status === "pending_admin") return "Final review";
   if (status === "approved") return "Approved";
   return status;
+}
+
+export function statusTone(status: string): Tone {
+  if (status === "pending_compliance" || status === "pending_admin") return "warn";
+  if (status === "rejected") return "bad";
+  if (status === "approved") return "good";
+  return "quiet";
+}
+
+export function blockTone(state: BlockState): Tone {
+  if (state === "requested") return "warn";
+  return state === "blocked" ? "bad" : "quiet";
 }
 
 export function blockLabel(state: BlockState): string {
@@ -84,16 +88,18 @@ export function formatWhen(value: string): string {
   return formatted === "—" ? value : formatted;
 }
 
-export function isRemoteFile(url: string | null | undefined): boolean {
-  return typeof url === "string" && url.startsWith("https://");
-}
-
 export function rowName(name: string | null, phone: string): string {
   const trimmed = name?.trim() ?? "";
   return trimmed.length > 0 ? trimmed : phone;
 }
 
-export function ownerSections(detail: OwnerDetail): FieldSection[] {
+/** The server sends only the end. The whole number needs a reason, see `pharmaciesService.number`. */
+export function licenceNumber(label: string, field: string, value: string | null | undefined) {
+  return { label, value: value ?? "", masked: { field, right: "pharmacy-tax:read" as const } };
+}
+
+/** The licences are left out for a role that cannot read them, so an empty value is never a guess. */
+export function ownerSections(detail: OwnerDetail, papers: boolean): FieldSection[] {
   const extraDetails = detail.extraDetails ?? [];
   return [
     {
@@ -101,6 +107,7 @@ export function ownerSections(detail: OwnerDetail): FieldSection[] {
       rows: [
         { label: "Pharmacy id", value: textValue(detail.pharmacyId) },
         { label: "Status", value: statusLabel(detail.status) },
+        { label: "Account", value: blockLabel(detail.blockState) },
         { label: "Phone", value: textValue(detail.phone) },
         { label: "Email", value: textValue(detail.email) },
         {
@@ -138,24 +145,28 @@ export function ownerSections(detail: OwnerDetail): FieldSection[] {
     {
       title: "Registration",
       rows: [
-        { label: "Business types", value: listValue(detail.businessTypes) },
-        { label: "Industry", value: textValue(detail.industry) },
-        { label: "Registration type", value: textValue(detail.registrationType) },
-        { label: "Pharmacy type", value: textValue(detail.pharmacyType) },
+        { label: "Business types", value: listValue(detail.businessTypes?.map(codeLabel)) },
+        { label: "Industry", value: codeLabel(textValue(detail.industry)) },
+        { label: "Registration type", value: codeLabel(textValue(detail.registrationType)) },
+        { label: "Pharmacy type", value: codeLabel(textValue(detail.pharmacyType)) },
       ],
     },
-    {
-      title: "Licences",
-      rows: [
-        { label: "GSTIN", value: textValue(detail.gstin) },
-        { label: "PAN", value: textValue(detail.pan) },
-        { label: "Drug licence number", value: textValue(detail.drugLicenceNo) },
-        { label: "FSSAI number", value: textValue(detail.fssaiNo) },
-        { label: "Trade licence number", value: textValue(detail.tradeLicenceNo) },
-        { label: "TDS", value: yesNo(detail.enableTds) },
-        { label: "TCS", value: yesNo(detail.enableTcs) },
-      ],
-    },
+    ...(papers
+      ? [
+          {
+            title: "Licences",
+            rows: [
+              licenceNumber("GSTIN", "gstin", detail.gstin),
+              licenceNumber("PAN", "pan", detail.pan),
+              licenceNumber("Drug licence number", "drugLicenceNo", detail.drugLicenceNo),
+              licenceNumber("FSSAI number", "fssaiNo", detail.fssaiNo),
+              licenceNumber("Trade licence number", "tradeLicenceNo", detail.tradeLicenceNo),
+              { label: "TDS", value: yesNo(Boolean(detail.enableTds)) },
+              { label: "TCS", value: yesNo(Boolean(detail.enableTcs)) },
+            ],
+          },
+        ]
+      : []),
     {
       title: "Billing",
       rows: [

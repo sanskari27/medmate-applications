@@ -1,15 +1,24 @@
 package in.medmate.pharmacy.application.identity;
 
+import in.medmate.pharmacy.application.approvals.Reasons;
+import in.medmate.pharmacy.application.audit.StaffAudit;
 import in.medmate.pharmacy.application.identity.AccountViews.DocumentLink;
 import in.medmate.pharmacy.application.identity.AccountViews.ExtraView;
-import in.medmate.pharmacy.application.identity.ports.DocumentStore;
-import in.medmate.pharmacy.domain.identity.AccessPolicy;
+import in.medmate.pharmacy.application.payouts.PayoutHolds;
+import in.medmate.pharmacy.application.privacy.HealthAccessLog;
+import in.medmate.pharmacy.domain.approvals.ReasonCodes;
+import in.medmate.pharmacy.domain.approvals.ReasonCodes.Reason;
+import in.medmate.pharmacy.domain.audit.AuditEntry;
+import in.medmate.pharmacy.domain.audit.AuditRules;
 import in.medmate.pharmacy.domain.identity.Account;
+import in.medmate.pharmacy.domain.identity.OwnerRules;
 import in.medmate.pharmacy.domain.identity.PageRules;
 import in.medmate.pharmacy.domain.identity.Pharmacy;
 import in.medmate.pharmacy.domain.identity.PharmacyBlockRequest;
 import in.medmate.pharmacy.domain.identity.ReviewDecision;
 import in.medmate.pharmacy.domain.identity.ReviewRules;
+import in.medmate.pharmacy.domain.identity.StaffRight;
+import in.medmate.pharmacy.domain.privacy.HealthAccess;
 import in.medmate.pharmacy.persistence.identity.AccountRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyBlockRequestRepository;
 import in.medmate.pharmacy.persistence.identity.PharmacyDocumentRepository;
@@ -17,10 +26,14 @@ import in.medmate.pharmacy.persistence.identity.PharmacyRepository;
 import in.medmate.pharmacy.persistence.identity.ReviewDecisionRepository;
 import in.medmate.pharmacy.shared.clock.AppClock;
 import in.medmate.pharmacy.shared.exception.ApiException;
-import in.medmate.pharmacy.shared.security.AccountKind;
 import in.medmate.pharmacy.shared.security.Principal;
+import in.medmate.pharmacy.shared.text.Masked;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -31,15 +44,26 @@ import org.springframework.transaction.annotation.Transactional;
 public class OwnerService {
 
   public record Summary(
-      UUID pharmacyId, String name, String phone, String status, String blockState) {}
+      UUID pharmacyId,
+      String name,
+      String phone,
+      String status,
+      String blockState,
+      String city,
+      Instant createdAt) {}
 
   public record Page(List<Summary> owners, int page, int size, long total) {}
 
   public record ReviewItem(
       String stage, String decision, String comment, String actor, Instant at) {}
 
+  /**
+   * The code is null in a request from before the reason codes, the reason when nobody typed one.
+   */
   public record BlockItem(
       UUID id,
+      String reasonCode,
+      String reasonLabel,
       String reason,
       String status,
       String requestedBy,
@@ -47,7 +71,10 @@ public class OwnerService {
       String decidedBy,
       Instant decidedAt) {}
 
-  public record OpenRequest(UUID id, String reason, Instant requestedAt) {}
+  public record FullNumber(String value) {}
+
+  public record OpenRequest(
+      UUID id, String reasonCode, String reasonLabel, String reason, Instant requestedAt) {}
 
   public record Detail(
       UUID pharmacyId,
@@ -72,8 +99,8 @@ public class OwnerService {
       String drugLicenceNo,
       String fssaiNo,
       String tradeLicenceNo,
-      boolean enableTds,
-      boolean enableTcs,
+      Boolean enableTds,
+      Boolean enableTcs,
       String pharmacistName,
       String invoicePrefix,
       String terms,
@@ -97,8 +124,10 @@ public class OwnerService {
   private final ReviewDecisionRepository reviews;
   private final PharmacyDocumentRepository documents;
   private final AccountViews views;
-  private final DocumentStore store;
+  private final HealthAccessLog access;
   private final AppClock clock;
+  private final StaffAudit audit;
+  private final PayoutHolds payouts;
 
   public OwnerService(
       PharmacyRepository pharmacies,
@@ -107,56 +136,71 @@ public class OwnerService {
       ReviewDecisionRepository reviews,
       PharmacyDocumentRepository documents,
       AccountViews views,
-      DocumentStore store,
-      AppClock clock) {
+      HealthAccessLog access,
+      AppClock clock,
+      StaffAudit audit,
+      PayoutHolds payouts) {
     this.pharmacies = pharmacies;
     this.accounts = accounts;
     this.blocks = blocks;
     this.reviews = reviews;
     this.documents = documents;
     this.views = views;
-    this.store = store;
+    this.access = access;
     this.clock = clock;
+    this.audit = audit;
+    this.payouts = payouts;
   }
 
   @Transactional(readOnly = true)
-  public Page list(Principal principal, String pageRaw, String sizeRaw) {
-    if (!AccessPolicy.ownerReader(principal)) {
+  public Page list(
+      Principal principal,
+      String pageRaw,
+      String sizeRaw,
+      String q,
+      String status,
+      String block,
+      String sort) {
+    if (!StaffRight.PHARMACIES_READ.allows(principal)) {
       throw ApiException.forbidden("Pharmacy owners are not available");
     }
     PageRules.Page window = page(pageRaw, sizeRaw);
-    var result = pharmacies.findOwnerPage(PageRequest.of(window.page() - 1, window.size()));
+    OwnerRules.Query query;
+    try {
+      query = OwnerRules.query(q, status, block, sort);
+    } catch (OwnerRules.Invalid invalid) {
+      throw ApiException.badRequest(invalid.getMessage());
+    }
+    PageRequest request = PageRequest.of(window.page() - 1, window.size());
+    var result =
+        "newest".equals(query.sort())
+            ? pharmacies.ownersByNewest(
+                query.text(), query.phone(), query.status(), query.block(), request)
+            : pharmacies.ownersByName(
+                query.text(), query.phone(), query.status(), query.block(), request);
     return new Page(
-        result.stream().map(this::summary).toList(),
-        window.page(),
-        window.size(),
-        result.getTotalElements());
+        summaries(result.getContent()), window.page(), window.size(), result.getTotalElements());
   }
 
   @Transactional(readOnly = true)
   public Detail detail(Principal principal, UUID pharmacyId) {
-    if (!AccessPolicy.ownerReader(principal)) {
+    if (!StaffRight.PHARMACIES_READ.allows(principal)) {
       throw ApiException.forbidden("Pharmacy owners are not available");
     }
-    return detail(load(pharmacyId));
+    return detail(principal, load(pharmacyId));
   }
 
   @Transactional
-  public Detail requestBlock(Principal principal, UUID pharmacyId, String reasonRaw) {
-    if (principal.kind() == AccountKind.ADMIN && !principal.disabled()) {
+  public Detail requestBlock(Principal principal, UUID pharmacyId, String code, String note) {
+    if (StaffRight.PHARMACY_LOCK_ACT.allows(principal)) {
       throw ApiException.forbidden("Platform admin decides a block directly.");
     }
-    if (principal.disabled()
-        || principal.kind() != AccountKind.PLATFORM_STAFF
-        || principal.subtypes().isEmpty()) {
+    if (!StaffRight.PHARMACY_LOCK_PREPARE.allows(principal)) {
       throw ApiException.forbidden("A block request is not allowed");
     }
-    String reason = ReviewRules.blockReason(reasonRaw);
-    if (reason == null) {
-      throw ApiException.badRequest("A reason is required.");
-    }
+    Reason reason = Reasons.require(ReasonCodes.PHARMACY_STOP, code, note);
     Pharmacy pharmacy = load(pharmacyId);
-    Account owner = owner(pharmacy);
+    Account owner = locked(pharmacy);
     if (owner.isDisabled()) {
       throw ApiException.conflict("This pharmacy is already blocked.");
     }
@@ -166,23 +210,34 @@ public class OwnerService {
     try {
       blocks.saveAndFlush(
           new PharmacyBlockRequest(
-              UUID.randomUUID(), pharmacyId, reason, principal.accountId(), clock.instant()));
+              UUID.randomUUID(),
+              pharmacyId,
+              reason.code(),
+              reason.note(),
+              principal.accountId(),
+              clock.instant()));
     } catch (DataIntegrityViolationException exception) {
       throw ApiException.conflict("A block request is already open.");
     }
-    return detail(pharmacy);
+    audit.write(
+        AuditEntry.of("pharmacy.lock_request", "pharmacy", pharmacyId)
+            .change("lockRequest", null, "open")
+            .reason(reason.code(), reason.note()));
+    return detail(principal, pharmacy);
   }
 
   @Transactional
   public Detail decide(Principal principal, UUID pharmacyId, UUID requestId, String decisionRaw) {
-    if (!AccessPolicy.enabledAdmin(principal)) {
+    if (!StaffRight.PHARMACY_LOCK_ACT.allows(principal)) {
       throw ApiException.forbidden("Only platform admin can decide a block");
     }
     String decision = ReviewRules.decision(decisionRaw);
     if (decision == null) {
       throw ApiException.badRequest("Decision is required");
     }
+    payouts.lock(pharmacyId);
     Pharmacy pharmacy = load(pharmacyId);
+    Account owner = locked(pharmacy);
     PharmacyBlockRequest request =
         blocks
             .findById(requestId)
@@ -196,20 +251,32 @@ public class OwnerService {
     request.decide(decision, principal.accountId(), clock.instant());
     blocks.save(request);
     if ("approve".equals(decision)) {
-      Account owner = owner(pharmacy);
       owner.setDisabled(true);
       accounts.save(owner);
+      payouts.locked(pharmacyId, principal);
+      audit.write(
+          AuditEntry.of("pharmacy.lock", "pharmacy", pharmacyId)
+              .change("locked", false, true)
+              .reason(request.getReasonCode(), request.getReason())
+              .approval(requestId));
+    } else {
+      audit.write(
+          AuditEntry.of("approval.reject", "pharmacy", pharmacyId)
+              .change("lockRequest", "open", "rejected")
+              .approval(requestId));
     }
-    return detail(pharmacy);
+    return detail(principal, pharmacy);
   }
 
   @Transactional
-  public Detail block(Principal principal, UUID pharmacyId) {
-    if (!AccessPolicy.enabledAdmin(principal)) {
+  public Detail block(Principal principal, UUID pharmacyId, String code, String note) {
+    if (!StaffRight.PHARMACY_LOCK_ACT.allows(principal)) {
       throw ApiException.forbidden("Only platform admin can decide a block");
     }
+    Reason reason = Reasons.require(ReasonCodes.PHARMACY_STOP, code, note);
+    payouts.lock(pharmacyId);
     Pharmacy pharmacy = load(pharmacyId);
-    Account owner = owner(pharmacy);
+    Account owner = locked(pharmacy);
     if (owner.isDisabled()) {
       throw ApiException.conflict("This pharmacy is already blocked.");
     }
@@ -218,25 +285,89 @@ public class OwnerService {
     }
     owner.setDisabled(true);
     accounts.save(owner);
-    return detail(pharmacy);
+    payouts.locked(pharmacyId, principal);
+    audit.write(
+        AuditEntry.of("pharmacy.lock", "pharmacy", pharmacyId)
+            .change("locked", false, true)
+            .reason(reason.code(), reason.note()));
+    return detail(principal, pharmacy);
   }
 
   @Transactional
-  public Detail unblock(Principal principal, UUID pharmacyId) {
-    if (!AccessPolicy.enabledAdmin(principal)) {
+  public Detail unblock(Principal principal, UUID pharmacyId, String reasonRaw) {
+    if (!StaffRight.PHARMACY_LOCK_ACT.allows(principal)) {
       throw ApiException.forbidden("Only platform admin can decide a block");
     }
+    String reason = reason(reasonRaw);
     Pharmacy pharmacy = load(pharmacyId);
-    Account owner = owner(pharmacy);
+    Account owner = locked(pharmacy);
     if (!owner.isDisabled()) {
       throw ApiException.conflict("This pharmacy is not blocked.");
     }
     owner.setDisabled(false);
     accounts.save(owner);
-    return detail(pharmacy);
+    audit.write(
+        AuditEntry.of("pharmacy.unlock", "pharmacy", pharmacyId)
+            .change("locked", true, false)
+            .reason(reason));
+    return detail(principal, pharmacy);
   }
 
-  private Detail detail(Pharmacy pharmacy) {
+  /** One full number. Every other answer to staff holds the last characters only. */
+  @Transactional
+  public FullNumber number(Principal principal, UUID pharmacyId, String field, String reasonRaw) {
+    access.guard(
+        HealthAccess.PHARMACY_NUMBER,
+        null,
+        pharmacyId.toString(),
+        HealthAccess.asked(field),
+        () -> {
+          if (!StaffRight.PHARMACY_TAX_READ.allows(principal)) {
+            throw ApiException.forbidden("Pharmacy tax numbers are not available");
+          }
+          return principal;
+        });
+    String reason = viewReason(reasonRaw);
+    Pharmacy pharmacy = load(pharmacyId);
+    String value =
+        switch (field == null ? "" : field) {
+          case "gstin" -> pharmacy.getGstin();
+          case "pan" -> pharmacy.getPan();
+          case "drugLicenceNo" -> pharmacy.getDrugLicenceNo();
+          case "fssaiNo" -> pharmacy.getFssaiNo();
+          case "tradeLicenceNo" -> pharmacy.getTradeLicenceNo();
+          default -> throw ApiException.badRequest("Field is not recognised.");
+        };
+    if (value == null) {
+      throw ApiException.notFound("This number is not stored.");
+    }
+    access.viewed(
+        HealthAccess.PHARMACY_NUMBER,
+        pharmacy.getOwnerAccountId(),
+        pharmacyId.toString(),
+        field,
+        reason);
+    return new FullNumber(value);
+  }
+
+  private static String viewReason(String raw) {
+    try {
+      return AuditRules.reason(raw);
+    } catch (AuditRules.Invalid invalid) {
+      throw ApiException.badRequest(invalid.getMessage());
+    }
+  }
+
+  private static String reason(String raw) {
+    String reason = ReviewRules.blockReason(raw);
+    if (reason == null) {
+      throw ApiException.badRequest("A reason is required.");
+    }
+    return reason;
+  }
+
+  private Detail detail(Principal principal, Pharmacy pharmacy) {
+    boolean tax = StaffRight.PHARMACY_TAX_READ.allows(principal);
     Account owner = owner(pharmacy);
     var open = blocks.findByPharmacyIdAndStatus(pharmacy.getId(), "open").orElse(null);
     boolean openRequest = open != null;
@@ -258,13 +389,13 @@ public class OwnerService {
         pharmacy.getIndustry(),
         pharmacy.getRegistrationType(),
         pharmacy.getPharmacyType(),
-        pharmacy.getGstin(),
-        pharmacy.getPan(),
-        pharmacy.getDrugLicenceNo(),
-        pharmacy.getFssaiNo(),
-        pharmacy.getTradeLicenceNo(),
-        pharmacy.isEnableTds(),
-        pharmacy.isEnableTcs(),
+        tax ? Masked.tail(pharmacy.getGstin()) : null,
+        tax ? Masked.tail(pharmacy.getPan()) : null,
+        tax ? Masked.tail(pharmacy.getDrugLicenceNo()) : null,
+        tax ? Masked.tail(pharmacy.getFssaiNo()) : null,
+        tax ? Masked.tail(pharmacy.getTradeLicenceNo()) : null,
+        tax ? pharmacy.isEnableTds() : null,
+        tax ? pharmacy.isEnableTcs() : null,
         pharmacy.getPharmacistName(),
         pharmacy.getInvoicePrefix(),
         pharmacy.getTerms(),
@@ -275,25 +406,34 @@ public class OwnerService {
         pharmacy.isLowStockAlerts(),
         pharmacy.getSubmittedAt(),
         views.createdAt(pharmacy),
-        views.extras(pharmacy.getExtraDetails()),
+        tax ? views.extras(pharmacy.getExtraDetails()) : List.of(),
         reviews.findByPharmacyIdOrderByCreatedAtAsc(pharmacy.getId()).stream()
             .map(this::review)
             .toList(),
         blocks.findByPharmacyIdAndStatusNotOrderByRequestedAtAsc(pharmacy.getId(), "open").stream()
             .map(this::history)
             .toList(),
-        documents.findByPharmacyId(pharmacy.getId()).stream()
-            .map(
-                document ->
-                    new DocumentLink(
-                        document.getSlot(),
-                        document.getContentType(),
-                        store.url(document.getObjectKey())))
-            .toList(),
+        tax ? documentLinks(pharmacy.getId()) : List.of(),
         ReviewRules.blockState(owner.isDisabled(), openRequest),
         open == null
             ? null
-            : new OpenRequest(open.getId(), open.getReason(), open.getRequestedAt()));
+            : new OpenRequest(
+                open.getId(),
+                open.getReasonCode(),
+                ReasonCodes.label("pharmacy", open.getReasonCode()),
+                open.getReason(),
+                open.getRequestedAt()));
+  }
+
+  private List<DocumentLink> documentLinks(UUID pharmacyId) {
+    return documents.findByPharmacyId(pharmacyId).stream()
+        .map(
+            document ->
+                new DocumentLink(
+                    document.getSlot(),
+                    document.getContentType(),
+                    "/pharmacies/" + pharmacyId + "/documents/" + document.getSlot()))
+        .toList();
   }
 
   private ReviewItem review(ReviewDecision decision) {
@@ -310,6 +450,8 @@ public class OwnerService {
   private BlockItem history(PharmacyBlockRequest request) {
     return new BlockItem(
         request.getId(),
+        request.getReasonCode(),
+        ReasonCodes.label("pharmacy", request.getReasonCode()),
         request.getReason(),
         request.getStatus(),
         actorName(request.getRequestedBy()),
@@ -322,15 +464,38 @@ public class OwnerService {
     return accounts.findById(accountId).map(Account::getDisplayName).orElse("");
   }
 
-  private Summary summary(Pharmacy pharmacy) {
-    Account owner = owner(pharmacy);
-    boolean open = blocks.existsByPharmacyIdAndStatus(pharmacy.getId(), "open");
-    return new Summary(
-        pharmacy.getId(),
-        pharmacy.getName(),
-        owner.getPhone(),
-        pharmacy.getVerificationStatus(),
-        ReviewRules.blockState(owner.isDisabled(), open));
+  private List<Summary> summaries(List<Pharmacy> rows) {
+    Map<UUID, Account> owners = new HashMap<>();
+    for (Account account :
+        accounts.findAllById(rows.stream().map(Pharmacy::getOwnerAccountId).toList())) {
+      owners.put(account.getId(), account);
+    }
+    Set<UUID> requested = new HashSet<>();
+    for (PharmacyBlockRequest request :
+        blocks.findByPharmacyIdInAndStatus(rows.stream().map(Pharmacy::getId).toList(), "open")) {
+      requested.add(request.getPharmacyId());
+    }
+    return rows.stream()
+        .map(
+            pharmacy -> {
+              Account owner = owners.get(pharmacy.getOwnerAccountId());
+              return new Summary(
+                  pharmacy.getId(),
+                  pharmacy.getName(),
+                  owner.getPhone(),
+                  pharmacy.getVerificationStatus(),
+                  ReviewRules.blockState(owner.isDisabled(), requested.contains(pharmacy.getId())),
+                  pharmacy.getCity(),
+                  pharmacy.getCreatedAt());
+            })
+        .toList();
+  }
+
+  /** Two people who lock or unlock at the same moment must not both succeed. */
+  private Account locked(Pharmacy pharmacy) {
+    return accounts
+        .lockById(pharmacy.getOwnerAccountId())
+        .orElseThrow(() -> ApiException.notFound("Pharmacy was not found"));
   }
 
   private Account owner(Pharmacy pharmacy) {

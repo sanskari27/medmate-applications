@@ -63,7 +63,12 @@ public class CustomerProfileService {
 
   @Transactional
   public ProfileBody save(JsonNode body) {
-    Account account = account(customer());
+    // Locked, so that a name does not return to an account that is deleted at the same moment.
+    Account account =
+        accounts
+            .lockById(customer())
+            .filter(row -> !row.isDisabled())
+            .orElseThrow(() -> ApiException.notFound(ProfileRules.ACCOUNT));
     Profile draft =
         CustomerBodies.check(
             () ->

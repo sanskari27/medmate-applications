@@ -1,14 +1,13 @@
-import { useState, useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/store";
-import { awaitingData } from "@/libs/types/asyncState";
-import {
-  fetchOrderPrescriptions,
-  selectOrderPrescriptions,
-} from "@/store/slices/orderPrescriptions";
-import { Link, useNavigate } from "react-router-dom";
-import { Box, Button, DataTable, Heading, Stack, Text } from "@medmate/ui";
-import { IconReceipt } from "@/components/atoms/Icon";
-import { cn } from "@/libs/utils/className";
+import type { DataTableColumn } from "@medmate/ui";
+import { Text } from "@medmate/ui";
+import { Age } from "@/components/molecules/Age";
+import { FilterTabs } from "@/components/molecules/Filters";
+import { RecordLink } from "@/components/molecules/RecordLink";
+import { StatusPill } from "@/components/molecules/StatusPill";
+import { ListTable, Page } from "@/components/organisms";
+import { useListView } from "@/libs/hooks/useListView";
+import { QUEUE_REFRESH, useLoad } from "@/libs/hooks/useLoad";
+import type { OrderPrescriptionFilter, StaffOrder } from "@/libs/types/orderPrescriptions";
 import {
   deliveryLabel,
   filterLabel,
@@ -18,191 +17,122 @@ import {
   statusLabel,
   statusTone,
 } from "@/libs/utils/orderPrescriptions/model";
-import { problemMessage } from "@/libs/utils/problemMessage";
-import type { OrderPrescriptionFilter, StaffOrder } from "@/libs/types/orderPrescriptions";
+import { useAppDispatch, useAppSelector } from "@/store";
+import {
+  fetchOrderPrescriptions,
+  selectOrderPrescriptions,
+} from "@/store/slices/orderPrescriptions";
 
-const FILTERS: OrderPrescriptionFilter[] = ["pending", "forwarded", "rejected", "all"];
+const PAGE_SIZE = 25;
 
-function StatusPill({ status }: { status: string }) {
-  return (
-    <Text
-      as="span"
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-[9px] py-[3px] text-[11px] font-bold whitespace-nowrap",
-        statusTone(status),
-      )}
-    >
-      <Box className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-      {statusLabel(status)}
-    </Text>
-  );
-}
+const TABS = (["pending", "forwarded", "rejected", "all"] as const).map((value) => ({
+  value,
+  label: filterLabel(value),
+}));
 
-function customerLabel(row: StaffOrder) {
-  return row.customer?.phone ?? row.address?.receiverPhone ?? "Unknown customer";
-}
-
-function customerName(row: StaffOrder) {
-  return row.customer?.displayName ?? row.address?.receiverName ?? null;
-}
+const columns: DataTableColumn<StaffOrder>[] = [
+  {
+    key: "customer",
+    header: "Customer",
+    render: (row) => {
+      const name = row.customer?.displayName ?? row.address?.receiverName;
+      return (
+        <>
+          <RecordLink to={`/order-prescriptions/${row.id}`}>
+            {row.customer?.phone ?? row.address?.receiverPhone ?? "Unknown customer"}
+          </RecordLink>
+          {name ? <Text className="text-[12.5px] text-muted">{name}</Text> : null}
+        </>
+      );
+    },
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (row) => <StatusPill tone={statusTone(row.status)} label={statusLabel(row.status)} />,
+  },
+  {
+    key: "age",
+    header: "Waiting for",
+    render: (row) => (row.status === "PRESCRIPTION_PENDING" ? <Age since={row.createdAt} /> : "—"),
+  },
+  {
+    key: "placed",
+    header: "Placed",
+    cellClassName: "whitespace-nowrap",
+    render: (row) => <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>,
+  },
+  {
+    key: "prescription",
+    header: "Prescription",
+    cellClassName: "max-w-[220px] truncate",
+    render: (row) =>
+      row.prescriptionFileName ? (
+        <span title={row.prescriptionFileName}>{row.prescriptionFileName}</span>
+      ) : (
+        "No file"
+      ),
+  },
+  { key: "delivery", header: "Delivery", render: (row) => deliveryLabel(row.deliveryType) },
+  { key: "payment", header: "Payment", render: (row) => paymentLabel(row.paymentMethod) },
+  {
+    key: "items",
+    header: "Items",
+    align: "right",
+    cellClassName: "tabular-nums",
+    render: (row) => row.lines.length,
+  },
+  {
+    key: "payable",
+    header: "Payable",
+    align: "right",
+    cellClassName: "whitespace-nowrap tabular-nums",
+    render: (row) => money(row.payable),
+  },
+];
 
 export function OrderPrescriptionsPage() {
-  const navigate = useNavigate();
-  const [status, setStatus] = useState<OrderPrescriptionFilter>("pending");
   const dispatch = useAppDispatch();
   const list = useAppSelector(selectOrderPrescriptions);
-  useEffect(() => {
-    void dispatch(fetchOrderPrescriptions(status));
-  }, [dispatch, status]);
-  const orders = list.data?.orders ?? [];
+  const view = useListView({ status: "pending" as OrderPrescriptionFilter }, ["status"]);
+  const { status } = view.filters;
+  const query = { page: view.page, size: PAGE_SIZE, status };
+  const reload = useLoad(() => dispatch(fetchOrderPrescriptions(query)), query, QUEUE_REFRESH);
 
   return (
-    <Box className="mx-auto max-w-[1680px]">
-      <Box className="mb-4">
-        <Heading level={2}>Order prescriptions</Heading>
-        <Text className="text-[13px] text-muted">
-          Review prescriptions on placed orders before forwarding to pharmacies
-        </Text>
-      </Box>
-      <div
-        className="mb-4 flex flex-wrap gap-2"
-        role="group"
-        aria-label="Order prescription status"
-      >
-        {FILTERS.map((filter) => (
-          <button
-            key={filter}
-            type="button"
-            aria-pressed={status === filter}
-            className={
-              status === filter
-                ? "rounded-full bg-mid px-3 py-1.5 text-[12.5px] font-bold text-white"
-                : "rounded-full border border-line bg-paper px-3 py-1.5 text-[12.5px] font-bold text-ink-2"
-            }
-            onClick={() => setStatus(filter)}
-          >
-            {filterLabel(filter)}
-          </button>
-        ))}
-      </div>
-
-      {list.status === "failed" ? (
-        <Text className="mb-3 text-[12.5px] font-bold text-rose">
-          {problemMessage(list.error, "Could not load order prescriptions")}
-        </Text>
-      ) : null}
-
-      {awaitingData(list) && !list.data ? (
-        <Text className="text-[13.5px] text-muted">Loading order prescriptions</Text>
-      ) : (
-        <Box className="overflow-hidden rounded-md border border-line bg-paper shadow-sm">
-          {orders.length === 0 && list.status !== "failed" ? (
-            <Box className="px-6 py-12 text-center">
-              <Box className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-wash text-mid">
-                <IconReceipt size={22} />
-              </Box>
-              <Text className="text-[15px] font-bold text-dark">
-                {status === "pending"
-                  ? "No order prescriptions are waiting."
-                  : "No order prescriptions match this filter."}
-              </Text>
-              <Text className="mt-1.5 text-[13px] text-muted">
-                Orders with prescription medicines appear here after checkout.
-              </Text>
-            </Box>
-          ) : (
-            <DataTable
-              className="rounded-none border-0 shadow-none"
-              rows={orders}
-              rowKey={(row) => row.id}
-              onRowActivate={(row) => navigate(`/order-prescriptions/${row.id}`)}
-              columns={[
-                {
-                  key: "customer",
-                  header: "Customer",
-                  render: (row) => (
-                    <>
-                      <Button variant="link" asChild>
-                        <Link to={`/order-prescriptions/${row.id}`}>{customerLabel(row)}</Link>
-                      </Button>
-                      {customerName(row) ? (
-                        <Text as="span" className="mt-0.5 block text-[11.5px] text-muted">
-                          {customerName(row)}
-                        </Text>
-                      ) : null}
-                    </>
-                  ),
-                },
-                {
-                  key: "prescription",
-                  header: "Prescription",
-                  render: (row) =>
-                    row.prescriptionFileName ? (
-                      <Text
-                        as="span"
-                        className="inline-flex max-w-[220px] items-center truncate rounded-xs border border-line-2 bg-paper px-[7px] py-0.5 font-mono text-[10.5px] font-bold text-ink-2"
-                        title={row.prescriptionFileName}
-                      >
-                        {row.prescriptionFileName}
-                      </Text>
-                    ) : (
-                      <Text as="span" className="text-muted">
-                        No file
-                      </Text>
-                    ),
-                },
-                {
-                  key: "delivery",
-                  header: "Delivery",
-                  cellClassName: "text-ink-2",
-                  render: (row) => deliveryLabel(row.deliveryType),
-                },
-                {
-                  key: "payment",
-                  header: "Payment",
-                  cellClassName: "text-ink-2",
-                  render: (row) => paymentLabel(row.paymentMethod),
-                },
-                {
-                  key: "items",
-                  header: "Items",
-                  align: "right",
-                  cellClassName: "tabular-nums text-ink-2",
-                  render: (row) => row.lines.length,
-                },
-                {
-                  key: "payable",
-                  header: "Payable",
-                  align: "right",
-                  cellClassName: "font-bold whitespace-nowrap tabular-nums text-ink",
-                  render: (row) => money(row.payable),
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (row) => <StatusPill status={row.status} />,
-                },
-                {
-                  key: "placed",
-                  header: "Placed",
-                  cellClassName: "whitespace-nowrap text-muted",
-                  render: (row) => (
-                    <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
-                  ),
-                },
-              ]}
-            />
-          )}
-        </Box>
-      )}
-
-      {orders.length > 0 ? (
-        <Stack direction="row" align="center" className="mt-3 gap-2">
-          <Text className="text-[12.5px] text-muted">
-            {orders.length} order{orders.length === 1 ? "" : "s"} in this view
-          </Text>
-        </Stack>
-      ) : null}
-    </Box>
+    <Page
+      title="Order prescriptions"
+      sub="Review prescriptions on placed orders before forwarding to pharmacies."
+    >
+      <ListTable
+        noun={["order", "orders"]}
+        state={list}
+        arg={query}
+        rows={(data) => data.orders}
+        total={(data) => data.total}
+        size={PAGE_SIZE}
+        view={view}
+        columns={columns}
+        rowKey={(row) => row.id}
+        rowTo={(row) => `/order-prescriptions/${row.id}`}
+        failed="Could not load order prescriptions"
+        empty={{
+          title:
+            status === "pending"
+              ? "No order prescriptions are waiting"
+              : "No order prescriptions here",
+          body: "Orders with prescription medicines appear here after checkout.",
+        }}
+        onRefresh={reload}
+        tabs={
+          <FilterTabs
+            label="Order prescription status"
+            value={status}
+            options={TABS}
+            onChange={(next) => view.set({ status: next })}
+          />
+        }
+      />
+    </Page>
   );
 }

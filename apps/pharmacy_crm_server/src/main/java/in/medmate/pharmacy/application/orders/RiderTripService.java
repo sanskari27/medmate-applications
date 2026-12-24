@@ -237,10 +237,10 @@ public class RiderTripService {
     return views.rider(order, true);
   }
 
-  /** A rider who already holds a lot of cash does not get more of it. */
+  /** A rider who already holds or owes a lot of cash does not get more of it. */
   public boolean cashFull(CustomerOrder order, UUID riderId) {
     return "COD".equals(order.getPaymentMethod())
-        && cash.held(riderId).add(order.getPayable()).compareTo(settings.cashLimit()) > 0;
+        && cash.sums(riderId).total().add(order.getPayable()).compareTo(settings.cashLimit()) > 0;
   }
 
   public void assign(CustomerOrder order, UUID riderId, int earn) {

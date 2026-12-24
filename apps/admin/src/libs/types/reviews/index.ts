@@ -55,3 +55,8 @@ export type ApplicationDetail = {
 };
 
 export type DecisionBody = { decision: "approve" } | { decision: "reject"; comment: string };
+
+/** `email: null`: no email at this step. `to: null`: the pharmacy has no email address. */
+export type DecisionPreview = {
+  email: { to: string | null; subject: string; body: string } | null;
+};
