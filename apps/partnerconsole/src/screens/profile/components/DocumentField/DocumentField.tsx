@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Box, Button, Field, Stack, Text } from "@medmate/ui";
-import { cn } from "@/libs/utils/className";
+import { Box, Button, Stack, Text, type ButtonProps } from "@medmate/ui";
 import { useStoredFile } from "@/libs/utils/storedImage";
 
 type DocumentFieldProps = {
@@ -13,7 +12,7 @@ type DocumentFieldProps = {
   locked?: boolean;
   onFile?: (file: File) => void;
   onRemove?: () => void;
-  layout?: "row" | "logo" | "inline";
+  layout: "banner" | "logo" | "inline";
 };
 
 export function DocumentField({
@@ -26,22 +25,21 @@ export function DocumentField({
   locked = false,
   onFile,
   onRemove,
-  layout = "row",
+  layout,
 }: DocumentFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const preview = usePreview(file);
+  const picked = usePickedSrc(file);
   const storedFile = useStoredFile(!file && stored ? storedUrl : undefined);
-  const storedSrc = storedFile.src;
-  const fileSrc = preview ?? storedSrc;
+  const fileSrc = picked ?? storedFile.src;
   const image = isImage(file, contentType);
   const shown = image ? fileSrc : undefined;
   const attached = Boolean(file) || stored;
-  const pdf = isPdf(file, contentType);
+  const fileText = file ? file.name : "File attached";
   const [previewing, setPreviewing] = useState(false);
   function onPick(event: ChangeEvent<HTMLInputElement>) {
-    const picked = event.target.files?.[0];
+    const next = event.target.files?.[0];
     event.target.value = "";
-    if (picked) onFile?.(picked);
+    if (next) onFile?.(next);
   }
   function open() {
     inputRef.current?.click();
@@ -49,12 +47,23 @@ export function DocumentField({
   const input = locked ? null : (
     <input ref={inputRef} type="file" accept={accept} className="sr-only" onChange={onPick} />
   );
-  const previewButton =
-    attached && (fileSrc || storedUrl || file) ? (
-      <Button type="button" variant="ghost" size="sm" onClick={() => setPreviewing(true)}>
-        Preview
+  function action(verb: string, onClick: () => void, look: ButtonProps = {}) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={`${verb} ${label}`}
+        onClick={onClick}
+        {...look}
+      >
+        {verb}
       </Button>
-    ) : null;
+    );
+  }
+  function preview(look?: ButtonProps) {
+    return fileSrc || storedUrl || file ? action("Preview", () => setPreviewing(true), look) : null;
+  }
   const overlay = previewing ? (
     <FilePreview
       label={label}
@@ -66,7 +75,7 @@ export function DocumentField({
   ) : null;
   if (layout === "inline") {
     return (
-      <Stack direction="row" align="center" gap={2} className="min-h-[38px]">
+      <Stack direction="row" align="center" wrap gap={2} className="min-h-[38px]">
         {input}
         {attached ? (
           <>
@@ -75,104 +84,76 @@ export function DocumentField({
             ) : (
               <Text
                 as="span"
-                title={file?.name ?? (stored ? "File attached" : undefined)}
-                className="truncate text-13 font-bold text-mid"
+                title={fileText}
+                className="max-w-[150px] truncate text-13 font-bold text-mid"
               >
-                {pdf || stored ? "File attached" : file?.name}
+                {fileText}
               </Text>
             )}
-            {previewButton}
-            {locked ? null : (
-              <Button type="button" variant="ghost" size="sm" onClick={open}>
-                Replace
-              </Button>
-            )}
+            {preview()}
+            {locked ? null : action("Replace", open)}
           </>
         ) : locked ? (
-          <Text as="span" className="text-13 text-muted">
-            —
+          <Text as="span" variant="muted">
+            Not added
           </Text>
         ) : (
-          <Button type="button" variant="ghost" size="sm" onClick={open}>
-            Attach
-          </Button>
+          action("Attach", open)
         )}
         {overlay}
       </Stack>
     );
   }
   if (layout === "logo") {
+    const link: ButtonProps = { variant: "link", className: "text-xs" };
     return (
-      <Box className="shrink-0">
+      <Box className="relative -mt-9 w-[104px] shrink-0">
         {input}
         <button
           type="button"
           aria-label={attached ? "Replace logo" : "Upload logo"}
           onClick={open}
-          className={cn(
-            "grid h-[92px] w-[92px] place-items-center overflow-hidden rounded-[14px] border border-dashed border-line-2 p-0",
-            shown ? "bg-ink" : "bg-wash-2",
-          )}
+          className="grid h-[104px] w-[104px] cursor-pointer place-items-center overflow-hidden rounded-lg border-4 border-paper bg-wash p-0 shadow-sm hover:bg-wash-2 focus-visible:shadow-focus focus-visible:outline-none"
         >
           {shown ? (
             <img src={shown} alt="" className="h-full w-full object-contain" />
           ) : (
-            <Text as="span" className="text-xs text-muted">
-              {stored ? "Attached" : "Logo"}
+            <Text as="span" className="text-xs font-bold text-mid">
+              {attached ? "Attached" : "Add logo"}
             </Text>
           )}
         </button>
-        {previewButton}
-        {attached && onRemove ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onRemove}
-            className="mt-1.5 w-[92px]"
-          >
-            Remove
-          </Button>
+        {attached ? (
+          <Stack direction="row" justify="center" gap={2} className="pt-1.5">
+            {preview(link)}
+            {onRemove ? action("Remove", onRemove, link) : null}
+          </Stack>
         ) : null}
         {overlay}
       </Box>
     );
   }
   return (
-    <Field label={label}>
+    <Box className="relative grid h-32 place-items-center bg-wash md:h-44">
       {input}
-      {attached ? (
-        <Stack direction="row" align="center" gap={2}>
-          {shown ? (
-            <img src={shown} alt="" className="max-h-[90px] max-w-[220px] object-contain" />
-          ) : (
-            <Text
-              as="span"
-              title={file?.name ?? (stored ? "File attached" : undefined)}
-              className="max-w-[220px] truncate text-13 font-bold text-mid"
-            >
-              {pdf || stored ? "File attached" : file?.name}
-            </Text>
-          )}
-          {previewButton}
-          {locked ? null : (
-            <Button type="button" variant="ghost" size="sm" onClick={open}>
-              Replace
-            </Button>
-          )}
-          {onRemove ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
-              Remove
-            </Button>
-          ) : null}
-        </Stack>
+      {shown ? (
+        <img src={shown} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <Button type="button" variant="ghost" size="sm" onClick={open}>
-          Attach
-        </Button>
+        <Text variant="muted">{attached ? fileText : "No store banner yet"}</Text>
       )}
+      <Stack direction="row" gap={2} className="absolute top-3 right-3">
+        {attached ? (
+          <>
+            {preview()}
+            {action("Replace", open)}
+            {onRemove ? action("Remove", onRemove) : null}
+          </>
+        ) : (
+          action("Attach", open)
+        )}
+      </Stack>
       {overlay}
-    </Field>
+    </Box>
   );
 }
 
@@ -220,7 +201,7 @@ function FilePreview({
   );
 }
 
-function usePreview(file?: File) {
+function usePickedSrc(file?: File) {
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => {
     if (!file) {
@@ -232,11 +213,6 @@ function usePreview(file?: File) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return preview;
-}
-
-function isPdf(file: File | undefined, contentType: string | undefined) {
-  if (file) return file.type === "application/pdf";
-  return contentType === "application/pdf";
 }
 
 function isImage(file: File | undefined, contentType: string | undefined) {

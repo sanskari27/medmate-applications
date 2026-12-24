@@ -9,7 +9,7 @@ describe("OpeningHoursCard", () => {
   it("marks opening hours for inclusion", () => {
     const onChange = vi.fn();
     render(<OpeningHoursCard draft={draft} onChange={onChange} />);
-    fireEvent.change(screen.getByLabelText("Monday Opens"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Monday open" }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ includeOpeningHours: true }));
   });
 });

@@ -17,9 +17,15 @@ describe("DocumentField", () => {
     const onFile = vi.fn();
     const onRemove = vi.fn();
     const view = render(
-      <DocumentField label="Banner" accept="image/*" stored={false} onFile={onFile} />,
+      <DocumentField
+        layout="banner"
+        label="Banner"
+        accept="image/*"
+        stored={false}
+        onFile={onFile}
+      />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Attach" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attach Banner" }));
     const input = view.container.querySelector("input") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [] } });
     expect(onFile).not.toHaveBeenCalled();
@@ -28,6 +34,7 @@ describe("DocumentField", () => {
 
     view.rerender(
       <DocumentField
+        layout="banner"
         label="Banner"
         accept="image/*"
         file={text}
@@ -37,12 +44,13 @@ describe("DocumentField", () => {
       />,
     );
     expect(screen.getByText("note.txt")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace Banner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Banner" }));
     expect(onRemove).toHaveBeenCalledOnce();
 
     view.rerender(
       <DocumentField
+        layout="banner"
         label="Banner"
         accept="image/*"
         file={pdf}
@@ -51,14 +59,15 @@ describe("DocumentField", () => {
         onFile={onFile}
       />,
     );
-    expect(screen.getByText("File attached")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByText("gst.pdf")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Preview Banner" }));
     expect(screen.getByRole("dialog", { name: "Preview Banner" })).toBeTruthy();
     expect(screen.getByTitle("Banner")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     view.rerender(
       <DocumentField
+        layout="banner"
         label="Banner"
         accept="image/*"
         file={image}
@@ -72,7 +81,7 @@ describe("DocumentField", () => {
     view.rerender(
       <DocumentField label="GST" accept="image/*" stored={false} layout="inline" onFile={onFile} />,
     );
-    expect(screen.getByRole("button", { name: "Attach" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Attach GST" })).toBeTruthy();
     view.rerender(
       <DocumentField
         label="GST"
@@ -89,11 +98,11 @@ describe("DocumentField", () => {
       "fetch",
       vi.fn(() => new Promise(() => undefined)),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview GST" }));
     expect(screen.getByText("Opening file")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     vi.unstubAllGlobals();
-    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace GST" }));
 
     view.rerender(
       <DocumentField label="Logo" accept="image/*" stored={false} layout="logo" onFile={onFile} />,
@@ -111,7 +120,7 @@ describe("DocumentField", () => {
     );
     expect(screen.getByRole("button", { name: "Replace logo" })).toBeTruthy();
     expect(screen.getByText("Attached")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Logo" }));
     view.rerender(
       <DocumentField
         label="Logo"
@@ -126,12 +135,12 @@ describe("DocumentField", () => {
     expect(view.container.querySelector("img")?.getAttribute("src")).toBe(
       "https://example.com/logo.png",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview Logo" }));
     expect(screen.getByRole("img", { name: "Logo" }).getAttribute("src")).toBe(
       "https://example.com/logo.png",
     );
     fireEvent.click(screen.getByRole("dialog", { name: "Preview Logo" }).parentElement!);
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview Logo" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     view.rerender(
@@ -149,10 +158,24 @@ describe("DocumentField", () => {
     const nameless = { type: "text/plain" } as File;
     const untyped = { name: "blob" } as File;
     view.rerender(
-      <DocumentField label="Note" accept="*/*" file={nameless} stored onFile={onFile} />,
+      <DocumentField
+        layout="banner"
+        label="Note"
+        accept="*/*"
+        file={nameless}
+        stored
+        onFile={onFile}
+      />,
     );
     view.rerender(
-      <DocumentField label="Note" accept="*/*" file={nameless} stored={false} onFile={onFile} />,
+      <DocumentField
+        layout="banner"
+        label="Note"
+        accept="*/*"
+        file={nameless}
+        stored={false}
+        onFile={onFile}
+      />,
     );
     view.rerender(
       <DocumentField
@@ -164,25 +187,27 @@ describe("DocumentField", () => {
         onFile={onFile}
       />,
     );
-    expect(screen.getAllByText("Replace").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Replace Note" })).toBeTruthy();
 
     view.rerender(
       <DocumentField label="Signature" accept="image/*" stored={false} locked layout="inline" />,
     );
-    expect(screen.getByText("—")).toBeTruthy();
-    view.rerender(<DocumentField label="Signature" accept="image/*" stored locked layout="row" />);
-    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    expect(screen.getByText("Not added")).toBeTruthy();
+    view.rerender(
+      <DocumentField label="Signature" accept="image/*" stored locked layout="inline" />,
+    );
+    expect(screen.queryByRole("button", { name: "Replace Signature" })).toBeNull();
     view.rerender(
       <DocumentField
         label="Note"
         accept="*/*"
         file={untyped}
         stored={false}
-        layout="row"
+        layout="banner"
         onFile={onFile}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview Note" }));
     expect(screen.getByText("This file cannot be previewed.")).toBeTruthy();
     fireEvent.click(screen.getByRole("dialog", { name: "Preview Note" }).parentElement!);
 
@@ -201,7 +226,7 @@ describe("DocumentField", () => {
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ detail: "Nope" }), { status: 404 })),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview GST" }));
     expect(await screen.findByText("Could not open this file")).toBeTruthy();
   });
 });

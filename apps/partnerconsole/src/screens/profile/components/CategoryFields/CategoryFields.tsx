@@ -8,10 +8,9 @@ import {
   PHARMACY_TYPE_OPTIONS,
   REGISTRATION_TYPES,
 } from "@/screens/profile/model/options";
-import { CardTitle, ProfileSelect } from "../controls";
-import { cardClass } from "../formStyles";
+import { ProfileSelect } from "../controls";
 
-export function CategoriesCard({
+export function CategoryFields({
   draft,
   onChange,
 }: {
@@ -33,8 +32,7 @@ export function CategoriesCard({
     onChange({ businessTypes });
   }
   return (
-    <Stack className={cardClass}>
-      <CardTitle>Classification</CardTitle>
+    <Stack className="gap-4 border-t border-line pt-4">
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <Field
           label="Pharmacy type"
@@ -49,7 +47,7 @@ export function CategoriesCard({
             onChange={() => undefined}
           />
         </Field>
-        <Field label="Industry Type" htmlFor="profile-industry">
+        <Field label="Industry" htmlFor="profile-industry">
           <ProfileSelect
             id="profile-industry"
             value={draft.industry}
@@ -57,7 +55,7 @@ export function CategoriesCard({
             onChange={(industry) => onChange({ industry })}
           />
         </Field>
-        <Field label="Business Registration Type" htmlFor="profile-registration">
+        <Field label="Registration type" htmlFor="profile-registration">
           <ProfileSelect
             id="profile-registration"
             value={draft.registrationType}
@@ -66,7 +64,7 @@ export function CategoriesCard({
           />
         </Field>
       </div>
-      <Field label="Store categories (select multiple, if applicable)">
+      <Field label="Store categories (pick all that apply)">
         <Stack direction="row" wrap className="gap-1.5">
           {BUSINESS_TYPES.map((type) => {
             const on = draft.businessTypes.includes(type);

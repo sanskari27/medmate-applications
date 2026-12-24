@@ -157,7 +157,7 @@ describe("SetupWizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
     fireEvent.change(screen.getByDisplayValue("Care Pharmacy"), { target: { value: "Care Plus" } });
     fireEvent.click(screen.getByRole("button", { name: "Online Pharmacy" }));
-    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("switch", { name: "Monday open" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     const frame = screen.getByTitle("Pharmacy location map") as HTMLIFrameElement;

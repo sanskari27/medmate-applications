@@ -1,12 +1,39 @@
+import type { ReactNode } from "react";
 import { Box, Heading, Stack, Text, Toggle } from "@medmate/ui";
 
 import { cn } from "@/libs/utils/className";
+import { cardClass } from "../formStyles";
 
-export function CardTitle({ children }: { children: string }) {
+export function ProfileSection({
+  id,
+  title,
+  hint,
+  action,
+  children,
+}: {
+  id: string;
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <Heading level={4} className="text-base font-bold tracking-tight text-ink">
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className={cardClass}>
+      <Stack direction="row" align="start" justify="between" wrap className="gap-x-4 gap-y-2">
+        <Stack className="min-w-0 gap-1">
+          <Heading
+            id={`${id}-title`}
+            level={2}
+            className="text-base font-bold tracking-tight text-ink"
+          >
+            {title}
+          </Heading>
+          {hint ? <Text variant="muted">{hint}</Text> : null}
+        </Stack>
+        {action}
+      </Stack>
       {children}
-    </Heading>
+    </section>
   );
 }
 
@@ -31,7 +58,7 @@ export function ProfileSelect({
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "w-full appearance-none rounded-sm border border-line-2 px-3 py-[9px] pr-9 text-sm outline-none",
+          "w-full appearance-none rounded-sm border border-line-2 px-3 py-[9px] pr-9 text-sm outline-none focus:border-mid focus:shadow-focus max-[767px]:text-base",
           disabled ? "cursor-not-allowed bg-wash-2 text-muted" : "bg-paper text-ink",
         )}
       >

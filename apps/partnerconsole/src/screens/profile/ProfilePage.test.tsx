@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppStore, useAppSelector } from "@/store";
 import { selectHomePath } from "@/libs/utils/setupUtils/homePath";
 import { writeSession } from "@/services/storage";
 import type { Session } from "@/libs/types";
 import type { ProfileApplication } from "@/libs/utils/profileUtils/model";
+import { SECTIONS } from "./model/options";
 import { ProfilePage } from "./ProfilePage";
 
 vi.mock("react", async (importOriginal) => {
@@ -96,7 +98,11 @@ function json(body: unknown, status = 200) {
 function Harness() {
   const next = useAppSelector(selectHomePath);
   if (next === "/application-status") return <p>Application in review</p>;
-  return <ProfilePage />;
+  return (
+    <MemoryRouter>
+      <ProfilePage />
+    </MemoryRouter>
+  );
 }
 
 function asRequest(input: RequestInfo | URL, init?: RequestInit) {
@@ -145,7 +151,7 @@ afterEach(() => {
 describe("ProfilePage", () => {
   it("keeps the phone read-only and omits the store, distributor, and wizard blocks", async () => {
     renderPage();
-    const phone = (await screen.findByLabelText("Company Phone Number")) as HTMLInputElement;
+    const phone = (await screen.findByLabelText("Phone")) as HTMLInputElement;
     expect(phone.value).toBe("+91 98765 43210");
     expect(phone.readOnly).toBe(true);
     expect(screen.getByText("Login uses this number, so it cannot be changed.")).toBeTruthy();
@@ -153,21 +159,17 @@ describe("ProfilePage", () => {
     expect(pharmacyType.disabled).toBe(true);
     expect(pharmacyType.value).toBe("pharmacy");
     expect(screen.getByText("Set during setup, so it cannot be changed.")).toBeTruthy();
-    expect((screen.getByLabelText("Business Registration Type") as HTMLSelectElement).value).toBe(
+    expect((screen.getByLabelText("Registration type") as HTMLSelectElement).value).toBe(
       "Proprietorship",
     );
     expect(screen.queryByText("Online store")).toBeNull();
     expect(screen.queryByText("Distributors")).toBeNull();
     expect(screen.queryByText("Store setup wizard")).toBeNull();
-    expect((screen.getByLabelText("Terms & Conditions") as HTMLTextAreaElement).value).toBe(
-      "Goods once sold",
-    );
+    expect(screen.getByText("Goods once sold")).toBeTruthy();
     expect(screen.getByText("Signature")).toBeTruthy();
     expect(document.querySelector("img[src='https://example.com/logo.png']")).toBeTruthy();
     expect(document.querySelector("img[src='https://example.com/banner.png']")).toBeTruthy();
-    expect(
-      (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
   it("confirms a safe save and stays on the page", async () => {
@@ -276,7 +278,7 @@ describe("ProfilePage", () => {
         <Harness />
       </Provider>,
     );
-    const phone = (await screen.findByLabelText("Company Phone Number")) as HTMLInputElement;
+    const phone = (await screen.findByLabelText("Phone")) as HTMLInputElement;
     expect(phone.value).toBe("");
     const file = document.querySelector("input[type='file']") as HTMLInputElement;
     fireEvent.change(file, {
@@ -284,12 +286,37 @@ describe("ProfilePage", () => {
     });
   });
 
-  it("shows a PAN error under the field and keeps Save off", async () => {
+  it("shows a licence error, keeps Save off, and moves to the field", async () => {
     renderPage();
-    fireEvent.change(await screen.findByLabelText("PAN Number"), { target: { value: "ABC" } });
-    expect(screen.getByText("Enter a 10-character PAN, such as ABCDE1234F.")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("PAN *"), { target: { value: "ABC" } });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Enter a 10-character PAN, such as ABCDE1234F.",
+    );
     expect(
       (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Enter a 10-character PAN, such as ABCDE1234F." }),
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText("PAN *"));
+    fireEvent.change(screen.getByLabelText("GSTIN *"), { target: { value: "29" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Enter a 15-character GSTIN, such as 29ABCDE1234F1Z5." }),
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText("GSTIN *"));
+
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    fireEvent.click(screen.getByRole("button", { name: /Licences & tax.*Needs fixing/ }));
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Licences & tax" }));
+  });
+
+  it("has a section on the page for every menu entry", async () => {
+    renderPage();
+    await screen.findByLabelText("Tagline");
+    for (const section of SECTIONS) {
+      expect(document.getElementById(section.id)).toBeTruthy();
+    }
   });
 });
