@@ -42,6 +42,7 @@ const purchases = {
       recordedAt: "2026-11-12T04:00:00Z",
       taxable: "21.00",
       gst: "0.00",
+      interstate: false,
       total: "21.00",
       ledgerAmount: 21,
       units: 2,
@@ -55,6 +56,7 @@ const purchases = {
           qty: 2,
           freeQty: 0,
           rate: "10.50",
+          discount: "0.00",
           mrp: "18.00",
           gst: 0,
           amount: "21.00",
@@ -171,6 +173,7 @@ function renderPage(
       if (url.includes("/pharmacy/purchases/")) {
         return json({ purchase: purchases.purchases[0] });
       }
+      if (url.includes("/pharmacy/invoice-settings")) return json({ pharmacy: { gstin: null } });
       if (url.includes("/pharmacy/distributors")) {
         return json({
           distributors: [
@@ -497,6 +500,7 @@ DR100,B1,2027-06,2,0,10.50,18,12
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input instanceof Request ? input.url : input);
         if (url.includes("/pharmacy/distributors")) return json({ distributors: [] });
+        if (url.includes("/pharmacy/invoice-settings")) return json({ pharmacy: { gstin: null } });
         if (url.includes("/pharmacy/purchases/")) return json({ purchase: purchases.purchases[0] });
         return json(purchases);
       }),

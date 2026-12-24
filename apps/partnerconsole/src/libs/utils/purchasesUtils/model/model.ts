@@ -27,6 +27,8 @@ export type PurchaseLine = {
   qty: number;
   freeQty: number;
   rate: string;
+  /** The trade discount in percent. The amount is after it. */
+  discount: string;
   mrp: string;
   gst: number;
   amount: string;
@@ -47,6 +49,8 @@ export type PurchaseDocument = {
   recordedAt: string;
   taxable: string;
   gst: string;
+  /** The supplier is in another state, so the tax is IGST. */
+  interstate: boolean;
   total: string;
   ledgerAmount: number;
   units: number;
@@ -95,6 +99,7 @@ export type DraftLine = {
   qty: string;
   freeQty: string;
   rate: string;
+  discount: string;
   mrp: string;
   gst: string;
 };
@@ -151,6 +156,7 @@ export function blankLine(): DraftLine {
     qty: "",
     freeQty: "0",
     rate: "",
+    discount: "",
     mrp: "",
     gst: "",
   };
@@ -169,6 +175,7 @@ export function lineComplete(line: DraftLine): boolean {
     free >= 0 &&
     qty + free > 0 &&
     moneyOk(line.rate) &&
+    discountOk(line.discount) &&
     moneyOk(line.mrp) &&
     GST.has(line.gst)
   );
@@ -221,10 +228,25 @@ export function purchasePayload(draft: PurchaseDraft) {
       qty: Number(line.qty),
       freeQty: Number(line.freeQty || "0"),
       rate: Number(line.rate),
+      discount: Number(line.discount),
       mrp: Number(line.mrp),
       gst: Number(line.gst),
     })),
   };
+}
+
+/** An empty discount is no discount. */
+export function discountOk(value: string): boolean {
+  return value.trim() === "" || (moneyOk(value) && Number(value) <= 100);
+}
+
+/** What the supplier charges before tax. */
+export function taxableOf(rate: number, qty: number, discount: string): number {
+  return (rate * qty * (100 - Number(discount))) / 100;
+}
+
+export function discountLabel(discount: string): string {
+  return Number(discount) > 0 ? `${Number(discount)}%` : "—";
 }
 
 export function lineReturnReason(header: string, line: string | undefined): string | undefined {

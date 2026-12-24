@@ -7,7 +7,6 @@ import in.medmate.pharmacy.application.reports.ReportBooks.PurchaseReturnLine;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Split;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,12 +14,20 @@ import java.util.List;
 public final class PurchaseLines {
 
   public record Move(
-      LocalDate day, String productId, int qty, int freeQty, int gst, BigDecimal rate) {}
+      LocalDate day,
+      String productId,
+      int qty,
+      int freeQty,
+      int gst,
+      BigDecimal rate,
+      BigDecimal discount,
+      boolean interstate) {}
 
   public record Totals(
       BigDecimal taxable,
       BigDecimal cgst,
       BigDecimal sgst,
+      BigDecimal igst,
       BigDecimal tax,
       BigDecimal total,
       int qty) {}
@@ -31,14 +38,7 @@ public final class PurchaseLines {
     List<Move> moves = new ArrayList<>();
     for (Purchase purchase : books.purchases()) {
       for (PurchaseLine line : purchase.lines()) {
-        moves.add(
-            new Move(
-                purchase.on(),
-                line.productId(),
-                line.qty(),
-                line.freeQty(),
-                line.gst(),
-                line.rate()));
+        moves.add(bought(purchase, line));
       }
     }
     for (PurchaseReturn returned : books.purchaseReturns()) {
@@ -48,40 +48,69 @@ public final class PurchaseLines {
         if (source == null) {
           continue;
         }
-        moves.add(
-            new Move(
-                returned.on(),
-                source.productId(),
-                -line.qty(),
-                line.freeQty(),
-                source.gst(),
-                source.rate()));
+        moves.add(sentBack(returned.on(), line, purchase, source));
       }
     }
     return List.copyOf(moves);
   }
 
+  public static Move bought(Purchase purchase, PurchaseLine line) {
+    return new Move(
+        purchase.on(),
+        line.productId(),
+        line.qty(),
+        line.freeQty(),
+        line.gst(),
+        line.rate(),
+        line.discount(),
+        purchase.interstate());
+  }
+
+  public static Move sentBack(
+      LocalDate day, PurchaseReturnLine line, Purchase purchase, PurchaseLine source) {
+    return new Move(
+        day,
+        source.productId(),
+        -line.qty(),
+        line.freeQty(),
+        source.gst(),
+        source.rate(),
+        source.discount(),
+        purchase.interstate());
+  }
+
   public static Totals of(Move move) {
-    Split split = ReportMoney.purchase(move.rate(), move.qty(), move.freeQty(), move.gst());
+    return totals(
+        ReportMoney.purchase(
+            move.rate(),
+            move.qty(),
+            move.freeQty(),
+            move.gst(),
+            move.discount(),
+            move.interstate()),
+        move.qty());
+  }
+
+  private static Totals totals(Split split, int qty) {
     return new Totals(
-        split.taxable(), split.cgst(), split.sgst(), split.tax(), split.total(), move.qty());
+        split.taxable(), split.cgst(), split.sgst(), split.igst(), split.tax(), split.total(), qty);
   }
 
   public static Totals sum(List<Move> moves) {
     BigDecimal taxable = ReportMoney.ZERO;
     BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal igst = ReportMoney.ZERO;
     BigDecimal total = ReportMoney.ZERO;
     int qty = 0;
     for (Move move : moves) {
       Totals one = of(move);
       taxable = ReportMoney.money(taxable.add(one.taxable()));
       tax = ReportMoney.money(tax.add(one.tax()));
+      igst = ReportMoney.money(igst.add(one.igst()));
       total = ReportMoney.money(total.add(one.total()));
       qty += one.qty();
     }
-    BigDecimal cgst = ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
-    BigDecimal sgst = ReportMoney.money(tax.subtract(cgst));
-    return new Totals(taxable, cgst, sgst, tax, total, qty);
+    return totals(ReportMoney.split(taxable, tax, igst, total), qty);
   }
 
   private static Purchase purchase(ReportBooks books, String code) {

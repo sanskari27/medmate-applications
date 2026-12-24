@@ -93,6 +93,7 @@ public final class DashboardHome {
         sales.taxable(),
         sales.cgst(),
         sales.sgst(),
+        sales.igst(),
         sales.tax(),
         sales.inclusive(),
         null,
@@ -146,13 +147,14 @@ public final class DashboardHome {
       String taxable,
       String cgst,
       String sgst,
+      String igst,
       String tax,
       String inclusive,
       String cogs,
       int qty) {}
 
   public record Purchases(
-      String taxable, String cgst, String sgst, String tax, String total, int qty) {}
+      String taxable, String cgst, String sgst, String igst, String tax, String total, int qty) {}
 
   public record Dues(String patients, String hospitals, long distributors) {}
 
@@ -228,6 +230,7 @@ public final class DashboardHome {
         ReportMoney.text(totals.taxable()),
         ReportMoney.text(totals.cgst()),
         ReportMoney.text(totals.sgst()),
+        ReportMoney.text(totals.igst()),
         ReportMoney.text(totals.tax()),
         ReportMoney.text(totals.inclusive()),
         ReportMoney.text(totals.cogs()),
@@ -239,6 +242,7 @@ public final class DashboardHome {
         ReportMoney.text(totals.taxable()),
         ReportMoney.text(totals.cgst()),
         ReportMoney.text(totals.sgst()),
+        ReportMoney.text(totals.igst()),
         ReportMoney.text(totals.tax()),
         ReportMoney.text(totals.total()),
         totals.qty());

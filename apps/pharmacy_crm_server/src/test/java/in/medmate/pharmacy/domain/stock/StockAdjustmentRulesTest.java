@@ -146,4 +146,26 @@ class StockAdjustmentRulesTest {
         .isInstanceOf(Invalid.class)
         .hasMessage(message);
   }
+
+  @Test
+  void theShelfHoldsTheRateAfterTheTradeDiscount() {
+    InventoryBatch batch = InventoryBatch.open(UUID.randomUUID(), discounted(10, "100.00", "10"));
+    assertThat(batch.getRate()).isEqualByComparingTo("90.00");
+    batch.receive(discounted(10, "100.00", "20"));
+    assertThat(batch.getRate()).isEqualByComparingTo("85.00");
+  }
+
+  private static Line discounted(int qty, String rate, String discount) {
+    return new Line(
+        "DR",
+        "B1",
+        "2027-06",
+        qty,
+        0,
+        new BigDecimal(rate),
+        new BigDecimal("150.00"),
+        12,
+        BigDecimal.ZERO,
+        new BigDecimal(discount));
+  }
 }

@@ -147,6 +147,11 @@ export function distributorAccess(
   };
 }
 
+/** The server's rule: a GSTIN starts with its state code, and tax between two states is IGST. */
+export function otherState(one: string | null | undefined, two: string | null | undefined) {
+  return Boolean(one && two && one.slice(0, 2) !== two.slice(0, 2));
+}
+
 export function isValidGstin(value: string): boolean {
   const code = value.trim().toUpperCase();
   if (!GSTIN.test(code)) return false;

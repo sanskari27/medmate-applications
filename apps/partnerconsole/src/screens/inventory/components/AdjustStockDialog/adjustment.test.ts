@@ -15,6 +15,7 @@ function line(patch: Partial<AdjustLine> = {}): AdjustLine {
     looseQty: "",
     loose: true,
     rate: "10.00",
+    discount: "",
     mrp: "18.00",
     gst: "12",
     batches: [{ batchNo: "B1", expiry: "2027-03", qty: 7, rate: "10.00", mrp: "18.00", gst: 12 }],

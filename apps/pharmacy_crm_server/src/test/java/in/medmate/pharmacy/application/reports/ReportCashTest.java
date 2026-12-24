@@ -165,6 +165,94 @@ class ReportCashTest {
     assertThat(row(view, "CDNR").get("taxable")).isEqualTo("11.20");
   }
 
+  @Test
+  void taxBetweenStatesIsIgstInEveryGstReport() {
+    Bill hospital = bill("H1", "hospital", "udhaar", "112.00", "0.00", "27ABCDE1234F1Z9", true);
+    ReportBooks.PurchaseLine line =
+        new ReportBooks.PurchaseLine(
+            1, "p1", 10, 0, new BigDecimal("100.00"), 12, new BigDecimal("10"));
+    ReportBooks base =
+        books(
+            List.of(hospital),
+            List.of(back(hospital, "11.20", "0.00")),
+            List.of(),
+            List.of(),
+            List.of());
+    ReportBooks books =
+        bought(
+            base,
+            List.of(
+                new ReportBooks.Purchase(
+                    "PUR-1",
+                    "West Pharma",
+                    "INV-1",
+                    AT,
+                    DAY,
+                    1008,
+                    List.of(line),
+                    "27ABCDE1234F1Z9",
+                    DAY,
+                    true)),
+            List.of(
+                new ReportBooks.PurchaseReturn(
+                    "RET-1",
+                    "PUR-1",
+                    "West Pharma",
+                    AT,
+                    DAY,
+                    202,
+                    List.of(new ReportBooks.PurchaseReturnLine(1, 2, 0)),
+                    new BigDecimal("180.00"),
+                    new BigDecimal("21.60"),
+                    new BigDecimal("201.60"))));
+    // Sold 100.00 and took 10.00 back. Bought 900.00 after discount and sent 180.00 back.
+    for (String id : List.of("gstr1", "sales-register")) {
+      assertHeads(build(id, books).totals(), "0.00", "10.80", "10.80");
+    }
+    for (String id : List.of("gstr2", "purchase-register", "purchase-hsn")) {
+      assertThat(build(id, books).totals().get("taxable")).isEqualTo("720.00");
+      assertHeads(build(id, books).totals(), "0.00", "86.40", "86.40");
+    }
+    View filing = build("gstr3b", books);
+    assertHeads(filing.rows().get(0), "0.00", "10.80", "10.80");
+    assertHeads(filing.rows().get(1), "0.00", "86.40", "86.40");
+    View liability = build("gst-liability", books);
+    assertHeads(liability.rows().get(1), "0.00", "1.20", "1.20");
+    assertHeads(liability.rows().get(2), "0.00", "86.40", "86.40");
+    assertHeads(liability.rows().get(3), "0.00", "21.60", "21.60");
+    assertThat(liability.rows().get(5).get("tax")).isEqualTo("75.60");
+    assertThat(build("credit-notes", books).rows().get(0).get("igst")).isEqualTo("1.20");
+  }
+
+  private static void assertHeads(Map<String, Object> row, String half, String igst, String tax) {
+    assertThat(row.get("cgst")).isEqualTo(half);
+    assertThat(row.get("sgst")).isEqualTo(half);
+    assertThat(row.get("igst")).isEqualTo(igst);
+    assertThat(row.get("tax")).isEqualTo(tax);
+  }
+
+  private static ReportBooks bought(
+      ReportBooks at,
+      List<ReportBooks.Purchase> purchases,
+      List<ReportBooks.PurchaseReturn> returns) {
+    return new ReportBooks(
+        at.bills(),
+        at.saleReturns(),
+        purchases,
+        returns,
+        at.expenses(),
+        at.repayments(),
+        at.payments(),
+        at.products(),
+        at.offers(),
+        at.udhaar(),
+        at.hospitalReceipts(),
+        at.suppliers(),
+        at.movements(),
+        at.cashOpening(),
+        at.cashOpeningSet());
+  }
+
   private static ReportBooks.HospitalReceipt received(String amount, String mode) {
     return new ReportBooks.HospitalReceipt(
         UUID.randomUUID(), "HR-" + mode, "City", PHONE, AT, DAY, new BigDecimal(amount), mode);

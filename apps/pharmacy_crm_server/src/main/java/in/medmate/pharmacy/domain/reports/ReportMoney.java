@@ -50,7 +50,12 @@ public final class ReportMoney {
   public record Meta(String id, String name, String description, boolean snapshot) {}
 
   public record Split(
-      BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal tax, BigDecimal total) {}
+      BigDecimal taxable,
+      BigDecimal cgst,
+      BigDecimal sgst,
+      BigDecimal igst,
+      BigDecimal tax,
+      BigDecimal total) {}
 
   public record Charge(
       String tender,
@@ -141,9 +146,13 @@ public final class ReportMoney {
   }
 
   public static Split sale(BigDecimal inclusive, int gst) {
+    return sale(inclusive, gst, false);
+  }
+
+  public static Split sale(BigDecimal inclusive, int gst, boolean interstate) {
     BigDecimal amount = money(inclusive);
     if (gst <= 0) {
-      return new Split(amount, ZERO, ZERO, ZERO, amount);
+      return new Split(amount, ZERO, ZERO, ZERO, ZERO, amount);
     }
     BigDecimal taxable =
         money(
@@ -151,19 +160,20 @@ public final class ReportMoney {
                 BigDecimal.ONE.add(BigDecimal.valueOf(gst).movePointLeft(2)),
                 2,
                 RoundingMode.HALF_UP));
-    return finish(taxable, money(amount.subtract(taxable)), amount);
+    return finish(taxable, money(amount.subtract(taxable)), amount, interstate);
   }
 
   // freeQty is stock given away. Purchase GST is charged on paidQty only.
   @SuppressWarnings("unused")
-  public static Split purchase(BigDecimal rate, int paidQty, int freeQty, int gst) {
-    BigDecimal taxable = money(money(rate).multiply(BigDecimal.valueOf(paidQty)));
+  public static Split purchase(
+      BigDecimal rate, int paidQty, int freeQty, int gst, BigDecimal discount, boolean interstate) {
+    BigDecimal taxable = StockRules.charged(money(rate), paidQty, discount);
     if (gst <= 0) {
-      return new Split(taxable, ZERO, ZERO, ZERO, taxable);
+      return new Split(taxable, ZERO, ZERO, ZERO, ZERO, taxable);
     }
     BigDecimal tax =
         money(taxable.multiply(BigDecimal.valueOf(gst)).divide(HUNDRED, 2, RoundingMode.HALF_UP));
-    return finish(taxable, tax, money(taxable.add(tax)));
+    return finish(taxable, tax, money(taxable.add(tax)), interstate);
   }
 
   public static BigDecimal cogs(BigDecimal frozenRate, int qty) {
@@ -352,10 +362,16 @@ public final class ReportMoney {
     return Csv.cell(value);
   }
 
-  private static Split finish(BigDecimal taxable, BigDecimal tax, BigDecimal total) {
-    BigDecimal cgst = money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
-    BigDecimal sgst = money(tax.subtract(cgst));
-    return new Split(taxable, cgst, sgst, tax, total);
+  private static Split finish(
+      BigDecimal taxable, BigDecimal tax, BigDecimal total, boolean interstate) {
+    return split(taxable, tax, interstate ? tax : ZERO, total);
+  }
+
+  /** The tax that is not IGST is half CGST and half SGST. */
+  public static Split split(BigDecimal taxable, BigDecimal tax, BigDecimal igst, BigDecimal total) {
+    BigDecimal local = money(tax.subtract(igst));
+    BigDecimal cgst = money(local.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+    return new Split(taxable, cgst, money(local.subtract(cgst)), igst, tax, total);
   }
 
   private static Map<String, Meta> catalog() {

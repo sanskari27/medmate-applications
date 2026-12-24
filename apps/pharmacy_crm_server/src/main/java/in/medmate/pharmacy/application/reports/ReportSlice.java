@@ -95,7 +95,8 @@ final class ReportSlice {
               purchase.ledger(),
               lines,
               purchase.gstin(),
-              purchase.invoiceDate()));
+              purchase.invoiceDate(),
+              purchase.interstate()));
     }
     List<ReportBooks.PurchaseReturn> purchaseReturns = new ArrayList<>();
     for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {

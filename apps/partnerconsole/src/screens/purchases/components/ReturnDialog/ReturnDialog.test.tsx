@@ -13,6 +13,7 @@ function line(patch: Partial<PurchaseLine> = {}): PurchaseLine {
     qty: 4,
     freeQty: 2,
     rate: "10.00",
+    discount: "0.00",
     mrp: "18.00",
     gst: 12,
     amount: "40.00",
@@ -34,6 +35,7 @@ const document: PurchaseDocument = {
   recordedAt: "2026-11-12T04:00:00Z",
   taxable: "40.00",
   gst: "0.00",
+  interstate: false,
   total: "40.00",
   ledgerAmount: 40,
   units: 4,
@@ -144,6 +146,22 @@ describe("ReturnDialog", () => {
       },
       expect.any(String),
     );
+  });
+
+  it("gives back the price after the trade discount", () => {
+    render(
+      <ReturnDialog
+        document={{ ...document, lines: [line({ discount: "10.00" })] }}
+        saving={false}
+        error={null}
+        onClose={vi.fn()}
+        onReturn={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("10%")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Return billed Crocin"), { target: { value: "2" } });
+    // 2 packs at 9.00 with 12% GST.
+    expect(screen.getAllByText("₹20.16").length).toBeGreaterThan(0);
   });
 
   it("disables save while the return is posting", () => {

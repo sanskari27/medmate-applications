@@ -1,10 +1,12 @@
-import { batchExpired, type DraftLine } from "@/libs/utils/purchasesUtils/model";
+import { batchExpired, discountOk, type DraftLine } from "@/libs/utils/purchasesUtils/model";
 
-export const SAMPLE_CSV = `product_id,batch_no,expiry,qty,free,rate,mrp,gst
-DR100,BATCH1,2027-06,10,1,12.50,18.00,12
+export const SAMPLE_CSV = `product_id,batch_no,expiry,qty,free,rate,discount,mrp,gst
+DR100,BATCH1,2027-06,10,1,12.50,5,18.00,12
 `;
 
-const COLUMNS = ["product_id", "batch_no", "expiry", "qty", "free", "rate", "mrp", "gst"] as const;
+const REQUIRED = ["product_id", "batch_no", "expiry", "qty", "free", "rate", "mrp", "gst"] as const;
+// A sheet without a discount column has no trade discount.
+const COLUMNS = [...REQUIRED, "discount"] as const;
 type Column = (typeof COLUMNS)[number];
 const GST = new Set(["0", "5", "12", "18"]);
 
@@ -31,6 +33,11 @@ const COLUMN_ALIASES: Record<string, Column> = {
   rate: "rate",
   purchaserate: "rate",
   ptr: "rate",
+  discount: "discount",
+  discountpercent: "discount",
+  disc: "discount",
+  tradediscount: "discount",
+  tradedisc: "discount",
   mrp: "mrp",
   maxretailprice: "mrp",
   gst: "gst",
@@ -46,6 +53,7 @@ export type CsvLine = {
   qty: number;
   freeQty: number;
   rate: string;
+  discount: string;
   mrp: string;
   gst: string;
 };
@@ -69,7 +77,7 @@ export function parsePurchaseCsv(
       ],
     };
   const columns = columnIndex(split(rows[headerIndex]).map(normalize));
-  const missing = COLUMNS.filter((column) => columns[column] < 0);
+  const missing = REQUIRED.filter((column) => columns[column] < 0);
   if (missing.length > 0) {
     return {
       lines: [],
@@ -101,6 +109,7 @@ export function parsePurchaseCsv(
       qty: Number(value("qty")),
       freeQty: Number(value("free")),
       rate: value("rate"),
+      discount: value("discount"),
       mrp: value("mrp"),
       gst: value("gst"),
     });
@@ -118,6 +127,7 @@ export function draftFromCsv(line: CsvLine, name: string): DraftLine {
     qty: String(line.qty),
     freeQty: String(line.freeQty),
     rate: line.rate,
+    discount: line.discount,
     mrp: line.mrp,
     gst: line.gst,
   };
@@ -151,6 +161,7 @@ function problemFor(value: (name: Column) => string, today: Date): string | null
     return "Enter at least one billed or free unit.";
   }
   if (!money(value("rate"))) return "Enter a valid purchase rate in rupees.";
+  if (!discountOk(value("discount"))) return "Enter the trade discount as a percent from 0 to 100.";
   if (!money(value("mrp"))) return "Enter a valid MRP in rupees.";
   if (!GST.has(value("gst"))) return "Enter a recognised GST percent, such as 5, 12, or 18.";
   return null;

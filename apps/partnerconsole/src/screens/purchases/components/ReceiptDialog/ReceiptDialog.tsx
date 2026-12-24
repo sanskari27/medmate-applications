@@ -5,6 +5,7 @@ import { LabelsDialog } from "@/components/organisms/LabelsDialog";
 import { displayDate } from "@/libs/utils/dateUtils";
 import {
   canReturn,
+  discountLabel,
   formatWhen,
   inr2,
   type PurchaseDocument,
@@ -33,7 +34,7 @@ export function ReceiptDialog({
       <Box
         role="dialog"
         aria-label={`${document.id} receipt`}
-        className="max-h-[90vh] w-full max-w-[720px] overflow-y-auto rounded-md border border-line bg-paper p-5 shadow-sm"
+        className="max-h-[90vh] w-full max-w-[800px] overflow-y-auto rounded-md border border-line bg-paper p-5 shadow-sm"
         onClick={(event) => event.stopPropagation()}
       >
         <Stack direction="row" align="center" className="mb-3 justify-between">
@@ -79,6 +80,7 @@ export function ReceiptDialog({
                   "Qty",
                   "Free",
                   "Rate",
+                  "Disc",
                   "MRP",
                   "GST",
                   "Amount",
@@ -110,6 +112,7 @@ export function ReceiptDialog({
                   <td className="border-t border-line px-2 py-2 text-right whitespace-nowrap tabular-nums">
                     {inr2(line.rate)}
                   </td>
+                  <td className="border-t border-line px-2 py-2">{discountLabel(line.discount)}</td>
                   <td className="border-t border-line px-2 py-2 text-right whitespace-nowrap tabular-nums">
                     {inr2(line.mrp)}
                   </td>
@@ -125,7 +128,11 @@ export function ReceiptDialog({
             </tbody>
           </table>
         </Box>
-        <Text className="mt-3 font-bold whitespace-nowrap tabular-nums">
+        <Text className="mt-3 text-13 text-muted tabular-nums">
+          Taxable {inr2(document.taxable)} · {document.interstate ? "IGST" : "CGST + SGST"}{" "}
+          {inr2(document.gst)}
+        </Text>
+        <Text className="mt-1 font-bold whitespace-nowrap tabular-nums">
           Bill total ({document.units} units stocked) {inr2(document.total)}
         </Text>
       </Box>

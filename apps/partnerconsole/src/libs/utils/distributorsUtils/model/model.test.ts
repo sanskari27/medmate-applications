@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankDraft, draftIsValid, draftProblem, isValidPhone, payload } from "./model";
+import { blankDraft, draftIsValid, draftProblem, isValidPhone, otherState, payload } from "./model";
 
 describe("distributor draft", () => {
   it("requires a name and a dialable phone, and checks email, GSTIN, and opening balance", () => {
@@ -45,5 +45,12 @@ describe("distributor draft", () => {
     expect(draftProblem({ ...named, phone: "9886011111", openingBalance: "-1" })).toBe(
       "Enter outstanding rupees as a whole number of 0 or more.",
     );
+  });
+
+  it("sees another state only when both GSTINs are known", () => {
+    expect(otherState("27ABCDE1234F1Z9", "29ABCDE1234F1Z5")).toBe(true);
+    expect(otherState("29ABCDE1234F1Z9", "29ABCDE1234F1Z5")).toBe(false);
+    expect(otherState(null, "29ABCDE1234F1Z5")).toBe(false);
+    expect(otherState("27ABCDE1234F1Z9", undefined)).toBe(false);
   });
 });

@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   batchExpired,
   canOpenPurchases,
+  discountLabel,
   draftProblem,
+  lineComplete,
   lineReturnReason,
   purchaseAccess,
+  purchasePayload,
   inr,
   inr2,
   rateOverMrp,
+  taxableOf,
   type DraftLine,
 } from "./model";
 
@@ -68,6 +72,26 @@ describe("model", () => {
     expect(lineReturnReason("Damaged", "  ")).toBeUndefined();
     expect(lineReturnReason("Damaged", undefined)).toBeUndefined();
   });
+
+  it("takes a trade discount from 0 to 100 percent and sends it", () => {
+    for (const discount of ["", "0", "12.5", "100"]) {
+      expect(lineComplete(completeLine({ discount }))).toBe(true);
+    }
+    for (const discount of ["100.01", "-1", "2.555", "ten"]) {
+      expect(lineComplete(completeLine({ discount }))).toBe(false);
+    }
+    expect(taxableOf(100, 10, "10")).toBe(900);
+    expect(taxableOf(100, 10, "")).toBe(1000);
+    expect(discountLabel("10.00")).toBe("10%");
+    expect(discountLabel("0.00")).toBe("—");
+    const payload = purchasePayload({
+      distributorId: "d",
+      invoiceNo: "INV",
+      invoiceDate: "2026-01-15",
+      lines: [completeLine({ discount: "12.5" }), completeLine()],
+    });
+    expect(payload.lines.map((line) => line.discount)).toEqual([12.5, 0]);
+  });
 });
 
 function completeLine(patch: Partial<DraftLine> = {}): DraftLine {
@@ -80,6 +104,7 @@ function completeLine(patch: Partial<DraftLine> = {}): DraftLine {
     qty: "2",
     freeQty: "0",
     rate: "10",
+    discount: "",
     mrp: "18",
     gst: "12",
     ...patch,

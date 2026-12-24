@@ -122,6 +122,7 @@ public final class ReportWorksheets {
               ReportMoney.text(totals.taxable()),
               ReportMoney.text(totals.cgst()),
               ReportMoney.text(totals.sgst()),
+              ReportMoney.text(totals.igst()),
               ReportMoney.text(totals.tax()),
               ReportMoney.text(totals.inclusive())));
       all.addAll(entry.getValue());
@@ -139,6 +140,7 @@ public final class ReportWorksheets {
             kpi("Taxable", total.taxable()),
             kpi("CGST", total.cgst()),
             kpi("SGST", total.sgst()),
+            kpi("IGST", total.igst()),
             kpi("Invoice value", total.inclusive())));
   }
 
@@ -172,6 +174,7 @@ public final class ReportWorksheets {
             kpi("Taxable", total.taxable()),
             kpi("CGST", total.cgst()),
             kpi("SGST", total.sgst()),
+            kpi("IGST", total.igst()),
             kpi("Invoice value", total.total())));
   }
 
@@ -182,6 +185,7 @@ public final class ReportWorksheets {
             column("taxable", "Taxable value", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false));
     Totals outward = SaleLines.sum(between(books, from, to));
     PurchaseLines.Totals inward = PurchaseLines.sum(purchased(books, from, to));
@@ -206,6 +210,7 @@ public final class ReportWorksheets {
                 ReportMoney.text(outward.taxable()),
                 ReportMoney.text(outward.cgst()),
                 ReportMoney.text(outward.sgst()),
+                ReportMoney.text(outward.igst()),
                 ReportMoney.text(outward.tax())),
             cells(
                 columns,
@@ -213,6 +218,7 @@ public final class ReportWorksheets {
                 ReportMoney.text(inward.taxable()),
                 ReportMoney.text(inward.cgst()),
                 ReportMoney.text(inward.sgst()),
+                ReportMoney.text(inward.igst()),
                 ReportMoney.text(inward.tax())),
             cells(
                 columns,
@@ -225,8 +231,9 @@ public final class ReportWorksheets {
                     expenseTax.subtract(
                         ReportMoney.money(
                             expenseTax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP)))),
+                ReportMoney.text(ReportMoney.ZERO),
                 ReportMoney.text(expenseTax))),
-        cells(columns, label, "", "", "", ReportMoney.text(net.abs())),
+        cells(columns, label, "", "", "", "", ReportMoney.text(net.abs())),
         "Net GST uses outward tax minus purchase ITC. Expense GST is listed for the CA and is not auto-claimed.",
         kpis(
             kpi("Output tax", outward.tax()),
@@ -1014,14 +1021,7 @@ public final class ReportWorksheets {
     for (Purchase purchase : purchases) {
       List<Move> lines = new ArrayList<>();
       for (ReportBooks.PurchaseLine line : purchase.lines()) {
-        lines.add(
-            new Move(
-                purchase.on(),
-                line.productId(),
-                line.qty(),
-                line.freeQty(),
-                line.gst(),
-                line.rate()));
+        lines.add(PurchaseLines.bought(purchase, line));
       }
       PurchaseLines.Totals sums = PurchaseLines.sum(lines);
       rows.add(
@@ -1629,11 +1629,13 @@ public final class ReportWorksheets {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false),
             column("total", "Total", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal taxable = ReportMoney.ZERO;
     BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal igst = ReportMoney.ZERO;
     BigDecimal total = ReportMoney.ZERO;
     int qty = 0;
     for (Bill bill : books.postedSales()) {
@@ -1641,7 +1643,7 @@ public final class ReportWorksheets {
         continue;
       }
       for (Line line : bill.lines()) {
-        ReportMoney.Split split = ReportMoney.sale(line.amount(), line.gst());
+        ReportMoney.Split split = ReportMoney.sale(line.amount(), line.gst(), bill.interstate());
         rows.add(
             cells(
                 columns,
@@ -1659,10 +1661,12 @@ public final class ReportWorksheets {
                 ReportMoney.text(split.taxable()),
                 ReportMoney.text(split.cgst()),
                 ReportMoney.text(split.sgst()),
+                ReportMoney.text(split.igst()),
                 ReportMoney.text(split.tax()),
                 ReportMoney.text(split.total())));
         taxable = ReportMoney.money(taxable.add(split.taxable()));
         tax = ReportMoney.money(tax.add(split.tax()));
+        igst = ReportMoney.money(igst.add(split.igst()));
         total = ReportMoney.money(total.add(split.total()));
         qty += line.units();
       }
@@ -1677,7 +1681,8 @@ public final class ReportWorksheets {
       for (ReportBooks.ReturnLine line : note.lines()) {
         Line sold = bill == null ? null : lineOf(bill, line.billPosition());
         ReportMoney.Split split =
-            ReportMoney.sale(line.amount().negate(), sold == null ? 0 : sold.gst());
+            ReportMoney.sale(
+                line.amount().negate(), sold == null ? 0 : sold.gst(), SaleLines.interstate(bill));
         rows.add(
             cells(
                 columns,
@@ -1698,10 +1703,12 @@ public final class ReportWorksheets {
                 ReportMoney.text(split.taxable()),
                 ReportMoney.text(split.cgst()),
                 ReportMoney.text(split.sgst()),
+                ReportMoney.text(split.igst()),
                 ReportMoney.text(split.tax()),
                 ReportMoney.text(split.total())));
         taxable = ReportMoney.money(taxable.add(split.taxable()));
         tax = ReportMoney.money(tax.add(split.tax()));
+        igst = ReportMoney.money(igst.add(split.igst()));
         total = ReportMoney.money(total.add(split.total()));
         returned = ReportMoney.money(returned.add(split.total().abs()));
         qty -= line.units();
@@ -1710,6 +1717,7 @@ public final class ReportWorksheets {
     rows.sort(
         Comparator.comparing((Map<String, Object> row) -> String.valueOf(row.get("date")))
             .thenComparing(row -> String.valueOf(row.get("invoice"))));
+    ReportMoney.Split sum = ReportMoney.split(taxable, tax, igst, total);
     return view(
         columns,
         rows,
@@ -1729,12 +1737,9 @@ public final class ReportWorksheets {
                 qty,
                 "",
                 ReportMoney.text(taxable),
-                ReportMoney.text(
-                    ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP))),
-                ReportMoney.text(
-                    tax.subtract(
-                        ReportMoney.money(
-                            tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP)))),
+                ReportMoney.text(sum.cgst()),
+                ReportMoney.text(sum.sgst()),
+                ReportMoney.text(sum.igst()),
                 ReportMoney.text(tax),
                 ReportMoney.text(total)),
         rows.isEmpty()
@@ -1766,11 +1771,13 @@ public final class ReportWorksheets {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false),
             column("total", "Total", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal taxable = ReportMoney.ZERO;
     BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal igst = ReportMoney.ZERO;
     BigDecimal total = ReportMoney.ZERO;
     int qty = 0;
     for (Purchase purchase : books.purchases()) {
@@ -1778,15 +1785,7 @@ public final class ReportWorksheets {
         continue;
       }
       for (ReportBooks.PurchaseLine line : purchase.lines()) {
-        PurchaseLines.Totals sums =
-            PurchaseLines.of(
-                new Move(
-                    purchase.on(),
-                    line.productId(),
-                    line.qty(),
-                    line.freeQty(),
-                    line.gst(),
-                    line.rate()));
+        PurchaseLines.Totals sums = PurchaseLines.of(PurchaseLines.bought(purchase, line));
         rows.add(
             cells(
                 columns,
@@ -1804,10 +1803,12 @@ public final class ReportWorksheets {
                 ReportMoney.text(sums.taxable()),
                 ReportMoney.text(sums.cgst()),
                 ReportMoney.text(sums.sgst()),
+                ReportMoney.text(sums.igst()),
                 ReportMoney.text(sums.tax()),
                 ReportMoney.text(sums.total())));
         taxable = ReportMoney.money(taxable.add(sums.taxable()));
         tax = ReportMoney.money(tax.add(sums.tax()));
+        igst = ReportMoney.money(igst.add(sums.igst()));
         total = ReportMoney.money(total.add(sums.total()));
         qty += line.qty();
       }
@@ -1824,14 +1825,7 @@ public final class ReportWorksheets {
           continue;
         }
         PurchaseLines.Totals sums =
-            PurchaseLines.of(
-                new Move(
-                    returned.on(),
-                    source.productId(),
-                    -line.qty(),
-                    line.freeQty(),
-                    source.gst(),
-                    source.rate()));
+            PurchaseLines.of(PurchaseLines.sentBack(returned.on(), line, purchase, source));
         rows.add(
             cells(
                 columns,
@@ -1849,14 +1843,17 @@ public final class ReportWorksheets {
                 ReportMoney.text(sums.taxable()),
                 ReportMoney.text(sums.cgst()),
                 ReportMoney.text(sums.sgst()),
+                ReportMoney.text(sums.igst()),
                 ReportMoney.text(sums.tax()),
                 ReportMoney.text(sums.total())));
         taxable = ReportMoney.money(taxable.add(sums.taxable()));
         tax = ReportMoney.money(tax.add(sums.tax()));
+        igst = ReportMoney.money(igst.add(sums.igst()));
         total = ReportMoney.money(total.add(sums.total()));
         qty -= line.qty();
       }
     }
+    ReportMoney.Split sum = ReportMoney.split(taxable, tax, igst, total);
     return view(
         columns,
         rows,
@@ -1876,12 +1873,9 @@ public final class ReportWorksheets {
                 "",
                 "",
                 ReportMoney.text(taxable),
-                ReportMoney.text(
-                    ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP))),
-                ReportMoney.text(
-                    tax.subtract(
-                        ReportMoney.money(
-                            tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP)))),
+                ReportMoney.text(sum.cgst()),
+                ReportMoney.text(sum.sgst()),
+                ReportMoney.text(sum.igst()),
                 ReportMoney.text(tax),
                 ReportMoney.text(total)),
         rows.isEmpty()
@@ -1904,6 +1898,7 @@ public final class ReportWorksheets {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("amount", "Amount", true, false));
     List<Map<String, Object>> rows = new ArrayList<>();
     BigDecimal total = ReportMoney.ZERO;
@@ -1924,8 +1919,12 @@ public final class ReportWorksheets {
         noteTaxable = ReportMoney.money(noteTaxable.add(split.taxable()));
         noteTax = ReportMoney.money(noteTax.add(split.tax()));
       }
-      BigDecimal cgst =
-          ReportMoney.money(noteTax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+      ReportMoney.Split sum =
+          ReportMoney.split(
+              noteTaxable,
+              noteTax,
+              SaleLines.interstate(bill) ? noteTax : ReportMoney.ZERO,
+              returned.amount());
       rows.add(
           cells(
               columns,
@@ -1938,8 +1937,9 @@ public final class ReportWorksheets {
               bill == null ? "—" : ReportMoney.day(bill.soldOn()),
               lineQty,
               ReportMoney.text(noteTaxable),
-              ReportMoney.text(cgst),
-              ReportMoney.text(noteTax.subtract(cgst)),
+              ReportMoney.text(sum.cgst()),
+              ReportMoney.text(sum.sgst()),
+              ReportMoney.text(sum.igst()),
               ReportMoney.text(returned.amount())));
       total = ReportMoney.money(total.add(returned.amount()));
       taxable = ReportMoney.money(taxable.add(noteTaxable));
@@ -1961,6 +1961,7 @@ public final class ReportWorksheets {
                 "",
                 qty,
                 ReportMoney.text(taxable),
+                "",
                 "",
                 "",
                 ReportMoney.text(total)),
@@ -2353,6 +2354,7 @@ public final class ReportWorksheets {
         column("taxable", "Taxable", true, false),
         column("cgst", "CGST", true, false),
         column("sgst", "SGST", true, false),
+        column("igst", "IGST", true, false),
         column("tax", "Total tax", true, false),
         column("total", "Total", true, false));
   }
@@ -2373,6 +2375,7 @@ public final class ReportWorksheets {
         ReportMoney.text(total.taxable()),
         ReportMoney.text(total.cgst()),
         ReportMoney.text(total.sgst()),
+        ReportMoney.text(total.igst()),
         ReportMoney.text(total.tax()),
         ReportMoney.text(total.inclusive()));
   }
@@ -2386,6 +2389,7 @@ public final class ReportWorksheets {
         ReportMoney.text(totals.taxable()),
         ReportMoney.text(totals.cgst()),
         ReportMoney.text(totals.sgst()),
+        ReportMoney.text(totals.igst()),
         ReportMoney.text(totals.tax()),
         ReportMoney.text(totals.total()));
   }
@@ -2523,16 +2527,7 @@ public final class ReportWorksheets {
       for (ReportBooks.PurchaseLine line : purchase.lines()) {
         total =
             ReportMoney.money(
-                total.add(
-                    PurchaseLines.of(
-                            new Move(
-                                purchase.on(),
-                                line.productId(),
-                                line.qty(),
-                                line.freeQty(),
-                                line.gst(),
-                                line.rate()))
-                        .total()));
+                total.add(PurchaseLines.of(PurchaseLines.bought(purchase, line)).total()));
       }
     }
     for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {

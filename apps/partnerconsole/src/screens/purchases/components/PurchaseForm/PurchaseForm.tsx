@@ -2,15 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { AmountInput, Box, Button, Field, Heading, Input, Stack, Text } from "@medmate/ui";
 import { asyncView } from "@/libs/types/asyncState";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
 import { loadDistributors, selectDistributors } from "@/store/slices/distributors";
 import { searchMedicinesRequest } from "@/store/slices/purchases";
 import { cn } from "@/libs/utils/className";
+import { otherState } from "@/libs/utils/distributorsUtils/model";
 import { downloadSample } from "@/screens/purchases/model/csv";
 import {
   blankLine,
+  discountOk,
   draftProblem,
   inr2,
   rateOverMrp,
+  taxableOf,
   type DraftLine,
   type MedicineHit,
   type PurchaseDraft,
@@ -45,6 +49,7 @@ export function PurchaseForm({
   const distributors = asyncView(useAppSelector(selectDistributors));
   useEffect(() => {
     void dispatch(loadDistributors());
+    void dispatch(loadInvoiceSettings());
   }, [dispatch]);
   const file = useRef<HTMLInputElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,6 +63,9 @@ export function PurchaseForm({
   const choices = (distributors.data?.distributors ?? []).filter(
     (row) => row.active && row.showInPurchases,
   );
+  const settings = asyncView(useAppSelector(selectInvoiceSettings));
+  const supplier = choices.find((row) => row.id === draft.distributorId);
+  const interstate = otherState(supplier?.gstin, settings.data?.pharmacy.gstin);
   const summary = summarize(draft.lines);
   const problem = draftProblem(draft);
   const warning = rateOverMrp(draft);
@@ -278,7 +286,7 @@ export function PurchaseForm({
               setMenuBox(placeMenu(medicineFields.current[openKey]));
             }}
           >
-            <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-13">
+            <table className="w-full min-w-[1190px] border-separate border-spacing-0 text-13">
               <thead>
                 <tr>
                   {columns.map((heading) => (
@@ -396,6 +404,18 @@ export function PurchaseForm({
                       </td>
                       <td className={cell}>
                         <AmountInput
+                          aria-label={`Discount percent ${index + 1}`}
+                          aria-invalid={discountOk(line.discount) ? undefined : true}
+                          controlSize="sm"
+                          placeholder="0"
+                          value={line.discount}
+                          onChange={(event) =>
+                            updateLine(line.key, { discount: event.target.value })
+                          }
+                        />
+                      </td>
+                      <td className={cell}>
+                        <AmountInput
                           aria-label={`MRP ${index + 1}`}
                           controlSize="sm"
                           value={line.mrp}
@@ -468,7 +488,7 @@ export function PurchaseForm({
               </Text>
             </Text>
             <Text as="span" className="text-13 whitespace-nowrap text-muted">
-              GST{" "}
+              {interstate ? "IGST" : "GST"}{" "}
               <Text as="span" className="font-bold whitespace-nowrap text-ink tabular-nums">
                 {inr2(summary.gst)}
               </Text>
@@ -557,12 +577,13 @@ function placeMenu(input: HTMLInputElement | null | undefined): MenuBox | null {
 }
 
 const columns = [
-  { label: "Medicine", className: "min-w-[260px]", sticky: true },
+  { label: "Medicine", className: "min-w-[220px]", sticky: true },
   { label: "Batch", className: "min-w-[120px]", sticky: false },
   { label: "Expiry", className: "min-w-[132px]", sticky: false },
   { label: "Qty", className: "min-w-[76px]", sticky: false },
   { label: "Free", className: "min-w-[76px]", sticky: false },
   { label: "Rate", className: "min-w-[88px]", sticky: false },
+  { label: "Disc %", className: "min-w-[80px]", sticky: false },
   { label: "MRP", className: "min-w-[88px]", sticky: false },
   { label: "GST", className: "min-w-[84px]", sticky: false },
   { label: "Amount", className: "min-w-[96px] text-right", sticky: false },
@@ -586,7 +607,8 @@ function lineAmount(line: DraftLine): number | null {
   const rate = Number(line.rate);
   const gst = Number(line.gst);
   if (!Number.isFinite(qty) || !Number.isFinite(rate) || !Number.isFinite(gst)) return null;
-  return rate * qty * (1 + gst / 100);
+  if (!discountOk(line.discount)) return null;
+  return taxableOf(rate, qty, line.discount) * (1 + gst / 100);
 }
 
 function summarize(lines: DraftLine[]) {
@@ -604,11 +626,13 @@ function summarize(lines: DraftLine[]) {
         Number.isFinite(rate) &&
         rate >= 0 &&
         Number.isFinite(gst) &&
-        gst >= 0;
+        gst >= 0 &&
+        discountOk(line.discount);
+      const taxable = qtyOk && moneyOk ? taxableOf(rate, qty, line.discount) : 0;
       return {
         units: total.units + (qtyOk ? qty : 0) + (freeOk ? free : 0),
-        taxable: total.taxable + (qtyOk && moneyOk ? rate * qty : 0),
-        gst: total.gst + (qtyOk && moneyOk ? (rate * qty * gst) / 100 : 0),
+        taxable: total.taxable + taxable,
+        gst: total.gst + (qtyOk && moneyOk ? (taxable * gst) / 100 : 0),
       };
     },
     { units: 0, taxable: 0, gst: 0 },

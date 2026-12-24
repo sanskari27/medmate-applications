@@ -677,6 +677,7 @@ describe("remaining model branches", () => {
       qty: "1",
       freeQty: "",
       rate: "10",
+      discount: "",
       mrp: "12",
       gst: "12",
       ...patch,

@@ -175,7 +175,7 @@ class ReportServiceTest {
     String csv = service.export("gstr1", "2026-11-13", "2026-11-13");
     assertThat(csv)
         .contains("GSTIN,")
-        .contains("HSN,GST slab,Qty,Taxable,CGST,SGST,Total tax,Total\n");
+        .contains("HSN,GST slab,Qty,Taxable,CGST,SGST,IGST,Total tax,Total\n");
     assertThat(csv).contains("These figures are a management worksheet, not a filed return.");
     assertThat(sheet.firm()).isNotNull();
     Pharmacy named = mock(Pharmacy.class);

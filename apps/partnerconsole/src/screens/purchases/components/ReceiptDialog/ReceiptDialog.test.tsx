@@ -16,6 +16,7 @@ function document(patch: Partial<PurchaseDocument> = {}): PurchaseDocument {
     recordedAt: "not-a-date",
     taxable: "21.00",
     gst: "0.00",
+    interstate: false,
     total: "21.00",
     ledgerAmount: 21,
     units: 2,
@@ -29,6 +30,7 @@ function document(patch: Partial<PurchaseDocument> = {}): PurchaseDocument {
         qty: 2,
         freeQty: 2,
         rate: "10.50",
+        discount: "0.00",
         mrp: "18.00",
         gst: 0,
         amount: "21.00",
@@ -103,7 +105,7 @@ describe("ReceiptDialog", () => {
     expect(screen.getByRole("link", { name: "Loose Item" }).getAttribute("href")).toBe(
       "/inventory?q=DR100",
     );
-    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getAllByText("—")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Create return" })).toBeNull();
     rerender(
       <MemoryRouter>
@@ -139,6 +141,31 @@ describe("ReceiptDialog", () => {
     expect(screen.getByText("Reason · Damaged")).toBeTruthy();
     expect(screen.getByText("Near expiry")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create return" })).toBeNull();
+  });
+
+  it("shows the trade discount and names the tax", () => {
+    const receipt = (patch: Partial<PurchaseDocument>) => (
+      <MemoryRouter>
+        <ReceiptDialog
+          document={document(patch)}
+          canCreateReturn={false}
+          onClose={vi.fn()}
+          onCreateReturn={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(receipt({}));
+    expect(screen.getByText("Taxable ₹21.00 · CGST + SGST ₹0.00")).toBeTruthy();
+    rerender(
+      receipt({
+        interstate: true,
+        taxable: "900.00",
+        gst: "108.00",
+        lines: [{ ...document().lines[0], discount: "10.00" }],
+      }),
+    );
+    expect(screen.getByText("10%")).toBeTruthy();
+    expect(screen.getByText("Taxable ₹900.00 · IGST ₹108.00")).toBeTruthy();
   });
 
   it("prints a label for each pack kept, with the batches of a product together", () => {

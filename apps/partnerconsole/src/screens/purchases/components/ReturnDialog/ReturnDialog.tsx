@@ -2,9 +2,11 @@ import { useState } from "react";
 import { AmountInput, Box, Button, Field, Heading, Input, Select, Stack, Text } from "@medmate/ui";
 import { cn } from "@/libs/utils/className";
 import {
+  discountLabel,
   inr2,
   lineReturnReason,
   RETURN_LINE_REASONS,
+  taxableOf,
   type PurchaseDocument,
   type PurchaseLine,
 } from "@/libs/utils/purchasesUtils/model";
@@ -23,6 +25,7 @@ const columns: { label: string; align: "left" | "right" }[] = [
   { label: "Returned", align: "right" },
   { label: "On hand", align: "right" },
   { label: "Rate", align: "right" },
+  { label: "Disc", align: "right" },
   { label: "MRP", align: "right" },
   { label: "GST", align: "right" },
   { label: "Return qty", align: "right" },
@@ -212,6 +215,9 @@ export function ReturnDialog({
                         <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
                           {inr2(line.rate)}
                         </td>
+                        <td className={cn(bodyCell, "text-right tabular-nums")}>
+                          {discountLabel(line.discount)}
+                        </td>
                         <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
                           {inr2(line.mrp)}
                         </td>
@@ -268,7 +274,7 @@ export function ReturnDialog({
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={10} className={footCell}>
+                    <td colSpan={11} className={footCell}>
                       Return total
                     </td>
                     <td
@@ -357,7 +363,7 @@ function returnedLabel(line: PurchaseLine): string {
 function lineAmount(line: PurchaseLine, billed: number): number {
   const rate = Number(line.rate);
   if (!Number.isFinite(rate) || billed <= 0) return 0;
-  return rate * billed * (1 + line.gst / 100);
+  return taxableOf(rate, billed, line.discount) * (1 + line.gst / 100);
 }
 
 function whole(value: string): number | null {

@@ -1,6 +1,7 @@
 package in.medmate.pharmacy.domain.billing;
 
 import in.medmate.pharmacy.domain.billing.BillRules.Priced;
+import in.medmate.pharmacy.shared.text.Gstin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -89,10 +90,7 @@ public class Bill {
   /** A sale to a registered buyer in another state carries IGST. */
   public void registeredBuyer(String buyerGstin, String sellerGstin) {
     this.buyerGstin = buyerGstin;
-    this.interstate =
-        buyerGstin != null
-            && sellerGstin != null
-            && !sellerGstin.regionMatches(0, buyerGstin, 0, 2);
+    this.interstate = Gstin.otherState(sellerGstin, buyerGstin);
   }
 
   public String getBuyerGstin() {

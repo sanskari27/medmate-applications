@@ -68,7 +68,7 @@ public class InventoryBatch {
     row.expiry = line.expiry();
     row.qty = line.qty() + line.freeQty();
     row.paidQty = line.qty();
-    row.rate = line.rate();
+    row.rate = line.netRate();
     row.mrp = line.mrp();
     row.gst = line.gst();
     return row;
@@ -79,14 +79,17 @@ public class InventoryBatch {
     this.paidQty = Math.addExact(this.paidQty, qty);
   }
 
-  /** Buys more of this batch. The rate becomes the average, and the newest tax rate applies. */
+  /**
+   * Buys more of this batch. The rate becomes the average after discount, and the newest tax rate
+   * applies.
+   */
   public void receive(Line line) {
     int paid = Math.addExact(this.paidQty, line.qty());
     if (line.qty() > 0) {
       this.rate =
           this.rate
               .multiply(BigDecimal.valueOf(this.paidQty))
-              .add(line.rate().multiply(BigDecimal.valueOf(line.qty())))
+              .add(line.netRate().multiply(BigDecimal.valueOf(line.qty())))
               .divide(BigDecimal.valueOf(paid), 2, RoundingMode.HALF_UP);
     }
     this.gst = line.gst();

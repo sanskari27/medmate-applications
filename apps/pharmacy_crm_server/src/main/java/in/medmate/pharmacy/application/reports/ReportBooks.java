@@ -396,7 +396,21 @@ public record ReportBooks(
       int ledger,
       List<PurchaseLine> lines,
       String gstin,
-      LocalDate invoiceDate) {
+      LocalDate invoiceDate,
+      boolean interstate) {
+    public Purchase(
+        String code,
+        String supplier,
+        String invoiceNo,
+        Instant at,
+        LocalDate on,
+        int ledger,
+        List<PurchaseLine> lines,
+        String gstin,
+        LocalDate invoiceDate) {
+      this(code, supplier, invoiceNo, at, on, ledger, lines, gstin, invoiceDate, false);
+    }
+
     public Purchase(
         String code,
         String supplier,
@@ -410,7 +424,18 @@ public record ReportBooks(
   }
 
   public record PurchaseLine(
-      int position, String productId, int qty, int freeQty, BigDecimal rate, int gst) {}
+      int position,
+      String productId,
+      int qty,
+      int freeQty,
+      BigDecimal rate,
+      int gst,
+      BigDecimal discount) {
+    public PurchaseLine(
+        int position, String productId, int qty, int freeQty, BigDecimal rate, int gst) {
+      this(position, productId, qty, freeQty, rate, gst, BigDecimal.ZERO);
+    }
+  }
 
   public record PurchaseReturn(
       String code,
