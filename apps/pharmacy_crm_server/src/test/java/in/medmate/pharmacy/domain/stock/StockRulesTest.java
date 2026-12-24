@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -567,16 +568,21 @@ class StockRulesTest {
     assertThat(StockRules.requested(Map.of("lines", List.of(lineReason))))
         .containsExactly(new Asked(1, 1, 0, "Near expiry"));
     List<Source> sources =
-        List.of(new Source(1, "DR", "B1", 2, 1, new BigDecimal("10.50"), 0, 2, List.of()));
+        List.of(
+            new Source(
+                1, "DR", "B1", 2, 1, new BigDecimal("10.50"), BigDecimal.ZERO, 0, 2, List.of()));
     ReturnPlan plan =
         StockRules.plan(sources, asked, Map.of(StockRules.batchKey("DR", "B1"), new OnHand(3, 2)));
     assertThat(plan.bill().ledgerRupees()).isEqualTo(11);
     StockRules.plan(
-        List.of(new Source(1, "DR", "B1", 2, 1, new BigDecimal("10.50"), 0, 2, List.of(0))),
+        List.of(
+            new Source(
+                1, "DR", "B1", 2, 1, new BigDecimal("10.50"), BigDecimal.ZERO, 0, 2, List.of(0))),
         List.of(new Asked(1, 1, 0)),
         Map.of(StockRules.batchKey("DR", "B1"), new OnHand(3, 2)));
     StockRules.plan(
-        List.of(new Source(1, "DR", "B1", 2, 1, new BigDecimal("10.50"), 0, 2, null)),
+        List.of(
+            new Source(1, "DR", "B1", 2, 1, new BigDecimal("10.50"), BigDecimal.ZERO, 0, 2, null)),
         List.of(new Asked(1, 1, 0)),
         Map.of(StockRules.batchKey("DR", "B1"), new OnHand(3, 2)));
     assertThatThrownBy(() -> StockRules.plan(sources, List.of(new Asked(2, 1, 0)), Map.of()))
@@ -603,8 +609,9 @@ class StockRulesTest {
         .hasMessage("Return is more than the batch");
     List<Source> pair =
         List.of(
-            new Source(1, "DR", "B1", 1, 0, new BigDecimal("10"), 0, 1, List.of()),
-            new Source(2, "DR", "B1", 1, 0, new BigDecimal("10"), 0, 1, List.of()));
+            new Source(1, "DR", "B1", 1, 0, new BigDecimal("10"), BigDecimal.ZERO, 0, 1, List.of()),
+            new Source(
+                2, "DR", "B1", 1, 0, new BigDecimal("10"), BigDecimal.ZERO, 0, 1, List.of()));
     assertThatThrownBy(
             () ->
                 StockRules.plan(
@@ -624,14 +631,36 @@ class StockRulesTest {
     OnHand hand = new OnHand(2, 2);
     int first =
         StockRules.plan(
-                List.of(new Source(1, "DR", "B1", 2, 0, new BigDecimal("10.50"), 0, 2, List.of())),
+                List.of(
+                    new Source(
+                        1,
+                        "DR",
+                        "B1",
+                        2,
+                        0,
+                        new BigDecimal("10.50"),
+                        BigDecimal.ZERO,
+                        0,
+                        2,
+                        List.of())),
                 List.of(new Asked(1, 1, 0)),
                 Map.of(StockRules.batchKey("DR", "B1"), hand))
             .bill()
             .ledgerRupees();
     int second =
         StockRules.plan(
-                List.of(new Source(1, "DR", "B1", 1, 0, new BigDecimal("10.50"), 0, 2, List.of(1))),
+                List.of(
+                    new Source(
+                        1,
+                        "DR",
+                        "B1",
+                        1,
+                        0,
+                        new BigDecimal("10.50"),
+                        BigDecimal.ZERO,
+                        0,
+                        2,
+                        List.of(1))),
                 List.of(new Asked(1, 1, 0)),
                 Map.of(StockRules.batchKey("DR", "B1"), hand))
             .bill()
@@ -647,14 +676,36 @@ class StockRulesTest {
             .ledgerRupees();
     int left =
         StockRules.plan(
-                List.of(new Source(1, "DR", "B1", 2, 0, new BigDecimal("10.00"), 0, 2, List.of())),
+                List.of(
+                    new Source(
+                        1,
+                        "DR",
+                        "B1",
+                        2,
+                        0,
+                        new BigDecimal("10.00"),
+                        BigDecimal.ZERO,
+                        0,
+                        2,
+                        List.of())),
                 List.of(new Asked(1, 1, 0)),
                 Map.of(StockRules.batchKey("DR", "B1"), new OnHand(2, 2)))
             .bill()
             .ledgerRupees();
     int right =
         StockRules.plan(
-                List.of(new Source(1, "DR", "B1", 1, 0, new BigDecimal("10.00"), 0, 2, List.of(1))),
+                List.of(
+                    new Source(
+                        1,
+                        "DR",
+                        "B1",
+                        1,
+                        0,
+                        new BigDecimal("10.00"),
+                        BigDecimal.ZERO,
+                        0,
+                        2,
+                        List.of(1))),
                 List.of(new Asked(1, 1, 0)),
                 Map.of(StockRules.batchKey("DR", "B1"), new OnHand(1, 1)))
             .bill()
@@ -894,5 +945,60 @@ class StockRulesTest {
                     new StockRules.PurchaseCsvRow(
                         "purchase", "PUR-1", null, null, null, 1, "10.00", "0.00", "10.00"))))
         .contains("PUR-1");
+  }
+
+  @Test
+  void theTradeDiscountComesOffBeforeTax() {
+    Map<String, Object> cut = line("DR", "B1", "2027-06", 10, 1, "100.00", "150", 12);
+    cut.put("discount", "10");
+    PurchaseDraft draft = StockRules.purchase(body("2026-11-14", cut), TODAY);
+    assertThat(draft.bill().taxable()).isEqualByComparingTo("900.00");
+    assertThat(draft.bill().gst()).isEqualByComparingTo("108.00");
+    assertThat(draft.bill().ledgerRupees()).isEqualTo(1008);
+    assertThat(draft.lines().get(0).rate()).isEqualByComparingTo("100.00");
+    assertThat(draft.lines().get(0).netRate()).isEqualByComparingTo("90.00");
+
+    // One batch on two lines is rounded once, as one line.
+    Map<String, Object> part = line("DR", "B1", "2027-06", 1, 0, "12.35", "18", 0);
+    part.put("discount", "7");
+    assertThat(
+            StockRules.purchase(body("2026-11-14", List.of(part, new HashMap<>(part))), TODAY)
+                .bill()
+                .taxable())
+        .isEqualByComparingTo("22.97");
+    Map<String, Object> other = new HashMap<>(part);
+    other.put("discount", "8");
+    assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", List.of(part, other)), TODAY))
+        .hasMessage(StockRules.BATCH_LINE);
+  }
+
+  @Test
+  void aTradeDiscountOutsideZeroToHundredIsRefused() {
+    for (String wrong : List.of("100.01", "-1", "2.555", "ten")) {
+      Map<String, Object> cut = line("DR", "B1", "2027-06", 1, 0, "10.00", "18", 0);
+      cut.put("discount", wrong);
+      assertThatThrownBy(() -> StockRules.purchase(body("2026-11-14", cut), TODAY))
+          .hasMessage("Trade discount must be from 0 to 100 percent");
+    }
+  }
+
+  @Test
+  void aReturnGivesBackTheDiscountedPrice() {
+    BigDecimal ten = new BigDecimal("10");
+    BigDecimal rate = new BigDecimal("100.00");
+    Map<String, OnHand> hand = Map.of(StockRules.batchKey("DR", "B1"), new OnHand(10, 10));
+    ReturnPlan first =
+        StockRules.plan(
+            List.of(new Source(1, "DR", "B1", 10, 0, rate, ten, 12, 10, List.of())),
+            List.of(new Asked(1, 3, 0)),
+            hand);
+    assertThat(first.bill().taxable()).isEqualByComparingTo("270.00");
+    assertThat(first.bill().total()).isEqualByComparingTo("302.40");
+    ReturnPlan rest =
+        StockRules.plan(
+            List.of(new Source(1, "DR", "B1", 7, 0, rate, ten, 12, 10, List.of(3))),
+            List.of(new Asked(1, 7, 0)),
+            hand);
+    assertThat(first.bill().ledgerRupees() + rest.bill().ledgerRupees()).isEqualTo(1008);
   }
 }

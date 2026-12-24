@@ -98,6 +98,7 @@ public final class StockRules {
   private static final String UNIT = "Add at least one unit";
   private static final String RATE = "Rate is not valid";
   private static final String MRP = "MRP is not valid";
+  private static final String DISCOUNT = "Trade discount must be from 0 to 100 percent";
   private static final String GST_MSG = "GST percent is not recognised";
   private static final String FILTER = "Filter is not valid";
   private static final String REORDER = "Reorder level must be zero or more";
@@ -125,6 +126,7 @@ public final class StockRules {
   private static final int ONLINE_DIGITS = 10;
   private static final int RACK_MAX = 40;
   private static final BigDecimal ZERO = new BigDecimal("0.00");
+  private static final BigDecimal HUNDRED = new BigDecimal("100");
 
   public static final class Invalid extends RuntimeException {
     public Invalid(String message) {
@@ -149,7 +151,8 @@ public final class StockRules {
       int gst,
       BigDecimal amount,
       boolean sellLoose,
-      Integer unitsPerPack) {
+      Integer unitsPerPack,
+      BigDecimal discount) {
 
     public Line(
         String productId,
@@ -161,7 +164,26 @@ public final class StockRules {
         BigDecimal mrp,
         int gst,
         BigDecimal amount) {
-      this(productId, batchNo, expiry, qty, freeQty, rate, mrp, gst, amount, false, null);
+      this(productId, batchNo, expiry, qty, freeQty, rate, mrp, gst, amount, ZERO);
+    }
+
+    public Line(
+        String productId,
+        String batchNo,
+        String expiry,
+        int qty,
+        int freeQty,
+        BigDecimal rate,
+        BigDecimal mrp,
+        int gst,
+        BigDecimal amount,
+        BigDecimal discount) {
+      this(productId, batchNo, expiry, qty, freeQty, rate, mrp, gst, amount, false, null, discount);
+    }
+
+    /** What one pack cost after the trade discount. */
+    public BigDecimal netRate() {
+      return charged(rate, 1, discount);
     }
   }
 
@@ -200,6 +222,7 @@ public final class StockRules {
       int qtyLeft,
       int freeLeft,
       BigDecimal rate,
+      BigDecimal discount,
       int gst,
       int qty,
       List<Integer> priorPaid) {}
@@ -315,10 +338,7 @@ public final class StockRules {
               source.rate(),
               source.rate(),
               source.gst(),
-              source
-                  .rate()
-                  .multiply(BigDecimal.valueOf(row.qty()))
-                  .setScale(2, RoundingMode.HALF_UP)));
+              charged(source.rate(), row.qty(), source.discount())));
     }
     int ledger = 0;
     for (Asked row : asked) {
@@ -341,7 +361,7 @@ public final class StockRules {
     if (take == 0) {
       return 0;
     }
-    int ledger = lineLedger(source.rate(), source.qty(), source.gst());
+    int ledger = ledgerRupees(sliceTotal(source, source.qty()));
     int posted = 0;
     int returned = 0;
     List<Integer> prior = source.priorPaid() == null ? List.of() : source.priorPaid();
@@ -360,18 +380,22 @@ public final class StockRules {
     if (returned + take >= source.qty()) {
       return room;
     }
-    return Math.min(ledgerRupees(sliceTotal(source.rate(), take, source.gst())), room);
+    return Math.min(ledgerRupees(sliceTotal(source, take)), room);
   }
 
-  private static int lineLedger(BigDecimal rate, int qty, int gst) {
-    return ledgerRupees(sliceTotal(rate, qty, gst));
+  /** The taxable value of a purchase line: the rate and the quantity, less the trade discount. */
+  public static BigDecimal charged(BigDecimal rate, int qty, BigDecimal discount) {
+    return rate.multiply(BigDecimal.valueOf(qty))
+        .multiply(HUNDRED.subtract(discount))
+        .movePointLeft(2)
+        .setScale(2, RoundingMode.HALF_UP);
   }
 
-  private static BigDecimal sliceTotal(BigDecimal rate, int take, int gst) {
-    BigDecimal taxable = rate.multiply(BigDecimal.valueOf(take)).setScale(2, RoundingMode.HALF_UP);
+  private static BigDecimal sliceTotal(Source source, int take) {
+    BigDecimal taxable = charged(source.rate(), take, source.discount());
     BigDecimal tax =
         taxable
-            .multiply(BigDecimal.valueOf(gst))
+            .multiply(BigDecimal.valueOf(source.gst()))
             .movePointLeft(2)
             .setScale(2, RoundingMode.HALF_UP);
     return taxable.add(tax);
@@ -915,6 +939,7 @@ public final class StockRules {
       if (prior.rate().compareTo(line.rate()) != 0
           || prior.mrp().compareTo(line.mrp()) != 0
           || prior.gst() != line.gst()
+          || prior.discount().compareTo(line.discount()) != 0
           || !prior.expiry().equals(line.expiry())) {
         throw new Invalid(BATCH_LINE);
       }
@@ -935,15 +960,16 @@ public final class StockRules {
     BigDecimal rate = money(row.get("rate"), RATE, MONEY_DIGITS);
     BigDecimal mrp = money(row.get("mrp"), MRP, MONEY_DIGITS);
     int gst = gst(row.get("gst"));
-    BigDecimal amount = rate.multiply(BigDecimal.valueOf(qty)).setScale(2, RoundingMode.HALF_UP);
-    return new Line(productId, batchNo, expiry, qty, free, rate, mrp, gst, amount);
+    BigDecimal discount = discount(row.get("discount"));
+    BigDecimal amount = charged(rate, qty, discount);
+    return new Line(productId, batchNo, expiry, qty, free, rate, mrp, gst, amount, discount);
   }
 
   private static Line plus(Line left, Line right) {
     try {
       int qty = Math.addExact(left.qty(), right.qty());
       int free = Math.addExact(left.freeQty(), right.freeQty());
-      BigDecimal amount = left.amount().add(right.amount()).setScale(2, RoundingMode.HALF_UP);
+      BigDecimal amount = charged(left.rate(), qty, left.discount());
       return new Line(
           left.productId(),
           left.batchNo(),
@@ -953,7 +979,8 @@ public final class StockRules {
           left.rate(),
           left.mrp(),
           left.gst(),
-          amount);
+          amount,
+          left.discount());
     } catch (ArithmeticException ex) {
       throw new Invalid(QTY);
     }
@@ -965,6 +992,17 @@ public final class StockRules {
     } catch (ArithmeticException ex) {
       throw new Invalid(TOTAL);
     }
+  }
+
+  private static BigDecimal discount(Object value) {
+    if (value == null) {
+      return ZERO;
+    }
+    BigDecimal percent = money(value, DISCOUNT, MONEY_DIGITS);
+    if (percent.compareTo(HUNDRED) > 0) {
+      throw new Invalid(DISCOUNT);
+    }
+    return percent;
   }
 
   private static int gst(Object value) {

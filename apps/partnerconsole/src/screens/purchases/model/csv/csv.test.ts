@@ -55,6 +55,20 @@ DRS091817,MLB24D0650,2027-08,20,2,18.27,22.84,12,skip this
     ]);
   });
 
+  it("reads the trade discount and allows a sheet without one", () => {
+    const parsed = parsePurchaseCsv(`product_id,batch_no,expiry,qty,free,rate,Disc %,mrp,gst
+DR100,B1,2027-06,1,0,10,7.5,18,12
+DR200,B1,2027-06,1,0,10,,18,12
+DR300,B1,2027-06,1,0,10,101,18,12
+`);
+    expect(parsed.lines.map((line) => line.discount)).toEqual(["7.5", ""]);
+    expect(draftFromCsv(parsed.lines[0]!, "Crocin").discount).toBe("7.5");
+    expect(parsed.issues).toEqual([
+      { line: 4, message: "Enter the trade discount as a percent from 0 to 100." },
+    ]);
+    expect(parsePurchaseCsv(sample).lines[0]?.discount).toBe("");
+  });
+
   it("rejects a sheet that is missing a required column", () => {
     const parsed = parsePurchaseCsv("Product Id,Notes\nDRS091817,hello\n");
     expect(parsed.lines).toEqual([]);

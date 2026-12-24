@@ -44,6 +44,7 @@ import {
   selectBilling,
   selectPosting,
 } from "@/store/slices/billing";
+import { otherState } from "@/libs/utils/distributorsUtils/model";
 import { loadHospitals, selectHospitalRows } from "@/store/slices/hospitals";
 import { findInventory, loadInventory } from "@/store/slices/inventory";
 import { loadInvoiceSettings, selectInvoiceSettings } from "@/store/slices/invoiceSettings";
@@ -716,11 +717,6 @@ export function BillingPage({ mode = "counter" }: { mode?: "counter" | "hospital
       ) : null}
     </Box>
   );
-}
-
-/** The server's rule: a buyer whose GSTIN starts with another state code pays IGST. */
-function otherState(buyer: string | null | undefined, shop: string | undefined) {
-  return Boolean(buyer && shop && buyer.slice(0, 2) !== shop.slice(0, 2));
 }
 
 function mergeProducts(current: InventoryProduct[], incoming: InventoryProduct[]) {

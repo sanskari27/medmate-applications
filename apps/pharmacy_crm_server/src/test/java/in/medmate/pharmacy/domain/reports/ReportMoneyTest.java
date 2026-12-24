@@ -37,7 +37,7 @@ class ReportMoneyTest {
     assertSale("128.00", 28, "100.00", "14.00", "14.00", "128.00");
     assertSale("-118.00", 18, "-100.00", "-9.00", "-9.00", "-118.00");
 
-    Split odd = ReportMoney.purchase(new BigDecimal("0.10"), 1, 0, 5);
+    Split odd = ReportMoney.purchase(new BigDecimal("0.10"), 1, 0, 5, BigDecimal.ZERO, false);
     assertThat(ReportMoney.text(odd.tax())).isEqualTo("0.01");
     assertThat(ReportMoney.text(odd.cgst())).isEqualTo("0.01");
     assertThat(ReportMoney.text(odd.sgst())).isEqualTo("0.00");
@@ -45,17 +45,20 @@ class ReportMoneyTest {
 
   @Test
   void purchaseGstIgnoresFreeQuantity() {
-    Split charged = ReportMoney.purchase(new BigDecimal("10.00"), 10, 2, 12);
+    Split charged =
+        ReportMoney.purchase(new BigDecimal("10.00"), 10, 2, 12, BigDecimal.ZERO, false);
     assertThat(ReportMoney.text(charged.taxable())).isEqualTo("100.00");
     assertThat(ReportMoney.text(charged.tax())).isEqualTo("12.00");
     assertThat(ReportMoney.text(charged.total())).isEqualTo("112.00");
-    Split freeOnly = ReportMoney.purchase(new BigDecimal("10.00"), 0, 5, 18);
+    Split freeOnly =
+        ReportMoney.purchase(new BigDecimal("10.00"), 0, 5, 18, BigDecimal.ZERO, false);
     assertThat(freeOnly.taxable()).isEqualByComparingTo("0.00");
     assertThat(freeOnly.tax()).isEqualByComparingTo("0.00");
-    Split exempt = ReportMoney.purchase(new BigDecimal("10.00"), 2, 1, 0);
+    Split exempt = ReportMoney.purchase(new BigDecimal("10.00"), 2, 1, 0, BigDecimal.ZERO, false);
     assertThat(exempt.taxable()).isEqualByComparingTo("20.00");
     assertThat(exempt.tax()).isEqualByComparingTo("0.00");
-    assertThat(ReportMoney.purchase(null, 1, 0, 5).taxable()).isEqualByComparingTo("0.00");
+    assertThat(ReportMoney.purchase(null, 1, 0, 5, BigDecimal.ZERO, false).taxable())
+        .isEqualByComparingTo("0.00");
   }
 
   @Test
@@ -351,5 +354,16 @@ class ReportMoneyTest {
         new BigDecimal(returned),
         channel,
         hospitalId);
+  }
+
+  @Test
+  void theTaxOfAnotherStateIsAllIgst() {
+    Split split =
+        ReportMoney.purchase(new BigDecimal("100.00"), 10, 0, 12, new BigDecimal("10"), true);
+    assertThat(split.taxable()).isEqualByComparingTo("900.00");
+    assertThat(split.igst()).isEqualByComparingTo("108.00");
+    assertThat(split.cgst()).isEqualByComparingTo("0.00");
+    assertThat(split.sgst()).isEqualByComparingTo("0.00");
+    assertThat(split.total()).isEqualByComparingTo("1008.00");
   }
 }

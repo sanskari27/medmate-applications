@@ -218,7 +218,8 @@ public final class ReportLoad {
                 line.getQty(),
                 line.getFreeQty(),
                 line.getRate(),
-                line.getGst()));
+                line.getGst(),
+                line.getDiscount()));
       }
       String supplier = supplierByCode.get(purchase.getDistributorCode());
       String gstin = gstinByCode.getOrDefault(purchase.getDistributorCode(), "");
@@ -234,7 +235,8 @@ public final class ReportLoad {
               gstin,
               purchase.getInvoiceDate() == null
                   ? clock.date(purchase.getRecordedAt())
-                  : purchase.getInvoiceDate()));
+                  : purchase.getInvoiceDate(),
+              purchase.isInterstate()));
     }
     Map<String, String> purchaseCode = new LinkedHashMap<>();
     for (Purchase purchase : rows.purchases()) {

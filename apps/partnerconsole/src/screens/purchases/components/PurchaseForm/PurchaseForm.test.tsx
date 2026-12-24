@@ -32,6 +32,7 @@ const distributors = {
     baseDistributor("DST-2", "Inactive", false, true),
     baseDistributor("DST-3", "Hidden", true, false),
     baseDistributor("DST-4", "Neither", false, false),
+    { ...baseDistributor("DST-5", "Mumbai", true, true), gstin: "27ABCDE1234F1Z9" },
   ],
 };
 
@@ -65,6 +66,7 @@ function line(patch: Partial<DraftLine> = {}): DraftLine {
     qty: "2",
     freeQty: "1",
     rate: "10",
+    discount: "",
     mrp: "18",
     gst: "12",
     ...patch,
@@ -103,6 +105,8 @@ function renderForm(
         });
       }
       if (url.includes("/pharmacy/distributors")) return json(distributors);
+      if (url.includes("/pharmacy/invoice-settings"))
+        return json({ pharmacy: { gstin: "29ABCDE1234F1Z5" } });
       return json({ detail: "missing" }, 404);
     }),
   );
@@ -219,6 +223,33 @@ describe("PurchaseForm", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("takes the trade discount off before tax and names IGST for another state", async () => {
+    const { onSave } = renderForm({
+      initial: {
+        distributorId: "DST-1",
+        invoiceNo: "INV",
+        invoiceDate: "2026-11-01",
+        lines: [line({ qty: "10", freeQty: "0", rate: "100", mrp: "150" })],
+      },
+    });
+    const discount = screen.getByLabelText("Discount percent 1");
+    fireEvent.change(discount, { target: { value: "101" } });
+    expect(discount.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      (screen.getByRole("button", { name: "Save purchase" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(discount, { target: { value: "10" } });
+    expect(screen.getByText("₹900.00")).toBeTruthy();
+    expect(screen.getByText("₹108.00")).toBeTruthy();
+    expect(screen.getByText("Bill ₹1,008.00")).toBeTruthy();
+    expect(screen.queryByText("IGST")).toBeNull();
+    await screen.findByRole("option", { name: "Mumbai" });
+    fireEvent.change(screen.getByLabelText("Distributor"), { target: { value: "DST-5" } });
+    await waitFor(() => expect(screen.getByText(/^IGST/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Save purchase" }));
+    expect(onSave.mock.calls[0]?.[0].lines[0].discount).toBe("10");
   });
 
   it("ignores a stale search, a failed search, and a short query", async () => {

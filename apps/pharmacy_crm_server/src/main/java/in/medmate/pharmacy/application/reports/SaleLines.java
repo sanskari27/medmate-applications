@@ -7,7 +7,6 @@ import in.medmate.pharmacy.application.reports.ReportBooks.SaleReturn;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import in.medmate.pharmacy.domain.reports.ReportMoney.Split;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +28,8 @@ public final class SaleLines {
       BigDecimal collected,
       int looseQty,
       Integer unitsPerPack,
-      String channel) {
+      String channel,
+      boolean interstate) {
     public Move(
         LocalDate day,
         String number,
@@ -58,7 +58,8 @@ public final class SaleLines {
           collected,
           0,
           null,
-          "");
+          "",
+          false);
     }
 
     public int units() {
@@ -70,6 +71,7 @@ public final class SaleLines {
       BigDecimal taxable,
       BigDecimal cgst,
       BigDecimal sgst,
+      BigDecimal igst,
       BigDecimal tax,
       BigDecimal inclusive,
       BigDecimal cogs,
@@ -104,7 +106,8 @@ public final class SaleLines {
                 collected(bill, inclusive),
                 0,
                 null,
-                bill == null ? "" : bill.channel()));
+                bill == null ? "" : bill.channel(),
+                interstate(bill)));
         continue;
       }
       for (ReturnLine line : returned.lines()) {
@@ -126,27 +129,41 @@ public final class SaleLines {
                 collected(bill, inclusive),
                 -line.looseQty(),
                 sold == null ? null : sold.unitsPerPack(),
-                bill == null ? "" : bill.channel()));
+                bill == null ? "" : bill.channel(),
+                interstate(bill)));
       }
     }
     return List.copyOf(moves);
   }
 
+  /** A return whose bill is gone counts as a sale within the state. */
+  static boolean interstate(Bill bill) {
+    return bill != null && bill.interstate();
+  }
+
   public static Totals of(Move move) {
-    Split split = ReportMoney.sale(move.inclusive(), move.gst());
+    return totals(
+        ReportMoney.sale(move.inclusive(), move.gst(), move.interstate()),
+        ReportMoney.cogs(move.frozenRate(), move.qty(), move.looseQty(), move.unitsPerPack()),
+        move.units());
+  }
+
+  private static Totals totals(Split split, BigDecimal cogs, int qty) {
     return new Totals(
         split.taxable(),
         split.cgst(),
         split.sgst(),
+        split.igst(),
         split.tax(),
         split.total(),
-        ReportMoney.cogs(move.frozenRate(), move.qty(), move.looseQty(), move.unitsPerPack()),
-        move.units());
+        cogs,
+        qty);
   }
 
   public static Totals sum(List<Move> moves) {
     BigDecimal taxable = ReportMoney.ZERO;
     BigDecimal tax = ReportMoney.ZERO;
+    BigDecimal igst = ReportMoney.ZERO;
     BigDecimal inclusive = ReportMoney.ZERO;
     BigDecimal cogs = ReportMoney.ZERO;
     int qty = 0;
@@ -154,13 +171,12 @@ public final class SaleLines {
       Totals one = of(move);
       taxable = ReportMoney.money(taxable.add(one.taxable()));
       tax = ReportMoney.money(tax.add(one.tax()));
+      igst = ReportMoney.money(igst.add(one.igst()));
       inclusive = ReportMoney.money(inclusive.add(one.inclusive()));
       cogs = ReportMoney.money(cogs.add(one.cogs()));
       qty += one.qty();
     }
-    BigDecimal cgst = ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
-    BigDecimal sgst = ReportMoney.money(tax.subtract(cgst));
-    return new Totals(taxable, cgst, sgst, tax, inclusive, cogs, qty);
+    return totals(ReportMoney.split(taxable, tax, igst, inclusive), cogs, qty);
   }
 
   private static Move move(Bill bill, Line line) {
@@ -179,7 +195,8 @@ public final class SaleLines {
         collected(bill, line.amount()),
         line.looseQty(),
         line.unitsPerPack(),
-        bill.channel());
+        bill.channel(),
+        bill.interstate());
   }
 
   private static BigDecimal collected(Bill bill, BigDecimal inclusive) {

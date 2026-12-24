@@ -2,6 +2,7 @@ package in.medmate.pharmacy.domain.stock;
 
 import in.medmate.pharmacy.domain.stock.StockRules.Bill;
 import in.medmate.pharmacy.domain.stock.StockRules.PurchaseDraft;
+import in.medmate.pharmacy.shared.text.Gstin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -53,7 +54,19 @@ public class Purchase {
   @Column(name = "recorded_at", nullable = false)
   private Instant recordedAt;
 
+  @Column(nullable = false)
+  private boolean interstate;
+
   protected Purchase() {}
+
+  /** A supplier in another state charges IGST. */
+  public void taxedBetween(String supplierGstin, String pharmacyGstin) {
+    this.interstate = Gstin.otherState(supplierGstin, pharmacyGstin);
+  }
+
+  public boolean isInterstate() {
+    return interstate;
+  }
 
   public static Purchase create(
       UUID pharmacyId,

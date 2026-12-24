@@ -252,7 +252,7 @@ public class StockService {
   public PurchaseBody createPurchase(JsonNode body) {
     Principal actor = open(StockRules.PURCHASE_CREATE, StockRules.CANNOT_CREATE);
     UUID pharmacyId = actor.pharmacyId();
-    pharmacy(pharmacyId, true);
+    Pharmacy pharmacy = pharmacy(pharmacyId, true);
     PurchaseDraft draft = check(() -> StockRules.purchase(fields(body), clock.today()));
     Distributor distributor =
         distributors
@@ -267,6 +267,7 @@ public class StockService {
     int number = check(() -> StockRules.nextNumber(purchases.codeNumbers(pharmacyId)));
     Purchase purchase =
         Purchase.create(pharmacyId, number, draft, actor.accountId(), clock.instant());
+    purchase.taxedBetween(distributor.draft().gstin(), pharmacy.getGstin());
     place(
         pharmacyId,
         actor.accountId(),
@@ -387,7 +388,7 @@ public class StockService {
               kind,
               line.qty(),
               line.freeQty(),
-              line.rate(),
+              line.netRate(),
               code,
               actorId,
               at));
@@ -430,6 +431,7 @@ public class StockService {
               line.getQty() - sent[0],
               line.getFreeQty() - sent[1],
               line.getRate(),
+              line.getDiscount(),
               line.getGst(),
               line.getQty(),
               paidTakes.getOrDefault(line.getPosition(), List.of())));
@@ -472,7 +474,7 @@ public class StockService {
               StockRules.RETURN_KIND,
               item.qty(),
               item.freeQty(),
-              source.getRate(),
+              StockRules.charged(source.getRate(), 1, source.getDiscount()),
               row.getCode(),
               actor.accountId(),
               row.getRecordedAt()));
@@ -868,6 +870,7 @@ public class StockService {
       int qty,
       int freeQty,
       String rate,
+      String discount,
       String mrp,
       int gst,
       String amount,
@@ -887,6 +890,7 @@ public class StockService {
       Instant recordedAt,
       String taxable,
       String gst,
+      boolean interstate,
       String total,
       int ledgerAmount,
       long units,
@@ -1249,9 +1253,11 @@ public class StockService {
                 line.getQty(),
                 line.getFreeQty(),
                 StockRules.money(source.getRate()),
+                StockRules.money(source.getDiscount()),
                 StockRules.money(source.getMrp()),
                 source.getGst(),
-                StockRules.money(source.getRate().multiply(BigDecimal.valueOf(line.getQty()))),
+                StockRules.money(
+                    StockRules.charged(source.getRate(), line.getQty(), source.getDiscount())),
                 line.getQty(),
                 line.getFreeQty(),
                 onHand(stock, source.getProductId(), source.getBatchNo()),
@@ -1269,6 +1275,7 @@ public class StockService {
               row.getRecordedAt(),
               StockRules.money(row.getTaxable()),
               StockRules.money(row.getGst()),
+              parent.isInterstate(),
               StockRules.money(row.getTotal()),
               row.getLedgerAmount(),
               units,
@@ -1297,6 +1304,7 @@ public class StockService {
         purchase.getRecordedAt(),
         StockRules.money(purchase.getTaxable()),
         StockRules.money(purchase.getGst()),
+        purchase.isInterstate(),
         StockRules.money(purchase.getTotal()),
         purchase.getLedgerAmount(),
         units,
@@ -1319,6 +1327,7 @@ public class StockService {
         line.getQty(),
         line.getFreeQty(),
         StockRules.money(line.getRate()),
+        StockRules.money(line.getDiscount()),
         StockRules.money(line.getMrp()),
         line.getGst(),
         StockRules.money(line.getAmount()),
@@ -1793,12 +1802,13 @@ public class StockService {
     throw ApiException.forbidden(denied);
   }
 
-  private void pharmacy(UUID pharmacyId, boolean lock) {
+  private Pharmacy pharmacy(UUID pharmacyId, boolean lock) {
     Optional<Pharmacy> row =
         lock ? pharmacies.lockById(pharmacyId) : pharmacies.findById(pharmacyId);
     if (row.isEmpty()) {
       throw ApiException.notFound(StockRules.PHARMACY_MISSING);
     }
+    return row.get();
   }
 
   private static Object value(JsonNode body, String key) {

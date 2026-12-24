@@ -16,7 +16,6 @@ import in.medmate.pharmacy.application.reports.SaleLines.Totals;
 import in.medmate.pharmacy.domain.billing.BillRules;
 import in.medmate.pharmacy.domain.reports.ReportMoney;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -24,9 +23,11 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -200,11 +201,13 @@ final class ReportMore {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false));
     Totals outward = SaleLines.sum(between(books, from, to));
     PurchaseLines.Totals inward = PurchaseLines.sum(purchased(books, from, to));
     BigDecimal creditTaxable = ReportMoney.ZERO;
     BigDecimal creditTax = ReportMoney.ZERO;
+    BigDecimal creditIgst = ReportMoney.ZERO;
     for (SaleReturn returned : books.saleReturns()) {
       if (!inRange(returned.on(), from, to)) {
         continue;
@@ -212,17 +215,30 @@ final class ReportMore {
       Bill bill = bill(books, returned.billId());
       for (ReportBooks.ReturnLine line : returned.lines()) {
         Line sold = bill == null ? null : lineOf(bill, line.billPosition());
-        ReportMoney.Split split = ReportMoney.sale(line.amount(), sold == null ? 0 : sold.gst());
+        ReportMoney.Split split =
+            ReportMoney.sale(
+                line.amount(), sold == null ? 0 : sold.gst(), SaleLines.interstate(bill));
         creditTaxable = ReportMoney.money(creditTaxable.add(split.taxable()));
         creditTax = ReportMoney.money(creditTax.add(split.tax()));
+        creditIgst = ReportMoney.money(creditIgst.add(split.igst()));
       }
     }
     BigDecimal debitTaxable = ReportMoney.ZERO;
     BigDecimal debitTax = ReportMoney.ZERO;
+    BigDecimal debitIgst = ReportMoney.ZERO;
+    Set<String> fromOtherStates = new HashSet<>();
+    for (ReportBooks.Purchase purchase : books.purchases()) {
+      if (purchase.interstate()) {
+        fromOtherStates.add(purchase.code());
+      }
+    }
     for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {
       if (inRange(returned.on(), from, to)) {
         debitTaxable = ReportMoney.money(debitTaxable.add(returned.taxable()));
         debitTax = ReportMoney.money(debitTax.add(returned.gst()));
+        if (fromOtherStates.contains(returned.purchaseCode())) {
+          debitIgst = ReportMoney.money(debitIgst.add(returned.gst()));
+        }
       }
     }
     BigDecimal expenseTax = ReportMoney.ZERO;
@@ -241,19 +257,33 @@ final class ReportMore {
     return view(
         columns,
         List.of(
-            gstRow(columns, "Output GST (net of period returns)", outward.taxable(), outward.tax()),
-            gstRow(columns, "Credit notes in period", creditTaxable, creditTax),
-            gstRow(columns, "Purchase ITC (net of period returns)", inward.taxable(), inward.tax()),
-            gstRow(columns, "Debit notes in period", debitTaxable, debitTax),
-            gstRow(columns, "Expense GST (review only)", expenseTaxable, expenseTax),
             gstRow(
                 columns,
+                "Output GST (net of period returns)",
+                outward.taxable(),
+                outward.tax(),
+                outward.igst()),
+            gstRow(columns, "Credit notes in period", creditTaxable, creditTax, creditIgst),
+            gstRow(
+                columns,
+                "Purchase ITC (net of period returns)",
+                inward.taxable(),
+                inward.tax(),
+                inward.igst()),
+            gstRow(columns, "Debit notes in period", debitTaxable, debitTax, debitIgst),
+            gstRow(
+                columns, "Expense GST (review only)", expenseTaxable, expenseTax, ReportMoney.ZERO),
+            cells(
+                columns,
                 net.signum() >= 0 ? "Net GST payable" : "Net GST credit",
-                ReportMoney.ZERO,
-                net.abs())),
+                "",
+                "",
+                "",
+                "",
+                ReportMoney.text(net.abs()))),
         null,
         ReportWorksheets.WORKING_PAPER
-            + "Expense GST is review-only and is not claimed as ITC. IGST on sales to other states is shown under CGST and SGST.",
+            + "Expense GST is review-only and is not claimed as ITC. IGST credit is used before CGST and SGST credit, so your CA splits the net amount.",
         kpis(
             kpi("Output GST", netOutTax),
             kpi("ITC", netItc),
@@ -309,7 +339,7 @@ final class ReportMore {
         continue;
       }
       String[] key = entry.getKey().split("\n");
-      rows.add(pack(columns, "HSN", key[0], key[1] + "%", totals, Boolean.parseBoolean(key[2])));
+      rows.add(pack(columns, "HSN", key[0], key[1] + "%", totals));
     }
     for (Map.Entry<String, List<SaleLines.Move>> entry : b2b.entrySet()) {
       String[] key = entry.getKey().split("\n");
@@ -320,15 +350,14 @@ final class ReportMore {
               "B2B",
               bill.number() + " · " + bill.buyerGstin(),
               key[1] + "%",
-              SaleLines.sum(entry.getValue()),
-              bill.interstate()));
+              SaleLines.sum(entry.getValue())));
     }
     for (Map.Entry<Integer, List<SaleLines.Move>> entry : b2cs.entrySet()) {
       Totals totals = SaleLines.sum(entry.getValue());
       if (totals.qty() == 0 && totals.inclusive().signum() == 0) {
         continue;
       }
-      rows.add(pack(columns, "B2CS", "Unregistered buyers", entry.getKey() + "%", totals, false));
+      rows.add(pack(columns, "B2CS", "Unregistered buyers", entry.getKey() + "%", totals));
     }
     for (SaleReturn returned : books.saleReturns()) {
       if (!inRange(returned.on(), from, to)) {
@@ -351,16 +380,23 @@ final class ReportMore {
         tax = ReportMoney.money(tax.add(split.tax()));
         total = ReportMoney.money(total.add(split.total()));
       }
-      BigDecimal cgst =
-          ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+      ReportMoney.Split sum =
+          ReportMoney.split(taxable, tax, bill.interstate() ? tax : ReportMoney.ZERO, total);
       rows.add(
           pack(
               columns,
               "CDNR",
               returned.billNumber() + " · " + bill.buyerGstin(),
               ReportMoney.day(bill.soldOn()),
-              new Totals(taxable, cgst, tax.subtract(cgst), tax, total, ReportMoney.ZERO, qty),
-              bill.interstate()));
+              new Totals(
+                  sum.taxable(),
+                  sum.cgst(),
+                  sum.sgst(),
+                  sum.igst(),
+                  sum.tax(),
+                  sum.total(),
+                  ReportMoney.ZERO,
+                  qty)));
     }
     Totals total = SaleLines.sum(between(books, from, to));
     return view(
@@ -389,12 +425,7 @@ final class ReportMore {
   }
 
   private static Map<String, Object> pack(
-      List<Column> columns,
-      String section,
-      String label,
-      String slab,
-      Totals totals,
-      boolean interstate) {
+      List<Column> columns, String section, String label, String slab, Totals totals) {
     return cells(
         columns,
         section,
@@ -402,9 +433,9 @@ final class ReportMore {
         slab,
         totals.qty(),
         ReportMoney.text(totals.taxable()),
-        ReportMoney.text(interstate ? ReportMoney.ZERO : totals.cgst()),
-        ReportMoney.text(interstate ? ReportMoney.ZERO : totals.sgst()),
-        ReportMoney.text(interstate ? totals.tax() : ReportMoney.ZERO),
+        ReportMoney.text(totals.cgst()),
+        ReportMoney.text(totals.sgst()),
+        ReportMoney.text(totals.igst()),
         ReportMoney.text(totals.tax()),
         ReportMoney.text(totals.inclusive()));
   }
@@ -597,16 +628,7 @@ final class ReportMore {
       for (ReportBooks.PurchaseLine line : purchase.lines()) {
         billed =
             ReportMoney.money(
-                billed.add(
-                    PurchaseLines.of(
-                            new PurchaseLines.Move(
-                                purchase.on(),
-                                line.productId(),
-                                line.qty(),
-                                line.freeQty(),
-                                line.gst(),
-                                line.rate()))
-                        .total()));
+                billed.add(PurchaseLines.of(PurchaseLines.bought(purchase, line)).total()));
       }
       for (ReportBooks.PurchaseReturn returned : books.purchaseReturns()) {
         if (purchase.code().equals(returned.purchaseCode())) {
@@ -873,6 +895,7 @@ final class ReportMore {
             column("taxable", "Taxable", true, false),
             column("cgst", "CGST", true, false),
             column("sgst", "SGST", true, false),
+            column("igst", "IGST", true, false),
             column("tax", "Tax", true, false),
             column("total", "Total", true, false));
     Map<String, List<PurchaseLines.Move>> groups = new TreeMap<>();
@@ -902,6 +925,7 @@ final class ReportMore {
               ReportMoney.text(totals.taxable()),
               ReportMoney.text(totals.cgst()),
               ReportMoney.text(totals.sgst()),
+              ReportMoney.text(totals.igst()),
               ReportMoney.text(totals.tax()),
               ReportMoney.text(totals.total())));
       all.addAll(entry.getValue());
@@ -920,6 +944,7 @@ final class ReportMore {
                 ReportMoney.text(total.taxable()),
                 ReportMoney.text(total.cgst()),
                 ReportMoney.text(total.sgst()),
+                ReportMoney.text(total.igst()),
                 ReportMoney.text(total.tax()),
                 ReportMoney.text(total.total())),
         rows.isEmpty()
@@ -1080,14 +1105,15 @@ final class ReportMore {
   }
 
   private static Map<String, Object> gstRow(
-      List<Column> columns, String line, BigDecimal taxable, BigDecimal tax) {
-    BigDecimal cgst = ReportMoney.money(tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP));
+      List<Column> columns, String line, BigDecimal taxable, BigDecimal tax, BigDecimal igst) {
+    ReportMoney.Split split = ReportMoney.split(taxable, tax, igst, ReportMoney.ZERO);
     return cells(
         columns,
         line,
         ReportMoney.text(taxable),
-        ReportMoney.text(cgst),
-        ReportMoney.text(tax.subtract(cgst)),
+        ReportMoney.text(split.cgst()),
+        ReportMoney.text(split.sgst()),
+        ReportMoney.text(split.igst()),
         ReportMoney.text(tax));
   }
 

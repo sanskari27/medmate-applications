@@ -277,7 +277,8 @@ class StockModelTest {
                 12,
                 new BigDecimal("20.00"),
                 true,
-                10));
+                10,
+                BigDecimal.ZERO));
     assertThat(batch.sellParts(1, 3, true, 10)).containsExactly(1, 0, 3, 0);
     assertThat(batch.getQty()).isZero();
     assertThat(batch.getPaidQty()).isZero();
@@ -314,7 +315,8 @@ class StockModelTest {
                 0,
                 new BigDecimal("0.00"),
                 true,
-                10));
+                10,
+                BigDecimal.ZERO));
     assertThat(batch.sellParts(0, 3, true, 10)).containsExactly(0, 0, 0, 3);
     assertThat(batch.getLooseQty()).isEqualTo(7);
     assertThat(batch.isLoosePaid()).isFalse();
@@ -367,7 +369,8 @@ class StockModelTest {
                 12,
                 new BigDecimal("10.00"),
                 true,
-                10));
+                10,
+                BigDecimal.ZERO));
     assertThatThrownBy(() -> one.sellParts(1, 1, true, 10))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> one.sellParts(0, -1, true, 10))
@@ -388,7 +391,8 @@ class StockModelTest {
                 12,
                 new BigDecimal("10.00"),
                 true,
-                null));
+                null,
+                BigDecimal.ZERO));
     assertThatThrownBy(() -> bare.sellParts(0, 1, true, null))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() -> bare.restoreLoose(1, 0, true, null))

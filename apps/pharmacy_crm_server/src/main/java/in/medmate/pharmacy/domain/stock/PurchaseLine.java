@@ -44,6 +44,9 @@ public class PurchaseLine {
   @Column(nullable = false, precision = 14, scale = 2)
   private BigDecimal mrp;
 
+  @Column(nullable = false, precision = 5, scale = 2)
+  private BigDecimal discount;
+
   @Column(nullable = false)
   private int gst;
 
@@ -71,6 +74,7 @@ public class PurchaseLine {
     row.freeQty = line.freeQty();
     row.rate = line.rate();
     row.mrp = line.mrp();
+    row.discount = line.discount();
     row.gst = line.gst();
     row.amount = line.amount();
     row.sellLoose = line.sellLoose();
@@ -112,6 +116,10 @@ public class PurchaseLine {
 
   public BigDecimal getMrp() {
     return mrp;
+  }
+
+  public BigDecimal getDiscount() {
+    return discount;
   }
 
   public int getGst() {

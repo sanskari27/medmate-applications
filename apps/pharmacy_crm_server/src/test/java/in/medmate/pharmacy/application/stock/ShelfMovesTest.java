@@ -186,7 +186,8 @@ class ShelfMovesTest {
                 12,
                 new BigDecimal("20.00"),
                 true,
-                10));
+                10,
+                BigDecimal.ZERO));
     when(batches.findByPharmacyIdAndProductIdAndBatchNo(pharmacyId, "med-a", "B1"))
         .thenReturn(Optional.of(batch));
     when(products.findByPharmacyIdAndProductId(pharmacyId, "med-a"))

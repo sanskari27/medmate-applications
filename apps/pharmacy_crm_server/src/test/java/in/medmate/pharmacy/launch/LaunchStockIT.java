@@ -2,6 +2,7 @@ package in.medmate.pharmacy.launch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -171,6 +172,54 @@ class LaunchStockIT extends LaunchIT {
       assertThat(sent.status()).as("%s", sent.body()).isEqualTo(201);
     }
     assertThat(onHand(shop, product)).isEqualTo(8);
+  }
+
+  @Test
+  void aSupplierInAnotherStateWithATradeDiscountIsBookedRight() throws Exception {
+    Login owner = login("pharmacy");
+    UUID shop = pharmacy(owner.id());
+    jdbc.update("update pharmacy set gstin = '29ABCDE1234F1Z5' where id = ?", shop);
+    distributor(shop);
+    jdbc.update("update distributor set gstin = '27ABCDE1234F1Z9' where pharmacy_id = ?", shop);
+    String product = drug();
+    Map<String, Object> line = line(product, "B7", 10, "100.00", "150.00", 12);
+    line.put("discount", 10);
+    Reply bought = buy(owner, "INV-1", line);
+    assertThat(bought.status()).as("%s", bought.body()).isEqualTo(201);
+    JsonNode purchase = bought.body().at("/data/purchase");
+    assertThat(purchase.at("/interstate").asBoolean()).isTrue();
+    assertThat(purchase.at("/total").asText()).isEqualTo("1008.00");
+    assertThat(purchase.at("/lines/0/rate").asText()).isEqualTo("100.00");
+    assertThat(purchase.at("/lines/0/discount").asText()).isEqualTo("10.00");
+    assertThat(text("select rate::text from inventory_batch where product_id = ?", product))
+        .isEqualTo("90.00");
+
+    // The bill keeps its tax when the supplier's GSTIN changes later.
+    jdbc.update("update distributor set gstin = '29ABCDE1234F1Z7' where pharmacy_id = ?", shop);
+    Reply back =
+        call(
+            "POST",
+            "/pharmacy/purchases/" + purchase.at("/id").asText() + "/returns",
+            Map.of(
+                "reason",
+                "Damaged",
+                "lines",
+                List.of(Map.of("position", 1, "qty", 2, "freeQty", 0))),
+            owner.token(),
+            "Idempotency-Key",
+            "back-1");
+    assertThat(back.status()).as("%s", back.body()).isEqualTo(201);
+    assertThat(back.body().at("/data/purchase/interstate").asBoolean()).isTrue();
+    assertThat(back.body().at("/data/purchase/lines/0/amount").asText()).isEqualTo("180.00");
+    assertThat(back.body().at("/data/purchase/total").asText()).isEqualTo("201.60");
+
+    // 8 packs stay: 720.00 taxable and 86.40 of IGST.
+    Reply report = call("GET", "/pharmacy/reports/gstr2", null, owner.token());
+    assertThat(report.status()).as("%s", report.body()).isEqualTo(200);
+    JsonNode slab = report.body().findValue("rows").get(0);
+    assertThat(slab.at("/taxable").asText()).isEqualTo("720.00");
+    assertThat(slab.at("/igst").asText()).isEqualTo("86.40");
+    assertThat(slab.at("/cgst").asText()).isEqualTo("0.00");
   }
 
   private Reply adjust(Login who, String key, Map<String, Object> body) {
