@@ -144,6 +144,51 @@ export function moneyNumber(amount: string | null) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function dayNumber(day: string) {
+  return Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+}
+
+/** Drops the empty days or months after today, so "This Month" ends at today. */
+export function elapsedBuckets(
+  buckets: DashboardBucket[],
+  from: string,
+  to: string,
+  today: string,
+): DashboardBucket[] {
+  const daily = buckets.length === dayNumber(to) - dayNumber(from) + 1;
+  const [fromYear, fromMonth] = from.split("-").map(Number);
+  const [year, month] = today.split("-").map(Number);
+  const elapsed = daily
+    ? dayNumber(today) - dayNumber(from) + 1
+    : (year - fromYear) * 12 + month - fromMonth + 1;
+  // A bucket after today that holds money stays, so the chart still adds up to the totals.
+  return buckets.filter(
+    (_, index) =>
+      index < elapsed ||
+      buckets
+        .slice(index)
+        .some((later) => moneyNumber(later.sales) !== 0 || moneyNumber(later.purchases) !== 0),
+  );
+}
+
+/** Axis labels only: ₹950, ₹12.5K, ₹1.4L, ₹2Cr. */
+export function inrShort(amount: number) {
+  const size = Math.abs(amount);
+  const [unit, suffix] =
+    size >= 1e7 ? [1e7, "Cr"] : size >= 1e5 ? [1e5, "L"] : size >= 1e3 ? [1e3, "K"] : [1, ""];
+  return `${amount < 0 ? "-" : ""}₹${Number((size / unit).toFixed(1))}${suffix}`;
+}
+
+/** Round axis values that cover the range from min to max, lowest first. */
+export function moneyTicks(min: number, max: number) {
+  const rough = Math.max((max - min) / 4, 1);
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = power * (rough <= power ? 1 : rough <= 2 * power ? 2 : rough <= 5 * power ? 5 : 10);
+  const first = Math.floor(min / step);
+  const last = Math.ceil(max / step);
+  return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
+}
+
 export function payLabel(mode: string) {
   if (mode === "cash") return "Cash";
   if (mode === "credit") return "Credit";

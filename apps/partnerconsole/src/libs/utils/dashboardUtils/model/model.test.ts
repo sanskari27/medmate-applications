@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   dashboardWindow,
+  elapsedBuckets,
   greeting,
   gross,
   inr,
+  inrShort,
   kolkataDate,
   margin,
   moneyNumber,
+  moneyTicks,
   payLabel,
   percent,
   shiftDay,
@@ -79,5 +82,65 @@ describe("dashboard model", () => {
       from: "2026-12-07",
       to: "2026-12-13",
     });
+  });
+});
+
+describe("elapsedBuckets", () => {
+  const empty = (label: string, sales = "0.00", purchases = "0.00") => ({
+    label,
+    cash: "0.00",
+    udhaar: "0.00",
+    cashBills: 0,
+    udhaarBills: 0,
+    sales,
+    purchases,
+  });
+  const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
+
+  it("ends a daily range at today", () => {
+    const days = ["1", "2", "3", "4"].map((label) => empty(label));
+    expect(labels(elapsedBuckets(days, "2026-12-01", "2026-12-04", "2026-12-02"))).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(elapsedBuckets(days, "2026-12-01", "2026-12-04", "2027-01-09")).toHaveLength(4);
+  });
+
+  it("ends a monthly range at this month", () => {
+    const months = ["Nov", "Dec", "Jan", "Feb"].map((label) => empty(label));
+    expect(labels(elapsedBuckets(months, "2026-11-01", "2027-02-28", "2026-12-24"))).toEqual([
+      "Nov",
+      "Dec",
+    ]);
+  });
+
+  it("keeps a later day that holds money", () => {
+    const days = [empty("1"), empty("2"), empty("3", "0.00", "5.00"), empty("4")];
+    expect(labels(elapsedBuckets(days, "2026-12-01", "2026-12-04", "2026-12-01"))).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+  });
+});
+
+describe("chart axis", () => {
+  it("shortens rupees the Indian way", () => {
+    expect([950, 12500, 140000, 20000000, -5000, 0].map(inrShort)).toEqual([
+      "₹950",
+      "₹12.5K",
+      "₹1.4L",
+      "₹2Cr",
+      "-₹5K",
+      "₹0",
+    ]);
+  });
+
+  it("picks round values that cover the range", () => {
+    expect(moneyTicks(0, 620000)).toEqual([0, 200000, 400000, 600000, 800000]);
+    expect(moneyTicks(-30, 90)).toEqual([-50, 0, 50, 100]);
+    expect(moneyTicks(0, 400)).toEqual([0, 100, 200, 300, 400]);
+    expect(moneyTicks(0, 3000)).toEqual([0, 1000, 2000, 3000]);
+    expect(moneyTicks(0, 0.4)).toEqual([0, 1]);
   });
 });
