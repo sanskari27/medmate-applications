@@ -605,4 +605,22 @@ describe("InventoryPage", () => {
       ).toBe(false),
     );
   });
+
+  it("prints labels for ticked products, kept while the search changes", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByLabelText("Tick Crocin Advance"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search inventory"), { target: { value: "Bulk" } });
+    await waitFor(() => expect(screen.queryByLabelText("Tick Crocin Advance")).toBeNull());
+    fireEvent.click(screen.getByLabelText("Tick all products on this page"));
+    expect(screen.getByText("2 products ticked")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Print labels" }));
+    expect((screen.getByLabelText("Copies of Crocin Advance") as HTMLInputElement).value).toBe("5");
+    expect((screen.getByLabelText("Copies of Bulk Drops") as HTMLInputElement).value).toBe("80");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByLabelText("Tick Bulk Drops"));
+    expect(screen.getByText("1 product ticked")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByText(/ticked$/)).toBeNull();
+  });
 });

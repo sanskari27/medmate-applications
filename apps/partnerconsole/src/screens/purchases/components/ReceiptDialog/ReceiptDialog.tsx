@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Box, Button, Heading, Stack, Text } from "@medmate/ui";
+import { LabelsDialog } from "@/components/organisms/LabelsDialog";
 import { displayDate } from "@/libs/utils/dateUtils";
 import {
   canReturn,
@@ -21,7 +23,11 @@ export function ReceiptDialog({
   onCreateReturn: () => void;
 }) {
   const showReturn = document.type === "purchase" && canCreateReturn && canReturn(document);
+  const [labelling, setLabelling] = useState(false);
 
+  if (labelling) {
+    return <LabelsDialog items={receivedLabels(document)} onClose={() => setLabelling(false)} />;
+  }
   return (
     <Box className="fixed inset-0 z-40 grid place-items-center bg-black/40 p-4" onClick={onClose}>
       <Box
@@ -35,6 +41,16 @@ export function ReceiptDialog({
             {document.id} · {document.distributorName}
           </Heading>
           <Stack direction="row" align="center" gap={2}>
+            {document.type === "purchase" ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setLabelling(true)}
+              >
+                Print labels
+              </Button>
+            ) : null}
             {showReturn ? (
               <Button type="button" size="sm" onClick={onCreateReturn}>
                 Create return
@@ -115,4 +131,16 @@ export function ReceiptDialog({
       </Box>
     </Box>
   );
+}
+
+/** One label for each pack kept. Batches of one product share a row. */
+function receivedLabels(document: PurchaseDocument) {
+  const items = new Map<string, { productId: string; name: string; copies: number }>();
+  for (const line of document.lines) {
+    const kept = line.qty + line.freeQty - line.returnedQty - line.returnedFree;
+    const key = line.productId || line.name;
+    const item = items.get(key) ?? { productId: line.productId, name: line.name, copies: 0 };
+    items.set(key, { ...item, copies: item.copies + kept });
+  }
+  return [...items.values()];
 }
