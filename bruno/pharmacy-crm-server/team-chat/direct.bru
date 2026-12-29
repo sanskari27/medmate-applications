@@ -1,0 +1,26 @@
+meta {
+  name: Open a direct chat
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/team-chat/direct
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "accountId": "{{accountId}}"
+  }
+}

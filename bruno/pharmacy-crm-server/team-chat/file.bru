@@ -1,0 +1,15 @@
+meta {
+  name: Download a file
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/team-chat/messages/{{messageId}}/file
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}

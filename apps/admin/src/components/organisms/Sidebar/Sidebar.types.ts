@@ -22,6 +22,8 @@ export type NavEntry = {
   group: MenuGroup;
   /** Shows the number of open items. */
   queue?: QueueKey;
+  /** Unread Team Chat messages. */
+  badge?: number;
 };
 
 export type SidebarProps = {

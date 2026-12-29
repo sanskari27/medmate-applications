@@ -85,6 +85,7 @@ describe("audit links", () => {
       right: "payouts:read",
     });
     expect(recordTarget("payout", "a")).toBeNull();
+    expect(recordTarget("chat", "a")).toBeNull();
     expect(recordTarget("unknown", "a")).toBeNull();
   });
 

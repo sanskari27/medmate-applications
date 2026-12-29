@@ -1,0 +1,19 @@
+meta {
+  name: Mark a thread read
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/team-chat/threads/{{threadId}}/read
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

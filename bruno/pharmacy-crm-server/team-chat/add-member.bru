@@ -1,0 +1,26 @@
+meta {
+  name: Add a group member
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/team-chat/groups/{{threadId}}/members
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "accountId": "{{accountId}}"
+  }
+}

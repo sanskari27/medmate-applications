@@ -130,6 +130,7 @@ export function Sidebar({
                   {item.queue && counts[item.queue] !== undefined ? (
                     <Count value={counts[item.queue]!} />
                   ) : null}
+                  {item.badge ? <Count value={item.badge} /> : null}
                 </Link>
               ))}
             </div>

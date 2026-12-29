@@ -165,6 +165,14 @@ dialog::backdrop {
   }
 }
 
+/* The message that a search result opens. */
+@keyframes chat-flash {
+  from,
+  50% {
+    box-shadow: 0 0 0 3px var(--color-gold);
+  }
+}
+
 @media print {
   @page {
     margin: 12mm;

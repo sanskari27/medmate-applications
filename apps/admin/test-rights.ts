@@ -16,6 +16,7 @@ const RIGHTS: Record<string, Right[]> = {
     "payouts:act",
     "coupons:read",
     "approvals:prepare",
+    "team-chat:use",
   ],
   support: [
     "orders:read",
@@ -28,6 +29,7 @@ const RIGHTS: Record<string, Right[]> = {
     "coupons:read",
     "messages:read",
     "approvals:prepare",
+    "team-chat:use",
   ],
   sales: [
     "pharmacies:read",
@@ -37,6 +39,7 @@ const RIGHTS: Record<string, Right[]> = {
     "coupons:read",
     "coupons:act",
     "approvals:prepare",
+    "team-chat:use",
   ],
   compliance: [
     "orders:read",
@@ -55,8 +58,15 @@ const RIGHTS: Record<string, Right[]> = {
     "audit:read",
     "messages:read",
     "approvals:prepare",
+    "team-chat:use",
   ],
-  pharmacist: ["orders:read", "pharmacies:read", "prescriptions:act", "catalog:read"],
+  pharmacist: [
+    "orders:read",
+    "pharmacies:read",
+    "prescriptions:act",
+    "catalog:read",
+    "team-chat:use",
+  ],
   admin: [
     "orders:read",
     "orders:act",
@@ -87,6 +97,7 @@ const RIGHTS: Record<string, Right[]> = {
     "messages:read",
     "approvals:prepare",
     "approvals:act",
+    "team-chat:use",
   ],
 };
 

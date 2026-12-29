@@ -17,6 +17,7 @@ function show(props: Partial<SidebarProps> = {}) {
           { path: "/reviews", label: "Applications", group: "Pharmacies", queue: "applications" },
           { path: "/leads", label: "Leads", group: "Growth and support", queue: "leads" },
           { path: "/support", label: "Cases", group: "Growth and support", queue: "cases" },
+          { path: "/team-chat", label: "Team Chat", group: "Today", badge: 3 },
         ]}
         current="/orders?status=STUCK"
         counts={{ stuckOrders: 2, applications: 0, leads: null }}
@@ -36,6 +37,7 @@ describe("Sidebar", () => {
     show();
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     expect(nav.getAllByRole("group").map((g) => g.firstElementChild!.textContent)).toEqual([
+      "Today",
       "Orders",
       "Pharmacies",
       "Growth and support",
@@ -53,6 +55,7 @@ describe("Sidebar", () => {
     expect(leads.textContent).toContain("–");
     expect(leads.getAttribute("href")).toBe("/leads");
     expect(screen.getByRole("link", { name: "Cases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Team Chat.*, 3 waiting/ })).toBeTruthy();
   });
 
   it("opens the own account from the name", () => {

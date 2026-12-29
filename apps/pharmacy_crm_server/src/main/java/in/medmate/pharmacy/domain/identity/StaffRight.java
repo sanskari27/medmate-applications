@@ -67,6 +67,8 @@ public enum StaffRight {
   STAFF_ACT("staff:act", "Staff", ADMIN),
   AUDIT_READ("audit:read", "Audit log and sensitive views", COMPLIANCE, ADMIN),
   MESSAGES_READ("messages:read", "Send log and channel health", SUPPORT, COMPLIANCE, ADMIN),
+  TEAM_CHAT_USE(
+      "team-chat:use", "Team Chat", FINANCE, SUPPORT, SALES, COMPLIANCE, PHARMACIST, ADMIN),
   SYSTEM_READ("system:read", "Metrics and API description", ADMIN);
 
   private final String key;

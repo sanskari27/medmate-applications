@@ -1,0 +1,27 @@
+meta {
+  name: Create a group
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/team-chat/groups
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Night shift",
+    "memberIds": ["{{accountId}}"]
+  }
+}

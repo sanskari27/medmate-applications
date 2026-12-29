@@ -46,6 +46,7 @@ import { RoleGuidePage } from "@/screens/role-guide/RoleGuidePage";
 import { ShopPayoutsPage } from "@/screens/shop-payouts/ShopPayoutsPage";
 import { SensitiveViewsPage } from "@/screens/sensitive-views/SensitiveViewsPage";
 import { SupportCasePage } from "@/screens/support-case/SupportCasePage";
+import { TeamChatPage } from "@/screens/team-chat/TeamChatPage";
 import { UserDetailPage } from "@/screens/user-detail/UserDetailPage";
 import { UsersPage } from "@/screens/users/UsersPage";
 
@@ -58,6 +59,13 @@ export type AppRoute = NavEntry & { element?: ReactNode; right?: Right };
 /** The menu, in its order. A filtered view of a page is a second entry for the same page. */
 export const appRoutes: AppRoute[] = [
   { path: "/dashboard", label: "Home", group: "Today", element: <DashboardPage /> },
+  {
+    path: "/team-chat",
+    label: "Team Chat",
+    group: "Today",
+    right: "team-chat:use",
+    element: <TeamChatPage />,
+  },
   {
     path: "/approvals",
     right: "approvals:act",

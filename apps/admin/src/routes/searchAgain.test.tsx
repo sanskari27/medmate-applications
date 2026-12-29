@@ -28,6 +28,7 @@ it("loads each list again with Enter on the same search, and stays on its page",
     cleanup();
   }
   expect([...new Set(seen)]).toEqual([
+    "/team-chat",
     "/orders",
     "/pharmacies",
     "/payouts",

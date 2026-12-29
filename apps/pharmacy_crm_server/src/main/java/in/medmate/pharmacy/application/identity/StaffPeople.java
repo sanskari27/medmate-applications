@@ -7,6 +7,7 @@ import in.medmate.pharmacy.application.identity.IdentityCommits.SendLimit;
 import in.medmate.pharmacy.application.messages.Outbox;
 import in.medmate.pharmacy.application.privacy.HealthAccessLog;
 import in.medmate.pharmacy.application.support.SupportEvents;
+import in.medmate.pharmacy.application.teamchat.TeamChatEvents;
 import in.medmate.pharmacy.domain.approvals.ApprovalRequest.Target;
 import in.medmate.pharmacy.domain.approvals.ReasonCodes;
 import in.medmate.pharmacy.domain.audit.AuditEntry;
@@ -132,6 +133,7 @@ public class StaffPeople {
   private final IdentityCommits commits;
   private final Outbox outbox;
   private final SupportEvents events;
+  private final TeamChatEvents chat;
   private final HealthAccessLog access;
   private final StaffAudit audit;
   private final AppClock clock;
@@ -148,6 +150,7 @@ public class StaffPeople {
       IdentityCommits commits,
       Outbox outbox,
       SupportEvents events,
+      TeamChatEvents chat,
       HealthAccessLog access,
       StaffAudit audit,
       AppClock clock) {
@@ -162,6 +165,7 @@ public class StaffPeople {
     this.commits = commits;
     this.outbox = outbox;
     this.events = events;
+    this.chat = chat;
     this.access = access;
     this.audit = audit;
     this.clock = clock;
@@ -385,6 +389,7 @@ public class StaffPeople {
       replace(id, newRoles);
       // A live connection keeps the rights of the moment it was opened.
       events.signedOut(id);
+      chat.signedOut(id);
     }
     audit.write(
         AuditEntry.of(rolesChange ? "staff.roles" : "staff.change", "staff", id)

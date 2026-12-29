@@ -26,6 +26,7 @@ import { riderCashReducer } from "./slices/riderCash";
 import { ridersReducer } from "./slices/riders";
 import { roleGuideReducer } from "./slices/roleGuide";
 import { supportReducer } from "./slices/support/supportSlice";
+import { teamChatReducer } from "./slices/team-chat/teamChatSlice";
 import { usersReducer } from "./slices/users";
 
 const slices = combineReducers({
@@ -52,6 +53,7 @@ const slices = combineReducers({
   users: usersReducer,
   roleGuide: roleGuideReducer,
   support: supportReducer,
+  teamChat: teamChatReducer,
 });
 
 /** Nothing that one person has loaded stays for the next one who signs in at this browser. */
