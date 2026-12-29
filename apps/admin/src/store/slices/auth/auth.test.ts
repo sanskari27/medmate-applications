@@ -103,6 +103,22 @@ describe("savePin", () => {
 });
 
 describe("sendOtp", () => {
+  it("asks for an admin account on the admin host", async () => {
+    vi.stubGlobal("location", { hostname: "admin.medmate.in" });
+    try {
+      vi.mocked(authService.sendOtp).mockResolvedValue({ mode: "otp" });
+      const store = configureStore({ reducer: { auth: authReducer } });
+      await store.dispatch(sendOtp({ phone: "9876543210", purpose: "login" }));
+      expect(authService.sendOtp).toHaveBeenCalledWith({
+        phone: "9876543210",
+        accountType: "admin",
+        purpose: "login",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("stores the OTP mode after a successful send", async () => {
     vi.mocked(authService.sendOtp).mockResolvedValue({ mode: "otp" });
     const store = configureStore({ reducer: { auth: authReducer } });

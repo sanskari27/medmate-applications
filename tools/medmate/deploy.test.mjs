@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  appHosts,
   composeBuild,
   healthUrl,
   nextRelease,
+  renderCaddySite,
   renderCompose,
   runtimePlan,
   shouldTakeDeploy,
@@ -55,6 +57,23 @@ test("a pulled image is not built on the server", () => {
   );
   assert.match(yaml, /image: ghcr.io\/sanskari27\/medmate-applications\/admin:abc/);
   assert.doesNotMatch(yaml, /build:/);
+});
+
+test("an app serves its main domain and any extra domains", () => {
+  assert.deepEqual(appHosts({ domain: "admin.medmate.in" }), ["admin.medmate.in"]);
+  assert.deepEqual(
+    appHosts({ domain: "admin.medmate.in", domains: ["team.medmate.in"] }),
+    ["admin.medmate.in", "team.medmate.in"],
+  );
+});
+
+test("a Caddy site for an extra host still proxies to the same app", () => {
+  const body = renderCaddySite(
+    { name: "admin", port: 3205 },
+    "team.medmate.in",
+  );
+  assert.match(body, /^team\.medmate\.in \{/);
+  assert.match(body, /reverse_proxy admin:3205/);
 });
 
 test("runtime plans match the Dockerfiles", async () => {

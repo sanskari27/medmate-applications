@@ -37,3 +37,23 @@ test("orders gates in the platform order", () => {
     "docker",
   ]);
 });
+
+test("accepts extra hostnames on one app", () => {
+  assert.deepEqual(
+    validateConfig({ ...valid, domains: ["team.medmate.in"] }, "clinic"),
+    [],
+  );
+});
+
+test("rejects an extra hostname that is not a hostname", () => {
+  const errors = validateConfig({ ...valid, domains: ["not a host"] }, "clinic");
+  assert.ok(errors.some((error) => error.includes("domains")));
+});
+
+test("rejects an extra hostname that repeats the main domain", () => {
+  const errors = validateConfig(
+    { ...valid, domains: ["clinic.medmate.in"] },
+    "clinic",
+  );
+  assert.ok(errors.some((error) => error.includes("domains")));
+});

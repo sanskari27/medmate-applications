@@ -125,13 +125,15 @@ export async function loadApps(repoRoot) {
 	}
 	const domains = new Map();
 	for (const app of apps) {
-		const previous = domains.get(app.config.domain);
-		if (previous) {
-			throw new Error(
-				`${app.config.name} and ${previous} both use ${app.config.domain}`,
-			);
+		for (const host of appHosts(app.config)) {
+			const previous = domains.get(host);
+			if (previous) {
+				throw new Error(
+					`${app.config.name} and ${previous} both use ${host}`,
+				);
+			}
+			domains.set(host, app.config.name);
 		}
-		domains.set(app.config.domain, app.config.name);
 	}
 	return apps;
 }
@@ -152,8 +154,10 @@ export async function deploy(repoRoot) {
 	}
 	const address = publicIpv4();
 	for (const app of apps) {
-		assertDomainPointsHere(app.config.domain, RESOLVERS, address);
-		console.log(`${app.config.domain} points at ${address}`);
+		for (const host of appHosts(app.config)) {
+			assertDomainPointsHere(host, RESOLVERS, address);
+			console.log(`${host} points at ${address}`);
+		}
 	}
 	if (!release.pull) {
 		for (const app of apps) {
@@ -463,9 +467,12 @@ async function writeCompose(app, image) {
 	await writeFile(file, renderCompose(app, build, image));
 }
 
-async function writeCaddySite(config) {
-	const file = path.join(CADDY_SITES, `${config.domain}.caddy`);
-	const body = `${config.domain} {
+export function appHosts(config) {
+	return [config.domain, ...(config.domains ?? [])];
+}
+
+export function renderCaddySite(config, host) {
+	return `${host} {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
@@ -482,5 +489,11 @@ async function writeCaddySite(config) {
 	reverse_proxy ${config.name}:${config.port}
 }
 `;
-	await writeFile(file, body);
+}
+
+async function writeCaddySite(config) {
+	for (const host of appHosts(config)) {
+		const file = path.join(CADDY_SITES, `${host}.caddy`);
+		await writeFile(file, renderCaddySite(config, host));
+	}
 }
