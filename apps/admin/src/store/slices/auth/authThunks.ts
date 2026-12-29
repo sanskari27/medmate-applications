@@ -3,6 +3,7 @@ import { AUTH_SESSION_CLEARED, AUTH_SESSION_STARTED } from "@/libs/constants";
 import { problemMessage } from "@/libs/utils/problemMessage";
 import type { OtpPurpose } from "@/libs/types";
 import { RequestError } from "@/services/api";
+import { loginAccountType } from "@/libs/utils/auth/loginAccountType";
 import { authService } from "@/services/auth";
 import type { AuthState } from "./authTypes";
 
@@ -16,7 +17,7 @@ export const sendOtp = createAsyncThunk<
   try {
     return await authService.sendOtp({
       phone: body.phone,
-      accountType: "platform",
+      accountType: loginAccountType(window.location.hostname),
       purpose: body.purpose,
     });
   } catch (error) {
@@ -32,7 +33,7 @@ export const verifyOtp = createAsyncThunk<
   try {
     const session = await authService.verifyOtp({
       phone: body.phone,
-      accountType: "platform",
+      accountType: loginAccountType(window.location.hostname),
       purpose: body.purpose,
       code: body.code,
     });
@@ -54,7 +55,7 @@ export const pinLogin = createAsyncThunk<
   try {
     const session = await authService.pinLogin({
       phone: body.phone,
-      accountType: "platform",
+      accountType: loginAccountType(window.location.hostname),
       pin: body.pin,
     });
     dispatch({ type: AUTH_SESSION_STARTED, payload: { session, pinReset: false } });

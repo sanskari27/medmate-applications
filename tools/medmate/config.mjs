@@ -39,6 +39,24 @@ export function validateConfig(config, dirName) {
   if (typeof config.domain !== "string" || !DOMAIN.test(config.domain)) {
     errors.push("domain must be a hostname, for example app.example.com");
   }
+  if (config.domains !== undefined) {
+    if (!Array.isArray(config.domains)) {
+      errors.push("domains must be an array of hostnames");
+    } else {
+      const seen = new Set(
+        typeof config.domain === "string" ? [config.domain] : [],
+      );
+      for (const host of config.domains) {
+        if (typeof host !== "string" || !DOMAIN.test(host)) {
+          errors.push("domains must be a hostname, for example app.example.com");
+        } else if (seen.has(host)) {
+          errors.push("domains contains a duplicate");
+        } else {
+          seen.add(host);
+        }
+      }
+    }
+  }
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {
     errors.push("port must be an integer from 1 to 65535");
   }
@@ -60,6 +78,7 @@ export function validateConfig(config, dirName) {
     "name",
     "kind",
     "domain",
+    "domains",
     "port",
     "database",
     "qualityGates",
