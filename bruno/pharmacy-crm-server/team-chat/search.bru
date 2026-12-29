@@ -1,0 +1,24 @@
+meta {
+  name: Search messages
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/team-chat/search?q=payout
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.success: eq true
+}

@@ -4,8 +4,15 @@ import { Link, Outlet, useLocation } from "react-router-dom";
 import { Notice } from "@/components/molecules/Notice";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { fetchRecoveryStatus, selectRecovery } from "@/store/slices/account";
-import { useAuthState } from "@/store/slices/auth";
+import { useAuthState, useCan } from "@/store/slices/auth";
 import { useQueueCounts } from "@/store/slices/queues";
+import {
+  chatTick,
+  fetchChatThreads,
+  selectChatUnread,
+  useTeamChatStream,
+} from "@/store/slices/team-chat";
+import { playChatTone } from "@/services/team-chat/playChatTone";
 import { Header } from "../Header/Header";
 import { activeNavPath } from "../navMatch";
 import { Sidebar, type NavEntry } from "../Sidebar";
@@ -48,6 +55,22 @@ export function DashboardLayout({
   const recovery = useAppSelector(selectRecovery);
   const dispatch = useAppDispatch();
   const counts = useQueueCounts(items.flatMap((item) => item.queue ?? []));
+  const canChat = useCan()("team-chat:use");
+  const unread = useAppSelector(selectChatUnread);
+  const me = account?.id;
+  useTeamChatStream((event) => {
+    if (event.type === "message.created" && event.message && event.message.authorId !== me) {
+      playChatTone();
+    }
+    void dispatch(fetchChatThreads());
+    dispatch(chatTick());
+  });
+  useEffect(() => {
+    if (canChat) void dispatch(fetchChatThreads());
+  }, [canChat, dispatch]);
+  const menu = items.map((item) =>
+    item.path === "/team-chat" && unread ? { ...item, badge: unread } : item,
+  );
   const main = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -105,7 +128,7 @@ export function DashboardLayout({
         Skip to the page
       </a>
       <Sidebar
-        items={items}
+        items={menu}
         current={activeNavPath(
           items.map((item) => item.path),
           pathname,

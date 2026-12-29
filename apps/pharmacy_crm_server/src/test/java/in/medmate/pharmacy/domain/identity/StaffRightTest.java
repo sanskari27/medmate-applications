@@ -37,6 +37,7 @@ class StaffRightTest {
       staff              | -       -       -     R          -          RA
       audit              | -       -       -     R          -          R
       messages           | -       R       -     R          -          R
+      team-chat          | U       U       U     U          U          U
       system             | -       -       -     -          -          R
       """;
 
@@ -52,7 +53,8 @@ class StaffRightTest {
       String[] cells = line.split("\\|")[1].trim().split("\\s+");
       for (int i = 0; i < roles.length; i++) {
         for (char kind : cells[i].replace("-", "").toCharArray()) {
-          String word = kind == 'R' ? "read" : kind == 'P' ? "prepare" : "act";
+          String word =
+              kind == 'R' ? "read" : kind == 'P' ? "prepare" : kind == 'U' ? "use" : "act";
           expected.get(roles[i]).add(line.split("\\|")[0].trim() + ":" + word);
         }
       }

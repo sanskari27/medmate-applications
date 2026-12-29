@@ -1,0 +1,23 @@
+meta {
+  name: Send a message
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/team-chat/threads/{{threadId}}/messages
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:multipart-form {
+  text: Need the payout file
+}

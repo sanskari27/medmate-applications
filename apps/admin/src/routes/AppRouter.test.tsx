@@ -202,7 +202,7 @@ describe("AppRouter", () => {
     expect(await screen.findByRole("navigation", { name: "Main" })).toBeTruthy();
     // 04, "The menu"
     expect(menu()).toEqual([
-      ["Today", "Home", "Approvals", "My requests"],
+      ["Today", "Home", "Team Chat", "Approvals", "My requests"],
       ["Orders", "All orders", "Stuck orders"],
       ["Pharmacies", "Directory", "Applications"],
       ["Riders", "Directory", "Applications", "Bank changes"],
@@ -303,7 +303,7 @@ describe("AppRouter", () => {
     await screen.findByRole("navigation", { name: "Main" });
     // 01 AC-1, and 04: a group without a page for the role is hidden.
     expect(menu()).toEqual([
-      ["Today", "Home", "My requests"],
+      ["Today", "Home", "Team Chat", "My requests"],
       ["Orders", "All orders", "Stuck orders"],
       ["Pharmacies", "Directory"],
       ["Riders", "Directory", "Bank changes"],
@@ -355,6 +355,7 @@ describe("AppRouter", () => {
     ["pharmacist", "/prescriptions", "Uploads"],
     ["pharmacist", "/order-prescriptions", "Order prescriptions"],
     ["pharmacist", "/medicine-requests", "Medicine requests"],
+    ["finance", "/team-chat", "Team Chat"],
   ])("opens for %s the page %s from the menu", async (role, path, label) => {
     vi.stubGlobal(
       "WebSocket",

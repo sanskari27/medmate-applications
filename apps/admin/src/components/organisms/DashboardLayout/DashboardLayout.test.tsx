@@ -12,7 +12,8 @@ const fetchMock = vi.fn(async (_input: RequestInfo | URL) => Response.json({ tot
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  fetchMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async () => Response.json({ total: 4 }));
   sessionStorage.clear();
 });
 
@@ -151,6 +152,102 @@ describe("DashboardLayout", () => {
     fireEvent.click(screen.getByRole("link", { name: "Home" }));
     expect(menu.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("plays a tone for a new Team Chat message and shows the unread count", async () => {
+    const play = vi.fn();
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        currentTime = 0;
+        destination = {};
+        createOscillator() {
+          return {
+            frequency: { value: 0 },
+            connect() {},
+            start: play,
+            stop() {},
+            onended: null,
+          };
+        }
+        createGain() {
+          return { gain: { value: 0 }, connect() {} };
+        }
+        close() {}
+      },
+    );
+    class FakeSocket {
+      static made: FakeSocket[] = [];
+      onopen: (() => void) | null = null;
+      onmessage: ((event: { data: unknown }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor() {
+        FakeSocket.made.push(this);
+      }
+      send() {}
+      close() {
+        this.onclose?.();
+      }
+    }
+    vi.stubGlobal("WebSocket", FakeSocket);
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("/team-chat/threads")) {
+        return Response.json([
+          {
+            id: "team",
+            kind: "team",
+            name: "Team",
+            unread: 3,
+            preview: "",
+            lastMessageAt: null,
+            members: [],
+          },
+        ]);
+      }
+      return Response.json({ total: 4 });
+    });
+    signInAs("admin");
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <Provider store={createAppStore()}>
+        <MemoryRouter initialEntries={["/dashboard"]}>
+          <Routes>
+            <Route
+              element={
+                <DashboardLayout
+                  items={[
+                    { path: "/dashboard", label: "Home", group: "Today" },
+                    { path: "/team-chat", label: "Team Chat", group: "Today" },
+                  ]}
+                  displayName="Ada"
+                  roleLabel="Admin"
+                  onSignOut={() => {}}
+                />
+              }
+            >
+              <Route path="/dashboard" element={<p>Home page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(await screen.findByRole("link", { name: /Team Chat.*, 3 waiting/ })).toBeTruthy();
+    FakeSocket.made[0]?.onmessage?.({
+      data: JSON.stringify({
+        type: "message.created",
+        message: { authorId: "other" },
+      }),
+    });
+    expect(play).toHaveBeenCalled();
+    FakeSocket.made[0]?.onmessage?.({
+      data: JSON.stringify({
+        type: "message.created",
+        message: { authorId: "account-id" },
+      }),
+    });
+    FakeSocket.made[0]?.onmessage?.({ data: JSON.stringify({ type: "thread.updated" }) });
   });
 
   it("gives the page back when the window becomes wide while the menu is open", () => {

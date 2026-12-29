@@ -1,0 +1,19 @@
+meta {
+  name: Remove a group member
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/team-chat/groups/{{threadId}}/members/{{accountId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+headers {
+  Accept: application/json
+}

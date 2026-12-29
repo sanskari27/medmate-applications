@@ -1,4 +1,12 @@
 export {
+  IconArrowDown,
+  IconClip,
+  IconClose,
+  IconDoubleCheck,
+  IconDownload,
+  IconPencil,
+  IconSend,
+  IconTrash,
   IconAlert,
   IconBike,
   IconChevronLeft,

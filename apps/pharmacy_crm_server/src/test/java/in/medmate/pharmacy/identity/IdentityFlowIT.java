@@ -615,6 +615,8 @@ class IdentityFlowIT {
       leads:act                PATCH /api/v1/leads/{id}
       coupons:read             GET   /api/v1/coupons
       coupons:read             GET   /api/v1/coupons/{id}
+      team-chat:use            GET   /api/v1/team-chat/people
+      team-chat:use            GET   /api/v1/team-chat/threads
       staff:read               GET   /staff
       staff:act                POST  /staff
       staff:read               GET   /staff/{id}

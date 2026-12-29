@@ -2,6 +2,7 @@ package in.medmate.pharmacy.application.identity;
 
 import in.medmate.pharmacy.application.messages.Outbox;
 import in.medmate.pharmacy.application.support.SupportEvents;
+import in.medmate.pharmacy.application.teamchat.TeamChatEvents;
 import in.medmate.pharmacy.domain.approvals.ReasonCodes.Reason;
 import in.medmate.pharmacy.domain.audit.AuditEntry;
 import in.medmate.pharmacy.domain.identity.Account;
@@ -59,6 +60,7 @@ class AccessEnds {
   private final RecoveryCodeRepository codes;
   private final OpenWork work;
   private final SupportEvents events;
+  private final TeamChatEvents chat;
   private final Outbox outbox;
 
   AccessEnds(
@@ -67,12 +69,14 @@ class AccessEnds {
       RecoveryCodeRepository codes,
       OpenWork work,
       SupportEvents events,
+      TeamChatEvents chat,
       Outbox outbox) {
     this.accounts = accounts;
     this.sessions = sessions;
     this.codes = codes;
     this.work = work;
     this.events = events;
+    this.chat = chat;
     this.outbox = outbox;
   }
 
@@ -93,6 +97,7 @@ class AccessEnds {
     person.endTokens();
     sessions.revokeAll(person.getId(), now);
     events.signedOut(person.getId());
+    chat.signedOut(person.getId());
   }
 
   /**

@@ -39,7 +39,8 @@ export type Right =
   | "approvals:prepare"
   | "approvals:act"
   | "audit:read"
-  | "messages:read";
+  | "messages:read"
+  | "team-chat:use";
 
 export type Account = {
   id: string;

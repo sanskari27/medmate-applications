@@ -175,6 +175,8 @@ class LaunchAuditIT extends LaunchIT {
           "GET /api/v1/medicine-requests",
           "GET /api/v1/prescription-uploads",
           "GET /api/v1/support/cases",
+          "GET /api/v1/team-chat/people",
+          "GET /api/v1/team-chat/threads",
           "GET /pharmacy-applications",
           "GET /pharmacy-insights",
           "GET /pharmacy-owners",
@@ -201,6 +203,9 @@ class LaunchAuditIT extends LaunchIT {
           "GET /api/v1/inventory-prep/{id}/export",
           "GET /api/v1/leads/{id}",
           "GET /api/v1/support/cases/{id}",
+          "GET /api/v1/team-chat/messages/{id}/file",
+          "GET /api/v1/team-chat/search",
+          "GET /api/v1/team-chat/threads/{id}/messages",
           "GET /pharmacy-applications/{id}",
           "GET /pharmacy-insights/{id}",
           "GET /pharmacy-owners/{id}",
@@ -257,6 +262,7 @@ class LaunchAuditIT extends LaunchIT {
     clinicalWrites();
     moneyWrites();
     supportWrites();
+    teamChatWrites();
     catalogueWrites();
     couponWrites();
     complianceWrites();
@@ -911,6 +917,62 @@ class LaunchAuditIT extends LaunchIT {
     String leads = "/api/v1/leads/" + lead;
     write("PATCH /api/v1/leads/{id}", "lead.stage", leads, Map.of("status", "contacted"));
     assertThat(actions(send("PATCH", leads, Map.of("status", "contacted"), admin))).isEmpty();
+  }
+
+  private void teamChatWrites() throws Exception {
+    Login finance = platformStaff("finance");
+    String direct =
+        write(
+                "POST /api/v1/team-chat/direct",
+                "chat.direct",
+                "/api/v1/team-chat/direct",
+                Map.of("accountId", finance.id().toString()))
+            .path("id")
+            .asText();
+    String group =
+        write(
+                "POST /api/v1/team-chat/groups",
+                "chat.group",
+                "/api/v1/team-chat/groups",
+                Map.of("name", "Night shift"))
+            .path("id")
+            .asText();
+    write(
+        "POST /api/v1/team-chat/groups/{id}/members",
+        "chat.member",
+        "/api/v1/team-chat/groups/" + group + "/members",
+        Map.of("accountId", finance.id().toString()));
+    String message =
+        write(
+                "POST /api/v1/team-chat/threads/{id}/messages",
+                1,
+                "chat.message",
+                multipart(
+                    "POST",
+                    "/api/v1/team-chat/threads/" + direct + "/messages",
+                    "\r\n--cut\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\nNeed the file"))
+            .path("id")
+            .asText();
+    write(
+        "PATCH /api/v1/team-chat/messages/{id}",
+        "chat.edit",
+        "/api/v1/team-chat/messages/" + message,
+        Map.of("body", "Sending now"));
+    write(
+        "POST /api/v1/team-chat/threads/{id}/read",
+        "chat.read",
+        "/api/v1/team-chat/threads/" + direct + "/read",
+        Map.of());
+    write(
+        "DELETE /api/v1/team-chat/messages/{id}",
+        "chat.delete",
+        "/api/v1/team-chat/messages/" + message,
+        null);
+    write(
+        "DELETE /api/v1/team-chat/groups/{id}/members/{accountId}",
+        "chat.member",
+        "/api/v1/team-chat/groups/" + group + "/members/" + finance.id(),
+        null);
   }
 
   private void catalogueWrites() {

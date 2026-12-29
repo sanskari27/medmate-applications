@@ -8,6 +8,7 @@ describe("routeConfig", () => {
     const rights = [...appRoutes, ...detailRoutes].map((route) => [route.path, route.right]);
     expect(rights).toEqual([
       ["/dashboard", undefined],
+      ["/team-chat", "team-chat:use"],
       ["/approvals", "approvals:act"],
       ["/my-requests", "approvals:prepare"],
       ["/orders", "orders:read"],

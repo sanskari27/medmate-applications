@@ -65,7 +65,7 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/pharmacies/*/documents/coupon-*")
                     .permitAll()
-                    .requestMatchers("/support/stream")
+                    .requestMatchers("/support/stream", "/team-chat/stream")
                     .permitAll()
                     .requestMatchers(
                         "/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")

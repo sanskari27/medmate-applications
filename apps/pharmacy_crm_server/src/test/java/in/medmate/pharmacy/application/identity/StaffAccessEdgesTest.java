@@ -159,6 +159,7 @@ class StaffAccessEdgesTest {
             commits,
             mock(Outbox.class),
             mock(SupportEvents.class),
+            mock(in.medmate.pharmacy.application.teamchat.TeamChatEvents.class),
             mock(HealthAccessLog.class),
             audit,
             clock);

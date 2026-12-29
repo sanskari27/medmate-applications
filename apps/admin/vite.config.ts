@@ -79,6 +79,15 @@ export default defineConfig({
           if (accept.includes("text/html")) return "/index.html";
         },
       },
+      "/team-chat": {
+        target: "http://127.0.0.1:8082",
+        changeOrigin: true,
+        ws: true,
+        bypass(req) {
+          const accept = req.headers.accept ?? "";
+          if (accept.includes("text/html")) return "/index.html";
+        },
+      },
       "/api": {
         target: "http://127.0.0.1:8082",
         changeOrigin: true,
